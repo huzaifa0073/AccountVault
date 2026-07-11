@@ -3,6 +3,7 @@
 
   const STORAGE_KEY = 'account-vault.encrypted.v1';
   const LEGACY_STORAGE_KEY = 'account-vault.entries.v1';
+  const SESSION_PIN_KEY = 'account-vault.session-pin.v1';
   const popularGames = ['Steam', 'Epic Games', 'Minecraft', 'Roblox', 'Fortnite', 'Valorant', 'Riot Games', 'Battle.net', 'Xbox', 'PlayStation', 'Nintendo', 'Other / Custom'];
   const linkedAccountTypes = ['Discord', 'Gmail', 'Xbox', 'PlayStation', 'Epic Games', 'Steam', 'Twitch', 'YouTube', 'Facebook', 'Other'];
 
@@ -18,6 +19,9 @@
       category: 'Games',
       linkedAccounts: [
         { id: crypto.randomUUID(), type: 'Discord', label: 'Main Discord', value: 'old-gamer-tag#0000' }
+      ],
+      links: [
+        { id: crypto.randomUUID(), label: 'Fortnite Tracker', url: 'https://fortnitetracker.com/' }
       ],
       recovery: 'Recovery email attached',
       notes: 'Main library account. Check old phone authenticator if login is blocked.',
@@ -44,6 +48,10 @@
   onMount(() => {
     vaultMode = localStorage.getItem(STORAGE_KEY) ? 'unlock' : 'setup';
     hasLegacyData = Boolean(localStorage.getItem(LEGACY_STORAGE_KEY));
+    const rememberedPin = sessionStorage.getItem(SESSION_PIN_KEY);
+    if (rememberedPin && vaultMode === 'unlock') {
+      unlockVault(rememberedPin);
+    }
   });
 
   $: categories = ['All', ...new Set(accounts.map((account) => account.category).filter(Boolean))];
@@ -53,7 +61,8 @@
       const linkedText = (account.linkedAccounts ?? [])
         .map((linked) => `${linked.type} ${linked.label} ${linked.value}`)
         .join(' ');
-      const haystack = `${account.gameName} ${account.service} ${account.username} ${account.loginEmail} ${account.email} ${account.category} ${account.notes} ${linkedText}`.toLowerCase();
+      const linkText = (account.links ?? []).map((link) => `${link.label} ${link.url}`).join(' ');
+      const haystack = `${account.gameName} ${account.service} ${account.username} ${account.loginEmail} ${account.email} ${account.category} ${account.notes} ${linkedText} ${linkText}`.toLowerCase();
       return haystack.includes(search.toLowerCase());
     })
     .sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
@@ -69,6 +78,9 @@
       password: '',
       category: 'Games',
       linkedAccounts: [],
+      links: [],
+      newLinkLabel: '',
+      newLinkUrl: '',
       newLinkedType: 'Discord',
       newLinkedLabel: '',
       newLinkedValue: '',
@@ -91,6 +103,7 @@
       password: account.password ?? '',
       category: account.category ?? 'Games',
       linkedAccounts: Array.isArray(account.linkedAccounts) ? account.linkedAccounts : [],
+      links: Array.isArray(account.links) ? account.links : [],
       recovery: account.recovery ?? '',
       notes: account.notes ?? '',
       updatedAt: account.updatedAt ?? new Date().toISOString(),
@@ -125,6 +138,7 @@
       const initialAccounts = getLegacyAccounts() ?? starterAccounts.map(normalizeAccount);
       await writeEncryptedVault(initialAccounts, salt);
       localStorage.removeItem(LEGACY_STORAGE_KEY);
+      sessionStorage.setItem(SESSION_PIN_KEY, pinCode);
       accounts = initialAccounts;
       selectedId = accounts[0]?.id ?? null;
       isUnlocked = true;
@@ -138,17 +152,19 @@
     }
   }
 
-  async function unlockVault() {
+  async function unlockVault(pinOverride = null) {
     authError = '';
     authBusy = true;
     try {
+      const pinToUse = pinOverride ?? pinCode;
       const stored = JSON.parse(localStorage.getItem(STORAGE_KEY));
       const salt = base64ToBytes(stored.salt);
-      vaultKey = await deriveVaultKey(pinCode, salt);
+      vaultKey = await deriveVaultKey(pinToUse, salt);
       const decryptedAccounts = await decryptVault(stored, vaultKey);
       accounts = decryptedAccounts.map(normalizeAccount);
       selectedId = accounts[0]?.id ?? null;
       isUnlocked = true;
+      sessionStorage.setItem(SESSION_PIN_KEY, pinToUse);
       pinCode = '';
     } catch {
       authError = 'Could not unlock the vault. Check your 4-digit PIN.';
@@ -159,6 +175,7 @@
   }
 
   function lockVault() {
+    sessionStorage.removeItem(SESSION_PIN_KEY);
     vaultKey = null;
     accounts = [];
     selectedId = null;
@@ -239,6 +256,7 @@
       password: form.password,
       category: form.category,
       linkedAccounts: form.linkedAccounts,
+      links: form.links,
       recovery: form.recovery,
       notes: form.notes,
       updatedAt: new Date().toISOString()
@@ -329,6 +347,120 @@
       newLinkedType: 'Discord',
       newLinkedLabel: '',
       newLinkedValue: ''
+    };
+  }
+
+  function normalizeUrl(url) {
+    const trimmed = url.trim();
+    if (!trimmed) return '';
+    return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  }
+
+  function fortniteTrackerUrl(username) {
+    const cleanUsername = username?.trim();
+    return cleanUsername
+      ? `https://fortnitetracker.com/profile/all/${encodeURIComponent(cleanUsername)}`
+      : 'https://fortnitetracker.com/';
+  }
+
+  function openExternalLink(url) {
+    const safeUrl = normalizeUrl(url);
+    if (!safeUrl) return;
+    window.open(safeUrl, '_blank', 'noopener,noreferrer');
+  }
+
+  function updateAccountLink(accountId, linkId, key, value) {
+    saveAccounts(
+      accounts.map((account) =>
+        account.id === accountId
+          ? {
+              ...account,
+              links: account.links.map((link) => (link.id === linkId ? { ...link, [key]: value } : link)),
+              updatedAt: new Date().toISOString()
+            }
+          : account
+      )
+    );
+  }
+
+  function addAccountLink(accountId, link = null) {
+    saveAccounts(
+      accounts.map((account) =>
+        account.id === accountId
+          ? {
+              ...account,
+              links: [
+                ...account.links,
+                link ?? { id: crypto.randomUUID(), label: 'New link', url: '' }
+              ],
+              updatedAt: new Date().toISOString()
+            }
+          : account
+      )
+    );
+  }
+
+  function addFortniteTrackerLink(accountId) {
+    const account = accounts.find((item) => item.id === accountId);
+    if (!account) return;
+
+    addAccountLink(accountId, {
+      id: crypto.randomUUID(),
+      label: 'Fortnite Tracker',
+      url: fortniteTrackerUrl(account.username || account.service)
+    });
+  }
+
+  function removeAccountLink(accountId, linkId) {
+    saveAccounts(
+      accounts.map((account) =>
+        account.id === accountId
+          ? {
+              ...account,
+              links: account.links.filter((link) => link.id !== linkId),
+              updatedAt: new Date().toISOString()
+            }
+          : account
+      )
+    );
+  }
+
+  function addLinkToForm() {
+    if (!form.newLinkLabel.trim() && !form.newLinkUrl.trim()) return;
+
+    form = {
+      ...form,
+      links: [
+        ...form.links,
+        {
+          id: crypto.randomUUID(),
+          label: form.newLinkLabel.trim() || 'Custom link',
+          url: normalizeUrl(form.newLinkUrl)
+        }
+      ],
+      newLinkLabel: '',
+      newLinkUrl: ''
+    };
+  }
+
+  function addFortniteTrackerToForm() {
+    form = {
+      ...form,
+      links: [
+        ...form.links,
+        {
+          id: crypto.randomUUID(),
+          label: 'Fortnite Tracker',
+          url: fortniteTrackerUrl(form.username || form.service || form.customGameName || form.gameChoice)
+        }
+      ]
+    };
+  }
+
+  function removeLinkFromForm(id) {
+    form = {
+      ...form,
+      links: form.links.filter((link) => link.id !== id)
     };
   }
 
@@ -595,6 +727,50 @@
               </div>
             </section>
 
+            <section class="quick-links-section full">
+              <div class="section-heading">
+                <div>
+                  <p class="eyebrow">Quick links</p>
+                  <h3>Open trackers and account pages</h3>
+                </div>
+                <div class="button-row">
+                  <button class="ghost" type="button" on:click={() => addFortniteTrackerLink(selectedAccount.id)}>
+                    Add Fortnite Tracker
+                  </button>
+                  <button class="ghost" type="button" on:click={() => addAccountLink(selectedAccount.id)}>
+                    Add custom link
+                  </button>
+                </div>
+              </div>
+
+              <div class="linked-list">
+                {#each selectedAccount.links as link}
+                  <div class="link-row">
+                    <input
+                      value={link.label}
+                      placeholder="Link label"
+                      on:input={(event) =>
+                        updateAccountLink(selectedAccount.id, link.id, 'label', event.currentTarget.value)}
+                    />
+                    <input
+                      value={link.url}
+                      placeholder="https://fortnitetracker.com/profile/all/username"
+                      on:input={(event) =>
+                        updateAccountLink(selectedAccount.id, link.id, 'url', event.currentTarget.value)}
+                    />
+                    <button class="ghost small" type="button" on:click={() => openExternalLink(link.url)}>
+                      Open
+                    </button>
+                    <button class="danger small" type="button" on:click={() => removeAccountLink(selectedAccount.id, link.id)}>
+                      Remove
+                    </button>
+                  </div>
+                {:else}
+                  <p class="empty">No quick links yet. Add Fortnite Tracker or another account page.</p>
+                {/each}
+              </div>
+            </section>
+
             <label class="full">
               Recovery / security reminder
               <input
@@ -701,6 +877,31 @@
             <input bind:value={form.newLinkedLabel} placeholder="Label" />
             <input bind:value={form.newLinkedValue} placeholder="Email, username, ID, or note" />
             <button class="ghost" type="button" on:click={addLinkedToForm}>Add link</button>
+          </div>
+        </section>
+
+        <section class="mini-linked">
+          <div class="section-heading compact-heading">
+            <div>
+              <p class="eyebrow">Quick links</p>
+              <h3>Trackers and account pages</h3>
+            </div>
+            <button class="ghost" type="button" on:click={addFortniteTrackerToForm}>Fortnite Tracker</button>
+          </div>
+
+          <div class="linked-list compact">
+            {#each form.links as link}
+              <div class="linked-pill">
+                <span>{link.label}: {link.url}</span>
+                <button type="button" on:click={() => removeLinkFromForm(link.id)}>×</button>
+              </div>
+            {/each}
+          </div>
+
+          <div class="linked-form">
+            <input bind:value={form.newLinkLabel} placeholder="Link label" />
+            <input bind:value={form.newLinkUrl} placeholder="https://example.com/account" />
+            <button class="ghost" type="button" on:click={addLinkToForm}>Add link</button>
           </div>
         </section>
 
