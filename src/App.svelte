@@ -4,6 +4,7 @@
   const STORAGE_KEY = 'account-vault.encrypted.v1';
   const LEGACY_STORAGE_KEY = 'account-vault.entries.v1';
   const SESSION_PIN_KEY = 'account-vault.session-pin.v1';
+  const THEME_KEY = 'account-vault.theme.v1';
   const popularGames = ['Steam', 'Epic Games', 'Minecraft', 'Roblox', 'Fortnite', 'Valorant', 'Riot Games', 'Battle.net', 'Xbox', 'PlayStation', 'Nintendo', 'Other / Custom'];
   const linkedAccountTypes = ['Discord', 'Gmail', 'Xbox', 'PlayStation', 'Epic Games', 'Steam', 'Twitch', 'YouTube', 'Facebook', 'Other'];
 
@@ -56,8 +57,13 @@
     links: true,
     recovery: true
   };
+  let theme = 'light';
 
   onMount(() => {
+    theme =
+      localStorage.getItem(THEME_KEY) ??
+      (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    applyTheme(theme);
     vaultMode = localStorage.getItem(STORAGE_KEY) ? 'unlock' : 'setup';
     hasLegacyData = Boolean(localStorage.getItem(LEGACY_STORAGE_KEY));
     const rememberedPin = sessionStorage.getItem(SESSION_PIN_KEY);
@@ -434,6 +440,16 @@
     detailSections = { ...detailSections, [section]: !detailSections[section] };
   }
 
+  function applyTheme(nextTheme) {
+    document.documentElement.dataset.theme = nextTheme;
+  }
+
+  function toggleTheme() {
+    theme = theme === 'dark' ? 'light' : 'dark';
+    localStorage.setItem(THEME_KEY, theme);
+    applyTheme(theme);
+  }
+
   function openExternalLink(url) {
     const safeUrl = normalizeUrl(url);
     if (!safeUrl) return;
@@ -559,6 +575,14 @@
 {#if !isUnlocked}
   <main class="auth-shell">
     <section class="auth-card">
+      <button class="theme-toggle auth-theme-toggle" type="button" aria-label="Toggle theme" on:click={toggleTheme}>
+        <span class="theme-orbit">
+          <span class="theme-moon">☾</span>
+          <span class="theme-sun">☀</span>
+        </span>
+        <span>{theme === 'dark' ? 'Night vault' : 'Day vault'}</span>
+      </button>
+
       <p class="eyebrow">Encrypted local vault</p>
       <h1>Account Vault</h1>
       <p class="hero-copy">
@@ -637,17 +661,27 @@
         </p>
       </div>
 
-      <div class="stats-card">
-        <span>{accounts.length}</span>
-        <p>saved accounts</p>
-        <div class="vault-actions">
-          <button class="lock-button" type="button" on:click={exportEncryptedBackup}>Export backup</button>
-          <label class="import-button">
-            Import backup
-            <input type="file" accept="application/json,.json" on:change={importEncryptedBackup} />
-          </label>
+      <div class="hero-actions">
+        <button class="theme-toggle" type="button" aria-label="Toggle theme" on:click={toggleTheme}>
+          <span class="theme-orbit">
+            <span class="theme-moon">☾</span>
+            <span class="theme-sun">☀</span>
+          </span>
+          <span>{theme === 'dark' ? 'Night vault' : 'Day vault'}</span>
+        </button>
+
+        <div class="stats-card">
+          <span>{accounts.length}</span>
+          <p>saved accounts</p>
+          <div class="vault-actions">
+            <button class="lock-button" type="button" on:click={exportEncryptedBackup}>Export backup</button>
+            <label class="import-button">
+              Import backup
+              <input type="file" accept="application/json,.json" on:change={importEncryptedBackup} />
+            </label>
+          </div>
+          <button class="lock-button" type="button" on:click={lockVault}>Lock vault</button>
         </div>
-        <button class="lock-button" type="button" on:click={lockVault}>Lock vault</button>
       </div>
     </section>
 
