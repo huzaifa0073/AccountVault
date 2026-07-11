@@ -1,0 +1,725 @@
+<script>
+  import { onMount } from 'svelte';
+
+  const STORAGE_KEY = 'account-vault.encrypted.v1';
+  const LEGACY_STORAGE_KEY = 'account-vault.entries.v1';
+  const popularGames = ['Steam', 'Epic Games', 'Minecraft', 'Roblox', 'Fortnite', 'Valorant', 'Riot Games', 'Battle.net', 'Xbox', 'PlayStation', 'Nintendo', 'Other / Custom'];
+  const linkedAccountTypes = ['Discord', 'Gmail', 'Xbox', 'PlayStation', 'Epic Games', 'Steam', 'Twitch', 'YouTube', 'Facebook', 'Other'];
+
+  const starterAccounts = [
+    {
+      id: crypto.randomUUID(),
+      gameName: 'Steam',
+      service: 'Steam',
+      username: 'old-gamer-tag',
+      loginEmail: 'gaming.mail@example.com',
+      email: 'gaming.mail@example.com',
+      password: '',
+      category: 'Games',
+      linkedAccounts: [
+        { id: crypto.randomUUID(), type: 'Discord', label: 'Main Discord', value: 'old-gamer-tag#0000' }
+      ],
+      recovery: 'Recovery email attached',
+      notes: 'Main library account. Check old phone authenticator if login is blocked.',
+      updatedAt: new Date().toISOString()
+    }
+  ];
+
+  let accounts = [];
+  let search = '';
+  let activeCategory = 'All';
+  let selectedId = null;
+  let form = blankForm();
+  let showSelectedPassword = false;
+  let showFormPassword = false;
+  let vaultKey = null;
+  let vaultMode = 'setup';
+  let pinCode = '';
+  let confirmPinCode = '';
+  let authError = '';
+  let authBusy = false;
+  let isUnlocked = false;
+  let hasLegacyData = false;
+
+  onMount(() => {
+    vaultMode = localStorage.getItem(STORAGE_KEY) ? 'unlock' : 'setup';
+    hasLegacyData = Boolean(localStorage.getItem(LEGACY_STORAGE_KEY));
+  });
+
+  $: categories = ['All', ...new Set(accounts.map((account) => account.category).filter(Boolean))];
+  $: filteredAccounts = accounts
+    .filter((account) => activeCategory === 'All' || account.category === activeCategory)
+    .filter((account) => {
+      const linkedText = (account.linkedAccounts ?? [])
+        .map((linked) => `${linked.type} ${linked.label} ${linked.value}`)
+        .join(' ');
+      const haystack = `${account.gameName} ${account.service} ${account.username} ${account.loginEmail} ${account.email} ${account.category} ${account.notes} ${linkedText}`.toLowerCase();
+      return haystack.includes(search.toLowerCase());
+    })
+    .sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
+  $: selectedAccount = accounts.find((account) => account.id === selectedId) ?? filteredAccounts[0] ?? null;
+
+  function blankForm() {
+    return {
+      gameChoice: 'Steam',
+      customGameName: '',
+      service: '',
+      username: '',
+      loginEmail: '',
+      password: '',
+      category: 'Games',
+      linkedAccounts: [],
+      newLinkedType: 'Discord',
+      newLinkedLabel: '',
+      newLinkedValue: '',
+      recovery: '',
+      notes: ''
+    };
+  }
+
+  function cleanPin(value) {
+    return value.replace(/\D/g, '').slice(0, 4);
+  }
+
+  function normalizeAccount(account) {
+    return {
+      gameName: account.gameName ?? account.service ?? '',
+      service: account.service ?? account.gameName ?? '',
+      username: account.username ?? '',
+      loginEmail: account.loginEmail ?? account.email ?? '',
+      email: account.email ?? account.loginEmail ?? '',
+      password: account.password ?? '',
+      category: account.category ?? 'Games',
+      linkedAccounts: Array.isArray(account.linkedAccounts) ? account.linkedAccounts : [],
+      recovery: account.recovery ?? '',
+      notes: account.notes ?? '',
+      updatedAt: account.updatedAt ?? new Date().toISOString(),
+      id: account.id ?? crypto.randomUUID()
+    };
+  }
+
+  function getLegacyAccounts() {
+    try {
+      const stored = localStorage.getItem(LEGACY_STORAGE_KEY);
+      return stored ? JSON.parse(stored).map(normalizeAccount) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async function setupVault() {
+    authError = '';
+    if (!/^\d{4}$/.test(pinCode)) {
+      authError = 'Enter a 4-digit PIN.';
+      return;
+    }
+    if (pinCode !== confirmPinCode) {
+      authError = 'The two PIN codes do not match.';
+      return;
+    }
+
+    authBusy = true;
+    try {
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      vaultKey = await deriveVaultKey(pinCode, salt);
+      const initialAccounts = getLegacyAccounts() ?? starterAccounts.map(normalizeAccount);
+      await writeEncryptedVault(initialAccounts, salt);
+      localStorage.removeItem(LEGACY_STORAGE_KEY);
+      accounts = initialAccounts;
+      selectedId = accounts[0]?.id ?? null;
+      isUnlocked = true;
+      vaultMode = 'unlock';
+      pinCode = '';
+      confirmPinCode = '';
+    } catch {
+      authError = 'Could not create the encrypted vault. Please try again.';
+    } finally {
+      authBusy = false;
+    }
+  }
+
+  async function unlockVault() {
+    authError = '';
+    authBusy = true;
+    try {
+      const stored = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      const salt = base64ToBytes(stored.salt);
+      vaultKey = await deriveVaultKey(pinCode, salt);
+      const decryptedAccounts = await decryptVault(stored, vaultKey);
+      accounts = decryptedAccounts.map(normalizeAccount);
+      selectedId = accounts[0]?.id ?? null;
+      isUnlocked = true;
+      pinCode = '';
+    } catch {
+      authError = 'Could not unlock the vault. Check your 4-digit PIN.';
+      vaultKey = null;
+    } finally {
+      authBusy = false;
+    }
+  }
+
+  function lockVault() {
+    vaultKey = null;
+    accounts = [];
+    selectedId = null;
+    form = blankForm();
+    showSelectedPassword = false;
+    showFormPassword = false;
+    isUnlocked = false;
+  }
+
+  async function deriveVaultKey(pin, salt) {
+    const encoded = new TextEncoder().encode(pin);
+    const material = await crypto.subtle.importKey('raw', encoded, 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey(
+      { name: 'PBKDF2', salt, iterations: 250000, hash: 'SHA-256' },
+      material,
+      { name: 'AES-GCM', length: 256 },
+      false,
+      ['encrypt', 'decrypt']
+    );
+  }
+
+  async function encryptVault(nextAccounts, key, salt) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const encoded = new TextEncoder().encode(JSON.stringify(nextAccounts));
+    const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, encoded);
+    return {
+      version: 1,
+      kdf: 'PBKDF2-SHA256',
+      iterations: 250000,
+      cipher: 'AES-GCM-256',
+      salt: bytesToBase64(salt),
+      iv: bytesToBase64(iv),
+      ciphertext: bytesToBase64(new Uint8Array(ciphertext)),
+      updatedAt: new Date().toISOString()
+    };
+  }
+
+  async function decryptVault(stored, key) {
+    const iv = base64ToBytes(stored.iv);
+    const ciphertext = base64ToBytes(stored.ciphertext);
+    const decrypted = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ciphertext);
+    return JSON.parse(new TextDecoder().decode(decrypted));
+  }
+
+  async function writeEncryptedVault(nextAccounts, saltOverride = null) {
+    if (!vaultKey) return;
+    const existing = localStorage.getItem(STORAGE_KEY);
+    const salt = saltOverride ?? base64ToBytes(JSON.parse(existing).salt);
+    const encrypted = await encryptVault(nextAccounts.map(normalizeAccount), vaultKey, salt);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(encrypted));
+  }
+
+  function saveAccounts(nextAccounts) {
+    accounts = nextAccounts.map(normalizeAccount);
+    writeEncryptedVault(accounts);
+  }
+
+  function bytesToBase64(bytes) {
+    return btoa(String.fromCharCode(...bytes));
+  }
+
+  function base64ToBytes(base64) {
+    return Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+  }
+
+  function addAccount() {
+    const gameName = form.gameChoice === 'Other / Custom' ? form.customGameName.trim() : form.gameChoice;
+    const service = form.service.trim() || gameName;
+    if (!gameName || !service) return;
+
+    const newAccount = {
+      id: crypto.randomUUID(),
+      gameName,
+      service,
+      username: form.username.trim(),
+      loginEmail: form.loginEmail.trim(),
+      email: form.loginEmail.trim(),
+      password: form.password,
+      category: form.category,
+      linkedAccounts: form.linkedAccounts,
+      recovery: form.recovery,
+      notes: form.notes,
+      updatedAt: new Date().toISOString()
+    };
+
+    saveAccounts([newAccount, ...accounts]);
+    selectedId = newAccount.id;
+    form = blankForm();
+    showFormPassword = false;
+  }
+
+  function updateAccount(id, key, value) {
+    saveAccounts(
+      accounts.map((account) =>
+        account.id === id
+          ? {
+              ...account,
+              [key]: value,
+              email: key === 'loginEmail' ? value : account.email,
+              updatedAt: new Date().toISOString()
+            }
+          : account
+      )
+    );
+  }
+
+  function updateLinkedAccount(accountId, linkedId, key, value) {
+    saveAccounts(
+      accounts.map((account) =>
+        account.id === accountId
+          ? {
+              ...account,
+              linkedAccounts: account.linkedAccounts.map((linked) =>
+                linked.id === linkedId ? { ...linked, [key]: value } : linked
+              ),
+              updatedAt: new Date().toISOString()
+            }
+          : account
+      )
+    );
+  }
+
+  function addLinkedAccount(accountId) {
+    saveAccounts(
+      accounts.map((account) =>
+        account.id === accountId
+          ? {
+              ...account,
+              linkedAccounts: [
+                ...account.linkedAccounts,
+                { id: crypto.randomUUID(), type: 'Discord', label: '', value: '' }
+              ],
+              updatedAt: new Date().toISOString()
+            }
+          : account
+      )
+    );
+  }
+
+  function removeLinkedAccount(accountId, linkedId) {
+    saveAccounts(
+      accounts.map((account) =>
+        account.id === accountId
+          ? {
+              ...account,
+              linkedAccounts: account.linkedAccounts.filter((linked) => linked.id !== linkedId),
+              updatedAt: new Date().toISOString()
+            }
+          : account
+      )
+    );
+  }
+
+  function addLinkedToForm() {
+    if (!form.newLinkedLabel.trim() && !form.newLinkedValue.trim()) return;
+
+    form = {
+      ...form,
+      linkedAccounts: [
+        ...form.linkedAccounts,
+        {
+          id: crypto.randomUUID(),
+          type: form.newLinkedType,
+          label: form.newLinkedLabel.trim(),
+          value: form.newLinkedValue.trim()
+        }
+      ],
+      newLinkedType: 'Discord',
+      newLinkedLabel: '',
+      newLinkedValue: ''
+    };
+  }
+
+  function removeLinkedFromForm(id) {
+    form = {
+      ...form,
+      linkedAccounts: form.linkedAccounts.filter((linked) => linked.id !== id)
+    };
+  }
+
+  function deleteAccount(id) {
+    const nextAccounts = accounts.filter((account) => account.id !== id);
+    saveAccounts(nextAccounts);
+    selectedId = nextAccounts[0]?.id ?? null;
+  }
+
+  function formatDate(value) {
+    return new Intl.DateTimeFormat('en', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric'
+    }).format(new Date(value));
+  }
+</script>
+
+{#if !isUnlocked}
+  <main class="auth-shell">
+    <section class="auth-card">
+      <p class="eyebrow">Encrypted local vault</p>
+      <h1>Account Vault</h1>
+      <p class="hero-copy">
+        Your accounts are encrypted in this browser with AES-GCM and unlocked with your 4-digit PIN.
+      </p>
+
+      {#if vaultMode === 'setup'}
+        <div class="auth-notice">
+          <strong>Create your 4-digit PIN.</strong>
+          <span>
+            {hasLegacyData
+              ? 'Existing local entries will be migrated into the encrypted vault.'
+              : 'This PIN cannot be recovered, so save it somewhere safe.'}
+          </span>
+        </div>
+
+        <label>
+          4-digit PIN
+          <input
+            value={pinCode}
+            inputmode="numeric"
+            maxlength="4"
+            type="password"
+            placeholder="1234"
+            on:input={(event) => (pinCode = cleanPin(event.currentTarget.value))}
+          />
+        </label>
+
+        <label>
+          Confirm PIN
+          <input
+            value={confirmPinCode}
+            inputmode="numeric"
+            maxlength="4"
+            type="password"
+            placeholder="Type it again"
+            on:input={(event) => (confirmPinCode = cleanPin(event.currentTarget.value))}
+          />
+        </label>
+
+        <button class="primary" type="button" disabled={authBusy} on:click={setupVault}>
+          {authBusy ? 'Creating vault...' : 'Create encrypted vault'}
+        </button>
+      {:else}
+        <label>
+          4-digit PIN
+          <input
+            value={pinCode}
+            inputmode="numeric"
+            maxlength="4"
+            type="password"
+            placeholder="Unlock your vault"
+            on:input={(event) => (pinCode = cleanPin(event.currentTarget.value))}
+            on:keydown={(event) => event.key === 'Enter' && unlockVault()}
+          />
+        </label>
+
+        <button class="primary" type="button" disabled={authBusy} on:click={unlockVault}>
+          {authBusy ? 'Unlocking...' : 'Unlock vault'}
+        </button>
+      {/if}
+
+      {#if authError}
+        <p class="auth-error">{authError}</p>
+      {/if}
+    </section>
+  </main>
+{:else}
+  <main class="shell">
+    <section class="hero">
+      <div>
+        <p class="eyebrow">Encrypted local dashboard</p>
+        <h1>Account Vault</h1>
+        <p class="hero-copy">
+          Keep game logins, Gmail accounts, VPN accounts, recovery clues, and notes in one searchable place.
+        </p>
+      </div>
+
+      <div class="stats-card">
+        <span>{accounts.length}</span>
+        <p>saved accounts</p>
+        <button class="lock-button" type="button" on:click={lockVault}>Lock vault</button>
+      </div>
+    </section>
+
+    <section class="workspace">
+      <aside class="sidebar">
+        <label class="search">
+          <span>Search accounts</span>
+          <input bind:value={search} placeholder="Steam, Gmail, VPN, old email..." />
+        </label>
+
+        <div class="chips" aria-label="Account categories">
+          {#each categories as category}
+            <button
+              class:active={activeCategory === category}
+              type="button"
+              on:click={() => (activeCategory = category)}
+            >
+              {category}
+            </button>
+          {/each}
+        </div>
+
+        <div class="account-list">
+          {#each filteredAccounts as account}
+            <button
+              class:selected={selectedAccount?.id === account.id}
+              class="account-row"
+              type="button"
+              on:click={() => (selectedId = account.id)}
+            >
+              <span class="service">{account.service}</span>
+              <span class="game-tag">{account.gameName}</span>
+              <span>{account.loginEmail || account.username || 'No login saved'}</span>
+            </button>
+          {:else}
+            <p class="empty">No accounts match that search yet.</p>
+          {/each}
+        </div>
+      </aside>
+
+      <section class="details">
+        {#if selectedAccount}
+          <div class="panel-header">
+            <div>
+              <p class="eyebrow">{selectedAccount.category}</p>
+              <h2>{selectedAccount.service}</h2>
+              <p class="game-title">For {selectedAccount.gameName}</p>
+              <p>Updated {formatDate(selectedAccount.updatedAt)}</p>
+            </div>
+
+            <button class="danger" type="button" on:click={() => deleteAccount(selectedAccount.id)}>
+              Delete
+            </button>
+          </div>
+
+          <div class="field-grid">
+            <label>
+              Game / platform
+              <input
+                value={selectedAccount.gameName}
+                on:input={(event) => updateAccount(selectedAccount.id, 'gameName', event.currentTarget.value)}
+              />
+            </label>
+
+            <label>
+              Account name
+              <input
+                value={selectedAccount.service}
+                on:input={(event) => updateAccount(selectedAccount.id, 'service', event.currentTarget.value)}
+              />
+            </label>
+
+            <label>
+              Category
+              <input
+                value={selectedAccount.category}
+                on:input={(event) => updateAccount(selectedAccount.id, 'category', event.currentTarget.value)}
+              />
+            </label>
+
+            <label>
+              Username
+              <input
+                value={selectedAccount.username}
+                on:input={(event) => updateAccount(selectedAccount.id, 'username', event.currentTarget.value)}
+              />
+            </label>
+
+            <label>
+              Email
+              <input
+                value={selectedAccount.loginEmail}
+                on:input={(event) => updateAccount(selectedAccount.id, 'loginEmail', event.currentTarget.value)}
+              />
+            </label>
+
+            <label>
+              Password
+              <div class="password-row">
+                <input
+                  type={showSelectedPassword ? 'text' : 'password'}
+                  value={selectedAccount.password}
+                  placeholder="Saved password"
+                  on:input={(event) => updateAccount(selectedAccount.id, 'password', event.currentTarget.value)}
+                />
+                <button class="ghost" type="button" on:click={() => (showSelectedPassword = !showSelectedPassword)}>
+                  {showSelectedPassword ? 'Hide' : 'Show'}
+                </button>
+              </div>
+            </label>
+
+            <section class="linked-section full">
+              <div class="section-heading">
+                <div>
+                  <p class="eyebrow">Linked accounts</p>
+                  <h3>Accounts connected to this login</h3>
+                </div>
+                <button class="ghost" type="button" on:click={() => addLinkedAccount(selectedAccount.id)}>
+                  Add linked
+                </button>
+              </div>
+
+              <div class="linked-list">
+                {#each selectedAccount.linkedAccounts as linked}
+                  <div class="linked-row">
+                    <select
+                      value={linked.type}
+                      on:change={(event) =>
+                        updateLinkedAccount(selectedAccount.id, linked.id, 'type', event.currentTarget.value)}
+                    >
+                      {#each linkedAccountTypes as type}
+                        <option>{type}</option>
+                      {/each}
+                    </select>
+                    <input
+                      value={linked.label}
+                      placeholder="Label, e.g. Main Discord"
+                      on:input={(event) =>
+                        updateLinkedAccount(selectedAccount.id, linked.id, 'label', event.currentTarget.value)}
+                    />
+                    <input
+                      value={linked.value}
+                      placeholder="Email, username, ID, or note"
+                      on:input={(event) =>
+                        updateLinkedAccount(selectedAccount.id, linked.id, 'value', event.currentTarget.value)}
+                    />
+                    <button class="danger small" type="button" on:click={() => removeLinkedAccount(selectedAccount.id, linked.id)}>
+                      Remove
+                    </button>
+                  </div>
+                {:else}
+                  <p class="empty">No linked accounts yet. Add Discord, Xbox, Epic, Twitch, or whatever belongs here.</p>
+                {/each}
+              </div>
+            </section>
+
+            <label class="full">
+              Recovery / security reminder
+              <input
+                value={selectedAccount.recovery}
+                on:input={(event) => updateAccount(selectedAccount.id, 'recovery', event.currentTarget.value)}
+              />
+            </label>
+
+            <label class="full">
+              Notes
+              <textarea
+                rows="7"
+                value={selectedAccount.notes}
+                on:input={(event) => updateAccount(selectedAccount.id, 'notes', event.currentTarget.value)}
+              ></textarea>
+            </label>
+          </div>
+        {:else}
+          <div class="empty-state">
+            <h2>No account selected</h2>
+            <p>Add a new account to start building your vault.</p>
+          </div>
+        {/if}
+      </section>
+
+      <aside class="add-card">
+        <p class="eyebrow">Add account</p>
+        <h2>New entry</h2>
+
+        <label>
+          What game/platform is this?
+          <select bind:value={form.gameChoice}>
+            {#each popularGames as game}
+              <option>{game}</option>
+            {/each}
+          </select>
+        </label>
+
+        {#if form.gameChoice === 'Other / Custom'}
+          <label>
+            Custom game/platform name
+            <input bind:value={form.customGameName} placeholder="Old RuneScape, Ubisoft, EA, custom server..." />
+          </label>
+        {/if}
+
+        <label>
+          Account name
+          <input bind:value={form.service} placeholder="Main account, alt account, ranked account..." />
+        </label>
+
+        <label>
+          Category
+          <select bind:value={form.category}>
+            <option>Games</option>
+            <option>Email</option>
+            <option>VPN</option>
+            <option>Social</option>
+            <option>Shopping</option>
+            <option>Other</option>
+          </select>
+        </label>
+
+        <label>
+          Username
+          <input bind:value={form.username} placeholder="Username or gamertag" />
+        </label>
+
+        <label>
+          Email
+          <input bind:value={form.loginEmail} placeholder="account@email.com" />
+        </label>
+
+        <label>
+          Password
+          <div class="password-row">
+            <input
+              bind:value={form.password}
+              type={showFormPassword ? 'text' : 'password'}
+              placeholder="Password for this account"
+            />
+            <button class="ghost" type="button" on:click={() => (showFormPassword = !showFormPassword)}>
+              {showFormPassword ? 'Hide' : 'Show'}
+            </button>
+          </div>
+        </label>
+
+        <section class="mini-linked">
+          <p class="eyebrow">Linked accounts</p>
+          <div class="linked-list compact">
+            {#each form.linkedAccounts as linked}
+              <div class="linked-pill">
+                <span>{linked.type}: {linked.label || linked.value}</span>
+                <button type="button" on:click={() => removeLinkedFromForm(linked.id)}>×</button>
+              </div>
+            {/each}
+          </div>
+
+          <div class="linked-form">
+            <select bind:value={form.newLinkedType}>
+              {#each linkedAccountTypes as type}
+                <option>{type}</option>
+              {/each}
+            </select>
+            <input bind:value={form.newLinkedLabel} placeholder="Label" />
+            <input bind:value={form.newLinkedValue} placeholder="Email, username, ID, or note" />
+            <button class="ghost" type="button" on:click={addLinkedToForm}>Add link</button>
+          </div>
+        </section>
+
+        <label>
+          Recovery info
+          <input bind:value={form.recovery} placeholder="2FA app, recovery email, backup code location..." />
+        </label>
+
+        <label>
+          Notes
+          <textarea bind:value={form.notes} rows="5" placeholder="Anything useful for future you"></textarea>
+        </label>
+
+        <button class="primary" type="button" on:click={addAccount}>Save account</button>
+
+        <p class="security-note">
+          Data is encrypted before it is saved to this browser. Your PIN is never stored, so do not lose it.
+        </p>
+      </aside>
+    </section>
+  </main>
+{/if}
