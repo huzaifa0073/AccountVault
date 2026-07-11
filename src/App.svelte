@@ -44,6 +44,16 @@
   let authBusy = false;
   let isUnlocked = false;
   let hasLegacyData = false;
+  let formSections = {
+    linked: false,
+    links: false,
+    recovery: false
+  };
+  let detailSections = {
+    linked: false,
+    links: true,
+    recovery: true
+  };
 
   onMount(() => {
     vaultMode = localStorage.getItem(STORAGE_KEY) ? 'unlock' : 'setup';
@@ -79,6 +89,7 @@
       category: 'Games',
       linkedAccounts: [],
       links: [],
+      newLinkType: 'Custom link',
       newLinkLabel: '',
       newLinkUrl: '',
       newLinkedType: 'Discord',
@@ -363,6 +374,22 @@
       : 'https://fortnitetracker.com/';
   }
 
+  function isFortniteName(value) {
+    return value?.trim().toLowerCase() === 'fortnite';
+  }
+
+  function isFormFortnite() {
+    return isFortniteName(form.gameChoice === 'Other / Custom' ? form.customGameName : form.gameChoice);
+  }
+
+  function toggleFormSection(section) {
+    formSections = { ...formSections, [section]: !formSections[section] };
+  }
+
+  function toggleDetailSection(section) {
+    detailSections = { ...detailSections, [section]: !detailSections[section] };
+  }
+
   function openExternalLink(url) {
     const safeUrl = normalizeUrl(url);
     if (!safeUrl) return;
@@ -403,6 +430,7 @@
   function addFortniteTrackerLink(accountId) {
     const account = accounts.find((item) => item.id === accountId);
     if (!account) return;
+    if (!isFortniteName(account.gameName)) return;
 
     addAccountLink(accountId, {
       id: crypto.randomUUID(),
@@ -426,7 +454,8 @@
   }
 
   function addLinkToForm() {
-    if (!form.newLinkLabel.trim() && !form.newLinkUrl.trim()) return;
+    const isTracker = form.newLinkType === 'Fortnite Tracker' && isFormFortnite();
+    if (!isTracker && !form.newLinkLabel.trim() && !form.newLinkUrl.trim()) return;
 
     form = {
       ...form,
@@ -434,26 +463,15 @@
         ...form.links,
         {
           id: crypto.randomUUID(),
-          label: form.newLinkLabel.trim() || 'Custom link',
-          url: normalizeUrl(form.newLinkUrl)
+          label: isTracker ? 'Fortnite Tracker' : form.newLinkLabel.trim() || 'Custom link',
+          url: isTracker
+            ? fortniteTrackerUrl(form.username || form.service || form.customGameName || form.gameChoice)
+            : normalizeUrl(form.newLinkUrl)
         }
       ],
+      newLinkType: 'Custom link',
       newLinkLabel: '',
       newLinkUrl: ''
-    };
-  }
-
-  function addFortniteTrackerToForm() {
-    form = {
-      ...form,
-      links: [
-        ...form.links,
-        {
-          id: crypto.randomUUID(),
-          label: 'Fortnite Tracker',
-          url: fortniteTrackerUrl(form.username || form.service || form.customGameName || form.gameChoice)
-        }
-      ]
     };
   }
 
@@ -683,110 +701,134 @@
             </label>
 
             <section class="linked-section full">
-              <div class="section-heading">
+              <button class="section-toggle" type="button" on:click={() => toggleDetailSection('linked')}>
                 <div>
                   <p class="eyebrow">Linked accounts</p>
                   <h3>Accounts connected to this login</h3>
                 </div>
-                <button class="ghost" type="button" on:click={() => addLinkedAccount(selectedAccount.id)}>
-                  Add linked
-                </button>
-              </div>
+                <span>{detailSections.linked ? 'Close' : 'Open'}</span>
+              </button>
 
-              <div class="linked-list">
-                {#each selectedAccount.linkedAccounts as linked}
-                  <div class="linked-row">
-                    <select
-                      value={linked.type}
-                      on:change={(event) =>
-                        updateLinkedAccount(selectedAccount.id, linked.id, 'type', event.currentTarget.value)}
-                    >
-                      {#each linkedAccountTypes as type}
-                        <option>{type}</option>
-                      {/each}
-                    </select>
-                    <input
-                      value={linked.label}
-                      placeholder="Label, e.g. Main Discord"
-                      on:input={(event) =>
-                        updateLinkedAccount(selectedAccount.id, linked.id, 'label', event.currentTarget.value)}
-                    />
-                    <input
-                      value={linked.value}
-                      placeholder="Email, username, ID, or note"
-                      on:input={(event) =>
-                        updateLinkedAccount(selectedAccount.id, linked.id, 'value', event.currentTarget.value)}
-                    />
-                    <button class="danger small" type="button" on:click={() => removeLinkedAccount(selectedAccount.id, linked.id)}>
-                      Remove
-                    </button>
-                  </div>
-                {:else}
-                  <p class="empty">No linked accounts yet. Add Discord, Xbox, Epic, Twitch, or whatever belongs here.</p>
-                {/each}
-              </div>
+              {#if detailSections.linked}
+                <div class="section-action-row">
+                  <button class="ghost" type="button" on:click={() => addLinkedAccount(selectedAccount.id)}>
+                    Add linked
+                  </button>
+                </div>
+
+                <div class="linked-list">
+                  {#each selectedAccount.linkedAccounts as linked}
+                    <div class="linked-row">
+                      <select
+                        value={linked.type}
+                        on:change={(event) =>
+                          updateLinkedAccount(selectedAccount.id, linked.id, 'type', event.currentTarget.value)}
+                      >
+                        {#each linkedAccountTypes as type}
+                          <option>{type}</option>
+                        {/each}
+                      </select>
+                      <input
+                        value={linked.label}
+                        placeholder="Label, e.g. Main Discord"
+                        on:input={(event) =>
+                          updateLinkedAccount(selectedAccount.id, linked.id, 'label', event.currentTarget.value)}
+                      />
+                      <input
+                        value={linked.value}
+                        placeholder="Email, username, ID, or note"
+                        on:input={(event) =>
+                          updateLinkedAccount(selectedAccount.id, linked.id, 'value', event.currentTarget.value)}
+                      />
+                      <button class="danger small" type="button" on:click={() => removeLinkedAccount(selectedAccount.id, linked.id)}>
+                        Remove
+                      </button>
+                    </div>
+                  {:else}
+                    <p class="empty">No linked accounts yet. Add Discord, Xbox, Epic, Twitch, or whatever belongs here.</p>
+                  {/each}
+                </div>
+              {/if}
             </section>
 
             <section class="quick-links-section full">
-              <div class="section-heading">
+              <button class="section-toggle" type="button" on:click={() => toggleDetailSection('links')}>
                 <div>
                   <p class="eyebrow">Quick links</p>
                   <h3>Open trackers and account pages</h3>
                 </div>
+                <span>{detailSections.links ? 'Close' : 'Open'}</span>
+              </button>
+
+              {#if detailSections.links}
                 <div class="button-row">
-                  <button class="ghost" type="button" on:click={() => addFortniteTrackerLink(selectedAccount.id)}>
-                    Add Fortnite Tracker
-                  </button>
+                  {#if isFortniteName(selectedAccount.gameName)}
+                    <button class="ghost" type="button" on:click={() => addFortniteTrackerLink(selectedAccount.id)}>
+                      Add Fortnite Tracker
+                    </button>
+                  {/if}
                   <button class="ghost" type="button" on:click={() => addAccountLink(selectedAccount.id)}>
                     Add custom link
                   </button>
                 </div>
-              </div>
 
-              <div class="linked-list">
-                {#each selectedAccount.links as link}
-                  <div class="link-row">
-                    <input
-                      value={link.label}
-                      placeholder="Link label"
-                      on:input={(event) =>
-                        updateAccountLink(selectedAccount.id, link.id, 'label', event.currentTarget.value)}
-                    />
-                    <input
-                      value={link.url}
-                      placeholder="https://fortnitetracker.com/profile/all/username"
-                      on:input={(event) =>
-                        updateAccountLink(selectedAccount.id, link.id, 'url', event.currentTarget.value)}
-                    />
-                    <button class="ghost small" type="button" on:click={() => openExternalLink(link.url)}>
-                      Open
-                    </button>
-                    <button class="danger small" type="button" on:click={() => removeAccountLink(selectedAccount.id, link.id)}>
-                      Remove
-                    </button>
-                  </div>
-                {:else}
-                  <p class="empty">No quick links yet. Add Fortnite Tracker or another account page.</p>
-                {/each}
-              </div>
+                <div class="linked-list">
+                  {#each selectedAccount.links as link}
+                    <div class="link-row">
+                      <input
+                        value={link.label}
+                        placeholder="Link label"
+                        on:input={(event) =>
+                          updateAccountLink(selectedAccount.id, link.id, 'label', event.currentTarget.value)}
+                      />
+                      <input
+                        value={link.url}
+                        placeholder="https://example.com/account"
+                        on:input={(event) =>
+                          updateAccountLink(selectedAccount.id, link.id, 'url', event.currentTarget.value)}
+                      />
+                      <button class="ghost small" type="button" on:click={() => openExternalLink(link.url)}>
+                        Go to
+                      </button>
+                      <button class="danger small" type="button" on:click={() => removeAccountLink(selectedAccount.id, link.id)}>
+                        Remove
+                      </button>
+                    </div>
+                  {:else}
+                    <p class="empty">No quick links yet. Add a custom link for this account.</p>
+                  {/each}
+                </div>
+              {/if}
             </section>
 
-            <label class="full">
-              Recovery / security reminder
-              <input
-                value={selectedAccount.recovery}
-                on:input={(event) => updateAccount(selectedAccount.id, 'recovery', event.currentTarget.value)}
-              />
-            </label>
+            <section class="quick-links-section full">
+              <button class="section-toggle" type="button" on:click={() => toggleDetailSection('recovery')}>
+                <div>
+                  <p class="eyebrow">Notes</p>
+                  <h3>Recovery info and private notes</h3>
+                </div>
+                <span>{detailSections.recovery ? 'Close' : 'Open'}</span>
+              </button>
 
-            <label class="full">
-              Notes
-              <textarea
-                rows="7"
-                value={selectedAccount.notes}
-                on:input={(event) => updateAccount(selectedAccount.id, 'notes', event.currentTarget.value)}
-              ></textarea>
-            </label>
+              {#if detailSections.recovery}
+                <label>
+                  Recovery / security reminder
+                  <input
+                    value={selectedAccount.recovery}
+                    on:input={(event) => updateAccount(selectedAccount.id, 'recovery', event.currentTarget.value)}
+                  />
+                </label>
+
+                <label>
+                  Notes
+                  <textarea
+                    rows="7"
+                    value={selectedAccount.notes}
+                    on:input={(event) => updateAccount(selectedAccount.id, 'notes', event.currentTarget.value)}
+                  ></textarea>
+                </label>
+              {/if}
+            </section>
           </div>
         {:else}
           <div class="empty-state">
@@ -857,63 +899,98 @@
           </div>
         </label>
 
-        <section class="mini-linked">
-          <p class="eyebrow">Linked accounts</p>
-          <div class="linked-list compact">
-            {#each form.linkedAccounts as linked}
-              <div class="linked-pill">
-                <span>{linked.type}: {linked.label || linked.value}</span>
-                <button type="button" on:click={() => removeLinkedFromForm(linked.id)}>×</button>
-              </div>
-            {/each}
-          </div>
+        <section class="mini-linked collapsed-card">
+          <button class="section-toggle compact-toggle" type="button" on:click={() => toggleFormSection('linked')}>
+            <div>
+              <p class="eyebrow">Linked accounts</p>
+              <h3>Discord, Xbox, Gmail, etc.</h3>
+            </div>
+            <span>{formSections.linked ? 'Close' : 'Open'}</span>
+          </button>
 
-          <div class="linked-form">
-            <select bind:value={form.newLinkedType}>
-              {#each linkedAccountTypes as type}
-                <option>{type}</option>
+          {#if formSections.linked}
+            <div class="linked-list compact">
+              {#each form.linkedAccounts as linked}
+                <div class="linked-pill">
+                  <span>{linked.type}: {linked.label || linked.value}</span>
+                  <button type="button" on:click={() => removeLinkedFromForm(linked.id)}>×</button>
+                </div>
               {/each}
-            </select>
-            <input bind:value={form.newLinkedLabel} placeholder="Label" />
-            <input bind:value={form.newLinkedValue} placeholder="Email, username, ID, or note" />
-            <button class="ghost" type="button" on:click={addLinkedToForm}>Add link</button>
-          </div>
+            </div>
+
+            <div class="linked-form">
+              <select bind:value={form.newLinkedType}>
+                {#each linkedAccountTypes as type}
+                  <option>{type}</option>
+                {/each}
+              </select>
+              <input bind:value={form.newLinkedLabel} placeholder="Label" />
+              <input bind:value={form.newLinkedValue} placeholder="Email, username, ID, or note" />
+              <button class="ghost" type="button" on:click={addLinkedToForm}>Add linked account</button>
+            </div>
+          {/if}
         </section>
 
-        <section class="mini-linked">
-          <div class="section-heading compact-heading">
+        <section class="mini-linked collapsed-card">
+          <button class="section-toggle compact-toggle" type="button" on:click={() => toggleFormSection('links')}>
             <div>
               <p class="eyebrow">Quick links</p>
-              <h3>Trackers and account pages</h3>
+              <h3>Custom links and trackers</h3>
             </div>
-            <button class="ghost" type="button" on:click={addFortniteTrackerToForm}>Fortnite Tracker</button>
-          </div>
+            <span>{formSections.links ? 'Close' : 'Open'}</span>
+          </button>
 
-          <div class="linked-list compact">
-            {#each form.links as link}
-              <div class="linked-pill">
-                <span>{link.label}: {link.url}</span>
-                <button type="button" on:click={() => removeLinkFromForm(link.id)}>×</button>
-              </div>
-            {/each}
-          </div>
+          {#if formSections.links}
+            <div class="linked-list compact">
+              {#each form.links as link}
+                <div class="linked-pill">
+                  <span>{link.label}: {link.url}</span>
+                  <button type="button" on:click={() => removeLinkFromForm(link.id)}>×</button>
+                </div>
+              {/each}
+            </div>
 
-          <div class="linked-form">
-            <input bind:value={form.newLinkLabel} placeholder="Link label" />
-            <input bind:value={form.newLinkUrl} placeholder="https://example.com/account" />
-            <button class="ghost" type="button" on:click={addLinkToForm}>Add link</button>
-          </div>
+            <div class="linked-form">
+              <select bind:value={form.newLinkType}>
+                <option>Custom link</option>
+                {#if isFormFortnite()}
+                  <option>Fortnite Tracker</option>
+                {/if}
+              </select>
+
+              {#if form.newLinkType === 'Fortnite Tracker'}
+                <p class="empty">This will open the Fortnite Tracker page for this username.</p>
+              {:else}
+                <input bind:value={form.newLinkLabel} placeholder="Link label" />
+                <input bind:value={form.newLinkUrl} placeholder="https://example.com/account" />
+              {/if}
+
+              <button class="ghost" type="button" on:click={addLinkToForm}>Add link</button>
+            </div>
+          {/if}
         </section>
 
-        <label>
-          Recovery info
-          <input bind:value={form.recovery} placeholder="2FA app, recovery email, backup code location..." />
-        </label>
+        <section class="mini-linked collapsed-card">
+          <button class="section-toggle compact-toggle" type="button" on:click={() => toggleFormSection('recovery')}>
+            <div>
+              <p class="eyebrow">Notes</p>
+              <h3>Recovery info and private notes</h3>
+            </div>
+            <span>{formSections.recovery ? 'Close' : 'Open'}</span>
+          </button>
 
-        <label>
-          Notes
-          <textarea bind:value={form.notes} rows="5" placeholder="Anything useful for future you"></textarea>
-        </label>
+          {#if formSections.recovery}
+            <label>
+              Recovery info
+              <input bind:value={form.recovery} placeholder="2FA app, recovery email, backup code location..." />
+            </label>
+
+            <label>
+              Notes
+              <textarea bind:value={form.notes} rows="5" placeholder="Anything useful for future you"></textarea>
+            </label>
+          {/if}
+        </section>
 
         <button class="primary" type="button" on:click={addAccount}>Save account</button>
 
