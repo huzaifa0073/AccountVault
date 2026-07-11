@@ -179,7 +179,7 @@
     authError = '';
     authBusy = true;
     try {
-      const pinToUse = pinOverride ?? pinCode;
+      const pinToUse = typeof pinOverride === 'string' ? pinOverride : pinCode;
       const stored = JSON.parse(localStorage.getItem(STORAGE_KEY));
       const salt = base64ToBytes(stored.salt);
       vaultKey = await deriveVaultKey(pinToUse, salt);
@@ -641,7 +641,7 @@
           />
         </label>
 
-        <button class="primary" type="button" disabled={authBusy} on:click={unlockVault}>
+        <button class="primary" type="button" disabled={authBusy} on:click={() => unlockVault()}>
           {authBusy ? 'Unlocking...' : 'Unlock vault'}
         </button>
       {/if}
