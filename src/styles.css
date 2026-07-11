@@ -783,12 +783,30 @@ select:focus {
 
 .theme-moon {
   opacity: 0;
-  color: #111827;
-  font-size: 3rem;
-  text-shadow:
-    0 0 0 #111827,
-    0 1px 0 #111827;
+  color: transparent;
+  font-size: 0;
   transform: translateY(28px) rotate(-30deg);
+}
+
+.theme-moon::before,
+.theme-moon::after {
+  position: absolute;
+  border-radius: 999px;
+  content: "";
+}
+
+.theme-moon::before {
+  width: 32px;
+  height: 32px;
+  background: #151320;
+  transform: translateX(-1px);
+}
+
+.theme-moon::after {
+  width: 32px;
+  height: 32px;
+  background: #ffffff;
+  transform: translate(10px, -3px);
 }
 
 :root[data-theme="dark"] .theme-toggle {
