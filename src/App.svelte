@@ -714,7 +714,11 @@
             >
               <span class="service">{account.service}</span>
               <span class="game-tag">{account.gameName}</span>
-              <span class:expired={effectiveStatus(account) === 'Expired'} class:obsolete={effectiveStatus(account) === 'Obsolete'}>
+              <span
+                class:active-status={effectiveStatus(account) === 'Active'}
+                class:expired={effectiveStatus(account) === 'Expired'}
+                class:obsolete={effectiveStatus(account) === 'Obsolete'}
+              >
                 {effectiveStatus(account)}
               </span>
               <span>{account.loginEmail || account.username || 'No login saved'}</span>

@@ -372,6 +372,7 @@ select:focus {
   font-weight: 800;
 }
 
+.active-status,
 .expired,
 .obsolete {
   width: fit-content;
@@ -379,6 +380,14 @@ select:focus {
   padding: 4px 8px;
   font-size: 0.72rem;
   font-weight: 900;
+}
+
+.active-status {
+  background: linear-gradient(135deg, #22c55e, #84cc16);
+  color: #052e16;
+  box-shadow:
+    0 0 0 1px rgba(34, 197, 94, 0.28),
+    0 8px 18px rgba(34, 197, 94, 0.28);
 }
 
 .expired {
