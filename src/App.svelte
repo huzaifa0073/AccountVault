@@ -576,11 +576,12 @@
   <main class="auth-shell">
     <section class="auth-card">
       <button class="theme-toggle auth-theme-toggle" type="button" aria-label="Toggle theme" on:click={toggleTheme}>
-        <span class="theme-orbit">
+        <span class="theme-label theme-label-night">Night</span>
+        <span class="theme-label theme-label-day">Day</span>
+        <span class="theme-knob">
           <span class="theme-moon">☾</span>
           <span class="theme-sun">☀</span>
         </span>
-        <span>{theme === 'dark' ? 'Night vault' : 'Day vault'}</span>
       </button>
 
       <p class="eyebrow">Encrypted local vault</p>
@@ -663,11 +664,12 @@
 
       <div class="hero-actions">
         <button class="theme-toggle" type="button" aria-label="Toggle theme" on:click={toggleTheme}>
-          <span class="theme-orbit">
+          <span class="theme-label theme-label-night">Night</span>
+          <span class="theme-label theme-label-day">Day</span>
+          <span class="theme-knob">
             <span class="theme-moon">☾</span>
             <span class="theme-sun">☀</span>
           </span>
-          <span>{theme === 'dark' ? 'Night vault' : 'Day vault'}</span>
         </button>
 
         <div class="stats-card">
