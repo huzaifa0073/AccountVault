@@ -23,6 +23,8 @@
       links: [
         { id: crypto.randomUUID(), label: 'Fortnite Tracker', url: 'https://fortnitetracker.com/' }
       ],
+      status: 'Active',
+      expiresAt: '',
       recovery: 'Recovery email attached',
       notes: 'Main library account. Check old phone authenticator if login is blocked.',
       updatedAt: new Date().toISOString()
@@ -89,6 +91,8 @@
       category: 'Games',
       linkedAccounts: [],
       links: [],
+      status: 'Active',
+      expiresAt: '',
       newLinkType: 'Custom link',
       newLinkLabel: '',
       newLinkUrl: '',
@@ -115,6 +119,8 @@
       category: account.category ?? 'Games',
       linkedAccounts: Array.isArray(account.linkedAccounts) ? account.linkedAccounts : [],
       links: Array.isArray(account.links) ? account.links : [],
+      status: account.status ?? (account.expiresAt && new Date(account.expiresAt) < new Date() ? 'Expired' : 'Active'),
+      expiresAt: account.expiresAt ?? '',
       recovery: account.recovery ?? '',
       notes: account.notes ?? '',
       updatedAt: account.updatedAt ?? new Date().toISOString(),
@@ -196,6 +202,42 @@
     isUnlocked = false;
   }
 
+  function exportEncryptedBackup() {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    if (!stored) return;
+
+    const blob = new Blob([stored], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `account-vault-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function importEncryptedBackup(event) {
+    const file = event.currentTarget.files?.[0];
+    if (!file) return;
+
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      if (!parsed.ciphertext || !parsed.iv || !parsed.salt) {
+        authError = 'That backup file does not look like an Account Vault backup.';
+        return;
+      }
+
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+      lockVault();
+      vaultMode = 'unlock';
+      authError = 'Backup imported. Enter the PIN used for that backup to unlock it.';
+    } catch {
+      authError = 'Could not import that backup file.';
+    } finally {
+      event.currentTarget.value = '';
+    }
+  }
+
   async function deriveVaultKey(pin, salt) {
     const encoded = new TextEncoder().encode(pin);
     const material = await crypto.subtle.importKey('raw', encoded, 'PBKDF2', false, ['deriveKey']);
@@ -268,6 +310,8 @@
       category: form.category,
       linkedAccounts: form.linkedAccounts,
       links: form.links,
+      status: form.status,
+      expiresAt: form.expiresAt,
       recovery: form.recovery,
       notes: form.notes,
       updatedAt: new Date().toISOString()
@@ -490,9 +534,17 @@
   }
 
   function deleteAccount(id) {
+    const account = accounts.find((item) => item.id === id);
+    if (account && !confirm(`Delete "${account.service}" from your vault? This cannot be undone.`)) return;
     const nextAccounts = accounts.filter((account) => account.id !== id);
     saveAccounts(nextAccounts);
     selectedId = nextAccounts[0]?.id ?? null;
+  }
+
+  function effectiveStatus(account) {
+    if (account.status === 'Expired' || account.status === 'Obsolete') return account.status;
+    if (account.expiresAt && new Date(`${account.expiresAt}T23:59:59`) < new Date()) return 'Expired';
+    return 'Active';
   }
 
   function formatDate(value) {
@@ -588,6 +640,13 @@
       <div class="stats-card">
         <span>{accounts.length}</span>
         <p>saved accounts</p>
+        <div class="vault-actions">
+          <button class="lock-button" type="button" on:click={exportEncryptedBackup}>Export backup</button>
+          <label class="import-button">
+            Import backup
+            <input type="file" accept="application/json,.json" on:change={importEncryptedBackup} />
+          </label>
+        </div>
         <button class="lock-button" type="button" on:click={lockVault}>Lock vault</button>
       </div>
     </section>
@@ -621,6 +680,9 @@
             >
               <span class="service">{account.service}</span>
               <span class="game-tag">{account.gameName}</span>
+              <span class:expired={effectiveStatus(account) === 'Expired'} class:obsolete={effectiveStatus(account) === 'Obsolete'}>
+                {effectiveStatus(account)}
+              </span>
               <span>{account.loginEmail || account.username || 'No login saved'}</span>
             </button>
           {:else}
@@ -636,6 +698,12 @@
               <p class="eyebrow">{selectedAccount.category}</p>
               <h2>{selectedAccount.service}</h2>
               <p class="game-title">For {selectedAccount.gameName}</p>
+              <p class="status-line">
+                Status: {effectiveStatus(selectedAccount)}
+                {#if selectedAccount.expiresAt}
+                  · Expires {selectedAccount.expiresAt}
+                {/if}
+              </p>
               <p>Updated {formatDate(selectedAccount.updatedAt)}</p>
             </div>
 
@@ -682,6 +750,27 @@
               <input
                 value={selectedAccount.loginEmail}
                 on:input={(event) => updateAccount(selectedAccount.id, 'loginEmail', event.currentTarget.value)}
+              />
+            </label>
+
+            <label>
+              Status
+              <select
+                value={selectedAccount.status}
+                on:change={(event) => updateAccount(selectedAccount.id, 'status', event.currentTarget.value)}
+              >
+                <option>Active</option>
+                <option>Obsolete</option>
+                <option>Expired</option>
+              </select>
+            </label>
+
+            <label>
+              Expiry date
+              <input
+                type="date"
+                value={selectedAccount.expiresAt}
+                on:input={(event) => updateAccount(selectedAccount.id, 'expiresAt', event.currentTarget.value)}
               />
             </label>
 
@@ -883,6 +972,20 @@
         <label>
           Email
           <input bind:value={form.loginEmail} placeholder="account@email.com" />
+        </label>
+
+        <label>
+          Status
+          <select bind:value={form.status}>
+            <option>Active</option>
+            <option>Obsolete</option>
+            <option>Expired</option>
+          </select>
+        </label>
+
+        <label>
+          Expiry date
+          <input bind:value={form.expiresAt} type="date" />
         </label>
 
         <label>
