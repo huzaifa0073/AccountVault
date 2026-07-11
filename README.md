@@ -1,32 +1,6 @@
 # Account Vault
 
-A Svelte account organizer for keeping game accounts, Gmail accounts, VPN accounts, recovery reminders, and notes in one searchable place.
-
-## Get started
-
-Install dependencies:
-
-```bash
-npm install
-```
-
-Run the local development server:
-
-```bash
-npm run dev
-```
-
-Build the production version:
-
-```bash
-npm run build
-```
-
-Preview the production build:
-
-```bash
-npm run preview
-```
+An account vault for keeping game accounts, Gmail accounts, VPN accounts, recovery reminders, and notes in one searchable place.
 
 ## What works now
 
@@ -47,23 +21,5 @@ npm run preview
 
 This app encrypts vault contents before saving them in the browser. Your PIN is not stored, which also means it cannot be recovered if you lose it.
 
-A 4-digit PIN is convenient, but it is weaker than a long master password. For a public deployment, consider also putting the site behind Cloudflare Access.
+A 4-digit PIN is convenient, but it is weaker than a long master password. For a public deployment, consider also putting the site behind Cloudflare Access which is what im using currently.
 
-Before treating this like a production-grade password manager, consider adding:
-
-- Export/import backups.
-- Auto-lock timeout.
-- Password generator.
-- More formal security review.
-- Optional Cloudflare Access in front of the deployed site.
-
-## Cloudflare Pages settings
-
-Use these settings when connecting the GitHub repo to Cloudflare Pages:
-
-```txt
-Framework preset: Svelte / Vite
-Build command: npm run build
-Build output directory: dist
-Node version: 22
-```
