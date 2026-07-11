@@ -12,6 +12,7 @@
     {
       id: crypto.randomUUID(),
       gameName: 'Steam',
+      iconUrl: '',
       service: 'Steam',
       username: 'old-gamer-tag',
       loginEmail: 'gaming.mail@example.com',
@@ -90,6 +91,7 @@
     return {
       gameChoice: 'Steam',
       customGameName: '',
+      iconUrl: '',
       service: '',
       username: '',
       loginEmail: '',
@@ -117,6 +119,7 @@
   function normalizeAccount(account) {
     return {
       gameName: account.gameName ?? account.service ?? '',
+      iconUrl: account.iconUrl ?? defaultGameIcon(account.gameName ?? account.service ?? ''),
       service: account.service ?? account.gameName ?? '',
       username: account.username ?? '',
       loginEmail: account.loginEmail ?? account.email ?? '',
@@ -308,6 +311,7 @@
     const newAccount = {
       id: crypto.randomUUID(),
       gameName,
+      iconUrl: form.iconUrl.trim() || defaultGameIcon(gameName),
       service,
       username: form.username.trim(),
       loginEmail: form.loginEmail.trim(),
@@ -426,6 +430,18 @@
 
   function isFortniteName(value) {
     return value?.trim().toLowerCase() === 'fortnite';
+  }
+
+  function defaultGameIcon(value) {
+    const game = value?.trim().toLowerCase();
+    if (game === 'fortnite') {
+      return 'https://cdn2.steamgriddb.com/icon/52a37933376b9c9f7b7cf7dcfff5d3b7/32/256x256.png';
+    }
+    return '';
+  }
+
+  function iconForAccount(account) {
+    return account.iconUrl || defaultGameIcon(account.gameName);
   }
 
   function isFormFortnite() {
@@ -711,11 +727,22 @@
             <button
               class:selected={selectedAccount?.id === account.id}
               class="account-row"
-              type="button"
-              on:click={() => (selectedId = account.id)}
-            >
-              <span class="service">{account.service}</span>
-              <span class="game-tag">{account.gameName}</span>
+            type="button"
+            on:click={() => (selectedId = account.id)}
+          >
+              <span class="account-row-top">
+                <span class="game-icon" aria-hidden="true">
+                  {#if iconForAccount(account)}
+                    <img src={iconForAccount(account)} alt="" />
+                  {:else}
+                    {account.gameName?.slice(0, 1) || 'A'}
+                  {/if}
+                </span>
+                <span>
+                  <span class="service">{account.service}</span>
+                  <span class="game-tag">{account.gameName}</span>
+                </span>
+              </span>
               <span
                 class:active-status={effectiveStatus(account) === 'Active'}
                 class:expired={effectiveStatus(account) === 'Expired'}
@@ -758,6 +785,15 @@
               <input
                 value={selectedAccount.gameName}
                 on:input={(event) => updateAccount(selectedAccount.id, 'gameName', event.currentTarget.value)}
+              />
+            </label>
+
+            <label>
+              Game icon / logo URL
+              <input
+                value={selectedAccount.iconUrl}
+                placeholder="Optional image URL"
+                on:input={(event) => updateAccount(selectedAccount.id, 'iconUrl', event.currentTarget.value)}
               />
             </label>
 
@@ -986,6 +1022,11 @@
             <input bind:value={form.customGameName} placeholder="Old RuneScape, Ubisoft, EA, custom server..." />
           </label>
         {/if}
+
+        <label>
+          Game icon / logo URL
+          <input bind:value={form.iconUrl} placeholder={isFormFortnite() ? 'Fortnite icon is added automatically' : 'Optional image URL'} />
+        </label>
 
         <label>
           Account name
