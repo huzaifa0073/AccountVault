@@ -435,7 +435,7 @@
   function defaultGameIcon(value) {
     const game = value?.trim().toLowerCase();
     if (game === 'fortnite') {
-      return 'https://cdn2.steamgriddb.com/icon/52a37933376b9c9f7b7cf7dcfff5d3b7/32/256x256.png';
+      return 'https://upload.wikimedia.org/wikipedia/commons/7/7c/Fortnite_F_lettermark_logo.png';
     }
     return '';
   }
@@ -470,6 +470,39 @@
     const safeUrl = normalizeUrl(url);
     if (!safeUrl) return;
     window.open(safeUrl, '_blank', 'noopener,noreferrer');
+  }
+
+  function imageFileToDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.addEventListener('load', () => resolve(reader.result));
+      reader.addEventListener('error', reject);
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function uploadIconForAccount(accountId, event) {
+    const file = event.currentTarget.files?.[0];
+    if (!file) return;
+
+    try {
+      const dataUrl = await imageFileToDataUrl(file);
+      updateAccount(accountId, 'iconUrl', dataUrl);
+    } finally {
+      event.currentTarget.value = '';
+    }
+  }
+
+  async function uploadIconForForm(event) {
+    const file = event.currentTarget.files?.[0];
+    if (!file) return;
+
+    try {
+      const dataUrl = await imageFileToDataUrl(file);
+      form = { ...form, iconUrl: dataUrl };
+    } finally {
+      event.currentTarget.value = '';
+    }
   }
 
   function updateAccountLink(accountId, linkId, key, value) {
@@ -790,11 +823,21 @@
 
             <label>
               Game icon / logo URL
-              <input
-                value={selectedAccount.iconUrl}
-                placeholder="Optional image URL"
-                on:input={(event) => updateAccount(selectedAccount.id, 'iconUrl', event.currentTarget.value)}
-              />
+              <div class="upload-row">
+                <input
+                  value={selectedAccount.iconUrl}
+                  placeholder="Optional image URL or uploaded image"
+                  on:input={(event) => updateAccount(selectedAccount.id, 'iconUrl', event.currentTarget.value)}
+                />
+                <label class="upload-button">
+                  Upload
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
+                    on:change={(event) => uploadIconForAccount(selectedAccount.id, event)}
+                  />
+                </label>
+              </div>
             </label>
 
             <label>
@@ -1025,7 +1068,17 @@
 
         <label>
           Game icon / logo URL
-          <input bind:value={form.iconUrl} placeholder={isFormFortnite() ? 'Fortnite icon is added automatically' : 'Optional image URL'} />
+          <div class="upload-row">
+            <input bind:value={form.iconUrl} placeholder={isFormFortnite() ? 'Fortnite icon is added automatically' : 'Optional image URL'} />
+            <label class="upload-button">
+              Upload
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
+                on:change={uploadIconForForm}
+              />
+            </label>
+          </div>
         </label>
 
         <label>

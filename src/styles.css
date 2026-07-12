@@ -431,6 +431,28 @@ select:focus {
   gap: 8px;
 }
 
+.upload-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
+.upload-button {
+  display: grid;
+  min-height: 46px;
+  place-items: center;
+  border-radius: 16px;
+  padding: 0 14px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.82rem;
+  font-weight: 900;
+}
+
+.upload-button input {
+  display: none;
+}
+
 .linked-section,
 .quick-links-section,
 .mini-linked {
