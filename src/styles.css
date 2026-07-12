@@ -24,23 +24,23 @@
 
 :root[data-theme="dark"] {
   color: #e5e7eb;
-  background: #05070d;
-  --page: #05070d;
-  --page-soft: #0a1220;
-  --panel: rgba(8, 15, 29, 0.84);
-  --panel-strong: #0b1322;
-  --panel-soft: rgba(13, 24, 43, 0.78);
-  --text: #f8fafc;
-  --muted: #9fb0c7;
-  --border: rgba(125, 211, 252, 0.18);
-  --accent: #38bdf8;
-  --accent-2: #14f1d9;
-  --accent-soft: rgba(56, 189, 248, 0.13);
-  --shadow: 0 24px 90px rgba(0, 0, 0, 0.42);
+  background: #090909;
+  --page: #090909;
+  --page-soft: #111111;
+  --panel: rgba(18, 18, 18, 0.9);
+  --panel-strong: #171717;
+  --panel-soft: rgba(31, 31, 31, 0.76);
+  --text: #f5f5f4;
+  --muted: #aaa7a0;
+  --border: rgba(255, 255, 255, 0.09);
+  --accent: #ff3f72;
+  --accent-2: #6ef27a;
+  --accent-soft: rgba(255, 63, 114, 0.14);
+  --shadow: 0 24px 90px rgba(0, 0, 0, 0.52);
   --hero:
-    radial-gradient(circle at 10% 5%, rgba(20, 241, 217, 0.18), transparent 30%),
-    radial-gradient(circle at 92% 12%, rgba(56, 189, 248, 0.24), transparent 34%),
-    linear-gradient(135deg, rgba(5, 10, 19, 0.98), rgba(12, 26, 46, 0.92) 48%, rgba(8, 16, 31, 0.96));
+    radial-gradient(circle at 12% 8%, rgba(255, 63, 114, 0.14), transparent 28%),
+    radial-gradient(circle at 92% 14%, rgba(110, 242, 122, 0.1), transparent 32%),
+    linear-gradient(135deg, rgba(18, 18, 18, 0.98), rgba(31, 31, 31, 0.92) 52%, rgba(13, 13, 13, 0.98));
 }
 
 * {
@@ -1000,29 +1000,39 @@ select:focus {
 }
 
 :root[data-theme="dark"] .hero {
-  border-color: rgba(56, 189, 248, 0.32);
+  border-color: rgba(255, 255, 255, 0.11);
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.022) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.018) 1px, transparent 1px),
+    var(--hero);
+  background-size: 18px 18px, 18px 18px, auto;
   box-shadow:
-    0 28px 90px rgba(0, 0, 0, 0.44),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 0 0 1px rgba(20, 241, 217, 0.04);
+    0 28px 90px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.55);
 }
 
 :root[data-theme="dark"] .auth-card,
 :root[data-theme="dark"] .sidebar,
 :root[data-theme="dark"] .details,
 :root[data-theme="dark"] .add-card {
-  border-color: rgba(125, 211, 252, 0.16);
+  border-color: rgba(255, 255, 255, 0.08);
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.018) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.014) 1px, transparent 1px),
+    var(--panel);
+  background-size: 16px 16px, 16px 16px, auto;
   box-shadow:
-    0 24px 70px rgba(0, 0, 0, 0.38),
-    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    0 24px 70px rgba(0, 0, 0, 0.46),
+    inset 0 1px 0 rgba(255, 255, 255, 0.045);
 }
 
 :root[data-theme="dark"] .stats-card {
   background:
-    radial-gradient(circle at 20% 0%, rgba(20, 241, 217, 0.16), transparent 38%),
-    linear-gradient(145deg, rgba(8, 16, 31, 0.96), rgba(2, 6, 23, 0.98));
+    radial-gradient(circle at 20% 0%, rgba(255, 63, 114, 0.16), transparent 38%),
+    linear-gradient(145deg, rgba(23, 23, 23, 0.98), rgba(9, 9, 9, 0.98));
   box-shadow:
-    0 20px 42px rgba(0, 0, 0, 0.36),
+    0 20px 42px rgba(0, 0, 0, 0.46),
     inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
@@ -1036,21 +1046,63 @@ select:focus {
 :root[data-theme="dark"] input:hover,
 :root[data-theme="dark"] textarea:hover,
 :root[data-theme="dark"] select:hover {
-  border-color: rgba(56, 189, 248, 0.34);
+  border-color: rgba(255, 63, 114, 0.34);
+}
+
+:root[data-theme="dark"] .eyebrow,
+:root[data-theme="dark"] .game-tag,
+:root[data-theme="dark"] .game-title {
+  color: #ff5d86;
+}
+
+:root[data-theme="dark"] .chips button,
+:root[data-theme="dark"] .ghost,
+:root[data-theme="dark"] .section-toggle span,
+:root[data-theme="dark"] .linked-pill {
+  background: rgba(255, 255, 255, 0.055);
+  color: #e8e5dd;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+:root[data-theme="dark"] .chips button.active,
+:root[data-theme="dark"] .primary {
+  background: linear-gradient(135deg, #ff3f72, #ff6a8e);
+  color: white;
+  box-shadow: 0 14px 28px rgba(255, 63, 114, 0.22);
+}
+
+:root[data-theme="dark"] .active-status {
+  background: linear-gradient(135deg, #6ef27a, #b8ff5f);
+  color: #071507;
+  box-shadow:
+    0 0 0 1px rgba(110, 242, 122, 0.25),
+    0 8px 18px rgba(110, 242, 122, 0.18);
+}
+
+:root[data-theme="dark"] .quick-links-section,
+:root[data-theme="dark"] .linked-section,
+:root[data-theme="dark"] .collapsed-card,
+:root[data-theme="dark"] .notes-section {
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.014) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.012) 1px, transparent 1px),
+    rgba(22, 22, 22, 0.76);
+  background-size: 14px 14px, 14px 14px, auto;
+  border-color: rgba(255, 255, 255, 0.08);
 }
 
 :root[data-theme="dark"] .account-row.selected {
-  border-color: rgba(20, 241, 217, 0.36);
+  border-color: rgba(255, 63, 114, 0.34);
   background:
-    radial-gradient(circle at 12% 20%, rgba(20, 241, 217, 0.12), transparent 42%),
-    rgba(56, 189, 248, 0.1);
+    radial-gradient(circle at 12% 20%, rgba(255, 63, 114, 0.13), transparent 42%),
+    rgba(255, 255, 255, 0.035);
 }
 
 :root[data-theme="dark"] .game-icon {
   background:
     radial-gradient(circle at 35% 20%, rgba(255, 255, 255, 0.32), transparent 28%),
-    linear-gradient(135deg, #0891b2, #14f1d9);
-  box-shadow: 0 12px 22px rgba(20, 241, 217, 0.16);
+    linear-gradient(135deg, #ff3f72, #6ef27a);
+  box-shadow: 0 12px 22px rgba(255, 63, 114, 0.18);
 }
 
 :root[data-theme="dark"] .import-button,
