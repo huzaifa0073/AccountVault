@@ -1102,6 +1102,34 @@ select:focus {
   align-items: center;
 }
 
+.account-summary {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.account-summary .service,
+.account-summary .game-tag,
+.account-email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-row-meta {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  padding-left: 48px;
+}
+
+.account-email {
+  min-width: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
 .game-icon {
   display: grid;
   width: 38px;
@@ -1122,6 +1150,31 @@ select:focus {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+.notes-section,
+.notes-card {
+  display: grid;
+  gap: 12px;
+}
+
+.notes-section {
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  padding: 18px;
+  background: var(--panel-soft);
+}
+
+.notes-section h3,
+.notes-card h3 {
+  margin: 0;
+  color: var(--text);
+  font-size: 1.05rem;
+}
+
+.notes-section textarea,
+.notes-card textarea {
+  min-height: 140px;
 }
 
 .theme-toggle {

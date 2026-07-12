@@ -771,19 +771,21 @@
                     {account.gameName?.slice(0, 1) || 'A'}
                   {/if}
                 </span>
-                <span>
+                <span class="account-summary">
                   <span class="service">{account.service}</span>
                   <span class="game-tag">{account.gameName}</span>
                 </span>
               </span>
-              <span
-                class:active-status={effectiveStatus(account) === 'Active'}
-                class:expired={effectiveStatus(account) === 'Expired'}
-                class:obsolete={effectiveStatus(account) === 'Obsolete'}
-              >
-                {effectiveStatus(account)}
+              <span class="account-row-meta">
+                <span
+                  class:active-status={effectiveStatus(account) === 'Active'}
+                  class:expired={effectiveStatus(account) === 'Expired'}
+                  class:obsolete={effectiveStatus(account) === 'Obsolete'}
+                >
+                  {effectiveStatus(account)}
+                </span>
+                <span class="account-email">{account.loginEmail || account.username || 'No login saved'}</span>
               </span>
-              <span>{account.loginEmail || account.username || 'No login saved'}</span>
             </button>
           {:else}
             <p class="empty">No accounts match that search yet.</p>
@@ -1012,8 +1014,8 @@
             <section class="quick-links-section full">
               <button class="section-toggle" type="button" on:click={() => toggleDetailSection('recovery')}>
                 <div>
-                  <p class="eyebrow">Notes</p>
-                  <h3>Recovery info and private notes</h3>
+                  <p class="eyebrow">Recovery</p>
+                  <h3>Recovery and security reminder</h3>
                 </div>
                 <span>{detailSections.recovery ? 'Close' : 'Open'}</span>
               </button>
@@ -1026,16 +1028,22 @@
                     on:input={(event) => updateAccount(selectedAccount.id, 'recovery', event.currentTarget.value)}
                   />
                 </label>
-
-                <label>
-                  Notes
-                  <textarea
-                    rows="7"
-                    value={selectedAccount.notes}
-                    on:input={(event) => updateAccount(selectedAccount.id, 'notes', event.currentTarget.value)}
-                  ></textarea>
-                </label>
               {/if}
+            </section>
+
+            <section class="notes-section full">
+              <div>
+                <p class="eyebrow">Notes</p>
+                <h3>Private account notes</h3>
+              </div>
+              <label>
+                Notes
+                <textarea
+                  rows="7"
+                  value={selectedAccount.notes}
+                  on:input={(event) => updateAccount(selectedAccount.id, 'notes', event.currentTarget.value)}
+                ></textarea>
+              </label>
             </section>
           </div>
         {:else}
@@ -1210,8 +1218,8 @@
         <section class="mini-linked collapsed-card">
           <button class="section-toggle compact-toggle" type="button" on:click={() => toggleFormSection('recovery')}>
             <div>
-              <p class="eyebrow">Notes</p>
-              <h3>Recovery info and private notes</h3>
+              <p class="eyebrow">Recovery</p>
+              <h3>Recovery and security reminder</h3>
             </div>
             <span>{formSections.recovery ? 'Close' : 'Open'}</span>
           </button>
@@ -1221,12 +1229,18 @@
               Recovery info
               <input bind:value={form.recovery} placeholder="2FA app, recovery email, backup code location..." />
             </label>
-
-            <label>
-              Notes
-              <textarea bind:value={form.notes} rows="5" placeholder="Anything useful for future you"></textarea>
-            </label>
           {/if}
+        </section>
+
+        <section class="mini-linked collapsed-card notes-card">
+          <div>
+            <p class="eyebrow">Notes</p>
+            <h3>Private account notes</h3>
+          </div>
+          <label>
+            Notes
+            <textarea bind:value={form.notes} rows="5" placeholder="Anything useful for future you"></textarea>
+          </label>
         </section>
 
         <button class="primary" type="button" on:click={addAccount}>Save account</button>
