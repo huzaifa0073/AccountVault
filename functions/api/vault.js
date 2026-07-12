@@ -1,18 +1,4 @@
-const json = (body, status = 200) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      'content-type': 'application/json; charset=utf-8'
-    }
-  });
-
-function normalizeUsername(username) {
-  return String(username ?? '').trim().toLowerCase();
-}
-
-function getAccessEmail(request) {
-  return normalizeUsername(request.headers.get('cf-access-authenticated-user-email'));
-}
+import { json, normalizeUsername, readSession } from '../_shared/auth.js';
 
 function isValidUserKey(username) {
   return /^[a-z0-9._-]{3,64}$/.test(username) || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(username);
@@ -41,12 +27,12 @@ export async function onRequestPost({ request, env }) {
   }
 
   const action = body.action;
-  const accessEmail = getAccessEmail(request);
-  const username = accessEmail || normalizeUsername(body.username);
+  const session = await readSession(request, env);
+  const username = session?.email || normalizeUsername(body.username);
   const authHash = String(body.authHash ?? '');
 
   if (!isValidUserKey(username)) {
-    return json({ error: 'Use a valid username or sign in with Google through Cloudflare Access.' }, 400);
+    return json({ error: 'Use a valid username or sign in with Google.' }, 400);
   }
 
   if (!/^[a-f0-9]{64}$/.test(authHash)) {
@@ -111,8 +97,9 @@ export async function onRequestPost({ request, env }) {
   return json({ error: 'Unknown action.' }, 400);
 }
 
-export async function onRequestGet({ request }) {
-  const email = getAccessEmail(request);
+export async function onRequestGet({ request, env }) {
+  const session = await readSession(request, env);
+  const email = session?.email ?? null;
   return json({
     authenticated: Boolean(email),
     email: email || null

@@ -1,0 +1,97 @@
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
+
+export function json(body, status = 200, headers = {}) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      'content-type': 'application/json; charset=utf-8',
+      ...headers
+    }
+  });
+}
+
+export function normalizeUsername(username) {
+  return String(username ?? '').trim().toLowerCase();
+}
+
+export function parseCookies(request) {
+  return Object.fromEntries(
+    (request.headers.get('cookie') ?? '')
+      .split(';')
+      .map((cookie) => cookie.trim())
+      .filter(Boolean)
+      .map((cookie) => {
+        const index = cookie.indexOf('=');
+        return index === -1
+          ? [cookie, '']
+          : [cookie.slice(0, index), decodeURIComponent(cookie.slice(index + 1))];
+      })
+  );
+}
+
+export function base64UrlEncode(input) {
+  const bytes = typeof input === 'string' ? encoder.encode(input) : input;
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+export function base64UrlDecode(value) {
+  const padded = value.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((value.length + 3) % 4);
+  const binary = atob(padded);
+  return Uint8Array.from(binary, (char) => char.charCodeAt(0));
+}
+
+async function importHmacKey(secret) {
+  return crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, [
+    'sign',
+    'verify'
+  ]);
+}
+
+export async function signValue(value, secret) {
+  const key = await importHmacKey(secret);
+  const signature = await crypto.subtle.sign('HMAC', key, encoder.encode(value));
+  return base64UrlEncode(new Uint8Array(signature));
+}
+
+export async function createSessionCookie(email, secret) {
+  const payload = base64UrlEncode(
+    JSON.stringify({
+      email: normalizeUsername(email),
+      exp: Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 30
+    })
+  );
+  const signature = await signValue(payload, secret);
+  return `${payload}.${signature}`;
+}
+
+export async function readSession(request, env) {
+  const secret = env.SESSION_SECRET;
+  if (!secret) return null;
+
+  const cookie = parseCookies(request).av_session;
+  if (!cookie || !cookie.includes('.')) return null;
+
+  const [payload, signature] = cookie.split('.');
+  const expected = await signValue(payload, secret);
+  if (signature !== expected) return null;
+
+  try {
+    const session = JSON.parse(decoder.decode(base64UrlDecode(payload)));
+    if (!session.email || session.exp < Math.floor(Date.now() / 1000)) return null;
+    return { email: normalizeUsername(session.email) };
+  } catch {
+    return null;
+  }
+}
+
+export function sessionCookieHeader(value) {
+  return `av_session=${encodeURIComponent(value)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=2592000`;
+}
+
+export function clearCookieHeader(name) {
+  return `${name}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
+}
+

@@ -295,7 +295,7 @@
 
   async function loadCloudIdentity() {
     try {
-      const response = await fetch('/api/vault');
+      const response = await fetch('/api/auth/session');
       if (!response.ok) return;
       const identity = await response.json();
       if (identity.authenticated && identity.email) {
@@ -306,6 +306,20 @@
     } catch {
       // Local development without Pages Functions is allowed.
     }
+  }
+
+  function signInWithGoogle() {
+    window.location.href = '/api/auth/google/start';
+  }
+
+  async function signOutGoogle() {
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' });
+    } catch {
+      // The local lock still protects the vault if the sign-out request fails.
+    }
+    accessEmail = '';
+    lockVault();
   }
 
   async function sha256Hex(value) {
@@ -757,6 +771,13 @@
           <span>{accessEmail}</span>
         </div>
       {:else}
+        <button class="google-login" type="button" on:click={signInWithGoogle}>
+          <span class="google-mark">G</span>
+          <span>Sign in with Google</span>
+        </button>
+
+        <div class="divider"><span>or use a vault username</span></div>
+
         <label>
           Username
           <input
@@ -875,6 +896,9 @@
             </label>
           </div>
           <button class="lock-button" type="button" on:click={lockVault}>Lock vault</button>
+          {#if accessEmail}
+            <button class="lock-button" type="button" on:click={signOutGoogle}>Sign out Google</button>
+          {/if}
         </div>
       </div>
     </section>
