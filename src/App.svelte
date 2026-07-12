@@ -4,6 +4,8 @@
   const STORAGE_KEY = 'account-vault.encrypted.v1';
   const LEGACY_STORAGE_KEY = 'account-vault.entries.v1';
   const SESSION_PIN_KEY = 'account-vault.session-pin.v1';
+  const SESSION_AUTH_KEY = 'account-vault.session-auth.v1';
+  const USERNAME_KEY = 'account-vault.username.v1';
   const THEME_KEY = 'account-vault.theme.v1';
   const popularGames = ['Steam', 'Epic Games', 'Minecraft', 'Roblox', 'Fortnite', 'Valorant', 'Riot Games', 'Battle.net', 'Xbox', 'PlayStation', 'Nintendo', 'Other / Custom'];
   const linkedAccountTypes = ['Discord', 'Gmail', 'Xbox', 'PlayStation', 'Epic Games', 'Steam', 'Twitch', 'YouTube', 'Facebook', 'Other'];
@@ -48,6 +50,10 @@
   let authBusy = false;
   let isUnlocked = false;
   let hasLegacyData = false;
+  let cloudUsername = '';
+  let accessEmail = '';
+  let cloudAuthHash = '';
+  let syncStatus = '';
   let formSections = {
     linked: false,
     links: false,
@@ -65,6 +71,9 @@
       localStorage.getItem(THEME_KEY) ??
       (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
     applyTheme(theme);
+    cloudUsername = localStorage.getItem(USERNAME_KEY) ?? '';
+    cloudAuthHash = sessionStorage.getItem(SESSION_AUTH_KEY) ?? '';
+    loadCloudIdentity();
     vaultMode = localStorage.getItem(STORAGE_KEY) ? 'unlock' : 'setup';
     hasLegacyData = Boolean(localStorage.getItem(LEGACY_STORAGE_KEY));
     const rememberedPin = sessionStorage.getItem(SESSION_PIN_KEY);
@@ -148,6 +157,11 @@
 
   async function setupVault() {
     authError = '';
+    const username = normalizedCloudUsername();
+    if (!username) {
+      authError = 'Enter a username or sign in with Google first.';
+      return;
+    }
     if (!/^\d{4}$/.test(pinCode)) {
       authError = 'Enter a 4-digit PIN.';
       return;
@@ -162,9 +176,17 @@
       const salt = crypto.getRandomValues(new Uint8Array(16));
       vaultKey = await deriveVaultKey(pinCode, salt);
       const initialAccounts = getLegacyAccounts() ?? starterAccounts.map(normalizeAccount);
-      await writeEncryptedVault(initialAccounts, salt);
+      await writeEncryptedVault(initialAccounts, salt, false);
+      const authHash = await authHashFor(username, pinCode);
+      const encryptedVault = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      await vaultApi('register', { username, authHash, vault: encryptedVault });
       localStorage.removeItem(LEGACY_STORAGE_KEY);
       sessionStorage.setItem(SESSION_PIN_KEY, pinCode);
+      sessionStorage.setItem(SESSION_AUTH_KEY, authHash);
+      localStorage.setItem(USERNAME_KEY, username);
+      cloudUsername = username;
+      cloudAuthHash = authHash;
+      syncStatus = 'Cloud vault created.';
       accounts = initialAccounts;
       selectedId = accounts[0]?.id ?? null;
       isUnlocked = true;
@@ -183,7 +205,19 @@
     authBusy = true;
     try {
       const pinToUse = typeof pinOverride === 'string' ? pinOverride : pinCode;
-      const stored = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      const username = normalizedCloudUsername();
+      if (!username) {
+        authError = 'Enter your username or sign in with Google first.';
+        return;
+      }
+      const authHash = await authHashFor(username, pinToUse);
+      let stored = localStorage.getItem(STORAGE_KEY);
+      if (!stored) {
+        const cloudVault = await vaultApi('login', { username, authHash });
+        stored = JSON.stringify(cloudVault.vault);
+        localStorage.setItem(STORAGE_KEY, stored);
+      }
+      stored = JSON.parse(stored);
       const salt = base64ToBytes(stored.salt);
       vaultKey = await deriveVaultKey(pinToUse, salt);
       const decryptedAccounts = await decryptVault(stored, vaultKey);
@@ -191,6 +225,12 @@
       selectedId = accounts[0]?.id ?? null;
       isUnlocked = true;
       sessionStorage.setItem(SESSION_PIN_KEY, pinToUse);
+      sessionStorage.setItem(SESSION_AUTH_KEY, authHash);
+      localStorage.setItem(USERNAME_KEY, username);
+      cloudUsername = username;
+      cloudAuthHash = authHash;
+      syncStatus = 'Cloud sync ready.';
+      syncCloudVault(stored);
       pinCode = '';
     } catch {
       authError = 'Could not unlock the vault. Check your 4-digit PIN.';
@@ -202,6 +242,8 @@
 
   function lockVault() {
     sessionStorage.removeItem(SESSION_PIN_KEY);
+    sessionStorage.removeItem(SESSION_AUTH_KEY);
+    cloudAuthHash = '';
     vaultKey = null;
     accounts = [];
     selectedId = null;
@@ -247,6 +289,50 @@
     }
   }
 
+  function normalizedCloudUsername() {
+    return (accessEmail || cloudUsername).trim().toLowerCase();
+  }
+
+  async function loadCloudIdentity() {
+    try {
+      const response = await fetch('/api/vault');
+      if (!response.ok) return;
+      const identity = await response.json();
+      if (identity.authenticated && identity.email) {
+        accessEmail = identity.email;
+        cloudUsername = identity.email;
+        localStorage.setItem(USERNAME_KEY, identity.email);
+      }
+    } catch {
+      // Local development without Pages Functions is allowed.
+    }
+  }
+
+  async function sha256Hex(value) {
+    const bytes = new TextEncoder().encode(value);
+    const digest = await crypto.subtle.digest('SHA-256', bytes);
+    return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+  }
+
+  async function authHashFor(username, pin) {
+    return sha256Hex(`account-vault-auth:v1:${username}:${pin}`);
+  }
+
+  async function vaultApi(action, payload = {}) {
+    const response = await fetch('/api/vault', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action, ...payload })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const error = new Error(data.error || 'Cloud sync failed.');
+      error.status = response.status;
+      throw error;
+    }
+    return data;
+  }
+
   async function deriveVaultKey(pin, salt) {
     const encoded = new TextEncoder().encode(pin);
     const material = await crypto.subtle.importKey('raw', encoded, 'PBKDF2', false, ['deriveKey']);
@@ -282,17 +368,43 @@
     return JSON.parse(new TextDecoder().decode(decrypted));
   }
 
-  async function writeEncryptedVault(nextAccounts, saltOverride = null) {
+  async function writeEncryptedVault(nextAccounts, saltOverride = null, syncCloud = true) {
     if (!vaultKey) return;
     const existing = localStorage.getItem(STORAGE_KEY);
     const salt = saltOverride ?? base64ToBytes(JSON.parse(existing).salt);
     const encrypted = await encryptVault(nextAccounts.map(normalizeAccount), vaultKey, salt);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(encrypted));
+    if (syncCloud) {
+      syncCloudVault(encrypted);
+    }
   }
 
   function saveAccounts(nextAccounts) {
     accounts = nextAccounts.map(normalizeAccount);
     writeEncryptedVault(accounts);
+  }
+
+  async function syncCloudVault(encryptedVault) {
+    const username = normalizedCloudUsername();
+    const authHash = cloudAuthHash || sessionStorage.getItem(SESSION_AUTH_KEY);
+    if (!username || !authHash || !encryptedVault) return;
+
+    try {
+      syncStatus = 'Saving to cloud...';
+      await vaultApi('save', { username, authHash, vault: encryptedVault });
+      syncStatus = 'Saved to cloud.';
+    } catch (error) {
+      if (error.status === 401 || error.status === 404) {
+        try {
+          await vaultApi('register', { username, authHash, vault: encryptedVault });
+          syncStatus = 'Cloud vault created.';
+          return;
+        } catch {
+          // Fall through to the generic message below.
+        }
+      }
+      syncStatus = 'Cloud sync needs attention.';
+    }
   }
 
   function bytesToBase64(bytes) {
@@ -636,16 +748,33 @@
       <p class="eyebrow">Encrypted local vault</p>
       <h1>Account Vault</h1>
       <p class="hero-copy">
-        Your accounts are encrypted in this browser with AES-GCM and unlocked with your 4-digit PIN.
+        Your accounts are encrypted in this browser with AES-GCM, saved to Cloudflare, and unlocked with your 4-digit PIN.
       </p>
+
+      {#if accessEmail}
+        <div class="auth-notice">
+          <strong>Google account connected</strong>
+          <span>{accessEmail}</span>
+        </div>
+      {:else}
+        <label>
+          Username
+          <input
+            bind:value={cloudUsername}
+            autocapitalize="none"
+            autocomplete="username"
+            placeholder="your-name"
+          />
+        </label>
+      {/if}
 
       {#if vaultMode === 'setup'}
         <div class="auth-notice">
-          <strong>Create your 4-digit PIN.</strong>
+          <strong>Create your cloud vault.</strong>
           <span>
             {hasLegacyData
               ? 'Existing local entries will be migrated into the encrypted vault.'
-              : 'This PIN cannot be recovered, so save it somewhere safe.'}
+              : 'Use this only once for a new account. If you already created a vault, sign in instead.'}
           </span>
         </div>
 
@@ -676,6 +805,10 @@
         <button class="primary" type="button" disabled={authBusy} on:click={setupVault}>
           {authBusy ? 'Creating vault...' : 'Create encrypted vault'}
         </button>
+
+        <button class="ghost auth-switch" type="button" on:click={() => (vaultMode = 'unlock')}>
+          I already have a cloud vault
+        </button>
       {:else}
         <label>
           4-digit PIN
@@ -692,6 +825,10 @@
 
         <button class="primary" type="button" disabled={authBusy} on:click={() => unlockVault()}>
           {authBusy ? 'Unlocking...' : 'Unlock vault'}
+        </button>
+
+        <button class="ghost auth-switch" type="button" on:click={() => (vaultMode = 'setup')}>
+          Create a new cloud vault
         </button>
       {/if}
 
@@ -724,6 +861,12 @@
         <div class="stats-card">
           <span>{accounts.length}</span>
           <p>saved accounts</p>
+          {#if normalizedCloudUsername()}
+            <p class="cloud-user">{accessEmail ? 'Google' : 'User'}: {normalizedCloudUsername()}</p>
+          {/if}
+          {#if syncStatus}
+            <p class="sync-status">{syncStatus}</p>
+          {/if}
           <div class="vault-actions">
             <button class="lock-button" type="button" on:click={exportEncryptedBackup}>Export backup</button>
             <label class="import-button">

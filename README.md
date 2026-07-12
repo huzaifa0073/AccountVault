@@ -4,6 +4,9 @@ An account vault for keeping game accounts, Gmail accounts, VPN accounts, recove
 
 ## What works now
 
+- Cloudflare-backed encrypted vault sync through Pages Functions + D1.
+- Google sign-in support when the site is protected with Cloudflare Access.
+- Username fallback when Cloudflare Access is not enabled.
 - 4-digit PIN setup/unlock screen.
 - AES-GCM encrypted browser storage using a key derived from your PIN.
 - Migration from the earlier plaintext localStorage prototype into the encrypted vault.
@@ -15,7 +18,19 @@ An account vault for keeping game accounts, Gmail accounts, VPN accounts, recove
 - Save login email and password fields.
 - Add linked accounts such as Discord, Xbox, PlayStation, Epic Games, Twitch, or custom links.
 - Save notes and recovery/security reminders.
-- Persist encrypted vault data in browser `localStorage`.
+- Persist encrypted vault data in browser `localStorage` and Cloudflare D1.
+
+## Cloudflare D1 setup
+
+Create a D1 database, run `schema.sql`, then bind it to the Pages project as:
+
+```txt
+Binding name: DB
+```
+
+The app stores only encrypted vault JSON in D1. The browser uses your PIN to decrypt it.
+
+For Google sign-in, enable Cloudflare Access / Zero Trust for `vault.privatesolution.org` and add Google as an identity provider. Cloudflare Access passes the signed-in email to the Pages Function, which uses it as the vault account key.
 
 ## Important security note
 

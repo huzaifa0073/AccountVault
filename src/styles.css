@@ -122,6 +122,10 @@ button {
   font-weight: 800;
 }
 
+.auth-switch {
+  min-height: 46px;
+}
+
 .hero {
   display: flex;
   align-items: stretch;
@@ -194,6 +198,19 @@ h2 {
 .stats-card p {
   margin: 8px 0 0;
   color: #cbd5e1;
+}
+
+.cloud-user,
+.sync-status {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.72rem;
+}
+
+.sync-status {
+  color: #93c5fd !important;
 }
 
 .lock-button {
