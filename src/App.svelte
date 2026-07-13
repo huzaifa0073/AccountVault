@@ -34,6 +34,8 @@
   let profileMessage = '';
   let profileSaving = false;
   let showProfileLink = false;
+  let editingProfile = false;
+  let settingsOpen = false;
   let gamePickerOpen = false;
   let showSelectedPassword = false;
   let showFormPassword = false;
@@ -1187,38 +1189,46 @@
             </div>
           </div>
 
-          <label>
-            Display name
-            <input
-              value={profile.displayName}
-              placeholder={displayNameFromIdentity()}
-              on:input={(event) => updateProfile('displayName', event.currentTarget.value)}
-            />
-          </label>
-
-          <div class="profile-actions">
-            <label class="upload-button profile-upload-button">
-              Upload picture
-              <input
-                type="file"
-                accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
-                on:change={uploadProfilePicture}
-              />
-            </label>
-            <button class="ghost small" type="button" on:click={() => (showProfileLink = !showProfileLink)}>
-              {showProfileLink ? 'Hide link' : 'Add link'}
+          <div class="profile-actions compact">
+            <button class="ghost small" type="button" on:click={() => (editingProfile = !editingProfile)}>
+              {editingProfile ? 'Done' : 'Edit profile'}
             </button>
           </div>
 
-          {#if showProfileLink}
+          {#if editingProfile}
             <label>
-              Profile picture link
+              Display name
               <input
-                value={profile.avatarUrl}
-                placeholder="https://example.com/profile.png"
-                on:input={(event) => updateProfile('avatarUrl', event.currentTarget.value)}
+                value={profile.displayName}
+                placeholder={displayNameFromIdentity()}
+                on:input={(event) => updateProfile('displayName', event.currentTarget.value)}
               />
             </label>
+
+            <div class="profile-actions">
+              <label class="upload-button profile-upload-button">
+                Upload picture
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
+                  on:change={uploadProfilePicture}
+                />
+              </label>
+              <button class="ghost small" type="button" on:click={() => (showProfileLink = !showProfileLink)}>
+                {showProfileLink ? 'Hide link' : 'Add link'}
+              </button>
+            </div>
+
+            {#if showProfileLink}
+              <label>
+                Profile picture link
+                <input
+                  value={profile.avatarUrl}
+                  placeholder="https://example.com/profile.png"
+                  on:input={(event) => updateProfile('avatarUrl', event.currentTarget.value)}
+                />
+              </label>
+            {/if}
           {/if}
 
           {#if profileMessage}
@@ -1226,53 +1236,64 @@
           {/if}
         </section>
 
-        <section class="profile-card pin-card">
-          <p class="eyebrow">Security</p>
-          <h3>Change PIN</h3>
-          <p class="security-copy">Changing your PIN re-encrypts this vault and updates cloud sync.</p>
-
-          <label>
-            Current PIN
-            <input
-              value={currentPinCode}
-              inputmode="numeric"
-              maxlength="4"
-              type="password"
-              placeholder="0000"
-              on:input={(event) => (currentPinCode = cleanPin(event.currentTarget.value))}
-            />
-          </label>
-
-          <label>
-            New PIN
-            <input
-              value={newPinCode}
-              inputmode="numeric"
-              maxlength="4"
-              type="password"
-              placeholder="1234"
-              on:input={(event) => (newPinCode = cleanPin(event.currentTarget.value))}
-            />
-          </label>
-
-          <label>
-            Confirm new PIN
-            <input
-              value={confirmNewPinCode}
-              inputmode="numeric"
-              maxlength="4"
-              type="password"
-              placeholder="Type it again"
-              on:input={(event) => (confirmNewPinCode = cleanPin(event.currentTarget.value))}
-            />
-          </label>
-
-          <button class="primary small" type="button" disabled={pinChangeBusy} on:click={changePin}>
-            {pinChangeBusy ? 'Changing...' : 'Change PIN'}
+        <section class="profile-card pin-card settings-card">
+          <button class="section-toggle settings-toggle" type="button" on:click={() => (settingsOpen = !settingsOpen)}>
+            <div>
+              <p class="eyebrow">Settings</p>
+              <h3>Security and vault options</h3>
+            </div>
+            <span>{settingsOpen ? 'Close' : 'Open'}</span>
           </button>
 
-          {#if pinChangeMessage}
-            <p class="profile-message">{pinChangeMessage}</p>
+          {#if settingsOpen}
+            <div class="settings-panel">
+              <h3>Change PIN</h3>
+              <p class="security-copy">Changing your PIN re-encrypts this vault and updates cloud sync.</p>
+
+              <label>
+                Current PIN
+                <input
+                  value={currentPinCode}
+                  inputmode="numeric"
+                  maxlength="4"
+                  type="password"
+                  placeholder="0000"
+                  on:input={(event) => (currentPinCode = cleanPin(event.currentTarget.value))}
+                />
+              </label>
+
+              <label>
+                New PIN
+                <input
+                  value={newPinCode}
+                  inputmode="numeric"
+                  maxlength="4"
+                  type="password"
+                  placeholder="1234"
+                  on:input={(event) => (newPinCode = cleanPin(event.currentTarget.value))}
+                />
+              </label>
+
+              <label>
+                Confirm new PIN
+                <input
+                  value={confirmNewPinCode}
+                  inputmode="numeric"
+                  maxlength="4"
+                  type="password"
+                  placeholder="Type it again"
+                  on:input={(event) => (confirmNewPinCode = cleanPin(event.currentTarget.value))}
+                />
+              </label>
+
+              <button class="primary small" type="button" disabled={pinChangeBusy} on:click={changePin}>
+                {pinChangeBusy ? 'Changing...' : 'Change PIN'}
+              </button>
+
+              {#if pinChangeMessage}
+                <p class="profile-message">{pinChangeMessage}</p>
+              {/if}
+            </div>
           {/if}
         </section>
 

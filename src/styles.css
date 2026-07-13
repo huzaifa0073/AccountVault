@@ -406,9 +406,34 @@ h2 {
   align-items: center;
 }
 
+.profile-actions.compact {
+  grid-template-columns: 1fr;
+}
+
 .profile-upload-button {
   min-height: 38px;
   padding: 0 12px;
+}
+
+.settings-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.settings-toggle {
+  padding: 16px;
+}
+
+.settings-panel {
+  display: grid;
+  gap: 12px;
+  border-top: 1px solid var(--border);
+  padding: 0 16px 16px;
+  animation: platform-menu-in 160ms ease both;
+}
+
+.settings-panel h3 {
+  margin-top: 2px;
 }
 
 .pin-card {
