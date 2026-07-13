@@ -1237,10 +1237,7 @@
 
         <section class="profile-card pin-card settings-card">
           <button class="section-toggle settings-toggle" type="button" on:click={() => (settingsOpen = !settingsOpen)}>
-            <div>
-              <p class="eyebrow">Vault controls</p>
-              <h3>Settings</h3>
-            </div>
+            <h3>Change PIN</h3>
             <span>{settingsOpen ? 'Close' : 'Open'}</span>
           </button>
 
