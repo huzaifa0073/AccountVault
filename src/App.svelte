@@ -34,8 +34,9 @@
   let profileMessage = '';
   let profileSaving = false;
   let showProfileLink = false;
-  let editingProfile = false;
-  let settingsOpen = false;
+  let activePage = 'vault';
+  let showCurrentPin = false;
+  let pinRevealTimer = null;
   let gamePickerOpen = false;
   let showSelectedPassword = false;
   let showFormPassword = false;
@@ -82,6 +83,19 @@
     if (rememberedPin && vaultMode === 'unlock') {
       unlockVault(rememberedPin);
     }
+
+    const syncActivePage = () => {
+      activePage = window.location.hash === '#settings' ? 'settings' : 'vault';
+      if (activePage !== 'settings') hideCurrentPin();
+    };
+
+    syncActivePage();
+    window.addEventListener('hashchange', syncActivePage);
+
+    return () => {
+      window.removeEventListener('hashchange', syncActivePage);
+      if (pinRevealTimer) window.clearTimeout(pinRevealTimer);
+    };
   });
 
   $: categories = ['All', ...new Set(accounts.map((account) => account.category).filter(Boolean))];
@@ -324,7 +338,39 @@
     form = blankForm();
     showSelectedPassword = false;
     showFormPassword = false;
+    hideCurrentPin();
+    activePage = 'vault';
+    if (window.location.hash === '#settings') {
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+    }
     isUnlocked = false;
+  }
+
+  function openVault() {
+    activePage = 'vault';
+    hideCurrentPin();
+    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+  }
+
+  function revealCurrentPin() {
+    showCurrentPin = true;
+    if (pinRevealTimer) window.clearTimeout(pinRevealTimer);
+    pinRevealTimer = window.setTimeout(() => {
+      showCurrentPin = false;
+      pinRevealTimer = null;
+    }, 10000);
+  }
+
+  function hideCurrentPin() {
+    showCurrentPin = false;
+    if (pinRevealTimer) {
+      window.clearTimeout(pinRevealTimer);
+      pinRevealTimer = null;
+    }
+  }
+
+  function currentSessionPin() {
+    return sessionStorage.getItem(SESSION_PIN_KEY) ?? '';
   }
 
   function exportEncryptedBackup() {
@@ -507,10 +553,6 @@
     } finally {
       profileSaving = false;
     }
-  }
-
-  function updateProfile(key, value) {
-    saveProfile({ ...profile, [key]: value });
   }
 
   async function uploadProfilePicture(event) {
@@ -829,10 +871,14 @@
     document.documentElement.dataset.theme = nextTheme;
   }
 
-  function toggleTheme() {
-    theme = theme === 'dark' ? 'light' : 'dark';
+  function setTheme(nextTheme) {
+    theme = nextTheme;
     localStorage.setItem(THEME_KEY, theme);
     applyTheme(theme);
+  }
+
+  function toggleTheme() {
+    setTheme(theme === 'dark' ? 'light' : 'dark');
   }
 
   function openExternalLink(url) {
@@ -1127,6 +1173,7 @@
   </main>
 {:else}
   <main class="shell">
+    {#if activePage === 'vault'}
     <section class="hero">
       <div>
         <p class="eyebrow">Encrypted local dashboard</p>
@@ -1163,6 +1210,7 @@
               <input type="file" accept="application/json,.json" on:change={importEncryptedBackup} />
             </label>
           </div>
+          <a class="lock-button settings-shortcut" href="#settings">Account settings</a>
           <button class="lock-button" type="button" on:click={lockVault}>Lock vault</button>
           {#if accessEmail}
             <button class="lock-button" type="button" on:click={signOutGoogle}>Sign out Google</button>
@@ -1170,7 +1218,232 @@
         </div>
       </div>
     </section>
+    {/if}
 
+    {#if activePage === 'settings'}
+      <section class="account-settings-page" aria-labelledby="settings-title">
+        <header class="settings-page-header">
+          <div>
+            <button class="settings-back" type="button" on:click={openVault}>Back to vault</button>
+            <h2 id="settings-title">Account settings</h2>
+            <p>Manage your profile, PIN, appearance, backups, and active session.</p>
+          </div>
+          <span class="settings-security-badge">Vault unlocked</span>
+        </header>
+
+        <div class="settings-layout">
+          <aside class="settings-profile-summary">
+            <div class="settings-avatar" aria-hidden="true">
+              {#if profile.avatarUrl}
+                <img src={profile.avatarUrl} alt="" />
+              {:else}
+                {profileInitial()}
+              {/if}
+            </div>
+            <h3>{profileName()}</h3>
+            <p>{normalizedCloudUsername()}</p>
+            <dl class="settings-summary-list">
+              <div>
+                <dt>Saved accounts</dt>
+                <dd>{accounts.length}</dd>
+              </div>
+              <div>
+                <dt>Sign-in method</dt>
+                <dd>{accessEmail ? 'Google' : 'Username'}</dd>
+              </div>
+              <div>
+                <dt>Cloud status</dt>
+                <dd>{syncStatus || 'Ready'}</dd>
+              </div>
+            </dl>
+          </aside>
+
+          <div class="settings-content">
+            <section class="settings-section" aria-labelledby="profile-settings-title">
+              <div class="settings-section-heading">
+                <div>
+                  <h3 id="profile-settings-title">Profile</h3>
+                  <p>Choose the name and picture shown inside your vault.</p>
+                </div>
+              </div>
+
+              <div class="settings-form-grid">
+                <label>
+                  Display name
+                  <input
+                    value={profile.displayName}
+                    placeholder={displayNameFromIdentity()}
+                    on:input={(event) => (profile = { ...profile, displayName: event.currentTarget.value })}
+                  />
+                </label>
+
+                <div class="settings-picture-actions">
+                  <label class="upload-button settings-upload-button">
+                    Upload picture
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
+                      on:change={uploadProfilePicture}
+                    />
+                  </label>
+                  <button class="ghost small" type="button" on:click={() => (showProfileLink = !showProfileLink)}>
+                    {showProfileLink ? 'Hide image link' : 'Use image link'}
+                  </button>
+                </div>
+
+                {#if showProfileLink}
+                  <label class="settings-full-row">
+                    Profile picture link
+                    <input
+                      value={profile.avatarUrl}
+                      placeholder="https://example.com/profile.png"
+                      on:input={(event) => (profile = { ...profile, avatarUrl: event.currentTarget.value })}
+                    />
+                  </label>
+                {/if}
+              </div>
+
+              <div class="settings-action-row">
+                {#if profile.avatarUrl}
+                  <button class="ghost small" type="button" on:click={clearProfilePicture}>Clear picture</button>
+                {/if}
+                <button class="primary small" type="button" disabled={profileSaving} on:click={() => saveProfile(profile)}>
+                  {profileSaving ? 'Saving...' : 'Save profile'}
+                </button>
+              </div>
+              {#if profileMessage}
+                <p class="settings-message" aria-live="polite">{profileMessage}</p>
+              {/if}
+            </section>
+
+            <section class="settings-section" aria-labelledby="security-settings-title">
+              <div class="settings-section-heading">
+                <div>
+                  <h3 id="security-settings-title">Security and PIN</h3>
+                  <p>Your PIN unlocks and decrypts this vault in the current browser session.</p>
+                </div>
+              </div>
+
+              <div class="current-pin-panel">
+                <div>
+                  <span>Current PIN</span>
+                  <output aria-live="polite">{showCurrentPin ? currentSessionPin() : '••••'}</output>
+                  <small>{showCurrentPin ? 'Automatically hides after 10 seconds.' : 'Hidden for your privacy.'}</small>
+                </div>
+                <button class="ghost small" type="button" on:click={showCurrentPin ? hideCurrentPin : revealCurrentPin}>
+                  {showCurrentPin ? 'Hide PIN' : 'Show PIN'}
+                </button>
+              </div>
+
+              <div class="pin-change-grid">
+                <label>
+                  Current PIN
+                  <input
+                    value={currentPinCode}
+                    inputmode="numeric"
+                    maxlength="4"
+                    type="password"
+                    autocomplete="current-password"
+                    placeholder="0000"
+                    on:input={(event) => (currentPinCode = cleanPin(event.currentTarget.value))}
+                  />
+                </label>
+                <label>
+                  New PIN
+                  <input
+                    value={newPinCode}
+                    inputmode="numeric"
+                    maxlength="4"
+                    type="password"
+                    autocomplete="new-password"
+                    placeholder="New 4-digit PIN"
+                    on:input={(event) => (newPinCode = cleanPin(event.currentTarget.value))}
+                  />
+                </label>
+                <label>
+                  Confirm new PIN
+                  <input
+                    value={confirmNewPinCode}
+                    inputmode="numeric"
+                    maxlength="4"
+                    type="password"
+                    autocomplete="new-password"
+                    placeholder="Type it again"
+                    on:input={(event) => (confirmNewPinCode = cleanPin(event.currentTarget.value))}
+                  />
+                </label>
+              </div>
+
+              <div class="settings-action-row">
+                <button class="primary small" type="button" disabled={pinChangeBusy} on:click={changePin}>
+                  {pinChangeBusy ? 'Changing...' : 'Change PIN'}
+                </button>
+              </div>
+              {#if pinChangeMessage}
+                <p class="settings-message" aria-live="polite">{pinChangeMessage}</p>
+              {/if}
+            </section>
+
+            <section class="settings-section" aria-labelledby="appearance-settings-title">
+              <div class="settings-section-heading">
+                <div>
+                  <h3 id="appearance-settings-title">Appearance</h3>
+                  <p>Select the theme used across your account vault.</p>
+                </div>
+              </div>
+              <div class="theme-choice" role="group" aria-label="Vault theme">
+                <button class:active={theme === 'light'} type="button" aria-pressed={theme === 'light'} on:click={() => setTheme('light')}>
+                  <strong>Light</strong>
+                  <span>Bright and clear</span>
+                </button>
+                <button class:active={theme === 'dark'} type="button" aria-pressed={theme === 'dark'} on:click={() => setTheme('dark')}>
+                  <strong>Dark</strong>
+                  <span>Low-light dashboard</span>
+                </button>
+              </div>
+            </section>
+
+            <section class="settings-section" aria-labelledby="data-settings-title">
+              <div class="settings-section-heading">
+                <div>
+                  <h3 id="data-settings-title">Vault data</h3>
+                  <p>Download an encrypted backup or restore one you created earlier.</p>
+                </div>
+                <span class="encrypted-label">AES-GCM encrypted</span>
+              </div>
+              <div class="settings-data-actions">
+                <button class="ghost" type="button" on:click={exportEncryptedBackup}>Export encrypted backup</button>
+                <label class="upload-button settings-import-button">
+                  Import encrypted backup
+                  <input type="file" accept="application/json,.json" on:change={importEncryptedBackup} />
+                </label>
+              </div>
+            </section>
+
+            <section class="settings-section session-section" aria-labelledby="session-settings-title">
+              <div class="settings-section-heading">
+                <div>
+                  <h3 id="session-settings-title">Session</h3>
+                  <p>This vault remains unlocked only for this browser tab session.</p>
+                </div>
+              </div>
+              <div class="session-row">
+                <div>
+                  <strong>{accessEmail ? 'Signed in with Google' : 'Signed in with username'}</strong>
+                  <span>{normalizedCloudUsername()}</span>
+                </div>
+                <div class="session-actions">
+                  <button class="ghost" type="button" on:click={lockVault}>Lock vault</button>
+                  {#if accessEmail}
+                    <button class="danger" type="button" on:click={signOutGoogle}>Sign out Google</button>
+                  {/if}
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </section>
+    {:else}
     <section class="workspace">
       <aside class="sidebar">
         <section class="profile-card">
@@ -1188,115 +1461,7 @@
             </div>
           </div>
 
-          <div class="profile-actions compact">
-            <button class="ghost small" type="button" on:click={() => (editingProfile = !editingProfile)}>
-              {editingProfile ? 'Done' : 'Edit profile'}
-            </button>
-          </div>
-
-          {#if editingProfile}
-            <label>
-              Display name
-              <input
-                value={profile.displayName}
-                placeholder={displayNameFromIdentity()}
-                on:input={(event) => updateProfile('displayName', event.currentTarget.value)}
-              />
-            </label>
-
-            <div class="profile-actions">
-              <label class="upload-button profile-upload-button">
-                Upload picture
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
-                  on:change={uploadProfilePicture}
-                />
-              </label>
-              <button class="ghost small" type="button" on:click={() => (showProfileLink = !showProfileLink)}>
-                {showProfileLink ? 'Hide link' : 'Add link'}
-              </button>
-            </div>
-
-            {#if showProfileLink}
-              <label>
-                Profile picture link
-                <input
-                  value={profile.avatarUrl}
-                  placeholder="https://example.com/profile.png"
-                  on:input={(event) => updateProfile('avatarUrl', event.currentTarget.value)}
-                />
-              </label>
-            {/if}
-          {/if}
-
-          {#if profileMessage}
-            <p class="profile-message">{profileMessage}</p>
-          {/if}
-        </section>
-
-        <section class="profile-card pin-card settings-card">
-          <button
-            class="change-pin-toggle"
-            type="button"
-            aria-expanded={settingsOpen}
-            aria-controls="change-pin-panel"
-            on:click={() => (settingsOpen = !settingsOpen)}
-          >
-            <span class="change-pin-label">Change PIN</span>
-            <span class="change-pin-action">{settingsOpen ? 'Close' : 'Open'}</span>
-          </button>
-
-          {#if settingsOpen}
-            <div class="settings-panel" id="change-pin-panel">
-              <h3>Change PIN</h3>
-              <p class="security-copy">Changing your PIN re-encrypts this vault and updates cloud sync.</p>
-
-              <label>
-                Current PIN
-                <input
-                  value={currentPinCode}
-                  inputmode="numeric"
-                  maxlength="4"
-                  type="password"
-                  placeholder="0000"
-                  on:input={(event) => (currentPinCode = cleanPin(event.currentTarget.value))}
-                />
-              </label>
-
-              <label>
-                New PIN
-                <input
-                  value={newPinCode}
-                  inputmode="numeric"
-                  maxlength="4"
-                  type="password"
-                  placeholder="1234"
-                  on:input={(event) => (newPinCode = cleanPin(event.currentTarget.value))}
-                />
-              </label>
-
-              <label>
-                Confirm new PIN
-                <input
-                  value={confirmNewPinCode}
-                  inputmode="numeric"
-                  maxlength="4"
-                  type="password"
-                  placeholder="Type it again"
-                  on:input={(event) => (confirmNewPinCode = cleanPin(event.currentTarget.value))}
-                />
-              </label>
-
-              <button class="primary small" type="button" disabled={pinChangeBusy} on:click={changePin}>
-                {pinChangeBusy ? 'Changing...' : 'Change PIN'}
-              </button>
-
-              {#if pinChangeMessage}
-                <p class="profile-message">{pinChangeMessage}</p>
-              {/if}
-            </div>
-          {/if}
+          <a class="ghost small settings-profile-link" href="#settings">Account settings</a>
         </section>
 
         <label class="search">
@@ -1866,9 +2031,10 @@
         <button class="primary" type="button" on:click={addAccount}>Save account</button>
 
         <p class="security-note">
-          Data is encrypted before it is saved to this browser. Your PIN is never stored, so do not lose it.
+          Data is encrypted before it is saved to this browser and synced to your cloud vault.
         </p>
       </aside>
     </section>
+    {/if}
   </main>
 {/if}

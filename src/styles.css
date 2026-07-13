@@ -415,95 +415,6 @@ h2 {
   padding: 0 12px;
 }
 
-.settings-card {
-  padding: 10px;
-  overflow: visible;
-}
-
-.change-pin-toggle {
-  display: grid;
-  width: 100%;
-  box-sizing: border-box;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-  min-height: 56px;
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  padding: 9px 10px 9px 16px;
-  background:
-    radial-gradient(circle at 100% 0%, rgba(47, 140, 255, 0.12), transparent 36%),
-    rgba(255, 255, 255, 0.04);
-  color: var(--text);
-  text-align: left;
-  box-shadow: none;
-  overflow: visible;
-  transition:
-    border-color 160ms ease,
-    background-color 160ms ease,
-    transform 160ms ease;
-}
-
-.change-pin-toggle:hover {
-  border-color: color-mix(in srgb, var(--accent) 48%, var(--border));
-  background-color: rgba(255, 255, 255, 0.065);
-}
-
-.change-pin-toggle:active {
-  transform: scale(0.985);
-}
-
-.change-pin-toggle:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
-}
-
-.change-pin-label {
-  display: block;
-  min-width: 0;
-  font-size: 0.95rem;
-  font-weight: 900;
-  line-height: 1.25;
-  white-space: nowrap;
-}
-
-.change-pin-action {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  min-width: 54px;
-  min-height: 36px;
-  border-radius: 999px;
-  padding: 7px 12px;
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: 0.78rem;
-  font-weight: 900;
-  line-height: 1;
-  white-space: nowrap;
-}
-
-.settings-panel {
-  display: grid;
-  gap: 12px;
-  border-top: 1px solid var(--border);
-  margin-top: 10px;
-  padding: 12px 6px 4px;
-  animation: platform-menu-in 160ms ease both;
-}
-
-.settings-panel h3 {
-  margin-top: 2px;
-}
-
-.pin-card {
-  background:
-    radial-gradient(circle at 88% 0%, rgba(34, 211, 238, 0.12), transparent 34%),
-    var(--panel-strong);
-}
-
 .platform-picker {
   position: relative;
   z-index: 20;
@@ -1609,6 +1520,364 @@ select:focus {
   background: rgba(255, 255, 255, 0.08);
 }
 
+/* Dedicated account settings page */
+.settings-shortcut,
+.settings-profile-link {
+  display: grid;
+  place-items: center;
+  text-decoration: none;
+}
+
+.account-settings-page {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 28px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  animation: pageIn 280ms ease both;
+}
+
+.settings-page-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  border-bottom: 1px solid var(--border);
+  padding: 30px 32px;
+  background:
+    radial-gradient(circle at 92% 0%, color-mix(in srgb, var(--accent) 15%, transparent), transparent 34%),
+    var(--panel-strong);
+}
+
+.settings-page-header h2,
+.settings-page-header p {
+  margin: 0;
+}
+
+.settings-page-header h2 {
+  margin-top: 14px;
+  font-size: clamp(2rem, 4vw, 3.4rem);
+  letter-spacing: -0.055em;
+}
+
+.settings-page-header p {
+  max-width: 640px;
+  margin-top: 8px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.settings-back {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 0.88rem;
+  font-weight: 900;
+}
+
+.settings-back:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.settings-security-badge,
+.encrypted-label {
+  flex: 0 0 auto;
+  border: 1px solid color-mix(in srgb, #22c55e 38%, var(--border));
+  border-radius: 12px;
+  padding: 8px 10px;
+  background: color-mix(in srgb, #22c55e 12%, var(--panel-strong));
+  color: color-mix(in srgb, #16a34a 78%, var(--text));
+  font-size: 0.78rem;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.settings-layout {
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr);
+  min-width: 0;
+}
+
+.settings-profile-summary {
+  min-width: 0;
+  border-right: 1px solid var(--border);
+  padding: 30px 24px;
+  background: var(--panel-soft);
+}
+
+.settings-avatar {
+  display: grid;
+  width: 82px;
+  height: 82px;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));
+  border-radius: 24px;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: white;
+  font-size: 1.8rem;
+  font-weight: 950;
+  box-shadow: 0 16px 32px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.settings-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.settings-profile-summary h3 {
+  margin: 18px 0 4px;
+  color: var(--text);
+  font-size: 1.25rem;
+}
+
+.settings-profile-summary > p {
+  margin: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.84rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-summary-list {
+  display: grid;
+  gap: 0;
+  margin: 26px 0 0;
+}
+
+.settings-summary-list > div {
+  display: grid;
+  gap: 4px;
+  border-top: 1px solid var(--border);
+  padding: 14px 0;
+}
+
+.settings-summary-list dt {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.settings-summary-list dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 850;
+}
+
+.settings-content {
+  min-width: 0;
+  padding: 0 32px;
+}
+
+.settings-section {
+  display: grid;
+  gap: 20px;
+  border-bottom: 1px solid var(--border);
+  padding: 30px 0;
+}
+
+.settings-section:last-child {
+  border-bottom: 0;
+}
+
+.settings-section-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.settings-section-heading h3,
+.settings-section-heading p {
+  margin: 0;
+}
+
+.settings-section-heading h3 {
+  color: var(--text);
+  font-size: 1.15rem;
+  letter-spacing: -0.02em;
+}
+
+.settings-section-heading p {
+  max-width: 620px;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.settings-form-grid,
+.pin-change-grid {
+  display: grid;
+  gap: 14px;
+}
+
+.settings-form-grid {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+}
+
+.pin-change-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.settings-full-row {
+  grid-column: 1 / -1;
+}
+
+.settings-picture-actions,
+.settings-action-row,
+.settings-data-actions,
+.session-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.settings-action-row {
+  justify-content: flex-end;
+}
+
+.settings-upload-button,
+.settings-import-button {
+  min-height: 46px;
+  white-space: nowrap;
+}
+
+.settings-message {
+  margin: -4px 0 0;
+  color: var(--accent);
+  font-size: 0.84rem;
+  font-weight: 800;
+}
+
+.current-pin-panel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 16px 18px;
+  background: var(--panel-soft);
+}
+
+.current-pin-panel > div {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 4px 16px;
+  align-items: center;
+}
+
+.current-pin-panel span {
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 850;
+}
+
+.current-pin-panel output {
+  color: var(--text);
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-size: 1.35rem;
+  font-weight: 950;
+  letter-spacing: 0.22em;
+}
+
+.current-pin-panel small {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 0.76rem;
+}
+
+.theme-choice {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.theme-choice button {
+  display: grid;
+  gap: 4px;
+  min-height: 76px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 16px;
+  background: var(--panel-soft);
+  color: var(--text);
+  text-align: left;
+  transition:
+    border-color 160ms ease,
+    background 160ms ease,
+    transform 160ms ease;
+}
+
+.theme-choice button:hover {
+  border-color: color-mix(in srgb, var(--accent) 46%, var(--border));
+}
+
+.theme-choice button:active {
+  transform: scale(0.99);
+}
+
+.theme-choice button.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.theme-choice button span {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.settings-data-actions .ghost,
+.settings-data-actions .settings-import-button {
+  flex: 1 1 220px;
+  min-height: 48px;
+}
+
+.session-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 16px 18px;
+  background: var(--panel-soft);
+}
+
+.session-row > div:first-child {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.session-row strong {
+  color: var(--text);
+}
+
+.session-row span {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.82rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-section button:focus-visible,
+.settings-back:focus-visible,
+.settings-profile-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
 /* Compact hero, game icons, and refined modern toggle */
 .hero {
   align-items: flex-start;
@@ -1827,6 +2096,18 @@ select:focus {
   .add-card {
     grid-column: 1 / -1;
   }
+
+  .settings-layout {
+    grid-template-columns: 230px minmax(0, 1fr);
+  }
+
+  .settings-content {
+    padding: 0 24px;
+  }
+
+  .pin-change-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 760px) {
@@ -1841,8 +2122,64 @@ select:focus {
   }
 
   .workspace,
-  .field-grid {
+  .field-grid,
+  .settings-layout,
+  .settings-form-grid,
+  .theme-choice {
     grid-template-columns: 1fr;
+  }
+
+  .settings-page-header,
+  .settings-section-heading,
+  .current-pin-panel,
+  .session-row {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .settings-page-header {
+    padding: 24px 20px;
+  }
+
+  .settings-security-badge,
+  .encrypted-label {
+    align-self: flex-start;
+  }
+
+  .settings-profile-summary {
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+    padding: 24px 20px;
+  }
+
+  .settings-content {
+    padding: 0 20px;
+  }
+
+  .settings-section {
+    padding: 24px 0;
+  }
+
+  .settings-picture-actions,
+  .settings-action-row,
+  .settings-data-actions,
+  .session-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .settings-action-row > *,
+  .settings-picture-actions > *,
+  .session-actions > * {
+    width: 100%;
+  }
+
+  .current-pin-panel > div {
+    grid-template-columns: 1fr;
+  }
+
+  .current-pin-panel small {
+    grid-column: auto;
   }
 
   .linked-row,
