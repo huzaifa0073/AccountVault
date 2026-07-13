@@ -425,8 +425,8 @@ h2 {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
-  min-height: 46px;
-  padding: 10px 12px;
+  min-height: 54px;
+  padding: 14px 16px;
   text-align: left;
 }
 
