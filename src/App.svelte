@@ -63,8 +63,8 @@
   };
   let detailSections = {
     linked: false,
-    links: true,
-    recovery: true
+    links: false,
+    recovery: false
   };
   let theme = 'light';
 
@@ -1185,7 +1185,6 @@
             <div>
               <p class="eyebrow">Vault profile</p>
               <h3>{profileName()}</h3>
-              <p>{normalizedCloudUsername() || 'Local vault user'}</p>
             </div>
           </div>
 
@@ -1239,8 +1238,8 @@
         <section class="profile-card pin-card settings-card">
           <button class="section-toggle settings-toggle" type="button" on:click={() => (settingsOpen = !settingsOpen)}>
             <div>
-              <p class="eyebrow">Settings</p>
-              <h3>Security and vault options</h3>
+              <p class="eyebrow">Vault controls</p>
+              <h3>Settings</h3>
             </div>
             <span>{settingsOpen ? 'Close' : 'Open'}</span>
           </button>
@@ -1359,17 +1358,35 @@
       <section class="details">
         {#if selectedAccount}
           <div class="panel-header">
-            <div>
-              <p class="eyebrow">{selectedAccount.category}</p>
-              <h2>{selectedAccount.service}</h2>
-              <p class="game-title">For {selectedAccount.gameName}</p>
-              <p class="status-line">
-                Status: {effectiveStatus(selectedAccount)}
-                {#if selectedAccount.expiresAt}
-                  · Expires {selectedAccount.expiresAt}
+            <div class="account-hero">
+              <div class="account-hero-icon" aria-hidden="true">
+                {#if iconForAccount(selectedAccount)}
+                  <img src={iconForAccount(selectedAccount)} alt="" />
+                {:else}
+                  {selectedAccount.gameName?.slice(0, 1) || 'A'}
                 {/if}
-              </p>
-              <p>Updated {formatDate(selectedAccount.updatedAt)}</p>
+              </div>
+
+              <div class="account-hero-copy">
+                <p class="eyebrow">Category: {selectedAccount.category}</p>
+                <h2>{selectedAccount.service || selectedAccount.gameName}</h2>
+                {#if selectedAccount.service !== selectedAccount.gameName}
+                  <p class="game-title">Platform: {selectedAccount.gameName}</p>
+                {/if}
+                <div class="account-meta-row">
+                  <span
+                    class:active-status={effectiveStatus(selectedAccount) === 'Active'}
+                    class:expired={effectiveStatus(selectedAccount) === 'Expired'}
+                    class:obsolete={effectiveStatus(selectedAccount) === 'Obsolete'}
+                  >
+                    {effectiveStatus(selectedAccount)}
+                  </span>
+                  {#if selectedAccount.expiresAt && effectiveStatus(selectedAccount) === 'Expired'}
+                    <span>Expired {selectedAccount.expiresAt}</span>
+                  {/if}
+                  <span>Updated {formatDate(selectedAccount.updatedAt)}</span>
+                </div>
+              </div>
             </div>
 
             <button class="danger" type="button" on:click={() => deleteAccount(selectedAccount.id)}>
