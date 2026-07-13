@@ -416,33 +416,50 @@ h2 {
 }
 
 .settings-card {
-  padding: 0;
-  overflow: hidden;
+  padding: 10px;
+  overflow: visible;
 }
 
-.settings-toggle {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+.change-pin-toggle {
+  display: flex;
+  width: 100%;
   align-items: center;
-  gap: 10px;
+  justify-content: space-between;
+  gap: 12px;
   min-height: 54px;
-  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 14px 14px 14px 18px;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(47, 140, 255, 0.12), transparent 36%),
+    rgba(255, 255, 255, 0.04);
+  color: var(--text);
   text-align: left;
+  box-shadow: none;
 }
 
-.settings-toggle h3 {
+.change-pin-toggle h3 {
   margin: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   font-size: 0.95rem;
+  line-height: 1.2;
+}
+
+.change-pin-toggle span {
+  flex: 0 0 auto;
+  border-radius: 999px;
+  padding: 8px 12px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.78rem;
+  font-weight: 900;
 }
 
 .settings-panel {
   display: grid;
   gap: 12px;
   border-top: 1px solid var(--border);
-  padding: 0 16px 16px;
+  margin-top: 10px;
+  padding: 12px 6px 4px;
   animation: platform-menu-in 160ms ease both;
 }
 

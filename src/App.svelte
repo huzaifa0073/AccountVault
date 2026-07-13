@@ -1236,7 +1236,7 @@
         </section>
 
         <section class="profile-card pin-card settings-card">
-          <button class="section-toggle settings-toggle" type="button" on:click={() => (settingsOpen = !settingsOpen)}>
+          <button class="change-pin-toggle" type="button" on:click={() => (settingsOpen = !settingsOpen)}>
             <h3>Change PIN</h3>
             <span>{settingsOpen ? 'Close' : 'Open'}</span>
           </button>
