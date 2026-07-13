@@ -20,39 +20,7 @@ An account vault for keeping game accounts, Gmail accounts, VPN accounts, recove
 - Save notes and recovery/security reminders.
 - Persist encrypted vault data in browser `localStorage` and Cloudflare D1.
 
-## Cloudflare D1 setup
 
-Create a D1 database, run `schema.sql`, then bind it to the Pages project as:
-
-```txt
-Binding name: DB
-```
-
-The app stores only encrypted vault JSON in D1. The browser uses your PIN to decrypt it.
-
-## Google sign-in setup
-
-This app uses its own Google OAuth button, so do not put `vault.privatesolution.org` behind a Cloudflare Access auto-redirect if you want the homepage to load normally.
-
-Create a Google OAuth web client and set this authorized redirect URI:
-
-```txt
-https://vault.privatesolution.org/api/auth/google/callback
-```
-
-Then add these Cloudflare Pages environment variables:
-
-```txt
-GOOGLE_CLIENT_ID=your Google OAuth client ID
-GOOGLE_CLIENT_SECRET=your Google OAuth client secret
-SESSION_SECRET=a long random secret value
-```
-
-Keep the existing D1 binding:
-
-```txt
-DB=your D1 database binding
-```
 
 ## Important security note
 
