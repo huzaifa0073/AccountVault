@@ -584,6 +584,11 @@
     return profile.displayName?.trim() || displayNameFromIdentity();
   }
 
+  function profileIdentityLabel() {
+    const identity = normalizedCloudUsername();
+    return identity && identity.toLowerCase() !== profileName().toLowerCase() ? identity : '';
+  }
+
   async function changePin() {
     pinChangeMessage = '';
     const username = normalizedCloudUsername();
@@ -1233,17 +1238,25 @@
 
         <div class="settings-layout">
           <aside class="settings-profile-summary">
-            <div class="settings-avatar" aria-hidden="true">
-              {#if profile.avatarUrl}
-                <img src={profile.avatarUrl} alt="" />
-              {:else}
-                {profileInitial()}
-              {/if}
+            <div class="settings-profile-header">
+              <div class="settings-avatar" aria-hidden="true">
+                {#if profile.avatarUrl}
+                  <img src={profile.avatarUrl} alt="" />
+                {:else}
+                  {profileInitial()}
+                {/if}
+              </div>
+              <div class="settings-profile-copy">
+                <span class="settings-account-type">{accessEmail ? 'Google account' : 'Username account'}</span>
+                <h3>{profileName()}</h3>
+                {#if profileIdentityLabel()}
+                  <p>{profileIdentityLabel()}</p>
+                {/if}
+              </div>
             </div>
-            <h3>{profileName()}</h3>
-            <p>{normalizedCloudUsername()}</p>
+
             <dl class="settings-summary-list">
-              <div>
+              <div class="settings-account-count">
                 <dt>Saved accounts</dt>
                 <dd>{accounts.length}</dd>
               </div>

@@ -1604,17 +1604,26 @@ select:focus {
   min-width: 0;
   border-right: 1px solid var(--border);
   padding: 30px 24px;
-  background: var(--panel-soft);
+  background:
+    radial-gradient(circle at 8% 0%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 30%),
+    var(--panel-soft);
+}
+
+.settings-profile-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
 }
 
 .settings-avatar {
   display: grid;
-  width: 82px;
-  height: 82px;
+  width: 68px;
+  height: 68px;
   place-items: center;
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));
-  border-radius: 24px;
+  border-radius: 21px;
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
   color: white;
   font-size: 1.8rem;
@@ -1628,32 +1637,65 @@ select:focus {
   object-fit: cover;
 }
 
-.settings-profile-summary h3 {
-  margin: 18px 0 4px;
-  color: var(--text);
-  font-size: 1.25rem;
+.settings-profile-copy {
+  min-width: 0;
 }
 
-.settings-profile-summary > p {
-  margin: 0;
+.settings-profile-copy h3 {
+  margin: 7px 0 0;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 1.18rem;
+  letter-spacing: -0.025em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-profile-copy p {
+  margin: 4px 0 0;
   overflow: hidden;
   color: var(--muted);
-  font-size: 0.84rem;
+  font-size: 0.78rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-account-type {
+  display: inline-flex;
+  max-width: 100%;
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--border));
+  border-radius: 8px;
+  padding: 5px 7px;
+  overflow: hidden;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.68rem;
+  font-weight: 900;
+  line-height: 1;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .settings-summary-list {
   display: grid;
-  gap: 0;
+  gap: 10px;
   margin: 26px 0 0;
 }
 
 .settings-summary-list > div {
   display: grid;
   gap: 4px;
-  border-top: 1px solid var(--border);
-  padding: 14px 0;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px 13px;
+  background: color-mix(in srgb, var(--panel-strong) 74%, transparent);
+}
+
+.settings-summary-list > .settings-account-count {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  border-color: color-mix(in srgb, var(--accent) 26%, var(--border));
+  background: var(--accent-soft);
 }
 
 .settings-summary-list dt {
@@ -1668,6 +1710,12 @@ select:focus {
   color: var(--text);
   font-size: 0.9rem;
   font-weight: 850;
+}
+
+.settings-account-count dd {
+  color: var(--accent);
+  font-size: 1.35rem;
+  line-height: 1;
 }
 
 .settings-content {
