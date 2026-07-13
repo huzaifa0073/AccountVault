@@ -15,8 +15,15 @@
   let activeCategory = 'All';
   let selectedId = null;
   let form = blankForm();
+  let profile = blankProfile();
+  let profileMessage = '';
   let showSelectedPassword = false;
   let showFormPassword = false;
+  let currentPinCode = '';
+  let newPinCode = '';
+  let confirmNewPinCode = '';
+  let pinChangeMessage = '';
+  let pinChangeBusy = false;
   let vaultKey = null;
   let vaultMode = 'setup';
   let pinCode = '';
@@ -96,6 +103,20 @@
     };
   }
 
+  function blankProfile() {
+    return {
+      displayName: '',
+      avatarUrl: ''
+    };
+  }
+
+  function normalizeProfile(nextProfile = {}) {
+    return {
+      displayName: nextProfile.displayName ?? '',
+      avatarUrl: nextProfile.avatarUrl ?? ''
+    };
+  }
+
   function cleanPin(value) {
     return value.replace(/\D/g, '').slice(0, 4);
   }
@@ -163,6 +184,7 @@
       cloudAuthHash = authHash;
       syncStatus = 'Cloud vault created.';
       accounts = initialAccounts;
+      profile = blankProfile();
       selectedId = accounts[0]?.id ?? null;
       isUnlocked = true;
       vaultMode = 'unlock';
@@ -195,8 +217,9 @@
       stored = JSON.parse(stored);
       const salt = base64ToBytes(stored.salt);
       vaultKey = await deriveVaultKey(pinToUse, salt);
-      const decryptedAccounts = await decryptVault(stored, vaultKey);
-      accounts = decryptedAccounts.map(normalizeAccount);
+      const decryptedVault = await decryptVault(stored, vaultKey);
+      accounts = decryptedVault.accounts.map(normalizeAccount);
+      profile = normalizeProfile(decryptedVault.profile);
       selectedId = accounts[0]?.id ?? null;
       isUnlocked = true;
       sessionStorage.setItem(SESSION_PIN_KEY, pinToUse);
@@ -221,6 +244,7 @@
     cloudAuthHash = '';
     vaultKey = null;
     accounts = [];
+    profile = blankProfile();
     selectedId = null;
     form = blankForm();
     showSelectedPassword = false;
@@ -334,9 +358,30 @@
     );
   }
 
-  async function encryptVault(nextAccounts, key, salt) {
+  function normalizeVaultPayload(value) {
+    if (Array.isArray(value)) {
+      return {
+        accounts: value.map(normalizeAccount),
+        profile: blankProfile()
+      };
+    }
+
+    return {
+      accounts: Array.isArray(value?.accounts) ? value.accounts.map(normalizeAccount) : [],
+      profile: normalizeProfile(value?.profile)
+    };
+  }
+
+  function currentVaultPayload(nextAccounts = accounts, nextProfile = profile) {
+    return normalizeVaultPayload({
+      accounts: nextAccounts,
+      profile: nextProfile
+    });
+  }
+
+  async function encryptVault(nextVaultData, key, salt) {
     const iv = crypto.getRandomValues(new Uint8Array(12));
-    const encoded = new TextEncoder().encode(JSON.stringify(nextAccounts));
+    const encoded = new TextEncoder().encode(JSON.stringify(normalizeVaultPayload(nextVaultData)));
     const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, encoded);
     return {
       version: 1,
@@ -354,14 +399,14 @@
     const iv = base64ToBytes(stored.iv);
     const ciphertext = base64ToBytes(stored.ciphertext);
     const decrypted = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ciphertext);
-    return JSON.parse(new TextDecoder().decode(decrypted));
+    return normalizeVaultPayload(JSON.parse(new TextDecoder().decode(decrypted)));
   }
 
-  async function writeEncryptedVault(nextAccounts, saltOverride = null, syncCloud = true) {
+  async function writeEncryptedVault(nextAccounts = accounts, saltOverride = null, syncCloud = true, nextProfile = profile) {
     if (!vaultKey) return;
     const existing = localStorage.getItem(STORAGE_KEY);
     const salt = saltOverride ?? base64ToBytes(JSON.parse(existing).salt);
-    const encrypted = await encryptVault(nextAccounts.map(normalizeAccount), vaultKey, salt);
+    const encrypted = await encryptVault(currentVaultPayload(nextAccounts, nextProfile), vaultKey, salt);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(encrypted));
     if (syncCloud) {
       syncCloudVault(encrypted);
@@ -370,7 +415,95 @@
 
   function saveAccounts(nextAccounts) {
     accounts = nextAccounts.map(normalizeAccount);
-    writeEncryptedVault(accounts);
+    writeEncryptedVault(accounts, null, true, profile);
+  }
+
+  function updateProfile(key, value) {
+    profile = normalizeProfile({ ...profile, [key]: value });
+    profileMessage = 'Profile saved.';
+    writeEncryptedVault(accounts, null, true, profile);
+  }
+
+  async function uploadProfilePicture(event) {
+    const file = event.currentTarget.files?.[0];
+    if (!file) return;
+
+    try {
+      const dataUrl = await imageFileToDataUrl(file);
+      updateProfile('avatarUrl', dataUrl);
+    } finally {
+      event.currentTarget.value = '';
+    }
+  }
+
+  function clearProfilePicture() {
+    updateProfile('avatarUrl', '');
+  }
+
+  function profileInitial() {
+    const value = profile.displayName || normalizedCloudUsername() || 'Vault';
+    return value.trim().slice(0, 1).toUpperCase();
+  }
+
+  async function changePin() {
+    pinChangeMessage = '';
+    const username = normalizedCloudUsername();
+
+    if (!username) {
+      pinChangeMessage = 'Sign in or enter your username before changing the PIN.';
+      return;
+    }
+
+    if (!/^\d{4}$/.test(currentPinCode) || !/^\d{4}$/.test(newPinCode)) {
+      pinChangeMessage = 'Enter your current PIN and a new 4-digit PIN.';
+      return;
+    }
+
+    if (newPinCode !== confirmNewPinCode) {
+      pinChangeMessage = 'The new PIN codes do not match.';
+      return;
+    }
+
+    if (currentPinCode === newPinCode) {
+      pinChangeMessage = 'Choose a different new PIN.';
+      return;
+    }
+
+    pinChangeBusy = true;
+    try {
+      const stored = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      const oldSalt = base64ToBytes(stored.salt);
+      const oldKey = await deriveVaultKey(currentPinCode, oldSalt);
+      await decryptVault(stored, oldKey);
+
+      const newSalt = crypto.getRandomValues(new Uint8Array(16));
+      const nextVaultKey = await deriveVaultKey(newPinCode, newSalt);
+      const encrypted = await encryptVault(currentVaultPayload(), nextVaultKey, newSalt);
+      const oldAuthHash = cloudAuthHash || sessionStorage.getItem(SESSION_AUTH_KEY) || (await authHashFor(username, currentPinCode));
+      const newAuthHash = await authHashFor(username, newPinCode);
+
+      await vaultApi('changePin', {
+        username,
+        authHash: oldAuthHash,
+        newAuthHash,
+        vault: encrypted
+      });
+
+      vaultKey = nextVaultKey;
+      cloudAuthHash = newAuthHash;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(encrypted));
+      sessionStorage.setItem(SESSION_PIN_KEY, newPinCode);
+      sessionStorage.setItem(SESSION_AUTH_KEY, newAuthHash);
+      pinChangeMessage = 'PIN changed and vault re-encrypted.';
+      syncStatus = 'PIN updated.';
+      currentPinCode = '';
+      newPinCode = '';
+      confirmNewPinCode = '';
+    } catch {
+      pinChangeMessage = 'Could not change the PIN. Check your current PIN and try again.';
+    } finally {
+      pinChangeBusy = false;
+    }
   }
 
   async function syncCloudVault(encryptedVault) {
@@ -880,6 +1013,109 @@
 
     <section class="workspace">
       <aside class="sidebar">
+        <section class="profile-card">
+          <div class="profile-card-header">
+            <div class="profile-avatar" aria-hidden="true">
+              {#if profile.avatarUrl}
+                <img src={profile.avatarUrl} alt="" />
+              {:else}
+                {profileInitial()}
+              {/if}
+            </div>
+            <div>
+              <p class="eyebrow">Vault profile</p>
+              <h3>{profile.displayName || 'Your profile'}</h3>
+              <p>{normalizedCloudUsername() || 'Local vault user'}</p>
+            </div>
+          </div>
+
+          <label>
+            Display name
+            <input
+              value={profile.displayName}
+              placeholder="Your name"
+              on:input={(event) => updateProfile('displayName', event.currentTarget.value)}
+            />
+          </label>
+
+          <label>
+            Profile picture URL
+            <div class="upload-row">
+              <input
+                value={profile.avatarUrl}
+                placeholder="Image URL or upload one"
+                on:input={(event) => updateProfile('avatarUrl', event.currentTarget.value)}
+              />
+              <label class="upload-button">
+                Upload
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
+                  on:change={uploadProfilePicture}
+                />
+              </label>
+            </div>
+          </label>
+
+          <div class="button-row">
+            <button class="ghost small" type="button" on:click={clearProfilePicture}>Remove picture</button>
+          </div>
+
+          {#if profileMessage}
+            <p class="profile-message">{profileMessage}</p>
+          {/if}
+        </section>
+
+        <section class="profile-card pin-card">
+          <p class="eyebrow">Security</p>
+          <h3>Change PIN</h3>
+          <p class="security-copy">Changing your PIN re-encrypts this vault and updates cloud sync.</p>
+
+          <label>
+            Current PIN
+            <input
+              value={currentPinCode}
+              inputmode="numeric"
+              maxlength="4"
+              type="password"
+              placeholder="0000"
+              on:input={(event) => (currentPinCode = cleanPin(event.currentTarget.value))}
+            />
+          </label>
+
+          <label>
+            New PIN
+            <input
+              value={newPinCode}
+              inputmode="numeric"
+              maxlength="4"
+              type="password"
+              placeholder="1234"
+              on:input={(event) => (newPinCode = cleanPin(event.currentTarget.value))}
+            />
+          </label>
+
+          <label>
+            Confirm new PIN
+            <input
+              value={confirmNewPinCode}
+              inputmode="numeric"
+              maxlength="4"
+              type="password"
+              placeholder="Type it again"
+              on:input={(event) => (confirmNewPinCode = cleanPin(event.currentTarget.value))}
+            />
+          </label>
+
+          <button class="primary small" type="button" disabled={pinChangeBusy} on:click={changePin}>
+            {pinChangeBusy ? 'Changing...' : 'Change PIN'}
+          </button>
+
+          {#if pinChangeMessage}
+            <p class="profile-message">{pinChangeMessage}</p>
+          {/if}
+        </section>
+
         <label class="search">
           <span>Search accounts</span>
           <input bind:value={search} placeholder="Steam, Gmail, VPN, old email..." />

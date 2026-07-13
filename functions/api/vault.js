@@ -94,6 +94,32 @@ export async function onRequestPost({ request, env }) {
     return json({ ok: true });
   }
 
+  if (action === 'changePin') {
+    const newAuthHash = String(body.newAuthHash ?? '');
+
+    if (!/^[a-f0-9]{64}$/.test(newAuthHash)) {
+      return json({ error: 'Invalid new PIN verifier.' }, 400);
+    }
+
+    if (!isValidVault(body.vault)) {
+      return json({ error: 'Invalid encrypted vault payload.' }, 400);
+    }
+
+    const user = await env.DB.prepare('SELECT auth_hash FROM vault_users WHERE username = ?')
+      .bind(username)
+      .first();
+
+    if (!user || user.auth_hash !== authHash) {
+      return json({ error: 'Invalid username or PIN.' }, 401);
+    }
+
+    await env.DB.prepare('UPDATE vault_users SET auth_hash = ?, vault_json = ?, updated_at = ? WHERE username = ?')
+      .bind(newAuthHash, JSON.stringify(body.vault), new Date().toISOString(), username)
+      .run();
+
+    return json({ ok: true });
+  }
+
   return json({ error: 'Unknown action.' }, 400);
 }
 
