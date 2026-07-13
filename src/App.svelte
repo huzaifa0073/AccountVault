@@ -99,6 +99,11 @@
   });
 
   $: categories = ['All', ...new Set(accounts.map((account) => account.category).filter(Boolean))];
+  $: currentProfileName = profile.displayName?.trim() || displayNameFromIdentity(accessEmail || cloudUsername);
+  $: currentProfileInitial = currentProfileName.trim().slice(0, 1).toUpperCase();
+  $: currentProfileIdentity = (accessEmail || cloudUsername).trim().toLowerCase();
+  $: currentProfileIdentityLabel =
+    currentProfileIdentity && currentProfileIdentity !== currentProfileName.toLowerCase() ? currentProfileIdentity : '';
   $: filteredAccounts = accounts
     .filter((account) => activeCategory === 'All' || account.category === activeCategory)
     .filter((account) => {
@@ -573,20 +578,6 @@
   function clearProfilePicture() {
     removeCachedProfilePicture();
     saveProfile({ ...profile, avatarUrl: '' }, 'Profile picture removed.');
-  }
-
-  function profileInitial() {
-    const value = profileName();
-    return value.trim().slice(0, 1).toUpperCase();
-  }
-
-  function profileName() {
-    return profile.displayName?.trim() || displayNameFromIdentity();
-  }
-
-  function profileIdentityLabel() {
-    const identity = normalizedCloudUsername();
-    return identity && identity.toLowerCase() !== profileName().toLowerCase() ? identity : '';
   }
 
   async function changePin() {
@@ -1182,7 +1173,7 @@
     <section class="hero">
       <div>
         <p class="eyebrow">Encrypted local dashboard</p>
-        <p class="welcome-line">Welcome, {profileName()}</p>
+        <p class="welcome-line">Welcome, {currentProfileName}</p>
         <h1>Account Vault</h1>
         <p class="hero-copy">
           Keep game logins, Gmail accounts, VPN accounts, recovery clues, and notes in one searchable place.
@@ -1243,14 +1234,14 @@
                 {#if profile.avatarUrl}
                   <img src={profile.avatarUrl} alt="" />
                 {:else}
-                  {profileInitial()}
+                  {currentProfileInitial}
                 {/if}
               </div>
               <div class="settings-profile-copy">
                 <span class="settings-account-type">{accessEmail ? 'Google account' : 'Username account'}</span>
-                <h3>{profileName()}</h3>
-                {#if profileIdentityLabel()}
-                  <p>{profileIdentityLabel()}</p>
+                <h3>{currentProfileName}</h3>
+                {#if currentProfileIdentityLabel}
+                  <p>{currentProfileIdentityLabel}</p>
                 {/if}
               </div>
             </div>
@@ -1285,7 +1276,7 @@
                   Display name
                   <input
                     value={profile.displayName}
-                    placeholder={displayNameFromIdentity()}
+                    placeholder={displayNameFromIdentity(accessEmail || cloudUsername)}
                     on:input={(event) => (profile = { ...profile, displayName: event.currentTarget.value })}
                   />
                 </label>
@@ -1465,12 +1456,12 @@
               {#if profile.avatarUrl}
                 <img src={profile.avatarUrl} alt="" />
               {:else}
-                {profileInitial()}
+                {currentProfileInitial}
               {/if}
             </div>
             <div>
               <p class="eyebrow">Vault profile</p>
-              <h3>{profileName()}</h3>
+              <h3>{currentProfileName}</h3>
             </div>
           </div>
 
