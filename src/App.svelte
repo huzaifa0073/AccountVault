@@ -1236,13 +1236,19 @@
         </section>
 
         <section class="profile-card pin-card settings-card">
-          <button class="change-pin-toggle" type="button" on:click={() => (settingsOpen = !settingsOpen)}>
-            <h3>Change PIN</h3>
-            <span>{settingsOpen ? 'Close' : 'Open'}</span>
+          <button
+            class="change-pin-toggle"
+            type="button"
+            aria-expanded={settingsOpen}
+            aria-controls="change-pin-panel"
+            on:click={() => (settingsOpen = !settingsOpen)}
+          >
+            <span class="change-pin-label">Change PIN</span>
+            <span class="change-pin-action">{settingsOpen ? 'Close' : 'Open'}</span>
           </button>
 
           {#if settingsOpen}
-            <div class="settings-panel">
+            <div class="settings-panel" id="change-pin-panel">
               <h3>Change PIN</h3>
               <p class="security-copy">Changing your PIN re-encrypts this vault and updates cloud sync.</p>
 

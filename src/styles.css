@@ -421,37 +421,68 @@ h2 {
 }
 
 .change-pin-toggle {
-  display: flex;
+  display: grid;
   width: 100%;
+  box-sizing: border-box;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
-  min-height: 54px;
+  min-width: 0;
+  min-height: 56px;
   border: 1px solid var(--border);
-  border-radius: 18px;
-  padding: 14px 14px 14px 18px;
+  border-radius: 16px;
+  padding: 9px 10px 9px 16px;
   background:
     radial-gradient(circle at 100% 0%, rgba(47, 140, 255, 0.12), transparent 36%),
     rgba(255, 255, 255, 0.04);
   color: var(--text);
   text-align: left;
   box-shadow: none;
+  overflow: visible;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    transform 160ms ease;
 }
 
-.change-pin-toggle h3 {
-  margin: 0;
+.change-pin-toggle:hover {
+  border-color: color-mix(in srgb, var(--accent) 48%, var(--border));
+  background-color: rgba(255, 255, 255, 0.065);
+}
+
+.change-pin-toggle:active {
+  transform: scale(0.985);
+}
+
+.change-pin-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.change-pin-label {
+  display: block;
+  min-width: 0;
   font-size: 0.95rem;
-  line-height: 1.2;
+  font-weight: 900;
+  line-height: 1.25;
+  white-space: nowrap;
 }
 
-.change-pin-toggle span {
+.change-pin-action {
+  display: inline-flex;
   flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-width: 54px;
+  min-height: 36px;
   border-radius: 999px;
-  padding: 8px 12px;
+  padding: 7px 12px;
   background: var(--accent-soft);
   color: var(--accent);
   font-size: 0.78rem;
   font-weight: 900;
+  line-height: 1;
+  white-space: nowrap;
 }
 
 .settings-panel {
