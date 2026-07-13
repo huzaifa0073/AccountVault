@@ -10,31 +10,6 @@
   const popularGames = ['Steam', 'Epic Games', 'Minecraft', 'Roblox', 'Fortnite', 'Valorant', 'Riot Games', 'Battle.net', 'Xbox', 'PlayStation', 'Nintendo', 'Other / Custom'];
   const linkedAccountTypes = ['Discord', 'Gmail', 'Xbox', 'PlayStation', 'Epic Games', 'Steam', 'Twitch', 'YouTube', 'Facebook', 'Other'];
 
-  const starterAccounts = [
-    {
-      id: crypto.randomUUID(),
-      gameName: 'Steam',
-      iconUrl: '',
-      service: 'Steam',
-      username: 'old-gamer-tag',
-      loginEmail: 'gaming.mail@example.com',
-      email: 'gaming.mail@example.com',
-      password: '',
-      category: 'Games',
-      linkedAccounts: [
-        { id: crypto.randomUUID(), type: 'Discord', label: 'Main Discord', value: 'old-gamer-tag#0000' }
-      ],
-      links: [
-        { id: crypto.randomUUID(), label: 'Fortnite Tracker', url: 'https://fortnitetracker.com/' }
-      ],
-      status: 'Active',
-      expiresAt: '',
-      recovery: 'Recovery email attached',
-      notes: 'Main library account. Check old phone authenticator if login is blocked.',
-      updatedAt: new Date().toISOString()
-    }
-  ];
-
   let accounts = [];
   let search = '';
   let activeCategory = 'All';
@@ -175,7 +150,7 @@
     try {
       const salt = crypto.getRandomValues(new Uint8Array(16));
       vaultKey = await deriveVaultKey(pinCode, salt);
-      const initialAccounts = getLegacyAccounts() ?? starterAccounts.map(normalizeAccount);
+      const initialAccounts = getLegacyAccounts() ?? [];
       await writeEncryptedVault(initialAccounts, salt, false);
       const authHash = await authHashFor(username, pinCode);
       const encryptedVault = JSON.parse(localStorage.getItem(STORAGE_KEY));
@@ -955,7 +930,11 @@
               </span>
             </button>
           {:else}
-            <p class="empty">No accounts match that search yet.</p>
+            <div class="sidebar-empty">
+              <span>＋</span>
+              <strong>{accounts.length ? 'No matches found' : 'No accounts yet'}</strong>
+              <p>{accounts.length ? 'Try another search or category.' : 'Add your first entry from the form on the right.'}</p>
+            </div>
           {/each}
         </div>
       </aside>
@@ -1215,13 +1194,16 @@
           </div>
         {:else}
           <div class="empty-state">
-            <h2>No account selected</h2>
-            <p>Add a new account to start building your vault.</p>
+            <div class="empty-orb">＋</div>
+            <p class="eyebrow">Fresh vault</p>
+            <h2>You have no accounts yet</h2>
+            <p>Add your first game, Gmail, VPN, or custom account to start building your private vault.</p>
+            <a class="primary empty-cta" href="#add-entry">Add new entry</a>
           </div>
         {/if}
       </section>
 
-      <aside class="add-card">
+      <aside class="add-card" id="add-entry">
         <p class="eyebrow">Add account</p>
         <h2>New entry</h2>
 
