@@ -7,7 +7,21 @@
   const SESSION_AUTH_KEY = 'account-vault.session-auth.v1';
   const USERNAME_KEY = 'account-vault.username.v1';
   const THEME_KEY = 'account-vault.theme.v1';
-  const popularGames = ['Steam', 'Epic Games', 'Minecraft', 'Roblox', 'Fortnite', 'Valorant', 'Riot Games', 'Battle.net', 'Xbox', 'PlayStation', 'Nintendo', 'Other / Custom'];
+  const platformOptions = [
+    { name: 'Steam', logoUrl: 'https://cdn.simpleicons.org/steam/ffffff' },
+    { name: 'Epic Games', logoUrl: 'https://cdn.simpleicons.org/epicgames/ffffff' },
+    { name: 'Minecraft', logoUrl: 'https://cdn.simpleicons.org/minecraft/ffffff' },
+    { name: 'Roblox', logoUrl: 'https://cdn.simpleicons.org/roblox/ffffff' },
+    { name: 'Fortnite', logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/7/7c/Fortnite_F_lettermark_logo.png' },
+    { name: 'Valorant', logoUrl: 'https://cdn.simpleicons.org/valorant/ffffff' },
+    { name: 'Riot Games', logoUrl: 'https://cdn.simpleicons.org/riotgames/ffffff' },
+    { name: 'Battle.net', logoUrl: 'https://cdn.simpleicons.org/battledotnet/ffffff' },
+    { name: 'Xbox', logoUrl: 'https://cdn.simpleicons.org/xbox/ffffff' },
+    { name: 'PlayStation', logoUrl: 'https://cdn.simpleicons.org/playstation/ffffff' },
+    { name: 'Nintendo', logoUrl: 'https://cdn.simpleicons.org/nintendo/ffffff' },
+    { name: 'Other / Custom', logoUrl: '' }
+  ];
+  const popularGames = platformOptions.map((platform) => platform.name);
   const linkedAccountTypes = ['Discord', 'Gmail', 'Xbox', 'PlayStation', 'Epic Games', 'Steam', 'Twitch', 'YouTube', 'Facebook', 'Other'];
 
   let accounts = [];
@@ -17,6 +31,7 @@
   let form = blankForm();
   let profile = blankProfile();
   let profileMessage = '';
+  let gamePickerOpen = false;
   let showSelectedPassword = false;
   let showFormPassword = false;
   let currentPinCode = '';
@@ -582,6 +597,21 @@
     );
   }
 
+  function updateAccountStatus(id, value) {
+    saveAccounts(
+      accounts.map((account) =>
+        account.id === id
+          ? {
+              ...account,
+              status: value,
+              expiresAt: value === 'Expired' ? account.expiresAt : '',
+              updatedAt: new Date().toISOString()
+            }
+          : account
+      )
+    );
+  }
+
   function updateLinkedAccount(accountId, linkedId, key, value) {
     saveAccounts(
       accounts.map((account) =>
@@ -668,14 +698,37 @@
 
   function defaultGameIcon(value) {
     const game = value?.trim().toLowerCase();
-    if (game === 'fortnite') {
-      return 'https://upload.wikimedia.org/wikipedia/commons/7/7c/Fortnite_F_lettermark_logo.png';
-    }
-    return '';
+    return platformOptions.find((platform) => platform.name.toLowerCase() === game)?.logoUrl ?? '';
   }
 
   function iconForAccount(account) {
     return account.iconUrl || defaultGameIcon(account.gameName);
+  }
+
+  function selectedPlatform() {
+    return platformOptions.find((platform) => platform.name === form.gameChoice) ?? platformOptions[0];
+  }
+
+  function selectPlatform(platform) {
+    form = {
+      ...form,
+      gameChoice: platform.name,
+      iconUrl: form.iconUrl || platform.logoUrl,
+      customGameName: platform.name === 'Other / Custom' ? form.customGameName : ''
+    };
+    gamePickerOpen = false;
+  }
+
+  function platformInitial(value) {
+    return value?.slice(0, 1) || '?';
+  }
+
+  function updateFormStatus(value) {
+    form = {
+      ...form,
+      status: value,
+      expiresAt: value === 'Expired' ? form.expiresAt : ''
+    };
   }
 
   function isFormFortnite() {
@@ -1206,7 +1259,7 @@
             </label>
 
             <label>
-              Game icon / logo URL
+              Account logo / icon
               <div class="upload-row">
                 <input
                   value={selectedAccount.iconUrl}
@@ -1225,7 +1278,7 @@
             </label>
 
             <label>
-              Account name
+              Account description
               <input
                 value={selectedAccount.service}
                 on:input={(event) => updateAccount(selectedAccount.id, 'service', event.currentTarget.value)}
@@ -1241,7 +1294,7 @@
             </label>
 
             <label>
-              Username
+              Game ID, username or gamertag
               <input
                 value={selectedAccount.username}
                 on:input={(event) => updateAccount(selectedAccount.id, 'username', event.currentTarget.value)}
@@ -1260,7 +1313,7 @@
               Status
               <select
                 value={selectedAccount.status}
-                on:change={(event) => updateAccount(selectedAccount.id, 'status', event.currentTarget.value)}
+                on:change={(event) => updateAccountStatus(selectedAccount.id, event.currentTarget.value)}
               >
                 <option>Active</option>
                 <option>Obsolete</option>
@@ -1268,14 +1321,16 @@
               </select>
             </label>
 
-            <label>
-              Expiry date
-              <input
-                type="date"
-                value={selectedAccount.expiresAt}
-                on:input={(event) => updateAccount(selectedAccount.id, 'expiresAt', event.currentTarget.value)}
-              />
-            </label>
+            {#if selectedAccount.status === 'Expired'}
+              <label>
+                Expiry date
+                <input
+                  type="date"
+                  value={selectedAccount.expiresAt}
+                  on:input={(event) => updateAccount(selectedAccount.id, 'expiresAt', event.currentTarget.value)}
+                />
+              </label>
+            {/if}
 
             <label>
               Password
@@ -1445,11 +1500,41 @@
 
         <label>
           What game/platform is this?
-          <select bind:value={form.gameChoice}>
-            {#each popularGames as game}
-              <option>{game}</option>
-            {/each}
-          </select>
+          <div class="platform-picker" class:open={gamePickerOpen}>
+            <button class="platform-trigger" type="button" on:click={() => (gamePickerOpen = !gamePickerOpen)}>
+              <span class="platform-logo">
+                {#if selectedPlatform().logoUrl}
+                  <img src={selectedPlatform().logoUrl} alt="" />
+                {:else}
+                  {platformInitial(selectedPlatform().name)}
+                {/if}
+              </span>
+              <span>{selectedPlatform().name}</span>
+              <span class="platform-chevron">⌄</span>
+            </button>
+
+            {#if gamePickerOpen}
+              <div class="platform-menu">
+                {#each platformOptions as platform}
+                  <button
+                    class:selected={form.gameChoice === platform.name}
+                    class="platform-option"
+                    type="button"
+                    on:click={() => selectPlatform(platform)}
+                  >
+                    <span class="platform-logo">
+                      {#if platform.logoUrl}
+                        <img src={platform.logoUrl} alt="" />
+                      {:else}
+                        {platformInitial(platform.name)}
+                      {/if}
+                    </span>
+                    <span>{platform.name}</span>
+                  </button>
+                {/each}
+              </div>
+            {/if}
+          </div>
         </label>
 
         {#if form.gameChoice === 'Other / Custom'}
@@ -1460,7 +1545,7 @@
         {/if}
 
         <label>
-          Game icon / logo URL
+          Account logo / icon
           <div class="upload-row">
             <input bind:value={form.iconUrl} placeholder={isFormFortnite() ? 'Fortnite icon is added automatically' : 'Optional image URL'} />
             <label class="upload-button">
@@ -1475,7 +1560,7 @@
         </label>
 
         <label>
-          Account name
+          Account description
           <input bind:value={form.service} placeholder="Main account, alt account, ranked account..." />
         </label>
 
@@ -1492,28 +1577,30 @@
         </label>
 
         <label>
-          Username
-          <input bind:value={form.username} placeholder="Username or gamertag" />
+          Game ID, username or gamertag
+          <input bind:value={form.username} placeholder="Game ID, username or gamertag" />
         </label>
 
         <label>
           Email
-          <input bind:value={form.loginEmail} placeholder="account@email.com" />
+          <input bind:value={form.loginEmail} placeholder="account@gmail.com" />
         </label>
 
         <label>
           Status
-          <select bind:value={form.status}>
+          <select value={form.status} on:change={(event) => updateFormStatus(event.currentTarget.value)}>
             <option>Active</option>
             <option>Obsolete</option>
             <option>Expired</option>
           </select>
         </label>
 
-        <label>
-          Expiry date
-          <input bind:value={form.expiresAt} type="date" />
-        </label>
+        {#if form.status === 'Expired'}
+          <label>
+            Expiry date
+            <input bind:value={form.expiresAt} type="date" />
+          </label>
+        {/if}
 
         <label>
           Password
