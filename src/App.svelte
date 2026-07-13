@@ -31,6 +31,7 @@
   let form = blankForm();
   let profile = blankProfile();
   let profileMessage = '';
+  let profileSaving = false;
   let gamePickerOpen = false;
   let showSelectedPassword = false;
   let showFormPassword = false;
@@ -424,7 +425,7 @@
     const encrypted = await encryptVault(currentVaultPayload(nextAccounts, nextProfile), vaultKey, salt);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(encrypted));
     if (syncCloud) {
-      syncCloudVault(encrypted);
+      await syncCloudVault(encrypted);
     }
   }
 
@@ -433,10 +434,23 @@
     writeEncryptedVault(accounts, null, true, profile);
   }
 
+  async function saveProfile(nextProfile, successMessage = 'Profile saved.') {
+    profile = normalizeProfile(nextProfile);
+    profileSaving = true;
+    profileMessage = 'Saving profile...';
+
+    try {
+      await writeEncryptedVault(accounts, null, true, profile);
+      profileMessage = successMessage;
+    } catch {
+      profileMessage = 'Could not save profile. Try again.';
+    } finally {
+      profileSaving = false;
+    }
+  }
+
   function updateProfile(key, value) {
-    profile = normalizeProfile({ ...profile, [key]: value });
-    profileMessage = 'Profile saved.';
-    writeEncryptedVault(accounts, null, true, profile);
+    saveProfile({ ...profile, [key]: value });
   }
 
   async function uploadProfilePicture(event) {
@@ -444,15 +458,18 @@
     if (!file) return;
 
     try {
-      const dataUrl = await imageFileToDataUrl(file);
-      updateProfile('avatarUrl', dataUrl);
+      profileMessage = 'Preparing image...';
+      const dataUrl = await profileImageFileToDataUrl(file);
+      await saveProfile({ ...profile, avatarUrl: dataUrl }, 'Profile picture saved.');
+    } catch {
+      profileMessage = 'Could not upload that image. Try a PNG or JPG.';
     } finally {
       event.currentTarget.value = '';
     }
   }
 
   function clearProfilePicture() {
-    updateProfile('avatarUrl', '');
+    saveProfile({ ...profile, avatarUrl: '' }, 'Profile picture removed.');
   }
 
   function profileInitial() {
@@ -766,6 +783,30 @@
       reader.addEventListener('error', reject);
       reader.readAsDataURL(file);
     });
+  }
+
+  async function profileImageFileToDataUrl(file) {
+    if (file.type === 'image/svg+xml') {
+      return imageFileToDataUrl(file);
+    }
+
+    const originalDataUrl = await imageFileToDataUrl(file);
+    const image = await new Promise((resolve, reject) => {
+      const img = new Image();
+      img.addEventListener('load', () => resolve(img));
+      img.addEventListener('error', reject);
+      img.src = originalDataUrl;
+    });
+    const maxSize = 320;
+    const scale = Math.min(1, maxSize / Math.max(image.width, image.height));
+    const width = Math.max(1, Math.round(image.width * scale));
+    const height = Math.max(1, Math.round(image.height * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d');
+    context.drawImage(image, 0, 0, width, height);
+    return canvas.toDataURL('image/webp', 0.86);
   }
 
   async function uploadIconForAccount(accountId, event) {
