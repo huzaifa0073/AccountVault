@@ -135,6 +135,17 @@
     };
   }
 
+  function displayNameFromIdentity(value = normalizedCloudUsername()) {
+    const identity = String(value ?? '').trim();
+    if (!identity) return 'Vault user';
+    const beforeAt = identity.includes('@') ? identity.split('@')[0] : identity;
+    return beforeAt
+      .replace(/[._-]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .replace(/\b\w/g, (letter) => letter.toUpperCase()) || identity;
+  }
+
   function cachedProfileKey() {
     return normalizedCloudUsername() || cloudUsername || 'local';
   }
@@ -168,7 +179,7 @@
     const normalized = normalizeProfile(nextProfile);
     const cached = loadCachedProfile();
     return normalizeProfile({
-      displayName: normalized.displayName || cached.displayName,
+      displayName: normalized.displayName || cached.displayName || displayNameFromIdentity(),
       avatarUrl: normalized.avatarUrl || cached.avatarUrl
     });
   }
@@ -228,7 +239,10 @@
       const salt = crypto.getRandomValues(new Uint8Array(16));
       vaultKey = await deriveVaultKey(pinCode, salt);
       const initialAccounts = getLegacyAccounts() ?? [];
-      await writeEncryptedVault(initialAccounts, salt, false);
+      const initialProfile = normalizeProfile({ displayName: displayNameFromIdentity(username) });
+      profile = initialProfile;
+      saveCachedProfile(initialProfile);
+      await writeEncryptedVault(initialAccounts, salt, false, initialProfile);
       const authHash = await authHashFor(username, pinCode);
       const encryptedVault = JSON.parse(localStorage.getItem(STORAGE_KEY));
       await vaultApi('register', { username, authHash, vault: encryptedVault });
@@ -240,7 +254,6 @@
       cloudAuthHash = authHash;
       syncStatus = 'Cloud vault created.';
       accounts = initialAccounts;
-      profile = blankProfile();
       selectedId = accounts[0]?.id ?? null;
       isUnlocked = true;
       vaultMode = 'unlock';
@@ -519,12 +532,12 @@
   }
 
   function profileInitial() {
-    const value = profile.displayName || normalizedCloudUsername() || 'Vault';
+    const value = profileName();
     return value.trim().slice(0, 1).toUpperCase();
   }
 
   function profileName() {
-    return profile.displayName?.trim() || 'Your name';
+    return profile.displayName?.trim() || displayNameFromIdentity();
   }
 
   async function changePin() {
@@ -1178,7 +1191,7 @@
             Display name
             <input
               value={profile.displayName}
-              placeholder="Your name"
+              placeholder={displayNameFromIdentity()}
               on:input={(event) => updateProfile('displayName', event.currentTarget.value)}
             />
           </label>
