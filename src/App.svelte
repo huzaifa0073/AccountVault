@@ -7,6 +7,7 @@
   const SESSION_AUTH_KEY = 'account-vault.session-auth.v1';
   const USERNAME_KEY = 'account-vault.username.v1';
   const THEME_KEY = 'account-vault.theme.v1';
+  const PROFILE_CACHE_KEY = 'account-vault.profile-cache.v1';
   const platformOptions = [
     { name: 'Steam', logoUrl: 'https://cdn.simpleicons.org/steam/ffffff' },
     { name: 'Epic Games', logoUrl: 'https://cdn.simpleicons.org/epicgames/ffffff' },
@@ -133,6 +134,44 @@
     };
   }
 
+  function cachedProfileKey() {
+    return normalizedCloudUsername() || cloudUsername || 'local';
+  }
+
+  function loadCachedProfile() {
+    try {
+      const cache = JSON.parse(localStorage.getItem(PROFILE_CACHE_KEY) ?? '{}');
+      return normalizeProfile(cache[cachedProfileKey()]);
+    } catch {
+      return blankProfile();
+    }
+  }
+
+  function saveCachedProfile(nextProfile) {
+    try {
+      const key = cachedProfileKey();
+      const cache = JSON.parse(localStorage.getItem(PROFILE_CACHE_KEY) ?? '{}');
+      cache[key] = normalizeProfile(nextProfile);
+      localStorage.setItem(PROFILE_CACHE_KEY, JSON.stringify(cache));
+    } catch {
+      // The encrypted vault is still the source of truth if profile cache is unavailable.
+    }
+  }
+
+  function removeCachedProfilePicture() {
+    const cached = loadCachedProfile();
+    saveCachedProfile({ ...cached, avatarUrl: '' });
+  }
+
+  function mergeCachedProfile(nextProfile) {
+    const normalized = normalizeProfile(nextProfile);
+    const cached = loadCachedProfile();
+    return normalizeProfile({
+      displayName: normalized.displayName || cached.displayName,
+      avatarUrl: normalized.avatarUrl || cached.avatarUrl
+    });
+  }
+
   function cleanPin(value) {
     return value.replace(/\D/g, '').slice(0, 4);
   }
@@ -235,7 +274,11 @@
       vaultKey = await deriveVaultKey(pinToUse, salt);
       const decryptedVault = await decryptVault(stored, vaultKey);
       accounts = decryptedVault.accounts.map(normalizeAccount);
-      profile = normalizeProfile(decryptedVault.profile);
+      profile = mergeCachedProfile(decryptedVault.profile);
+      if (profile.avatarUrl || profile.displayName) {
+        saveCachedProfile(profile);
+        writeEncryptedVault(accounts, null, true, profile);
+      }
       selectedId = accounts[0]?.id ?? null;
       isUnlocked = true;
       sessionStorage.setItem(SESSION_PIN_KEY, pinToUse);
@@ -436,6 +479,7 @@
 
   async function saveProfile(nextProfile, successMessage = 'Profile saved.') {
     profile = normalizeProfile(nextProfile);
+    saveCachedProfile(profile);
     profileSaving = true;
     profileMessage = 'Saving profile...';
 
@@ -469,6 +513,7 @@
   }
 
   function clearProfilePicture() {
+    removeCachedProfilePicture();
     saveProfile({ ...profile, avatarUrl: '' }, 'Profile picture removed.');
   }
 
@@ -797,7 +842,7 @@
       img.addEventListener('error', reject);
       img.src = originalDataUrl;
     });
-    const maxSize = 320;
+    const maxSize = 192;
     const scale = Math.min(1, maxSize / Math.max(image.width, image.height));
     const width = Math.max(1, Math.round(image.width * scale));
     const height = Math.max(1, Math.round(image.height * scale));
