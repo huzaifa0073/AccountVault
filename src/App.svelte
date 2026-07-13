@@ -33,6 +33,7 @@
   let profile = blankProfile();
   let profileMessage = '';
   let profileSaving = false;
+  let showProfileLink = false;
   let gamePickerOpen = false;
   let showSelectedPassword = false;
   let showFormPassword = false;
@@ -520,6 +521,10 @@
   function profileInitial() {
     const value = profile.displayName || normalizedCloudUsername() || 'Vault';
     return value.trim().slice(0, 1).toUpperCase();
+  }
+
+  function profileName() {
+    return profile.displayName?.trim() || 'Your name';
   }
 
   async function changePin() {
@@ -1110,6 +1115,7 @@
     <section class="hero">
       <div>
         <p class="eyebrow">Encrypted local dashboard</p>
+        <p class="welcome-line">Welcome, {profileName()}</p>
         <h1>Account Vault</h1>
         <p class="hero-copy">
           Keep game logins, Gmail accounts, VPN accounts, recovery clues, and notes in one searchable place.
@@ -1163,7 +1169,7 @@
             </div>
             <div>
               <p class="eyebrow">Vault profile</p>
-              <h3>{profile.displayName || 'Your profile'}</h3>
+              <h3>{profileName()}</h3>
               <p>{normalizedCloudUsername() || 'Local vault user'}</p>
             </div>
           </div>
@@ -1177,28 +1183,30 @@
             />
           </label>
 
-          <label>
-            Profile picture URL
-            <div class="upload-row">
+          <div class="profile-actions">
+            <label class="upload-button profile-upload-button">
+              Upload picture
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
+                on:change={uploadProfilePicture}
+              />
+            </label>
+            <button class="ghost small" type="button" on:click={() => (showProfileLink = !showProfileLink)}>
+              {showProfileLink ? 'Hide link' : 'Add link'}
+            </button>
+          </div>
+
+          {#if showProfileLink}
+            <label>
+              Profile picture link
               <input
                 value={profile.avatarUrl}
-                placeholder="Image URL or upload one"
+                placeholder="https://example.com/profile.png"
                 on:input={(event) => updateProfile('avatarUrl', event.currentTarget.value)}
               />
-              <label class="upload-button">
-                Upload
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
-                  on:change={uploadProfilePicture}
-                />
-              </label>
-            </div>
-          </label>
-
-          <div class="button-row">
-            <button class="ghost small" type="button" on:click={clearProfilePicture}>Remove picture</button>
-          </div>
+            </label>
+          {/if}
 
           {#if profileMessage}
             <p class="profile-message">{profileMessage}</p>

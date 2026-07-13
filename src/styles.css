@@ -235,6 +235,14 @@ h2 {
   font-size: 1.1rem;
 }
 
+.welcome-line {
+  margin: 6px 0 0;
+  color: var(--accent-2);
+  font-size: clamp(1.05rem, 2vw, 1.55rem);
+  font-weight: 950;
+  letter-spacing: -0.03em;
+}
+
 .stats-card {
   display: grid;
   min-width: 190px;
@@ -355,6 +363,9 @@ h2 {
 .profile-card h3 {
   color: var(--text);
   font-size: 1rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .profile-card-header p:last-child,
@@ -386,6 +397,18 @@ h2 {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+.profile-actions {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.profile-upload-button {
+  min-height: 38px;
+  padding: 0 12px;
 }
 
 .pin-card {
