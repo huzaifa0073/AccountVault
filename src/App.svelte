@@ -11,15 +11,15 @@
   const platformOptions = [
     { name: 'Steam', logoUrl: 'https://cdn.simpleicons.org/steam/ffffff' },
     { name: 'Epic Games', logoUrl: 'https://cdn.simpleicons.org/epicgames/ffffff' },
-    { name: 'Minecraft', logoUrl: 'https://cdn.simpleicons.org/minecraft/ffffff' },
+    { name: 'Minecraft', logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/6/64/Minecraft-creeper-face.svg' },
     { name: 'Roblox', logoUrl: 'https://cdn.simpleicons.org/roblox/ffffff' },
     { name: 'Fortnite', logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/7/7c/Fortnite_F_lettermark_logo.png' },
     { name: 'Valorant', logoUrl: 'https://cdn.simpleicons.org/valorant/ffffff' },
     { name: 'Riot Games', logoUrl: 'https://cdn.simpleicons.org/riotgames/ffffff' },
     { name: 'Battle.net', logoUrl: 'https://cdn.simpleicons.org/battledotnet/ffffff' },
-    { name: 'Xbox', logoUrl: 'https://cdn.simpleicons.org/xbox/ffffff' },
+    { name: 'Xbox', logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/e/e5/Xbox_Logo.svg' },
     { name: 'PlayStation', logoUrl: 'https://cdn.simpleicons.org/playstation/ffffff' },
-    { name: 'Nintendo', logoUrl: 'https://cdn.simpleicons.org/nintendo/ffffff' },
+    { name: 'Nintendo', logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/5/51/Nintendo_logo.svg' },
     { name: 'Other / Custom', logoUrl: '' }
   ];
   const popularGames = platformOptions.map((platform) => platform.name);
