@@ -28,7 +28,13 @@
   let accounts = [];
   let search = '';
   let activeCategory = 'All';
+  let activePlatform = 'All';
+  let activeLibraryView = 'all';
+  let libraryLayout = 'grid';
+  let sortMode = 'recent';
   let selectedId = null;
+  let showAccountEditor = false;
+  let showAddPanel = false;
   let form = blankForm();
   let profile = blankProfile();
   let profileMessage = '';
@@ -86,6 +92,10 @@
 
     const syncActivePage = () => {
       activePage = window.location.hash === '#settings' ? 'settings' : 'vault';
+      if (window.location.hash === '#add-entry') {
+        showAddPanel = true;
+        showAccountEditor = false;
+      }
       if (activePage !== 'settings') hideCurrentPin();
     };
 
@@ -99,11 +109,17 @@
   });
 
   $: categories = ['All', ...new Set(accounts.map((account) => account.category).filter(Boolean))];
+  $: platforms = ['All', ...new Set(accounts.map((account) => account.gameName).filter(Boolean))].sort((a, b) =>
+    a === 'All' ? -1 : b === 'All' ? 1 : a.localeCompare(b)
+  );
+  $: favoriteCount = accounts.filter((account) => account.favorite).length;
   $: currentProfileName = profile.displayName?.trim() || displayNameFromIdentity(accessEmail || cloudUsername);
   $: currentProfileInitial = currentProfileName.trim().slice(0, 1).toUpperCase();
   $: currentProfileIdentity = (accessEmail || cloudUsername).trim().toLowerCase();
   $: filteredAccounts = accounts
+    .filter((account) => activeLibraryView !== 'favorites' || account.favorite)
     .filter((account) => activeCategory === 'All' || account.category === activeCategory)
+    .filter((account) => activePlatform === 'All' || account.gameName === activePlatform)
     .filter((account) => {
       const linkedText = (account.linkedAccounts ?? [])
         .map((linked) => `${linked.type} ${linked.label} ${linked.value}`)
@@ -112,7 +128,19 @@
       const haystack = `${account.gameName} ${account.service} ${account.username} ${account.loginEmail} ${account.email} ${account.category} ${account.notes} ${linkedText} ${linkText}`.toLowerCase();
       return haystack.includes(search.toLowerCase());
     })
-    .sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
+    .sort((a, b) =>
+      sortMode === 'alphabetical'
+        ? (a.service || a.gameName).localeCompare(b.service || b.gameName)
+        : new Date(b.updatedAt) - new Date(a.updatedAt)
+    );
+  $: libraryTitle =
+    activeLibraryView === 'favorites'
+      ? 'Favorites'
+      : activePlatform !== 'All'
+        ? activePlatform
+        : activeCategory !== 'All'
+          ? activeCategory
+          : 'All accounts';
   $: selectedAccount = accounts.find((account) => account.id === selectedId) ?? filteredAccounts[0] ?? null;
   $: selectedPlatformOption =
     platformOptions.find((platform) => platform.name === form.gameChoice) ?? platformOptions[0];
@@ -228,6 +256,7 @@
       expiresAt: account.expiresAt ?? '',
       recovery: account.recovery ?? '',
       notes: account.notes ?? '',
+      favorite: Boolean(account.favorite),
       updatedAt: account.updatedAt ?? new Date().toISOString(),
       id: account.id ?? crypto.randomUUID()
     };
@@ -696,11 +725,17 @@
       expiresAt: form.expiresAt,
       recovery: form.recovery,
       notes: form.notes,
+      favorite: false,
       updatedAt: new Date().toISOString()
     };
 
     saveAccounts([newAccount, ...accounts]);
     selectedId = newAccount.id;
+    showAddPanel = false;
+    showAccountEditor = true;
+    if (window.location.hash === '#add-entry') {
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+    }
     form = blankForm();
     showFormPassword = false;
   }
@@ -718,6 +753,51 @@
           : account
       )
     );
+  }
+
+  function toggleFavorite(id, event) {
+    event?.stopPropagation();
+    saveAccounts(accounts.map((account) => (account.id === id ? { ...account, favorite: !account.favorite } : account)));
+  }
+
+  function openAccountEditor(id) {
+    selectedId = id;
+    showAccountEditor = true;
+    showAddPanel = false;
+  }
+
+  function openAddAccountPanel() {
+    showAddPanel = true;
+    showAccountEditor = false;
+    gamePickerOpen = false;
+    window.location.hash = 'add-entry';
+  }
+
+  function closeAddAccountPanel() {
+    showAddPanel = false;
+    if (window.location.hash === '#add-entry') {
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+    }
+  }
+
+  function showAllAccounts() {
+    activeLibraryView = 'all';
+    activeCategory = 'All';
+    activePlatform = 'All';
+  }
+
+  function showFavoriteAccounts() {
+    activeLibraryView = 'favorites';
+    activeCategory = 'All';
+    activePlatform = 'All';
+  }
+
+  function accountCountForCategory(category) {
+    return category === 'All' ? accounts.length : accounts.filter((account) => account.category === category).length;
+  }
+
+  function accountCountForPlatform(platform) {
+    return platform === 'All' ? accounts.length : accounts.filter((account) => account.gameName === platform).length;
   }
 
   function updateAccountStatus(id, value) {
@@ -1017,6 +1097,7 @@
     const nextAccounts = accounts.filter((account) => account.id !== id);
     saveAccounts(nextAccounts);
     selectedId = nextAccounts[0]?.id ?? null;
+    showAccountEditor = false;
   }
 
   function effectiveStatus(account) {
@@ -1434,9 +1515,9 @@
         </div>
       </section>
     {:else}
-    <section class="workspace">
-      <aside class="sidebar">
-        <section class="profile-card">
+    <section class="workspace library-shell">
+      <aside class="sidebar library-sidebar">
+        <section class="profile-card library-profile-card">
           <div class="profile-card-header">
             <div class="profile-avatar" aria-hidden="true">
               {#if profile.avatarUrl}
@@ -1445,74 +1526,144 @@
                 {currentProfileInitial}
               {/if}
             </div>
-            <div>
-              <p class="eyebrow">Vault profile</p>
+            <div class="library-profile-copy">
               <h3>{currentProfileName}</h3>
+              <p>Encrypted personal vault</p>
             </div>
+            <a class="library-settings-link" href="#settings" aria-label="Account settings">Settings</a>
           </div>
-
-          <a class="ghost small settings-profile-link" href="#settings">Account settings</a>
         </section>
 
-        <label class="search">
-          <span>Search accounts</span>
-          <input bind:value={search} placeholder="Steam, Gmail, VPN, old email..." />
-        </label>
+        <nav class="library-nav" aria-label="Account views">
+          <button class:active={activeLibraryView === 'all' && activeCategory === 'All' && activePlatform === 'All'} type="button" on:click={showAllAccounts}>
+            <span>All accounts</span>
+            <strong>{accounts.length}</strong>
+          </button>
+          <button class:active={activeLibraryView === 'favorites'} type="button" on:click={showFavoriteAccounts}>
+            <span>Favorites</span>
+            <strong>{favoriteCount}</strong>
+          </button>
+        </nav>
 
-        <div class="chips" aria-label="Account categories">
-          {#each categories as category}
+        <section class="library-filter-group">
+          <p>Categories</p>
+          {#each categories.filter((category) => category !== 'All') as category}
             <button
-              class:active={activeCategory === category}
+              class:active={activeLibraryView === 'all' && activeCategory === category}
               type="button"
-              on:click={() => (activeCategory = category)}
+              on:click={() => {
+                activeLibraryView = 'all';
+                activeCategory = category;
+                activePlatform = 'All';
+              }}
             >
-              {category}
+              <span>{category}</span>
+              <strong>{accountCountForCategory(category)}</strong>
             </button>
           {/each}
+        </section>
+
+        <section class="library-filter-group">
+          <p>Platforms</p>
+          {#each platforms.filter((platform) => platform !== 'All') as platform}
+            <button
+              class:active={activeLibraryView === 'all' && activePlatform === platform}
+              type="button"
+              on:click={() => {
+                activeLibraryView = 'all';
+                activePlatform = platform;
+                activeCategory = 'All';
+              }}
+            >
+              <span>{platform}</span>
+              <strong>{accountCountForPlatform(platform)}</strong>
+            </button>
+          {/each}
+        </section>
+      </aside>
+
+      <main class="library-main">
+        <header class="library-toolbar">
+          <label class="library-search">
+            <span aria-hidden="true">⌕</span>
+            <input bind:value={search} placeholder="Search by account, game, email, username, or notes..." />
+          </label>
+          <button class="primary library-add-button" type="button" on:click={openAddAccountPanel}>Add account</button>
+        </header>
+
+        <div class="library-heading-row">
+          <div>
+            <h2>{libraryTitle}</h2>
+            <span>{filteredAccounts.length} {filteredAccounts.length === 1 ? 'account' : 'accounts'}</span>
+          </div>
+          <div class="library-view-controls">
+            <label>
+              <span class="sr-only">Sort accounts</span>
+              <select bind:value={sortMode}>
+                <option value="recent">Recently updated</option>
+                <option value="alphabetical">Sort A–Z</option>
+              </select>
+            </label>
+            <div class="layout-toggle" aria-label="Account layout">
+              <button class:active={libraryLayout === 'grid'} type="button" on:click={() => (libraryLayout = 'grid')}>Grid</button>
+              <button class:active={libraryLayout === 'list'} type="button" on:click={() => (libraryLayout = 'list')}>List</button>
+            </div>
+          </div>
         </div>
 
-        <div class="account-list">
+        <div class:list-layout={libraryLayout === 'list'} class="library-account-grid">
           {#each filteredAccounts as account}
-            <button
-              class:selected={selectedAccount?.id === account.id}
-              class="account-row"
-            type="button"
-            on:click={() => (selectedId = account.id)}
-          >
-              <span class="account-row-top">
-                <span class="game-icon" aria-hidden="true">
-                  {#if iconForAccount(account)}
-                    <img src={iconForAccount(account)} alt="" />
-                  {:else}
-                    {account.gameName?.slice(0, 1) || 'A'}
-                  {/if}
+            <article class:selected={showAccountEditor && selectedId === account.id} class="library-account-card">
+              <button class="library-card-main" type="button" on:click={() => openAccountEditor(account.id)}>
+                <span class="library-card-top">
+                  <span class="library-card-icon" aria-hidden="true">
+                    {#if iconForAccount(account)}
+                      <img src={iconForAccount(account)} alt="" />
+                    {:else}
+                      {account.gameName?.slice(0, 1) || 'A'}
+                    {/if}
+                  </span>
+                  <span class="library-card-title">
+                    <strong>{account.service || account.gameName}</strong>
+                    <span>{account.gameName}</span>
+                  </span>
                 </span>
-                <span class="account-summary">
-                  <span class="service">{account.service}</span>
-                  <span class="game-tag">{account.gameName}</span>
+                <span class="library-card-identity">{account.loginEmail || account.username || 'No login saved'}</span>
+                <span class="library-card-footer">
+                  <span
+                    class:active-status={effectiveStatus(account) === 'Active'}
+                    class:expired={effectiveStatus(account) === 'Expired'}
+                    class:obsolete={effectiveStatus(account) === 'Obsolete'}
+                  >
+                    {effectiveStatus(account)}
+                  </span>
+                  <span>Updated {formatDate(account.updatedAt)}</span>
                 </span>
-              </span>
-              <span class="account-row-meta">
-                <span
-                  class:active-status={effectiveStatus(account) === 'Active'}
-                  class:expired={effectiveStatus(account) === 'Expired'}
-                  class:obsolete={effectiveStatus(account) === 'Obsolete'}
-                >
-                  {effectiveStatus(account)}
-                </span>
-                <span class="account-email">{account.loginEmail || account.username || 'No login saved'}</span>
-              </span>
-            </button>
+              </button>
+              <button
+                class:favorite={account.favorite}
+                class="favorite-toggle"
+                type="button"
+                aria-label={account.favorite ? 'Remove from favorites' : 'Add to favorites'}
+                title={account.favorite ? 'Remove from favorites' : 'Add to favorites'}
+                on:click={(event) => toggleFavorite(account.id, event)}
+              >
+                {account.favorite ? '★' : '☆'}
+              </button>
+            </article>
           {:else}
-            <div class="sidebar-empty">
-              <strong>{accounts.length ? 'No matches found' : 'No accounts yet'}</strong>
-              <p>{accounts.length ? 'Try another search or category.' : 'Add your first entry from the form on the right.'}</p>
+            <div class="library-empty">
+              <p class="eyebrow">Nothing here yet</p>
+              <h3>{activeLibraryView === 'favorites' ? 'No favorite accounts' : accounts.length ? 'No matching accounts' : 'Your vault is empty'}</h3>
+              <p>{activeLibraryView === 'favorites' ? 'Star an account to keep it one click away.' : accounts.length ? 'Try another search or filter.' : 'Add your first account to start building your library.'}</p>
+              {#if !accounts.length}
+                <button class="primary" type="button" on:click={openAddAccountPanel}>Add account</button>
+              {/if}
             </div>
           {/each}
         </div>
-      </aside>
 
-      <section class="details">
+      <section class:hidden={!showAccountEditor} class="details library-editor">
         {#if selectedAccount}
           <div class="panel-header">
             <div class="account-hero">
@@ -1546,9 +1697,18 @@
               </div>
             </div>
 
-            <button class="danger" type="button" on:click={() => deleteAccount(selectedAccount.id)}>
-              Delete
-            </button>
+            <div class="panel-actions">
+              <button
+                class:favorite={selectedAccount.favorite}
+                class="ghost"
+                type="button"
+                on:click={(event) => toggleFavorite(selectedAccount.id, event)}
+              >
+                {selectedAccount.favorite ? '★ Favorited' : '☆ Favorite'}
+              </button>
+              <button class="ghost" type="button" on:click={() => (showAccountEditor = false)}>Close</button>
+              <button class="danger" type="button" on:click={() => deleteAccount(selectedAccount.id)}>Delete</button>
+            </div>
           </div>
 
           <div class="field-grid">
@@ -1778,9 +1938,14 @@
         {/if}
       </section>
 
-      <aside class="add-card" id="add-entry">
-        <p class="eyebrow">Add account</p>
-        <h2>New entry</h2>
+      <aside class:hidden={!showAddPanel} class="add-card library-add-panel" id="add-entry">
+        <div class="add-panel-header">
+          <div>
+            <p class="eyebrow">Add account</p>
+            <h2>New entry</h2>
+          </div>
+          <button class="ghost" type="button" on:click={closeAddAccountPanel}>Close</button>
+        </div>
 
         <label>
           What game/platform is this?
@@ -1992,6 +2157,7 @@
           Data is encrypted before it is saved to this browser and synced to your cloud vault.
         </p>
       </aside>
+      </main>
     </section>
     {/if}
   </main>
