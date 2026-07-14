@@ -920,30 +920,6 @@
     return canvas.toDataURL('image/webp', 0.86);
   }
 
-  async function uploadIconForAccount(accountId, event) {
-    const file = event.currentTarget.files?.[0];
-    if (!file) return;
-
-    try {
-      const dataUrl = await imageFileToDataUrl(file);
-      updateAccount(accountId, 'iconUrl', dataUrl);
-    } finally {
-      event.currentTarget.value = '';
-    }
-  }
-
-  async function uploadIconForForm(event) {
-    const file = event.currentTarget.files?.[0];
-    if (!file) return;
-
-    try {
-      const dataUrl = await imageFileToDataUrl(file);
-      form = { ...form, iconUrl: dataUrl };
-    } finally {
-      event.currentTarget.value = '';
-    }
-  }
-
   function updateAccountLink(accountId, linkId, key, value) {
     saveAccounts(
       accounts.map((account) =>
@@ -1523,7 +1499,6 @@
             </button>
           {:else}
             <div class="sidebar-empty">
-              <span>＋</span>
               <strong>{accounts.length ? 'No matches found' : 'No accounts yet'}</strong>
               <p>{accounts.length ? 'Try another search or category.' : 'Add your first entry from the form on the right.'}</p>
             </div>
@@ -1580,33 +1555,6 @@
             </label>
 
             <label>
-              Account logo / icon
-              <div class="upload-row">
-                <input
-                  value={selectedAccount.iconUrl}
-                  placeholder="Optional image URL or uploaded image"
-                  on:input={(event) => updateAccount(selectedAccount.id, 'iconUrl', event.currentTarget.value)}
-                />
-                <label class="upload-button">
-                  Upload
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
-                    on:change={(event) => uploadIconForAccount(selectedAccount.id, event)}
-                  />
-                </label>
-              </div>
-            </label>
-
-            <label>
-              Account description
-              <input
-                value={selectedAccount.service}
-                on:input={(event) => updateAccount(selectedAccount.id, 'service', event.currentTarget.value)}
-              />
-            </label>
-
-            <label>
               Category
               <input
                 value={selectedAccount.category}
@@ -1627,6 +1575,30 @@
               <input
                 value={selectedAccount.loginEmail}
                 on:input={(event) => updateAccount(selectedAccount.id, 'loginEmail', event.currentTarget.value)}
+              />
+            </label>
+
+            <label>
+              Password
+              <div class="password-row">
+                <input
+                  type={showSelectedPassword ? 'text' : 'password'}
+                  value={selectedAccount.password}
+                  placeholder="Saved password"
+                  on:input={(event) => updateAccount(selectedAccount.id, 'password', event.currentTarget.value)}
+                />
+                <button class="ghost" type="button" on:click={() => (showSelectedPassword = !showSelectedPassword)}>
+                  {showSelectedPassword ? 'Hide' : 'Show'}
+                </button>
+              </div>
+            </label>
+
+            <label class="full">
+              Account description
+              <input
+                value={selectedAccount.service}
+                placeholder="Main account, alt account, ranked account..."
+                on:input={(event) => updateAccount(selectedAccount.id, 'service', event.currentTarget.value)}
               />
             </label>
 
@@ -1652,21 +1624,6 @@
                 />
               </label>
             {/if}
-
-            <label>
-              Password
-              <div class="password-row">
-                <input
-                  type={showSelectedPassword ? 'text' : 'password'}
-                  value={selectedAccount.password}
-                  placeholder="Saved password"
-                  on:input={(event) => updateAccount(selectedAccount.id, 'password', event.currentTarget.value)}
-                />
-                <button class="ghost" type="button" on:click={() => (showSelectedPassword = !showSelectedPassword)}>
-                  {showSelectedPassword ? 'Hide' : 'Show'}
-                </button>
-              </div>
-            </label>
 
             <section class="linked-section full">
               <button class="section-toggle" type="button" on:click={() => toggleDetailSection('linked')}>
@@ -1868,26 +1825,6 @@
         {/if}
 
         <label>
-          Account logo / icon
-          <div class="upload-row">
-            <input bind:value={form.iconUrl} placeholder={formIsFortnite ? 'Fortnite icon is added automatically' : 'Optional image URL'} />
-            <label class="upload-button">
-              Upload
-              <input
-                type="file"
-                accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
-                on:change={uploadIconForForm}
-              />
-            </label>
-          </div>
-        </label>
-
-        <label>
-          Account description
-          <input bind:value={form.service} placeholder="Main account, alt account, ranked account..." />
-        </label>
-
-        <label>
           Category
           <select bind:value={form.category}>
             <option>Games</option>
@@ -1910,6 +1847,25 @@
         </label>
 
         <label>
+          Password
+          <div class="password-row">
+            <input
+              bind:value={form.password}
+              type={showFormPassword ? 'text' : 'password'}
+              placeholder="Password for this account"
+            />
+            <button class="ghost" type="button" on:click={() => (showFormPassword = !showFormPassword)}>
+              {showFormPassword ? 'Hide' : 'Show'}
+            </button>
+          </div>
+        </label>
+
+        <label>
+          Account description
+          <input bind:value={form.service} placeholder="Main account, alt account, ranked account..." />
+        </label>
+
+        <label>
           Status
           <select value={form.status} on:change={(event) => updateFormStatus(event.currentTarget.value)}>
             <option>Active</option>
@@ -1924,20 +1880,6 @@
             <input bind:value={form.expiresAt} type="date" />
           </label>
         {/if}
-
-        <label>
-          Password
-          <div class="password-row">
-            <input
-              bind:value={form.password}
-              type={showFormPassword ? 'text' : 'password'}
-              placeholder="Password for this account"
-            />
-            <button class="ghost" type="button" on:click={() => (showFormPassword = !showFormPassword)}>
-              {showFormPassword ? 'Hide' : 'Show'}
-            </button>
-          </div>
-        </label>
 
         <section class="mini-linked collapsed-card">
           <button class="section-toggle compact-toggle" type="button" on:click={() => toggleFormSection('linked')}>

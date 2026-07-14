@@ -1050,18 +1050,6 @@ select:focus {
   text-align: center;
 }
 
-.sidebar-empty span {
-  display: grid;
-  width: 38px;
-  height: 38px;
-  place-items: center;
-  justify-self: center;
-  border-radius: 14px;
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-weight: 900;
-}
-
 .sidebar-empty strong {
   color: var(--text);
 }
