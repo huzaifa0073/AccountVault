@@ -845,7 +845,10 @@
   }
 
   function hideBrokenPlatformLogo(event) {
-    event.currentTarget.hidden = true;
+    const image = event.currentTarget;
+    image.hidden = true;
+    const fallback = image.previousElementSibling;
+    if (fallback) fallback.hidden = false;
   }
 
   function updateFormStatus(value) {
@@ -1821,7 +1824,9 @@
           <div class="platform-picker" class:open={gamePickerOpen}>
             <button class="platform-trigger" type="button" on:click={() => (gamePickerOpen = !gamePickerOpen)}>
               <span class="platform-logo">
-                <span class="platform-logo-fallback" aria-hidden="true">{platformInitial(selectedPlatformOption.name)}</span>
+                <span class="platform-logo-fallback" aria-hidden="true" hidden={Boolean(selectedPlatformOption.logoUrl)}>
+                  {platformInitial(selectedPlatformOption.name)}
+                </span>
                 {#if selectedPlatformOption.logoUrl}
                   <img src={selectedPlatformOption.logoUrl} alt="" on:error={hideBrokenPlatformLogo} />
                 {/if}
@@ -1840,7 +1845,9 @@
                     on:click={() => selectPlatform(platform)}
                   >
                     <span class="platform-logo">
-                      <span class="platform-logo-fallback" aria-hidden="true">{platformInitial(platform.name)}</span>
+                      <span class="platform-logo-fallback" aria-hidden="true" hidden={Boolean(platform.logoUrl)}>
+                        {platformInitial(platform.name)}
+                      </span>
                       {#if platform.logoUrl}
                         <img src={platform.logoUrl} alt="" on:error={hideBrokenPlatformLogo} />
                       {/if}
