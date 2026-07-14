@@ -1688,7 +1688,7 @@
                 title={account.favorite ? 'Remove from favorites' : 'Add to favorites'}
                 on:click={(event) => toggleFavorite(account.id, event)}
               >
-                {account.favorite ? '★' : '☆'}
+                <span class="favorite-star" aria-hidden="true">★</span>
               </button>
             </article>
           {:else}
