@@ -1282,28 +1282,13 @@
 {:else}
   <main class="shell">
     {#if activePage === 'vault'}
-    <section class="hero">
-      <div class="hero-intro">
-        <div class="hero-title-row">
-          <div>
-            <p class="eyebrow">Private account library</p>
-            <h1>Account Vault</h1>
-          </div>
-          <p class="welcome-line">Welcome, {currentProfileName}</p>
+    <section class="hero" aria-label="Account Vault header">
+      <div class="hero-topbar">
+        <div class="hero-brand">
+          <p class="eyebrow">Private account library</p>
+          <h1>Account Vault</h1>
         </div>
-        <p class="hero-copy">
-          Keep game logins, Gmail accounts, VPN accounts, recovery clues, and notes in one searchable place.
-        </p>
-      </div>
 
-      <div class="hero-metrics" aria-label="Vault overview">
-        <div class="hero-count">
-          <strong>{accounts.length}</strong>
-          <span>Saved accounts</span>
-        </div>
-      </div>
-
-      <div class="hero-controls">
         <button class="theme-toggle" type="button" aria-label="Toggle theme" on:click={toggleTheme}>
           <span class="theme-label theme-label-night">Night</span>
           <span class="theme-label theme-label-day">Day</span>
@@ -1312,18 +1297,35 @@
             <span class="theme-sun">☀</span>
           </span>
         </button>
+      </div>
 
-        <div class="hero-action-grid">
-          <button class="lock-button" type="button" on:click={exportEncryptedBackup}>Export</button>
-          <label class="import-button">
-            Import
-            <input type="file" accept="application/json,.json" on:change={importEncryptedBackup} />
-          </label>
-          <a class="lock-button settings-shortcut" href="#settings">Settings</a>
-          <button class="lock-button" type="button" on:click={lockVault}>Lock</button>
-          {#if accessEmail}
-            <button class="lock-button sign-out-action" type="button" on:click={signOutGoogle}>Sign out</button>
-          {/if}
+      <div class="hero-lower">
+        <div class="hero-context">
+          <p class="welcome-line">Welcome back, {currentProfileName}</p>
+          <p class="hero-copy">Find and manage every saved account from one private library.</p>
+        </div>
+
+        <div class="hero-utilities">
+          <div
+            class="hero-count"
+            aria-label={`${accounts.length} ${accounts.length === 1 ? 'saved account' : 'saved accounts'}`}
+          >
+            <strong>{accounts.length}</strong>
+            <span>{accounts.length === 1 ? 'Saved account' : 'Saved accounts'}</span>
+          </div>
+
+          <div class="hero-action-grid" aria-label="Vault actions">
+            <button class="lock-button" type="button" on:click={exportEncryptedBackup}>Export</button>
+            <label class="import-button">
+              Import
+              <input type="file" accept="application/json,.json" on:change={importEncryptedBackup} />
+            </label>
+            <a class="lock-button settings-shortcut" href="#settings">Settings</a>
+            <button class="lock-button" type="button" on:click={lockVault}>Lock</button>
+            {#if accessEmail}
+              <button class="lock-button sign-out-action" type="button" on:click={signOutGoogle}>Sign out</button>
+            {/if}
+          </div>
         </div>
       </div>
     </section>
