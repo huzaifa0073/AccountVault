@@ -1613,7 +1613,7 @@ select:focus {
 .settings-profile-summary {
   min-width: 0;
   border-right: 1px solid var(--border);
-  padding: 30px 24px;
+  padding: 22px 18px;
   background:
     radial-gradient(circle at 8% 0%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 30%),
     var(--panel-soft);
@@ -1622,21 +1622,25 @@ select:focus {
 .settings-profile-header {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: 14px;
+  gap: 12px;
   align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 13px;
+  background: color-mix(in srgb, var(--panel-strong) 78%, transparent);
 }
 
 .settings-avatar {
   display: grid;
-  width: 68px;
-  height: 68px;
+  width: 58px;
+  height: 58px;
   place-items: center;
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));
-  border-radius: 21px;
+  border-radius: 17px;
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
   color: white;
-  font-size: 1.8rem;
+  font-size: 1.5rem;
   font-weight: 950;
   box-shadow: 0 16px 32px color-mix(in srgb, var(--accent) 18%, transparent);
 }
@@ -1652,44 +1656,29 @@ select:focus {
 }
 
 .settings-profile-copy h3 {
-  margin: 7px 0 0;
+  margin: 5px 0 0;
   overflow: hidden;
   color: var(--text);
-  font-size: 1.18rem;
+  font-size: 1.08rem;
   letter-spacing: -0.025em;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.settings-profile-copy p {
-  margin: 4px 0 0;
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 0.78rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.settings-account-type {
-  display: inline-flex;
-  max-width: 100%;
-  border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--border));
-  border-radius: 8px;
-  padding: 5px 7px;
-  overflow: hidden;
-  background: var(--accent-soft);
+.settings-profile-label {
   color: var(--accent);
-  font-size: 0.68rem;
+  font-size: 0.65rem;
   font-weight: 900;
-  line-height: 1;
-  text-overflow: ellipsis;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
   white-space: nowrap;
 }
 
 .settings-summary-list {
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
-  margin: 26px 0 0;
+  margin: 14px 0 0;
 }
 
 .settings-summary-list > div {
@@ -1697,13 +1686,19 @@ select:focus {
   gap: 4px;
   border: 1px solid var(--border);
   border-radius: 14px;
-  padding: 12px 13px;
+  padding: 11px 12px;
   background: color-mix(in srgb, var(--panel-strong) 74%, transparent);
 }
 
+.settings-summary-list > .settings-identity-summary {
+  grid-column: 1 / -1;
+  border-color: color-mix(in srgb, var(--accent) 24%, var(--border));
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--accent) 9%, transparent), transparent 70%),
+    color-mix(in srgb, var(--panel-strong) 78%, transparent);
+}
+
 .settings-summary-list > .settings-account-count {
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
   border-color: color-mix(in srgb, var(--accent) 26%, var(--border));
   background: var(--accent-soft);
 }
@@ -1716,16 +1711,33 @@ select:focus {
 
 .settings-summary-list dd {
   margin: 0;
-  overflow-wrap: anywhere;
   color: var(--text);
   font-size: 0.9rem;
   font-weight: 850;
 }
 
+.settings-identity-summary dd,
+.settings-cloud-summary dd {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-identity-summary span {
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 750;
+}
+
 .settings-account-count dd {
   color: var(--accent);
-  font-size: 1.35rem;
+  font-size: 1.5rem;
   line-height: 1;
+}
+
+.settings-cloud-summary dd {
+  color: var(--active);
+  font-size: 0.76rem;
 }
 
 .settings-content {

@@ -102,8 +102,6 @@
   $: currentProfileName = profile.displayName?.trim() || displayNameFromIdentity(accessEmail || cloudUsername);
   $: currentProfileInitial = currentProfileName.trim().slice(0, 1).toUpperCase();
   $: currentProfileIdentity = (accessEmail || cloudUsername).trim().toLowerCase();
-  $: currentProfileIdentityLabel =
-    currentProfileIdentity && currentProfileIdentity !== currentProfileName.toLowerCase() ? currentProfileIdentity : '';
   $: filteredAccounts = accounts
     .filter((account) => activeCategory === 'All' || account.category === activeCategory)
     .filter((account) => {
@@ -1228,24 +1226,22 @@
                 {/if}
               </div>
               <div class="settings-profile-copy">
-                <span class="settings-account-type">{accessEmail ? 'Google account' : 'Username account'}</span>
+                <span class="settings-profile-label">Vault profile</span>
                 <h3>{currentProfileName}</h3>
-                {#if currentProfileIdentityLabel}
-                  <p>{currentProfileIdentityLabel}</p>
-                {/if}
               </div>
             </div>
 
             <dl class="settings-summary-list">
+              <div class="settings-identity-summary">
+                <dt>Signed in as</dt>
+                <dd title={currentProfileIdentity}>{currentProfileIdentity || 'Local account'}</dd>
+                <span>{accessEmail ? 'Google account' : 'Username account'}</span>
+              </div>
               <div class="settings-account-count">
                 <dt>Saved accounts</dt>
                 <dd>{accounts.length}</dd>
               </div>
-              <div>
-                <dt>Sign-in method</dt>
-                <dd>{accessEmail ? 'Google' : 'Username'}</dd>
-              </div>
-              <div>
+              <div class="settings-cloud-summary">
                 <dt>Cloud status</dt>
                 <dd>{syncStatus || 'Ready'}</dd>
               </div>
