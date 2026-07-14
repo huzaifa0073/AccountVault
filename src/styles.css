@@ -2019,13 +2019,12 @@ select:focus {
 
 .hero-metrics {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: 1fr;
   align-items: stretch;
   gap: 8px;
 }
 
-.hero-count,
-.hero-sync {
+.hero-count {
   border: 1px solid var(--border);
   border-radius: 16px;
   background: color-mix(in srgb, var(--panel-strong) 88%, transparent);
@@ -2034,7 +2033,7 @@ select:focus {
 
 .hero-count {
   display: grid;
-  min-width: 92px;
+  min-width: 110px;
   place-items: center;
   padding: 12px;
   text-align: center;
@@ -2046,44 +2045,9 @@ select:focus {
   line-height: 1;
 }
 
-.hero-count span,
-.hero-sync span {
+.hero-count span {
   color: var(--muted);
   font-size: 0.68rem;
-}
-
-.hero-sync {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 9px;
-  padding: 12px;
-}
-
-.hero-sync div {
-  display: grid;
-  min-width: 0;
-  gap: 3px;
-}
-
-.hero-sync strong,
-.hero-sync span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.hero-sync strong {
-  color: var(--text);
-  font-size: 0.75rem;
-}
-
-.sync-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--active);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--active) 14%, transparent);
 }
 
 .hero-controls {

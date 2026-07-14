@@ -1248,15 +1248,6 @@
           <strong>{accounts.length}</strong>
           <span>Saved accounts</span>
         </div>
-        <div class="hero-sync">
-          <span class="sync-dot" aria-hidden="true"></span>
-          <div>
-            <strong>{syncStatus || 'Local vault ready'}</strong>
-            {#if normalizedCloudUsername()}
-              <span>{accessEmail ? 'Google' : 'User'}: {normalizedCloudUsername()}</span>
-            {/if}
-          </div>
-        </div>
       </div>
 
       <div class="hero-controls">
