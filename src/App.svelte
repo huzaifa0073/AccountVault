@@ -788,6 +788,10 @@
   }
 
   function openAccountEditor(id) {
+    if (showAccountEditor && selectedId === id) {
+      showAccountEditor = false;
+      return;
+    }
     selectedId = id;
     showAccountEditor = true;
     showAddPanel = false;
@@ -1710,7 +1714,7 @@
                 <p class="eyebrow">Category: {selectedAccount.category}</p>
                 <h2>{selectedAccount.service || selectedAccount.gameName}</h2>
                 {#if selectedAccount.service !== selectedAccount.gameName}
-                  <p class="game-title">Platform: {selectedAccount.gameName}</p>
+                  <p class="game-title">{selectedAccount.gameName}</p>
                 {/if}
                 <div class="account-meta-row">
                   <span
