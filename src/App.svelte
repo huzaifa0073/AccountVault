@@ -116,12 +116,17 @@
     })
     .sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
   $: selectedAccount = accounts.find((account) => account.id === selectedId) ?? filteredAccounts[0] ?? null;
+  $: selectedPlatformOption =
+    platformOptions.find((platform) => platform.name === form.gameChoice) ?? platformOptions[0];
+  $: selectedFormGameName =
+    form.gameChoice === 'Other / Custom' ? form.customGameName : form.gameChoice;
+  $: formIsFortnite = isFortniteName(selectedFormGameName);
 
   function blankForm() {
     return {
       gameChoice: 'Steam',
       customGameName: '',
-      iconUrl: '',
+      iconUrl: platformOptions[0].logoUrl,
       service: '',
       username: '',
       loginEmail: '',
@@ -825,15 +830,11 @@
     return account.iconUrl || defaultGameIcon(account.gameName);
   }
 
-  function selectedPlatform() {
-    return platformOptions.find((platform) => platform.name === form.gameChoice) ?? platformOptions[0];
-  }
-
   function selectPlatform(platform) {
     form = {
       ...form,
       gameChoice: platform.name,
-      iconUrl: form.iconUrl || platform.logoUrl,
+      iconUrl: platform.logoUrl,
       customGameName: platform.name === 'Other / Custom' ? form.customGameName : ''
     };
     gamePickerOpen = false;
@@ -843,16 +844,16 @@
     return value?.slice(0, 1) || '?';
   }
 
+  function hideBrokenPlatformLogo(event) {
+    event.currentTarget.hidden = true;
+  }
+
   function updateFormStatus(value) {
     form = {
       ...form,
       status: value,
       expiresAt: value === 'Expired' ? form.expiresAt : ''
     };
-  }
-
-  function isFormFortnite() {
-    return isFortniteName(form.gameChoice === 'Other / Custom' ? form.customGameName : form.gameChoice);
   }
 
   function toggleFormSection(section) {
@@ -998,7 +999,7 @@
   }
 
   function addLinkToForm() {
-    const isTracker = form.newLinkType === 'Fortnite Tracker' && isFormFortnite();
+    const isTracker = form.newLinkType === 'Fortnite Tracker' && formIsFortnite;
     if (!isTracker && !form.newLinkLabel.trim() && !form.newLinkUrl.trim()) return;
 
     form = {
@@ -1820,13 +1821,12 @@
           <div class="platform-picker" class:open={gamePickerOpen}>
             <button class="platform-trigger" type="button" on:click={() => (gamePickerOpen = !gamePickerOpen)}>
               <span class="platform-logo">
-                {#if selectedPlatform().logoUrl}
-                  <img src={selectedPlatform().logoUrl} alt="" />
-                {:else}
-                  {platformInitial(selectedPlatform().name)}
+                <span class="platform-logo-fallback" aria-hidden="true">{platformInitial(selectedPlatformOption.name)}</span>
+                {#if selectedPlatformOption.logoUrl}
+                  <img src={selectedPlatformOption.logoUrl} alt="" on:error={hideBrokenPlatformLogo} />
                 {/if}
               </span>
-              <span>{selectedPlatform().name}</span>
+              <span>{selectedPlatformOption.name}</span>
               <span class="platform-chevron">⌄</span>
             </button>
 
@@ -1840,10 +1840,9 @@
                     on:click={() => selectPlatform(platform)}
                   >
                     <span class="platform-logo">
+                      <span class="platform-logo-fallback" aria-hidden="true">{platformInitial(platform.name)}</span>
                       {#if platform.logoUrl}
-                        <img src={platform.logoUrl} alt="" />
-                      {:else}
-                        {platformInitial(platform.name)}
+                        <img src={platform.logoUrl} alt="" on:error={hideBrokenPlatformLogo} />
                       {/if}
                     </span>
                     <span>{platform.name}</span>
@@ -1864,7 +1863,7 @@
         <label>
           Account logo / icon
           <div class="upload-row">
-            <input bind:value={form.iconUrl} placeholder={isFormFortnite() ? 'Fortnite icon is added automatically' : 'Optional image URL'} />
+            <input bind:value={form.iconUrl} placeholder={formIsFortnite ? 'Fortnite icon is added automatically' : 'Optional image URL'} />
             <label class="upload-button">
               Upload
               <input
@@ -1987,7 +1986,7 @@
             <div class="linked-form">
               <select bind:value={form.newLinkType}>
                 <option>Custom link</option>
-                {#if isFormFortnite()}
+                {#if formIsFortnite}
                   <option>Fortnite Tracker</option>
                 {/if}
               </select>
