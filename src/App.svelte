@@ -23,6 +23,15 @@
     { name: 'Other / Custom', logoUrl: '', brandColor: '#64748b' }
   ];
   const popularGames = platformOptions.map((platform) => platform.name);
+  const categoryOptions = [
+    { value: 'Gaming', label: 'Gaming account — Steam, Epic, Fortnite, etc.' },
+    { value: 'Email', label: 'Email account — Gmail, Outlook, etc.' },
+    { value: 'VPN', label: 'VPN or subscription' },
+    { value: 'Social', label: 'Social or chat account' },
+    { value: 'Shopping', label: 'Shopping account' },
+    { value: 'Work', label: 'Work or productivity account' },
+    { value: 'Other', label: 'Other account' }
+  ];
   const linkedAccountTypes = ['Discord', 'Gmail', 'Xbox', 'PlayStation', 'Epic Games', 'Steam', 'Twitch', 'YouTube', 'Facebook', 'Other'];
 
   let accounts = [];
@@ -57,6 +66,7 @@
   let confirmPinCode = '';
   let authError = '';
   let authBusy = false;
+  let forceCloudUnlock = false;
   let isUnlocked = false;
   let hasLegacyData = false;
   let cloudUsername = '';
@@ -157,7 +167,7 @@
       username: '',
       loginEmail: '',
       password: '',
-      category: 'Games',
+      category: 'Gaming',
       linkedAccounts: [],
       links: [],
       status: 'Active',
@@ -249,7 +259,7 @@
       loginEmail: account.loginEmail ?? account.email ?? '',
       email: account.email ?? account.loginEmail ?? '',
       password: account.password ?? '',
-      category: account.category ?? 'Games',
+      category: account.category === 'Games' ? 'Gaming' : account.category ?? 'Gaming',
       linkedAccounts: Array.isArray(account.linkedAccounts) ? account.linkedAccounts : [],
       links: Array.isArray(account.links) ? account.links : [],
       status: account.status ?? (account.expiresAt && new Date(account.expiresAt) < new Date() ? 'Expired' : 'Active'),
@@ -293,12 +303,12 @@
       vaultKey = await deriveVaultKey(pinCode, salt);
       const initialAccounts = getLegacyAccounts() ?? [];
       const initialProfile = normalizeProfile({ displayName: displayNameFromIdentity(username) });
+      const encryptedVault = await encryptVault(currentVaultPayload(initialAccounts, initialProfile), vaultKey, salt);
+      const authHash = await authHashFor(username, pinCode);
+      await vaultApi('register', { username, authHash, vault: encryptedVault });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(encryptedVault));
       profile = initialProfile;
       saveCachedProfile(initialProfile);
-      await writeEncryptedVault(initialAccounts, salt, false, initialProfile);
-      const authHash = await authHashFor(username, pinCode);
-      const encryptedVault = JSON.parse(localStorage.getItem(STORAGE_KEY));
-      await vaultApi('register', { username, authHash, vault: encryptedVault });
       localStorage.removeItem(LEGACY_STORAGE_KEY);
       sessionStorage.setItem(SESSION_PIN_KEY, pinCode);
       sessionStorage.setItem(SESSION_AUTH_KEY, authHash);
@@ -312,8 +322,19 @@
       vaultMode = 'unlock';
       pinCode = '';
       confirmPinCode = '';
-    } catch {
-      authError = 'Could not create the encrypted vault. Please try again.';
+    } catch (error) {
+      vaultKey = null;
+      if (error.status === 409) {
+        forceCloudUnlock = true;
+        vaultMode = 'unlock';
+        authError = 'That username already has an account. Enter the 4-digit PIN you used when you created it.';
+      } else if (error.status === 500) {
+        authError = 'Cloud storage is temporarily unavailable. Your account was not created—please try again shortly.';
+      } else {
+        authError = error.status
+          ? error.message
+          : 'We could not connect to cloud storage. Your account was not created—check your connection and try again.';
+      }
     } finally {
       authBusy = false;
     }
@@ -330,7 +351,7 @@
         return;
       }
       const authHash = await authHashFor(username, pinToUse);
-      let stored = localStorage.getItem(STORAGE_KEY);
+      let stored = forceCloudUnlock ? null : localStorage.getItem(STORAGE_KEY);
       if (!stored) {
         const cloudVault = await vaultApi('login', { username, authHash });
         stored = JSON.stringify(cloudVault.vault);
@@ -354,10 +375,16 @@
       cloudUsername = username;
       cloudAuthHash = authHash;
       syncStatus = 'Cloud sync ready.';
+      forceCloudUnlock = false;
       syncCloudVault(stored);
       pinCode = '';
-    } catch {
-      authError = 'Could not unlock the vault. Check your 4-digit PIN.';
+    } catch (error) {
+      authError =
+        error.status === 401
+          ? 'That PIN does not match this account. Check the username and try your original 4-digit PIN.'
+          : error.status
+            ? error.message
+            : 'Could not open your account library. Check your 4-digit PIN and internet connection, then try again.';
       vaultKey = null;
     } finally {
       authBusy = false;
@@ -913,6 +940,7 @@
       ...form,
       gameChoice: platform.name,
       iconUrl: platform.logoUrl,
+      category: 'Gaming',
       customGameName: platform.name === 'Other / Custom' ? form.customGameName : ''
     };
     gamePickerOpen = false;
@@ -1127,10 +1155,10 @@
         </span>
       </button>
 
-      <p class="eyebrow">Encrypted local vault</p>
+      <p class="eyebrow">Private account library</p>
       <h1>Account Vault</h1>
       <p class="hero-copy">
-        Your accounts are encrypted in this browser with AES-GCM, saved to Cloudflare, and unlocked with your 4-digit PIN.
+        Save your account details in one private place and open them with a 4-digit PIN.
       </p>
 
       {#if accessEmail}
@@ -1158,14 +1186,20 @@
       {/if}
 
       {#if vaultMode === 'setup'}
-        <div class="auth-notice">
-          <strong>Create your cloud vault.</strong>
+        <div class="auth-notice onboarding-notice">
+          <strong>Create your account library</strong>
           <span>
             {hasLegacyData
-              ? 'Existing local entries will be migrated into the encrypted vault.'
-              : 'Use this only once for a new account. If you already created a vault, sign in instead.'}
+              ? 'Your existing saved entries will be moved into your new private account library.'
+              : 'New here? Choose a username and a 4-digit PIN. Returning users should choose “I already have an account.”'}
           </span>
         </div>
+
+        <ol class="onboarding-steps" aria-label="Account setup steps">
+          <li><strong>1</strong><span>Choose a username</span></li>
+          <li><strong>2</strong><span>Create a 4-digit PIN</span></li>
+          <li><strong>3</strong><span>Start adding accounts</span></li>
+        </ol>
 
         <label>
           4-digit PIN
@@ -1192,11 +1226,19 @@
         </label>
 
         <button class="primary" type="button" disabled={authBusy} on:click={setupVault}>
-          {authBusy ? 'Creating vault...' : 'Create encrypted vault'}
+          {authBusy ? 'Creating your account...' : 'Create my account library'}
         </button>
 
-        <button class="ghost auth-switch" type="button" on:click={() => (vaultMode = 'unlock')}>
-          I already have a cloud vault
+        <button
+          class="ghost auth-switch"
+          type="button"
+          on:click={() => {
+            vaultMode = 'unlock';
+            forceCloudUnlock = true;
+            authError = '';
+          }}
+        >
+          I already have an account
         </button>
       {:else}
         <label>
@@ -1213,11 +1255,18 @@
         </label>
 
         <button class="primary" type="button" disabled={authBusy} on:click={() => unlockVault()}>
-          {authBusy ? 'Unlocking...' : 'Unlock vault'}
+          {authBusy ? 'Opening...' : 'Open my account library'}
         </button>
 
-        <button class="ghost auth-switch" type="button" on:click={() => (vaultMode = 'setup')}>
-          Create a new cloud vault
+        <button
+          class="ghost auth-switch"
+          type="button"
+          on:click={() => {
+            vaultMode = 'setup';
+            authError = '';
+          }}
+        >
+          Create a new account
         </button>
       {/if}
 
@@ -1980,13 +2029,11 @@
         <label>
           Category
           <select bind:value={form.category}>
-            <option>Games</option>
-            <option>Email</option>
-            <option>VPN</option>
-            <option>Social</option>
-            <option>Shopping</option>
-            <option>Other</option>
+            {#each categoryOptions as category}
+              <option value={category.value}>{category.label}</option>
+            {/each}
           </select>
+          <span class="field-help">Steam, Epic Games, Fortnite, and other game logins belong under Gaming account.</span>
         </label>
 
         <label>
