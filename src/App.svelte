@@ -1283,51 +1283,51 @@
   <main class="shell">
     {#if activePage === 'vault'}
     <section class="hero" aria-label="Account Vault header">
-      <div class="hero-topbar">
+      <div class="hero-main">
         <div class="hero-brand">
           <p class="eyebrow">Private account library</p>
           <h1>Account Vault</h1>
         </div>
 
-        <button class="theme-toggle" type="button" aria-label="Toggle theme" on:click={toggleTheme}>
-          <span class="theme-label theme-label-night">Night</span>
-          <span class="theme-label theme-label-day">Day</span>
-          <span class="theme-knob">
-            <span class="theme-moon">☾</span>
-            <span class="theme-sun">☀</span>
-          </span>
-        </button>
-      </div>
-
-      <div class="hero-lower">
         <div class="hero-context">
           <p class="welcome-line">Welcome back, {currentProfileName}</p>
           <p class="hero-copy">Find and manage every saved account from one private library.</p>
         </div>
-
-        <div class="hero-utilities">
-          <div
-            class="hero-count"
-            aria-label={`${accounts.length} ${accounts.length === 1 ? 'saved account' : 'saved accounts'}`}
-          >
-            <strong>{accounts.length}</strong>
-            <span>{accounts.length === 1 ? 'Saved account' : 'Saved accounts'}</span>
-          </div>
-
-          <div class="hero-action-grid" aria-label="Vault actions">
-            <button class="lock-button" type="button" on:click={exportEncryptedBackup}>Export</button>
-            <label class="import-button">
-              Import
-              <input type="file" accept="application/json,.json" on:change={importEncryptedBackup} />
-            </label>
-            <a class="lock-button settings-shortcut" href="#settings">Settings</a>
-            <button class="lock-button" type="button" on:click={lockVault}>Lock</button>
-            {#if accessEmail}
-              <button class="lock-button sign-out-action" type="button" on:click={signOutGoogle}>Sign out</button>
-            {/if}
-          </div>
-        </div>
       </div>
+
+      <aside class="hero-command-center" aria-label="Vault controls">
+        <div class="hero-command-top">
+          <button class="theme-toggle" type="button" aria-label="Toggle theme" on:click={toggleTheme}>
+            <span class="theme-label theme-label-night">Night</span>
+            <span class="theme-label theme-label-day">Day</span>
+            <span class="theme-knob">
+              <span class="theme-moon">☾</span>
+              <span class="theme-sun">☀</span>
+            </span>
+          </button>
+        </div>
+
+        <div
+          class="hero-count"
+          aria-label={`${accounts.length} ${accounts.length === 1 ? 'saved account' : 'saved accounts'}`}
+        >
+          <strong>{accounts.length}</strong>
+          <span>{accounts.length === 1 ? 'Saved account' : 'Saved accounts'}</span>
+        </div>
+
+        <div class="hero-action-grid" aria-label="Vault actions">
+          <button class="lock-button" type="button" on:click={exportEncryptedBackup}>Export</button>
+          <label class="import-button">
+            Import
+            <input type="file" accept="application/json,.json" on:change={importEncryptedBackup} />
+          </label>
+          <a class="lock-button settings-shortcut" href="#settings">Settings</a>
+          <button class="lock-button hero-lock-action" type="button" on:click={lockVault}>Lock</button>
+          {#if accessEmail}
+            <button class="lock-button sign-out-action" type="button" on:click={signOutGoogle}>Sign out</button>
+          {/if}
+        </div>
+      </aside>
     </section>
     {/if}
 
@@ -1625,7 +1625,10 @@
             <span aria-hidden="true">⌕</span>
             <input bind:value={search} placeholder="Search by account, game, email, username, or notes..." />
           </label>
-          <button class="primary library-add-button" type="button" on:click={openAddAccountPanel}>Add account</button>
+          <button class="primary library-add-button" type="button" on:click={openAddAccountPanel}>
+            <span aria-hidden="true">+</span>
+            <span>Add account</span>
+          </button>
         </header>
 
         <div class="library-heading-row">
@@ -1694,7 +1697,10 @@
               <h3>{activeLibraryView === 'favorites' ? 'No favorite accounts' : accounts.length ? 'No matching accounts' : 'Your vault is empty'}</h3>
               <p>{activeLibraryView === 'favorites' ? 'Star an account to keep it one click away.' : accounts.length ? 'Try another search or filter.' : 'Add your first account to start building your library.'}</p>
               {#if !accounts.length}
-                <button class="primary" type="button" on:click={openAddAccountPanel}>Add account</button>
+                <button class="primary library-add-button" type="button" on:click={openAddAccountPanel}>
+                  <span aria-hidden="true">+</span>
+                  <span>Add account</span>
+                </button>
               {/if}
             </div>
           {/each}
