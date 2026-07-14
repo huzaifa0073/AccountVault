@@ -1233,7 +1233,7 @@
       <div class="hero-intro">
         <div class="hero-title-row">
           <div>
-            <p class="eyebrow">Encrypted vault</p>
+            <p class="eyebrow">Private account library</p>
             <h1>Account Vault</h1>
           </div>
           <p class="welcome-line">Welcome, {currentProfileName}</p>
@@ -1519,7 +1519,7 @@
             </div>
             <div class="library-profile-copy">
               <h3>{currentProfileName}</h3>
-              <p>Encrypted personal vault</p>
+              <p>{accounts.length ? `${accounts.length} saved ${accounts.length === 1 ? 'account' : 'accounts'}` : 'Ready for your first account'}</p>
             </div>
             <a class="library-settings-link" href="#settings" aria-label="Account settings">Settings</a>
           </div>
