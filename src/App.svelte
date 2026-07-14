@@ -1508,22 +1508,13 @@
     {:else}
     <section class="workspace library-shell">
       <aside class="sidebar library-sidebar">
-        <section class="profile-card library-profile-card">
-          <div class="profile-card-header">
-            <div class="profile-avatar" aria-hidden="true">
-              {#if profile.avatarUrl}
-                <img src={profile.avatarUrl} alt="" />
-              {:else}
-                {currentProfileInitial}
-              {/if}
-            </div>
-            <div class="library-profile-copy">
-              <h3>{currentProfileName}</h3>
-              <p>{accounts.length ? `${accounts.length} saved ${accounts.length === 1 ? 'account' : 'accounts'}` : 'Ready for your first account'}</p>
-            </div>
-            <a class="library-settings-link" href="#settings" aria-label="Account settings">Settings</a>
+        <header class="library-sidebar-header">
+          <div>
+            <span>Account library</span>
+            <strong>Browse</strong>
           </div>
-        </section>
+          <a href="#settings">Settings</a>
+        </header>
 
         <nav class="library-nav" aria-label="Account views">
           <button class:active={activeLibraryView === 'all' && activeCategory === 'All' && activePlatform === 'All'} type="button" on:click={showAllAccounts}>

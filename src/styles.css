@@ -2297,58 +2297,47 @@ select:focus {
   scrollbar-width: thin;
 }
 
-.library-profile-card {
-  margin: 0;
-  border-radius: 16px;
-  padding: 10px;
+.library-sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--border);
+  padding: 6px 4px 14px;
 }
 
-.library-profile-card .profile-card-header {
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 9px;
-}
-
-.library-profile-card .profile-avatar {
-  width: 42px;
-  height: 42px;
-  border-radius: 13px;
-}
-
-.library-profile-copy {
+.library-sidebar-header > div {
+  display: grid;
   min-width: 0;
+  gap: 2px;
 }
 
-.library-profile-copy h3,
-.library-profile-copy p {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.library-profile-copy h3 {
-  margin: 0;
-  color: var(--text);
-  font-size: 0.9rem;
-}
-
-.library-profile-copy p {
-  margin: 3px 0 0;
-  color: var(--muted);
-  font-size: 0.66rem;
-}
-
-.library-settings-link {
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  padding: 6px 7px;
-  background: var(--panel-soft);
+.library-sidebar-header span {
   color: var(--muted);
   font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.library-sidebar-header strong {
+  color: var(--text);
+  font-size: 1.05rem;
+}
+
+.library-sidebar-header a {
+  flex: 0 0 auto;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 7px 9px;
+  background: var(--panel-soft);
+  color: var(--text);
+  font-size: 0.68rem;
   font-weight: 850;
   text-decoration: none;
 }
 
-.library-settings-link:hover {
+.library-sidebar-header a:hover {
   border-color: color-mix(in srgb, var(--accent) 38%, var(--border));
   color: var(--accent);
 }
