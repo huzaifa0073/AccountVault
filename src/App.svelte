@@ -1151,16 +1151,36 @@
   <main class="shell">
     {#if activePage === 'vault'}
     <section class="hero">
-      <div>
-        <p class="eyebrow">Encrypted local dashboard</p>
-        <p class="welcome-line">Welcome, {currentProfileName}</p>
-        <h1>Account Vault</h1>
+      <div class="hero-intro">
+        <div class="hero-title-row">
+          <div>
+            <p class="eyebrow">Encrypted vault</p>
+            <h1>Account Vault</h1>
+          </div>
+          <p class="welcome-line">Welcome, {currentProfileName}</p>
+        </div>
         <p class="hero-copy">
           Keep game logins, Gmail accounts, VPN accounts, recovery clues, and notes in one searchable place.
         </p>
       </div>
 
-      <div class="hero-actions">
+      <div class="hero-metrics" aria-label="Vault overview">
+        <div class="hero-count">
+          <strong>{accounts.length}</strong>
+          <span>Saved accounts</span>
+        </div>
+        <div class="hero-sync">
+          <span class="sync-dot" aria-hidden="true"></span>
+          <div>
+            <strong>{syncStatus || 'Local vault ready'}</strong>
+            {#if normalizedCloudUsername()}
+              <span>{accessEmail ? 'Google' : 'User'}: {normalizedCloudUsername()}</span>
+            {/if}
+          </div>
+        </div>
+      </div>
+
+      <div class="hero-controls">
         <button class="theme-toggle" type="button" aria-label="Toggle theme" on:click={toggleTheme}>
           <span class="theme-label theme-label-night">Night</span>
           <span class="theme-label theme-label-day">Day</span>
@@ -1170,26 +1190,16 @@
           </span>
         </button>
 
-        <div class="stats-card">
-          <span>{accounts.length}</span>
-          <p>saved accounts</p>
-          {#if normalizedCloudUsername()}
-            <p class="cloud-user">{accessEmail ? 'Google' : 'User'}: {normalizedCloudUsername()}</p>
-          {/if}
-          {#if syncStatus}
-            <p class="sync-status">{syncStatus}</p>
-          {/if}
-          <div class="vault-actions">
-            <button class="lock-button" type="button" on:click={exportEncryptedBackup}>Export backup</button>
-            <label class="import-button">
-              Import backup
-              <input type="file" accept="application/json,.json" on:change={importEncryptedBackup} />
-            </label>
-          </div>
-          <a class="lock-button settings-shortcut" href="#settings">Account settings</a>
-          <button class="lock-button" type="button" on:click={lockVault}>Lock vault</button>
+        <div class="hero-action-grid">
+          <button class="lock-button" type="button" on:click={exportEncryptedBackup}>Export</button>
+          <label class="import-button">
+            Import
+            <input type="file" accept="application/json,.json" on:change={importEncryptedBackup} />
+          </label>
+          <a class="lock-button settings-shortcut" href="#settings">Settings</a>
+          <button class="lock-button" type="button" on:click={lockVault}>Lock</button>
           {#if accessEmail}
-            <button class="lock-button" type="button" on:click={signOutGoogle}>Sign out Google</button>
+            <button class="lock-button sign-out-action" type="button" on:click={signOutGoogle}>Sign out</button>
           {/if}
         </div>
       </div>
