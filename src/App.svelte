@@ -9,18 +9,18 @@
   const THEME_KEY = 'account-vault.theme.v1';
   const PROFILE_CACHE_KEY = 'account-vault.profile-cache.v1';
   const platformOptions = [
-    { name: 'Steam', logoUrl: 'https://cdn.simpleicons.org/steam/ffffff' },
-    { name: 'Epic Games', logoUrl: 'https://cdn.simpleicons.org/epicgames/ffffff' },
-    { name: 'Minecraft', logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/6/64/Minecraft-creeper-face.svg' },
-    { name: 'Roblox', logoUrl: 'https://cdn.simpleicons.org/roblox/ffffff' },
-    { name: 'Fortnite', logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/7/7c/Fortnite_F_lettermark_logo.png' },
-    { name: 'Valorant', logoUrl: 'https://cdn.simpleicons.org/valorant/ffffff' },
-    { name: 'Riot Games', logoUrl: 'https://cdn.simpleicons.org/riotgames/ffffff' },
-    { name: 'Battle.net', logoUrl: 'https://cdn.simpleicons.org/battledotnet/ffffff' },
-    { name: 'Xbox', logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/e/e5/Xbox_Logo.svg' },
-    { name: 'PlayStation', logoUrl: 'https://cdn.simpleicons.org/playstation/ffffff' },
-    { name: 'Nintendo', logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/5/51/Nintendo_logo.svg' },
-    { name: 'Other / Custom', logoUrl: '' }
+    { name: 'Steam', logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/8/83/Steam_icon_logo.svg', brandColor: '#1b75bb' },
+    { name: 'Epic Games', logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/3/31/Epic_Games_logo.svg', brandColor: '#313131' },
+    { name: 'Minecraft', logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/6/64/Minecraft-creeper-face.svg', brandColor: '#62b046' },
+    { name: 'Roblox', logoUrl: 'https://cdn.simpleicons.org/roblox/e2231a', brandColor: '#e2231a' },
+    { name: 'Fortnite', logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/7/7c/Fortnite_F_lettermark_logo.png', brandColor: '#2f6fe4' },
+    { name: 'Valorant', logoUrl: 'https://cdn.simpleicons.org/valorant/ff4655', brandColor: '#ff4655' },
+    { name: 'Riot Games', logoUrl: 'https://cdn.simpleicons.org/riotgames/d32936', brandColor: '#d32936' },
+    { name: 'Battle.net', logoUrl: 'https://cdn.simpleicons.org/battledotnet/148eff', brandColor: '#148eff' },
+    { name: 'Xbox', logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/f/f9/Xbox_one_logo.svg', brandColor: '#107c10' },
+    { name: 'PlayStation', logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/4/4e/Playstation_logo_colour.svg', brandColor: '#0070d1' },
+    { name: 'Nintendo', logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/5/51/Nintendo_logo.svg', brandColor: '#e60012' },
+    { name: 'Other / Custom', logoUrl: '', brandColor: '#64748b' }
   ];
   const popularGames = platformOptions.map((platform) => platform.name);
   const linkedAccountTypes = ['Discord', 'Gmail', 'Xbox', 'PlayStation', 'Epic Games', 'Steam', 'Twitch', 'YouTube', 'Facebook', 'Other'];
@@ -1823,7 +1823,7 @@
           What game/platform is this?
           <div class="platform-picker" class:open={gamePickerOpen}>
             <button class="platform-trigger" type="button" on:click={() => (gamePickerOpen = !gamePickerOpen)}>
-              <span class="platform-logo">
+              <span class="platform-logo" style={`--platform-color: ${selectedPlatformOption.brandColor}`}>
                 <span class="platform-logo-fallback" aria-hidden="true" hidden={Boolean(selectedPlatformOption.logoUrl)}>
                   {platformInitial(selectedPlatformOption.name)}
                 </span>
@@ -1844,7 +1844,7 @@
                     type="button"
                     on:click={() => selectPlatform(platform)}
                   >
-                    <span class="platform-logo">
+                    <span class="platform-logo" style={`--platform-color: ${platform.brandColor}`}>
                       <span class="platform-logo-fallback" aria-hidden="true" hidden={Boolean(platform.logoUrl)}>
                         {platformInitial(platform.name)}
                       </span>
