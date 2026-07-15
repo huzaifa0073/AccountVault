@@ -80,7 +80,11 @@
   ];
   const popularGames = platformOptions.map((platform) => platform.name);
   const automaticLogoRules = [
-    { aliases: ['battlefield 6', 'battlefield 2042', 'battlefield', 'bf6', 'bf 6'], icon: siEa, label: 'EA' },
+    {
+      aliases: ['battlefield 6', 'battlefield 2042', 'battlefield', 'bf6', 'bf 6'],
+      kind: 'battlefield',
+      label: 'Battlefield'
+    },
     { aliases: ['chatgpt', 'chat gpt', 'openai'], kind: 'openai', color: '#10a37f', label: 'OpenAI' },
     { aliases: ['claude ai', 'claude', 'anthropic'], icon: siClaude, label: 'Claude' },
     { aliases: ['twitter', 'twitter x', 'x com', 'x'], icon: siX, color: 'var(--text)', label: 'X' },
@@ -1168,6 +1172,9 @@
     if (automaticLogo?.kind === 'openai') {
       return { type: 'openai', color: automaticLogo.color, label: automaticLogo.label };
     }
+    if (automaticLogo?.kind === 'battlefield') {
+      return { type: 'battlefield', label: automaticLogo.label };
+    }
     if (automaticLogo?.icon) {
       return {
         type: 'brand',
@@ -2019,6 +2026,8 @@
                       <SimpleBrandIcon icon={cardIcon.icon} color={cardIcon.color} />
                     {:else if cardIcon.type === 'openai'}
                       <IconBrandOpenai class="automatic-brand-icon" stroke={1.8} style={`color: ${cardIcon.color}`} />
+                    {:else if cardIcon.type === 'battlefield'}
+                      <span class="automatic-battlefield-icon"></span>
                     {:else}
                       {cardIcon.text}
                     {/if}
@@ -2087,6 +2096,8 @@
                   <SimpleBrandIcon icon={selectedIcon.icon} color={selectedIcon.color} />
                 {:else if selectedIcon.type === 'openai'}
                   <IconBrandOpenai class="automatic-brand-icon" stroke={1.8} style={`color: ${selectedIcon.color}`} />
+                {:else if selectedIcon.type === 'battlefield'}
+                  <span class="automatic-battlefield-icon"></span>
                 {:else}
                   {selectedIcon.text}
                 {/if}

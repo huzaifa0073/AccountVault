@@ -796,6 +796,15 @@ select:focus {
   object-fit: contain;
 }
 
+.automatic-battlefield-icon {
+  display: block;
+  width: 72%;
+  height: 72%;
+  background: var(--text);
+  -webkit-mask: url('/brands/battlefield.svg') center / contain no-repeat;
+  mask: url('/brands/battlefield.svg') center / contain no-repeat;
+}
+
 .account-hero-copy {
   min-width: 0;
 }
@@ -3048,6 +3057,11 @@ select:focus {
   width: 78%;
   height: 78%;
   object-fit: contain;
+}
+
+.library-card-icon .automatic-battlefield-icon {
+  width: 78%;
+  height: 78%;
 }
 
 .library-card-title {
