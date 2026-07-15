@@ -1583,7 +1583,7 @@
           <span>{accounts.length === 1 ? 'Saved account' : 'Saved accounts'}</span>
         </div>
 
-        <div class="hero-action-grid" aria-label="Vault actions">
+        <div class="hero-action-grid" class:has-sign-out={Boolean(accessEmail)} aria-label="Vault actions">
           <button
             class="vault-action"
             type="button"
@@ -1592,7 +1592,7 @@
             on:click={exportEncryptedBackup}
           >
             <span class="vault-action-icon"><IconDownload size={18} stroke={1.8} /></span>
-            <span class="vault-action-copy"><strong>Export</strong><small>Backup file</small></span>
+            <span class="vault-action-copy"><strong>Export</strong></span>
           </button>
           <button
             class="vault-action"
@@ -1602,7 +1602,7 @@
             on:click={() => heroImportInput?.click()}
           >
             <span class="vault-action-icon"><IconUpload size={18} stroke={1.8} /></span>
-            <span class="vault-action-copy"><strong>Import</strong><small>Restore file</small></span>
+            <span class="vault-action-copy"><strong>Import</strong></span>
           </button>
           <input
             class="vault-action-file"
@@ -1612,18 +1612,18 @@
             aria-label="Choose an encrypted backup to restore"
             on:change={importEncryptedBackup}
           />
-          <a class="vault-action settings-shortcut" href="#settings" aria-label="Open account settings">
+          <a class="vault-action settings-shortcut" href="#settings" aria-label="Open account settings" title="Open account settings">
             <span class="vault-action-icon"><IconSettings size={18} stroke={1.8} /></span>
-            <span class="vault-action-copy"><strong>Settings</strong><small>Profile &amp; PIN</small></span>
+            <span class="vault-action-copy"><strong>Settings</strong></span>
           </a>
-          <button class="vault-action hero-lock-action" type="button" on:click={lockVault}>
+          <button class="vault-action hero-lock-action" type="button" title="Lock the vault" on:click={lockVault}>
             <span class="vault-action-icon"><IconLock size={18} stroke={1.8} /></span>
-            <span class="vault-action-copy"><strong>Lock</strong><small>Secure vault</small></span>
+            <span class="vault-action-copy"><strong>Lock</strong></span>
           </button>
           {#if accessEmail}
-            <button class="vault-action sign-out-action" type="button" on:click={signOutGoogle}>
+            <button class="vault-action sign-out-action" type="button" title="Sign out of Google" on:click={signOutGoogle}>
               <span class="vault-action-icon"><IconLogout size={18} stroke={1.8} /></span>
-              <span class="vault-action-copy"><strong>Sign out</strong><small>Google session</small></span>
+              <span class="vault-action-copy"><strong>Sign out</strong></span>
             </button>
           {/if}
         </div>
