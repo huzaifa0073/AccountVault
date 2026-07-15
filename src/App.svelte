@@ -1,6 +1,17 @@
 <script>
   import { onMount } from 'svelte';
-  import { IconDownload, IconLock, IconLogout, IconSettings, IconUpload } from '@tabler/icons-svelte';
+  import {
+    IconArrowsSort,
+    IconCheck,
+    IconChevronDown,
+    IconClock,
+    IconDownload,
+    IconLock,
+    IconLogout,
+    IconSettings,
+    IconSortAscendingLetters,
+    IconUpload
+  } from '@tabler/icons-svelte';
 
   const STORAGE_KEY = 'account-vault.encrypted.v1';
   const LEGACY_STORAGE_KEY = 'account-vault.entries.v1';
@@ -26,8 +37,8 @@
   ];
   const popularGames = platformOptions.map((platform) => platform.name);
   const categoryOptions = [
-    { value: 'Gaming', label: 'Gaming account — Steam, Epic, Fortnite, etc.' },
-    { value: 'Email', label: 'Email account — Gmail, Outlook, etc.' },
+    { value: 'Gaming', label: 'Gaming account - Steam, Epic, Fortnite, etc.' },
+    { value: 'Email', label: 'Email account - Gmail, Outlook, etc.' },
     { value: 'VPN', label: 'VPN or subscription' },
     { value: 'Social', label: 'Social or chat account' },
     { value: 'Shopping', label: 'Shopping account' },
@@ -43,6 +54,8 @@
   let activeLibraryView = 'all';
   let libraryLayout = 'grid';
   let sortMode = 'recent';
+  let sortMenuOpen = false;
+  let sortPicker;
   let selectedId = null;
   let showAccountEditor = false;
   let showAddPanel = false;
@@ -114,9 +127,14 @@
 
     syncActivePage();
     window.addEventListener('hashchange', syncActivePage);
+    const closeSortMenuOutside = (event) => {
+      if (sortMenuOpen && sortPicker && !sortPicker.contains(event.target)) sortMenuOpen = false;
+    };
+    window.addEventListener('pointerdown', closeSortMenuOutside);
 
     return () => {
       window.removeEventListener('hashchange', syncActivePage);
+      window.removeEventListener('pointerdown', closeSortMenuOutside);
       if (pinRevealTimer) window.clearTimeout(pinRevealTimer);
     };
   });
@@ -160,6 +178,17 @@
   $: selectedFormGameName =
     form.gameChoice === 'Other / Custom' ? form.customGameName : form.gameChoice;
   $: formIsFortnite = isFortniteName(selectedFormGameName);
+
+  function chooseSortMode(mode) {
+    sortMode = mode;
+    sortMenuOpen = false;
+  }
+
+  function handleSortMenuKeydown(event) {
+    if (event.key !== 'Escape') return;
+    sortMenuOpen = false;
+    sortPicker?.querySelector('.sort-trigger')?.focus();
+  }
 
   function blankForm() {
     return {
@@ -332,11 +361,11 @@
         vaultMode = 'unlock';
         authError = 'That username already has an account. Enter the 4-digit PIN you used when you created it.';
       } else if (error.status === 500) {
-        authError = 'Cloud storage is temporarily unavailable. Your account was not created—please try again shortly.';
+        authError = 'Cloud storage is temporarily unavailable. Your account was not created. Please try again shortly.';
       } else {
         authError = error.status
           ? error.message
-          : 'We could not connect to cloud storage. Your account was not created—check your connection and try again.';
+          : 'We could not connect to cloud storage. Your account was not created. Check your connection and try again.';
       }
     } finally {
       authBusy = false;
@@ -1762,13 +1791,75 @@
             <span>{filteredAccounts.length} {filteredAccounts.length === 1 ? 'account' : 'accounts'}</span>
           </div>
           <div class="library-view-controls">
-            <label>
-              <span class="sr-only">Sort accounts</span>
-              <select bind:value={sortMode}>
-                <option value="recent">Recently updated</option>
-                <option value="alphabetical">Sort A–Z</option>
-              </select>
-            </label>
+            <div
+              class="sort-picker"
+              bind:this={sortPicker}
+            >
+              <button
+                class:open={sortMenuOpen}
+                class="sort-trigger"
+                type="button"
+                aria-haspopup="menu"
+                aria-expanded={sortMenuOpen}
+                aria-controls="account-sort-menu"
+                on:click={() => (sortMenuOpen = !sortMenuOpen)}
+                on:keydown={handleSortMenuKeydown}
+              >
+                <span class="sort-trigger-icon" aria-hidden="true"><IconArrowsSort size={17} stroke={1.9} /></span>
+                <span class="sort-trigger-copy">
+                  <small>Sort by</small>
+                  <strong>{sortMode === 'alphabetical' ? 'Name A-Z' : 'Recently updated'}</strong>
+                </span>
+                <IconChevronDown class="sort-chevron" size={16} stroke={2} aria-hidden="true" />
+              </button>
+
+              {#if sortMenuOpen}
+                <div
+                  id="account-sort-menu"
+                  class="sort-menu"
+                  role="menu"
+                  aria-label="Sort accounts"
+                  tabindex="-1"
+                  on:keydown={handleSortMenuKeydown}
+                  on:focusout={(event) => {
+                    if (!event.currentTarget.contains(event.relatedTarget)) sortMenuOpen = false;
+                  }}
+                >
+                  <button
+                    class:selected={sortMode === 'recent'}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={sortMode === 'recent'}
+                    on:click={() => chooseSortMode('recent')}
+                  >
+                    <span class="sort-option-icon" aria-hidden="true"><IconClock size={17} stroke={1.9} /></span>
+                    <span class="sort-option-copy">
+                      <strong>Recently updated</strong>
+                      <small>Newest changes first</small>
+                    </span>
+                    <span class="sort-option-check" aria-hidden="true">
+                      {#if sortMode === 'recent'}<IconCheck size={16} stroke={2.2} />{/if}
+                    </span>
+                  </button>
+                  <button
+                    class:selected={sortMode === 'alphabetical'}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={sortMode === 'alphabetical'}
+                    on:click={() => chooseSortMode('alphabetical')}
+                  >
+                    <span class="sort-option-icon" aria-hidden="true"><IconSortAscendingLetters size={17} stroke={1.9} /></span>
+                    <span class="sort-option-copy">
+                      <strong>Name A-Z</strong>
+                      <small>Alphabetical order</small>
+                    </span>
+                    <span class="sort-option-check" aria-hidden="true">
+                      {#if sortMode === 'alphabetical'}<IconCheck size={16} stroke={2.2} />{/if}
+                    </span>
+                  </button>
+                </div>
+              {/if}
+            </div>
             <div class="layout-toggle" aria-label="Account layout">
               <button class:active={libraryLayout === 'grid'} type="button" on:click={() => (libraryLayout = 'grid')}>Grid</button>
               <button class:active={libraryLayout === 'list'} type="button" on:click={() => (libraryLayout = 'list')}>List</button>
