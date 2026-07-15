@@ -1913,11 +1913,12 @@ select:focus {
 
 .hero-command-center {
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto 1fr;
   min-height: 154px;
-  gap: 6px;
+  gap: 9px 14px;
   border-left: 1px solid var(--border);
-  padding: 14px 18px;
+  padding: 13px 16px;
   background:
     repeating-linear-gradient(
       100deg,
@@ -1928,6 +1929,8 @@ select:focus {
 }
 
 .hero-command-top {
+  grid-row: 1;
+  grid-column: 2;
   display: flex;
   justify-content: flex-end;
 }
@@ -1955,16 +1958,20 @@ select:focus {
 
 .hero-count {
   display: grid;
-  place-content: center;
-  gap: 3px;
-  min-height: 46px;
-  padding: 2px 0;
-  text-align: center;
+  grid-row: 1;
+  grid-column: 1;
+  grid-template-columns: auto minmax(0, 1fr);
+  place-content: center start;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0;
+  text-align: left;
 }
 
 .hero-count strong {
   color: var(--gold);
-  font-size: 1.75rem;
+  font-size: 1.55rem;
   line-height: 1;
 }
 
@@ -1978,38 +1985,135 @@ select:focus {
 }
 
 .hero-action-grid {
+  grid-row: 2;
+  grid-column: 1 / -1;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
+  align-self: end;
+  gap: 7px;
 }
 
-.hero-action-grid .lock-button,
-.hero-action-grid .import-button {
-  min-height: 34px;
+.vault-action {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  min-height: 58px;
+  place-items: center;
+  align-content: center;
+  gap: 4px;
   margin: 0;
-  border-color: color-mix(in srgb, var(--text) 17%, var(--border));
-  border-radius: 9px;
-  padding: 7px 10px;
-  background: color-mix(in srgb, var(--panel-soft) 74%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text) 14%, var(--border));
+  border-radius: 12px;
+  padding: 7px 5px 6px;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--text) 4%, transparent), transparent),
+    color-mix(in srgb, var(--panel-soft) 78%, transparent);
   color: var(--muted);
-  box-shadow: none;
-  font-size: 0.66rem;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 8%, transparent);
+  text-align: center;
+  text-decoration: none;
+  transform: translateY(0);
+  transition:
+    border-color 180ms ease,
+    background 180ms ease,
+    box-shadow 180ms ease,
+    color 180ms ease,
+    transform 180ms ease;
+}
+
+.vault-action:hover {
+  border-color: color-mix(in srgb, var(--gold) 38%, var(--border));
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--gold) 8%, transparent), transparent),
+    color-mix(in srgb, var(--panel-soft) 94%, transparent);
+  color: var(--text);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #ffffff 12%, transparent),
+    0 8px 18px color-mix(in srgb, var(--page) 24%, transparent);
+  transform: translateY(-1px);
+}
+
+.vault-action:active {
+  box-shadow: inset 0 1px 4px color-mix(in srgb, var(--page) 30%, transparent);
+  transform: translateY(1px) scale(0.985);
+}
+
+.vault-action:focus-visible {
+  border-color: var(--gold);
+  outline: 2px solid color-mix(in srgb, var(--gold) 74%, transparent);
+  outline-offset: 2px;
+}
+
+.vault-action-icon {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, currentColor 7%, transparent);
+  color: color-mix(in srgb, var(--text) 78%, var(--muted));
+  transition:
+    background 180ms ease,
+    color 180ms ease;
+}
+
+.vault-action-copy {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+  line-height: 1;
   white-space: nowrap;
 }
 
-.hero-action-grid .lock-button:hover,
-.hero-action-grid .import-button:hover {
-  border-color: color-mix(in srgb, var(--gold) 42%, var(--border));
+.vault-action-copy strong {
   color: var(--text);
+  font-size: 0.65rem;
+  font-weight: 850;
+}
+
+.vault-action-copy small {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.48rem;
+  font-weight: 700;
+  letter-spacing: 0.015em;
+  text-overflow: ellipsis;
+}
+
+.vault-action:hover .vault-action-icon {
+  background: color-mix(in srgb, var(--gold) 10%, transparent);
+  color: var(--gold);
+}
+
+.vault-action-file {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .hero-action-grid .hero-lock-action {
-  border-color: color-mix(in srgb, var(--gold) 82%, var(--border));
+  border-color: color-mix(in srgb, var(--gold) 58%, var(--border));
+  color: var(--gold);
+}
+
+.hero-lock-action .vault-action-icon {
+  border-color: color-mix(in srgb, var(--gold) 34%, transparent);
+  background: color-mix(in srgb, var(--gold) 9%, transparent);
   color: var(--gold);
 }
 
 .hero-action-grid .sign-out-action {
   grid-column: 1 / -1;
+  min-height: 38px;
+  grid-template-columns: auto auto;
+  grid-auto-flow: column;
+  justify-content: center;
+  padding: 5px 10px;
 }
 
 .account-row-top {
@@ -3311,6 +3415,8 @@ select:focus {
 @media (prefers-reduced-motion: reduce) {
   .favorite-toggle,
   .favorite-star,
+  .vault-action,
+  .vault-action-icon,
   .theme-toggle,
   .theme-state,
   .theme-orb,

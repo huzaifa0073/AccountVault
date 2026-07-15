@@ -1,5 +1,6 @@
 <script>
   import { onMount } from 'svelte';
+  import { IconDownload, IconLock, IconLogout, IconSettings, IconUpload } from '@tabler/icons-svelte';
 
   const STORAGE_KEY = 'account-vault.encrypted.v1';
   const LEGACY_STORAGE_KEY = 'account-vault.entries.v1';
@@ -53,6 +54,7 @@
   let activePage = 'vault';
   let showCurrentPin = false;
   let pinRevealTimer = null;
+  let heroImportInput;
   let gamePickerOpen = false;
   let showSelectedPassword = false;
   let showFormPassword = false;
@@ -1407,15 +1409,47 @@
         </div>
 
         <div class="hero-action-grid" aria-label="Vault actions">
-          <button class="lock-button" type="button" on:click={exportEncryptedBackup}>Export</button>
-          <label class="import-button">
-            Import
-            <input type="file" accept="application/json,.json" on:change={importEncryptedBackup} />
-          </label>
-          <a class="lock-button settings-shortcut" href="#settings">Settings</a>
-          <button class="lock-button hero-lock-action" type="button" on:click={lockVault}>Lock</button>
+          <button
+            class="vault-action"
+            type="button"
+            aria-label="Download encrypted backup"
+            title="Download an encrypted backup"
+            on:click={exportEncryptedBackup}
+          >
+            <span class="vault-action-icon"><IconDownload size={18} stroke={1.8} /></span>
+            <span class="vault-action-copy"><strong>Export</strong><small>Backup file</small></span>
+          </button>
+          <button
+            class="vault-action"
+            type="button"
+            aria-label="Restore encrypted backup"
+            title="Restore an encrypted backup"
+            on:click={() => heroImportInput?.click()}
+          >
+            <span class="vault-action-icon"><IconUpload size={18} stroke={1.8} /></span>
+            <span class="vault-action-copy"><strong>Import</strong><small>Restore file</small></span>
+          </button>
+          <input
+            class="vault-action-file"
+            bind:this={heroImportInput}
+            type="file"
+            accept="application/json,.json"
+            aria-label="Choose an encrypted backup to restore"
+            on:change={importEncryptedBackup}
+          />
+          <a class="vault-action settings-shortcut" href="#settings" aria-label="Open account settings">
+            <span class="vault-action-icon"><IconSettings size={18} stroke={1.8} /></span>
+            <span class="vault-action-copy"><strong>Settings</strong><small>Profile &amp; PIN</small></span>
+          </a>
+          <button class="vault-action hero-lock-action" type="button" on:click={lockVault}>
+            <span class="vault-action-icon"><IconLock size={18} stroke={1.8} /></span>
+            <span class="vault-action-copy"><strong>Lock</strong><small>Secure vault</small></span>
+          </button>
           {#if accessEmail}
-            <button class="lock-button sign-out-action" type="button" on:click={signOutGoogle}>Sign out</button>
+            <button class="vault-action sign-out-action" type="button" on:click={signOutGoogle}>
+              <span class="vault-action-icon"><IconLogout size={18} stroke={1.8} /></span>
+              <span class="vault-action-copy"><strong>Sign out</strong><small>Google session</small></span>
+            </button>
           {/if}
         </div>
       </aside>
