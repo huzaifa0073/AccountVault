@@ -1,7 +1,9 @@
 <script>
   import { onMount } from 'svelte';
+  import SimpleBrandIcon from './SimpleBrandIcon.svelte';
   import {
     IconArrowsSort,
+    IconBrandOpenai,
     IconCheck,
     IconChevronDown,
     IconClock,
@@ -12,6 +14,47 @@
     IconSortAscendingLetters,
     IconUpload
   } from '@tabler/icons-svelte';
+  import {
+    siApple,
+    siBattledotnet,
+    siClaude,
+    siDiscord,
+    siDropbox,
+    siEa,
+    siEpicgames,
+    siFacebook,
+    siFortnite,
+    siGithub,
+    siGmail,
+    siGogdotcom,
+    siGoogle,
+    siGoogledrive,
+    siIcloud,
+    siInstagram,
+    siLeagueoflegends,
+    siNetflix,
+    siNordvpn,
+    siPaypal,
+    siPinterest,
+    siProtonmail,
+    siProtonvpn,
+    siReddit,
+    siRiotgames,
+    siRoblox,
+    siRockstargames,
+    siSignal,
+    siSnapchat,
+    siSpotify,
+    siSteam,
+    siSurfshark,
+    siTelegram,
+    siTiktok,
+    siTwitch,
+    siUbisoft,
+    siValorant,
+    siX,
+    siYoutube
+  } from 'simple-icons';
 
   const STORAGE_KEY = 'account-vault.encrypted.v1';
   const LEGACY_STORAGE_KEY = 'account-vault.entries.v1';
@@ -36,6 +79,49 @@
     { name: 'Other / Custom', logoUrl: '', brandColor: '#64748b' }
   ];
   const popularGames = platformOptions.map((platform) => platform.name);
+  const automaticLogoRules = [
+    { aliases: ['battlefield 6', 'battlefield 2042', 'battlefield', 'bf6', 'bf 6'], icon: siEa, label: 'EA' },
+    { aliases: ['chatgpt', 'chat gpt', 'openai'], kind: 'openai', color: '#10a37f', label: 'OpenAI' },
+    { aliases: ['claude ai', 'claude', 'anthropic'], icon: siClaude, label: 'Claude' },
+    { aliases: ['twitter', 'twitter x', 'x com', 'x'], icon: siX, color: 'var(--text)', label: 'X' },
+    { aliases: ['epic games', 'epicgames'], icon: siEpicgames, color: 'var(--text)', label: 'Epic Games' },
+    { aliases: ['battle net', 'battlenet'], icon: siBattledotnet, label: 'Battle.net' },
+    { aliases: ['riot games', 'riotgames'], icon: siRiotgames, label: 'Riot Games' },
+    { aliases: ['league of legends', 'leagueoflegends', 'lol'], icon: siLeagueoflegends, label: 'League of Legends' },
+    { aliases: ['rockstar games', 'rockstar'], icon: siRockstargames, label: 'Rockstar Games' },
+    { aliases: ['gog com', 'gog'], icon: siGogdotcom, label: 'GOG' },
+    { aliases: ['electronic arts', 'ea games', 'ea app', 'ea'], icon: siEa, label: 'EA' },
+    { aliases: ['fortnite'], icon: siFortnite, label: 'Fortnite' },
+    { aliases: ['valorant'], icon: siValorant, label: 'Valorant' },
+    { aliases: ['roblox'], icon: siRoblox, label: 'Roblox' },
+    { aliases: ['steam'], icon: siSteam, label: 'Steam' },
+    { aliases: ['ubisoft connect', 'ubisoft'], icon: siUbisoft, label: 'Ubisoft' },
+    { aliases: ['discord'], icon: siDiscord, label: 'Discord' },
+    { aliases: ['proton mail', 'protonmail'], icon: siProtonmail, label: 'Proton Mail' },
+    { aliases: ['proton vpn', 'protonvpn'], icon: siProtonvpn, label: 'Proton VPN' },
+    { aliases: ['nord vpn', 'nordvpn'], icon: siNordvpn, label: 'NordVPN' },
+    { aliases: ['surfshark'], icon: siSurfshark, label: 'Surfshark' },
+    { aliases: ['google drive', 'googledrive'], icon: siGoogledrive, label: 'Google Drive' },
+    { aliases: ['google mail', 'gmail'], icon: siGmail, label: 'Gmail' },
+    { aliases: ['google'], icon: siGoogle, label: 'Google' },
+    { aliases: ['icloud'], icon: siIcloud, color: 'var(--text)', label: 'iCloud' },
+    { aliases: ['apple id', 'apple'], icon: siApple, color: 'var(--text)', label: 'Apple' },
+    { aliases: ['instagram'], icon: siInstagram, label: 'Instagram' },
+    { aliases: ['facebook'], icon: siFacebook, label: 'Facebook' },
+    { aliases: ['youtube'], icon: siYoutube, label: 'YouTube' },
+    { aliases: ['twitch'], icon: siTwitch, label: 'Twitch' },
+    { aliases: ['reddit'], icon: siReddit, label: 'Reddit' },
+    { aliases: ['tiktok', 'tik tok'], icon: siTiktok, label: 'TikTok' },
+    { aliases: ['snapchat'], icon: siSnapchat, label: 'Snapchat' },
+    { aliases: ['pinterest'], icon: siPinterest, label: 'Pinterest' },
+    { aliases: ['telegram'], icon: siTelegram, label: 'Telegram' },
+    { aliases: ['signal'], icon: siSignal, label: 'Signal' },
+    { aliases: ['github'], icon: siGithub, color: 'var(--text)', label: 'GitHub' },
+    { aliases: ['dropbox'], icon: siDropbox, label: 'Dropbox' },
+    { aliases: ['spotify'], icon: siSpotify, label: 'Spotify' },
+    { aliases: ['netflix'], icon: siNetflix, label: 'Netflix' },
+    { aliases: ['paypal'], icon: siPaypal, label: 'PayPal' }
+  ];
   const categoryOptions = [
     { value: 'Gaming', label: 'Gaming account - Steam, Epic, Fortnite, etc.' },
     { value: 'Email', label: 'Email account - Gmail, Outlook, etc.' },
@@ -1043,8 +1129,61 @@
     return platformOptions.find((platform) => platform.name.toLowerCase() === game)?.logoUrl ?? '';
   }
 
-  function iconForAccount(account) {
-    return account.iconUrl || defaultGameIcon(account.gameName);
+  function normalizeLogoText(value) {
+    return String(value ?? '')
+      .toLowerCase()
+      .replace(/&/g, ' and ')
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim();
+  }
+
+  function logoRuleMatches(text, alias) {
+    const normalizedAlias = normalizeLogoText(alias);
+    return normalizedAlias && ` ${text} `.includes(` ${normalizedAlias} `);
+  }
+
+  function automaticLogoForAccount(account) {
+    const accountText = normalizeLogoText(`${account?.service ?? ''} ${account?.gameName ?? ''}`);
+    const directMatch = automaticLogoRules.find((rule) =>
+      rule.aliases.some((alias) => logoRuleMatches(accountText, alias))
+    );
+    if (directMatch) return directMatch;
+
+    if (account?.category === 'Email') {
+      const emailDomain = String(account.loginEmail || account.email || '').split('@')[1] ?? '';
+      const emailText = normalizeLogoText(emailDomain);
+      return automaticLogoRules.find((rule) =>
+        rule.aliases.some((alias) => logoRuleMatches(emailText, alias))
+      );
+    }
+
+    return null;
+  }
+
+  function accountIconFor(account) {
+    const explicitIcon = account?.iconUrl?.trim();
+    if (explicitIcon) return { type: 'image', src: explicitIcon };
+
+    const automaticLogo = automaticLogoForAccount(account);
+    if (automaticLogo?.kind === 'openai') {
+      return { type: 'openai', color: automaticLogo.color, label: automaticLogo.label };
+    }
+    if (automaticLogo?.icon) {
+      return {
+        type: 'brand',
+        icon: automaticLogo.icon,
+        color: automaticLogo.color,
+        label: automaticLogo.label
+      };
+    }
+
+    const platformIcon = defaultGameIcon(account?.gameName);
+    if (platformIcon) return { type: 'image', src: platformIcon };
+
+    return {
+      type: 'letter',
+      text: (account?.gameName || account?.service || 'A').trim().slice(0, 1).toUpperCase()
+    };
   }
 
   function selectPlatform(platform) {
@@ -1869,14 +2008,19 @@
 
         <div class:list-layout={libraryLayout === 'list'} class="library-account-grid">
           {#each filteredAccounts as account}
+            {@const cardIcon = accountIconFor(account)}
             <article class:selected={showAccountEditor && selectedId === account.id} class="library-account-card">
               <button class="library-card-main" type="button" on:click={() => openAccountEditor(account.id)}>
                 <span class="library-card-top">
                   <span class="library-card-icon" aria-hidden="true">
-                    {#if iconForAccount(account)}
-                      <img src={iconForAccount(account)} alt="" />
+                    {#if cardIcon.type === 'image'}
+                      <img src={cardIcon.src} alt="" />
+                    {:else if cardIcon.type === 'brand'}
+                      <SimpleBrandIcon icon={cardIcon.icon} color={cardIcon.color} />
+                    {:else if cardIcon.type === 'openai'}
+                      <IconBrandOpenai class="automatic-brand-icon" stroke={1.8} style={`color: ${cardIcon.color}`} />
                     {:else}
-                      {account.gameName?.slice(0, 1) || 'A'}
+                      {cardIcon.text}
                     {/if}
                   </span>
                   <span class="library-card-title">
@@ -1933,13 +2077,18 @@
 
       <section class:hidden={!showAccountEditor} class="details library-editor">
         {#if selectedAccount}
+          {@const selectedIcon = accountIconFor(selectedAccount)}
           <div class="panel-header">
             <div class="account-hero">
               <div class="account-hero-icon" aria-hidden="true">
-                {#if iconForAccount(selectedAccount)}
-                  <img src={iconForAccount(selectedAccount)} alt="" />
+                {#if selectedIcon.type === 'image'}
+                  <img src={selectedIcon.src} alt="" />
+                {:else if selectedIcon.type === 'brand'}
+                  <SimpleBrandIcon icon={selectedIcon.icon} color={selectedIcon.color} />
+                {:else if selectedIcon.type === 'openai'}
+                  <IconBrandOpenai class="automatic-brand-icon" stroke={1.8} style={`color: ${selectedIcon.color}`} />
                 {:else}
-                  {selectedAccount.gameName?.slice(0, 1) || 'A'}
+                  {selectedIcon.text}
                 {/if}
               </div>
 
