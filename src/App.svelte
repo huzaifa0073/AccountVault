@@ -1227,12 +1227,19 @@
 {#if !isUnlocked}
   <main class="auth-shell">
     <section class="auth-card">
-      <button class="theme-toggle auth-theme-toggle" type="button" aria-label="Toggle theme" on:click={toggleTheme}>
-        <span class="theme-label theme-label-night">Night</span>
-        <span class="theme-label theme-label-day">Day</span>
-        <span class="theme-knob">
-          <span class="theme-moon">☾</span>
-          <span class="theme-sun">☀</span>
+      <button
+        class="theme-toggle auth-theme-toggle"
+        type="button"
+        aria-pressed={theme === 'dark'}
+        aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+        on:click={toggleTheme}
+      >
+        <span class="theme-state theme-state-light" aria-hidden="true">Light</span>
+        <span class="theme-state theme-state-dark" aria-hidden="true">Dark</span>
+        <span class="theme-orb" aria-hidden="true">
+          <span class="theme-orb-halo"></span>
+          <span class="theme-icon theme-icon-sun"></span>
+          <span class="theme-icon theme-icon-moon"></span>
         </span>
       </button>
 
@@ -1374,12 +1381,19 @@
 
       <aside class="hero-command-center" aria-label="Vault controls">
         <div class="hero-command-top">
-          <button class="theme-toggle" type="button" aria-label="Toggle theme" on:click={toggleTheme}>
-            <span class="theme-label theme-label-night">Night</span>
-            <span class="theme-label theme-label-day">Day</span>
-            <span class="theme-knob">
-              <span class="theme-moon">☾</span>
-              <span class="theme-sun">☀</span>
+          <button
+            class="theme-toggle"
+            type="button"
+            aria-pressed={theme === 'dark'}
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            on:click={toggleTheme}
+          >
+            <span class="theme-state theme-state-light" aria-hidden="true">Light</span>
+            <span class="theme-state theme-state-dark" aria-hidden="true">Dark</span>
+            <span class="theme-orb" aria-hidden="true">
+              <span class="theme-orb-halo"></span>
+              <span class="theme-icon theme-icon-sun"></span>
+              <span class="theme-icon theme-icon-moon"></span>
             </span>
           </button>
         </div>
