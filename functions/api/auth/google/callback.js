@@ -1,23 +1,30 @@
 import { clearCookieHeader, createSessionCookie, parseCookies, sessionCookieHeader } from '../../../_shared/auth.js';
+import { googleCallbackUrl, redirectToAuthScreen } from '../../../_shared/google.js';
 
 export async function onRequestGet({ request, env }) {
   if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET || !env.SESSION_SECRET) {
-    return new Response('Google sign-in environment variables are not configured.', { status: 500 });
+    return redirectToAuthScreen(request, 'google_config', clearCookieHeader('av_oauth_state'));
   }
 
   const url = new URL(request.url);
+  const oauthError = url.searchParams.get('error');
+  if (oauthError) {
+    return redirectToAuthScreen(
+      request,
+      oauthError === 'access_denied' ? 'google_cancelled' : 'google_request',
+      clearCookieHeader('av_oauth_state')
+    );
+  }
+
   const code = url.searchParams.get('code');
   const state = url.searchParams.get('state');
   const storedState = parseCookies(request).av_oauth_state;
 
   if (!code || !state || !storedState || state !== storedState) {
-    return new Response('Invalid Google sign-in request. Please try again.', {
-      status: 400,
-      headers: { 'set-cookie': clearCookieHeader('av_oauth_state') }
-    });
+    return redirectToAuthScreen(request, 'google_request', clearCookieHeader('av_oauth_state'));
   }
 
-  const redirectUri = `${url.origin}/api/auth/google/callback`;
+  const redirectUri = googleCallbackUrl(request);
   const tokenResponse = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded' },
@@ -32,7 +39,7 @@ export async function onRequestGet({ request, env }) {
 
   const tokenData = await tokenResponse.json().catch(() => ({}));
   if (!tokenResponse.ok || !tokenData.access_token) {
-    return new Response('Google sign-in failed while exchanging the code.', { status: 401 });
+    return redirectToAuthScreen(request, 'google_exchange', clearCookieHeader('av_oauth_state'));
   }
 
   const userResponse = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
@@ -41,7 +48,7 @@ export async function onRequestGet({ request, env }) {
   const user = await userResponse.json().catch(() => ({}));
 
   if (!userResponse.ok || !user.email || user.email_verified === false) {
-    return new Response('Google did not return a verified email address.', { status: 401 });
+    return redirectToAuthScreen(request, 'google_identity', clearCookieHeader('av_oauth_state'));
   }
 
   const session = await createSessionCookie(user.email, env.SESSION_SECRET);

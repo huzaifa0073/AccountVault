@@ -1,12 +1,12 @@
 import { base64UrlEncode } from '../../../_shared/auth.js';
+import { googleCallbackUrl, redirectToAuthScreen } from '../../../_shared/google.js';
 
 export async function onRequestGet({ request, env }) {
   if (!env.GOOGLE_CLIENT_ID) {
-    return new Response('GOOGLE_CLIENT_ID is not configured.', { status: 500 });
+    return redirectToAuthScreen(request, 'google_config');
   }
 
-  const url = new URL(request.url);
-  const redirectUri = `${url.origin}/api/auth/google/callback`;
+  const redirectUri = googleCallbackUrl(request);
   const state = base64UrlEncode(crypto.getRandomValues(new Uint8Array(24)));
   const params = new URLSearchParams({
     client_id: env.GOOGLE_CLIENT_ID,
@@ -25,4 +25,3 @@ export async function onRequestGet({ request, env }) {
     }
   });
 }
-

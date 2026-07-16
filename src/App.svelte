@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import SimpleBrandIcon from './SimpleBrandIcon.svelte';
   import {
+    IconArrowRight,
     IconArrowsSort,
     IconBrandOpenai,
     IconCheck,
@@ -11,6 +12,7 @@
     IconLock,
     IconLogout,
     IconSettings,
+    IconShieldLock,
     IconSortAscendingLetters,
     IconUpload
   } from '@tabler/icons-svelte';
@@ -172,6 +174,8 @@
   let confirmPinCode = '';
   let authError = '';
   let authBusy = false;
+  let googleLoginBusy = false;
+  let identityLoading = true;
   let forceCloudUnlock = false;
   let isUnlocked = false;
   let hasLegacyData = false;
@@ -191,6 +195,18 @@
   };
   let theme = 'light';
 
+  function googleAuthErrorMessage(code) {
+    const messages = {
+      google_config: 'Google sign-in is not available yet. You can still use your vault username.',
+      google_cancelled: 'Google sign-in was cancelled. Try again or use your vault username.',
+      google_request: 'That Google sign-in request expired. Please try again.',
+      google_exchange: 'Google could not complete the sign-in. Please try again.',
+      google_identity: 'Google did not return a verified email address for this account.'
+    };
+
+    return messages[code] ?? 'Google sign-in could not be completed. Please try again.';
+  }
+
   onMount(() => {
     theme =
       localStorage.getItem(THEME_KEY) ??
@@ -198,13 +214,26 @@
     applyTheme(theme);
     cloudUsername = localStorage.getItem(USERNAME_KEY) ?? '';
     cloudAuthHash = sessionStorage.getItem(SESSION_AUTH_KEY) ?? '';
-    loadCloudIdentity();
     vaultMode = localStorage.getItem(STORAGE_KEY) ? 'unlock' : 'setup';
     hasLegacyData = Boolean(localStorage.getItem(LEGACY_STORAGE_KEY));
-    const rememberedPin = sessionStorage.getItem(SESSION_PIN_KEY);
-    if (rememberedPin && vaultMode === 'unlock') {
-      unlockVault(rememberedPin);
+
+    const authParams = new URLSearchParams(window.location.search);
+    const googleAuthError = authParams.get('auth_error');
+    if (googleAuthError) {
+      authError = googleAuthErrorMessage(googleAuthError);
+      authParams.delete('auth_error');
+      const cleanQuery = authParams.toString();
+      window.history.replaceState(
+        null,
+        '',
+        `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ''}${window.location.hash}`
+      );
     }
+
+    const rememberedPin = sessionStorage.getItem(SESSION_PIN_KEY);
+    loadCloudIdentity().finally(() => {
+      if (rememberedPin && vaultMode === 'unlock' && !isUnlocked) unlockVault(rememberedPin);
+    });
 
     const syncActivePage = () => {
       activePage = window.location.hash === '#settings' ? 'settings' : 'vault';
@@ -600,31 +629,56 @@
   }
 
   async function loadCloudIdentity() {
+    identityLoading = true;
     try {
       const response = await fetch('/api/auth/session');
       if (!response.ok) return;
       const identity = await response.json();
       if (identity.authenticated && identity.email) {
+        const normalizedEmail = identity.email.trim().toLowerCase();
+        const previousIdentity = (localStorage.getItem(USERNAME_KEY) ?? '').trim().toLowerCase();
+
+        if (previousIdentity && previousIdentity !== normalizedEmail) {
+          localStorage.removeItem(STORAGE_KEY);
+          sessionStorage.removeItem(SESSION_PIN_KEY);
+          sessionStorage.removeItem(SESSION_AUTH_KEY);
+          cloudAuthHash = '';
+        }
+
         accessEmail = identity.email;
         cloudUsername = identity.email;
         localStorage.setItem(USERNAME_KEY, identity.email);
+
+        if (typeof identity.hasVault === 'boolean') {
+          vaultMode = identity.hasVault ? 'unlock' : 'setup';
+          forceCloudUnlock = identity.hasVault;
+        }
       }
     } catch {
       // Local development without Pages Functions is allowed.
+    } finally {
+      identityLoading = false;
     }
   }
 
   function signInWithGoogle() {
-    window.location.href = '/api/auth/google/start';
+    authError = '';
+    googleLoginBusy = true;
+    window.location.assign('/api/auth/google/start');
   }
 
   async function signOutGoogle() {
+    const signedOutEmail = accessEmail;
     try {
       await fetch('/api/auth/logout', { method: 'POST' });
     } catch {
       // The local lock still protects the vault if the sign-out request fails.
     }
     accessEmail = '';
+    if (cloudUsername.trim().toLowerCase() === signedOutEmail.trim().toLowerCase()) {
+      cloudUsername = '';
+      localStorage.removeItem(USERNAME_KEY);
+    }
     lockVault();
   }
 
@@ -1404,42 +1458,72 @@
 {#if !isUnlocked}
   <main class="auth-shell">
     <section class="auth-card">
-      <button
-        class="theme-toggle auth-theme-toggle"
-        type="button"
-        aria-pressed={theme === 'dark'}
-        aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-        on:click={toggleTheme}
-      >
-        <span class="theme-state theme-state-light" aria-hidden="true">Light</span>
-        <span class="theme-state theme-state-dark" aria-hidden="true">Dark</span>
-        <span class="theme-orb" aria-hidden="true">
-          <span class="theme-orb-halo"></span>
-          <span class="theme-icon theme-icon-sun"></span>
-          <span class="theme-icon theme-icon-moon"></span>
-        </span>
-      </button>
+      <header class="auth-header">
+        <div class="auth-brand">
+          <span class="auth-brand-mark" aria-hidden="true"><IconLock size={21} stroke={2} /></span>
+          <span class="auth-brand-copy">
+            <strong>Account Vault</strong>
+            <small>Private account library</small>
+          </span>
+        </div>
 
-      <p class="eyebrow">Private account library</p>
-      <h1>Account Vault</h1>
-      <p class="hero-copy">
-        Save your account details in one private place and open them with a 4-digit PIN.
-      </p>
+        <button
+          class="theme-toggle auth-theme-toggle"
+          type="button"
+          aria-pressed={theme === 'dark'}
+          aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+          on:click={toggleTheme}
+        >
+          <span class="theme-state theme-state-light" aria-hidden="true">Light</span>
+          <span class="theme-state theme-state-dark" aria-hidden="true">Dark</span>
+          <span class="theme-orb" aria-hidden="true">
+            <span class="theme-orb-halo"></span>
+            <span class="theme-icon theme-icon-sun"></span>
+            <span class="theme-icon theme-icon-moon"></span>
+          </span>
+        </button>
+      </header>
+
+      <div class="auth-title-block">
+        <p class="eyebrow">{vaultMode === 'setup' ? 'Create your vault' : 'Secure sign in'}</p>
+        <h1>{vaultMode === 'setup' ? 'Start your account library' : 'Welcome back'}</h1>
+        <p class="hero-copy">
+          {vaultMode === 'setup'
+            ? 'Choose how you want to identify your vault, then protect it with a 4-digit PIN.'
+            : 'Sign in to find your vault, then enter your PIN to unlock your private data.'}
+        </p>
+      </div>
 
       {#if accessEmail}
-        <div class="auth-notice">
-          <strong>Google account connected</strong>
-          <span>{accessEmail}</span>
+        <div class="connected-account">
+          <span class="google-mark"><SimpleBrandIcon icon={siGoogle} color="#4285f4" /></span>
+          <span class="connected-account-copy">
+            <small>Signed in with Google</small>
+            <strong>{accessEmail}</strong>
+          </span>
+          <button class="auth-text-action" type="button" on:click={signOutGoogle}>Change</button>
         </div>
+      {:else if identityLoading}
+        <button class="google-login" type="button" disabled>
+          <span class="google-mark"><SimpleBrandIcon icon={siGoogle} color="#4285f4" /></span>
+          <span class="google-login-copy">
+            <strong>Checking Google sign-in</strong>
+            <small>This will only take a moment</small>
+          </span>
+        </button>
       {:else}
-        <button class="google-login" type="button" on:click={signInWithGoogle}>
-          <span class="google-mark">G</span>
-          <span>Sign in with Google</span>
+        <button class="google-login" type="button" disabled={googleLoginBusy} on:click={signInWithGoogle}>
+          <span class="google-mark"><SimpleBrandIcon icon={siGoogle} color="#4285f4" /></span>
+          <span class="google-login-copy">
+            <strong>{googleLoginBusy ? 'Opening Google...' : 'Sign in with Google'}</strong>
+            <small>Use the same vault on any device</small>
+          </span>
+          <IconArrowRight class="google-login-arrow" size={19} stroke={1.9} aria-hidden="true" />
         </button>
 
-        <div class="divider"><span>or use a vault username</span></div>
+        <div class="divider"><span>or use your vault username</span></div>
 
-        <label>
+        <label class="auth-field">
           Username
           <input
             bind:value={cloudUsername}
@@ -1450,45 +1534,49 @@
         </label>
       {/if}
 
+      <div class="auth-security-note">
+        <span aria-hidden="true"><IconShieldLock size={19} stroke={1.9} /></span>
+        <p>
+          <strong>Google identifies your vault. Your PIN unlocks it.</strong>
+          <small>Your PIN stays private and is still required after Google sign-in.</small>
+        </p>
+      </div>
+
       {#if vaultMode === 'setup'}
-        <div class="auth-notice onboarding-notice">
-          <strong>Create your account library</strong>
-          <span>
-            {hasLegacyData
-              ? 'Your existing saved entries will be moved into your new private account library.'
-              : 'New here? Choose a username and a 4-digit PIN. Returning users should choose “I already have an account.”'}
-          </span>
+        {#if hasLegacyData}
+          <div class="auth-notice onboarding-notice">
+            <strong>Your saved entries are ready to move</strong>
+            <span>They will be added to this account after you create your PIN.</span>
+          </div>
+        {/if}
+
+        <div class="auth-pin-grid">
+          <label class="auth-field">
+            4-digit PIN
+            <input
+              value={pinCode}
+              inputmode="numeric"
+              maxlength="4"
+              type="password"
+              autocomplete="new-password"
+              placeholder="1234"
+              on:input={(event) => (pinCode = cleanPin(event.currentTarget.value))}
+            />
+          </label>
+
+          <label class="auth-field">
+            Confirm PIN
+            <input
+              value={confirmPinCode}
+              inputmode="numeric"
+              maxlength="4"
+              type="password"
+              autocomplete="new-password"
+              placeholder="Type it again"
+              on:input={(event) => (confirmPinCode = cleanPin(event.currentTarget.value))}
+            />
+          </label>
         </div>
-
-        <ol class="onboarding-steps" aria-label="Account setup steps">
-          <li><strong>1</strong><span>Choose a username</span></li>
-          <li><strong>2</strong><span>Create a 4-digit PIN</span></li>
-          <li><strong>3</strong><span>Start adding accounts</span></li>
-        </ol>
-
-        <label>
-          4-digit PIN
-          <input
-            value={pinCode}
-            inputmode="numeric"
-            maxlength="4"
-            type="password"
-            placeholder="1234"
-            on:input={(event) => (pinCode = cleanPin(event.currentTarget.value))}
-          />
-        </label>
-
-        <label>
-          Confirm PIN
-          <input
-            value={confirmPinCode}
-            inputmode="numeric"
-            maxlength="4"
-            type="password"
-            placeholder="Type it again"
-            on:input={(event) => (confirmPinCode = cleanPin(event.currentTarget.value))}
-          />
-        </label>
 
         <button class="primary" type="button" disabled={authBusy} on:click={setupVault}>
           {authBusy ? 'Creating your account...' : 'Create my account library'}
@@ -1506,13 +1594,14 @@
           I already have an account
         </button>
       {:else}
-        <label>
+        <label class="auth-field">
           4-digit PIN
           <input
             value={pinCode}
             inputmode="numeric"
             maxlength="4"
             type="password"
+            autocomplete="current-password"
             placeholder="Unlock your vault"
             on:input={(event) => (pinCode = cleanPin(event.currentTarget.value))}
             on:keydown={(event) => event.key === 'Enter' && unlockVault()}
@@ -1536,7 +1625,7 @@
       {/if}
 
       {#if authError}
-        <p class="auth-error">{authError}</p>
+        <p class="auth-error" role="alert">{authError}</p>
       {/if}
     </section>
   </main>
