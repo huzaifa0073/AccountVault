@@ -51,7 +51,10 @@ export async function onRequestGet({ request, env }) {
     return redirectToAuthScreen(request, 'google_identity', clearCookieHeader('av_oauth_state'));
   }
 
-  const session = await createSessionCookie(user.email, env.SESSION_SECRET);
+  const session = await createSessionCookie(user.email, env.SESSION_SECRET, {
+    name: user.name,
+    picture: user.picture
+  });
 
   const headers = new Headers({ location: '/' });
   headers.append('set-cookie', sessionCookieHeader(session));

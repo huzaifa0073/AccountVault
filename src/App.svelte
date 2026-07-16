@@ -181,6 +181,8 @@
   let hasLegacyData = false;
   let cloudUsername = '';
   let accessEmail = '';
+  let accessProfileName = '';
+  let accessAvatarUrl = '';
   let cloudAuthHash = '';
   let syncStatus = '';
   let formSections = {
@@ -263,8 +265,10 @@
     a === 'All' ? -1 : b === 'All' ? 1 : a.localeCompare(b)
   );
   $: favoriteCount = accounts.filter((account) => account.favorite).length;
-  $: currentProfileName = profile.displayName?.trim() || displayNameFromIdentity(accessEmail || cloudUsername);
+  $: currentProfileName =
+    profile.displayName?.trim() || accessProfileName.trim() || displayNameFromIdentity(accessEmail || cloudUsername);
   $: currentProfileInitial = currentProfileName.trim().slice(0, 1).toUpperCase();
+  $: currentProfileAvatar = profile.avatarUrl?.trim() || accessAvatarUrl;
   $: currentProfileIdentity = (accessEmail || cloudUsername).trim().toLowerCase();
   $: filteredAccounts = accounts
     .filter((account) => activeLibraryView !== 'favorites' || account.favorite)
@@ -392,7 +396,7 @@
     const normalized = normalizeProfile(nextProfile);
     const cached = loadCachedProfile();
     return normalizeProfile({
-      displayName: normalized.displayName || cached.displayName || displayNameFromIdentity(),
+      displayName: normalized.displayName || cached.displayName || accessProfileName || displayNameFromIdentity(),
       avatarUrl: normalized.avatarUrl || cached.avatarUrl
     });
   }
@@ -453,7 +457,9 @@
       const salt = crypto.getRandomValues(new Uint8Array(16));
       vaultKey = await deriveVaultKey(pinCode, salt);
       const initialAccounts = getLegacyAccounts() ?? [];
-      const initialProfile = normalizeProfile({ displayName: displayNameFromIdentity(username) });
+      const initialProfile = normalizeProfile({
+        displayName: accessProfileName || displayNameFromIdentity(username)
+      });
       const encryptedVault = await encryptVault(currentVaultPayload(initialAccounts, initialProfile), vaultKey, salt);
       const authHash = await authHashFor(username, pinCode);
       await vaultApi('register', { username, authHash, vault: encryptedVault });
@@ -646,6 +652,8 @@
         }
 
         accessEmail = identity.email;
+        accessProfileName = String(identity.name ?? '').trim();
+        accessAvatarUrl = String(identity.picture ?? '').trim();
         cloudUsername = identity.email;
         localStorage.setItem(USERNAME_KEY, identity.email);
 
@@ -675,6 +683,8 @@
       // The local lock still protects the vault if the sign-out request fails.
     }
     accessEmail = '';
+    accessProfileName = '';
+    accessAvatarUrl = '';
     if (cloudUsername.trim().toLowerCase() === signedOutEmail.trim().toLowerCase()) {
       cloudUsername = '';
       localStorage.removeItem(USERNAME_KEY);
@@ -1725,8 +1735,8 @@
           <aside class="settings-profile-summary">
             <div class="settings-profile-header">
               <div class="settings-avatar" aria-hidden="true">
-                {#if profile.avatarUrl}
-                  <img src={profile.avatarUrl} alt="" />
+                {#if currentProfileAvatar}
+                  <img src={currentProfileAvatar} alt="" referrerpolicy="no-referrer" />
                 {:else}
                   {currentProfileInitial}
                 {/if}

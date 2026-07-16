@@ -56,13 +56,30 @@ export async function signValue(value, secret) {
   return base64UrlEncode(new Uint8Array(signature));
 }
 
-export async function createSessionCookie(email, secret) {
-  const payload = base64UrlEncode(
-    JSON.stringify({
-      email: normalizeUsername(email),
-      exp: Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 30
-    })
-  );
+function normalizeSessionName(value) {
+  return String(value ?? '').trim().slice(0, 120);
+}
+
+function normalizeSessionPicture(value) {
+  try {
+    const url = new URL(String(value ?? '').trim());
+    return url.protocol === 'https:' ? url.toString().slice(0, 2048) : '';
+  } catch {
+    return '';
+  }
+}
+
+export async function createSessionCookie(email, secret, identity = {}) {
+  const session = {
+    email: normalizeUsername(email),
+    exp: Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 30
+  };
+  const name = normalizeSessionName(identity.name);
+  const picture = normalizeSessionPicture(identity.picture);
+  if (name) session.name = name;
+  if (picture) session.picture = picture;
+
+  const payload = base64UrlEncode(JSON.stringify(session));
   const signature = await signValue(payload, secret);
   return `${payload}.${signature}`;
 }
@@ -81,7 +98,11 @@ export async function readSession(request, env) {
   try {
     const session = JSON.parse(decoder.decode(base64UrlDecode(payload)));
     if (!session.email || session.exp < Math.floor(Date.now() / 1000)) return null;
-    return { email: normalizeUsername(session.email) };
+    return {
+      email: normalizeUsername(session.email),
+      name: normalizeSessionName(session.name),
+      picture: normalizeSessionPicture(session.picture)
+    };
   } catch {
     return null;
   }
@@ -94,4 +115,3 @@ export function sessionCookieHeader(value) {
 export function clearCookieHeader(name) {
   return `${name}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
 }
-

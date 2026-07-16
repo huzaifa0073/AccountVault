@@ -15,9 +15,15 @@ export async function onRequestGet({ request, env }) {
     }
   }
 
-  return json({
-    authenticated: Boolean(session?.email),
-    email: session?.email ?? null,
-    hasVault
-  });
+  return json(
+    {
+      authenticated: Boolean(session?.email),
+      email: session?.email ?? null,
+      name: session?.name ?? null,
+      picture: session?.picture ?? null,
+      hasVault
+    },
+    200,
+    { 'cache-control': 'no-store' }
+  );
 }
