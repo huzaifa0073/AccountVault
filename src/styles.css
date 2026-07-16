@@ -127,19 +127,20 @@ button {
 .auth-security-icon {
   position: absolute;
   display: grid;
-  width: 58px;
-  height: 58px;
+  width: 52px;
+  height: 52px;
   place-items: center;
-  border: 1px solid rgba(59, 130, 246, 0.24);
-  border-radius: 17px;
-  background: rgba(244, 248, 255, 0.76);
+  border: 1px solid rgba(59, 130, 246, 0.18);
+  border-radius: 16px;
+  background: rgba(244, 248, 255, 0.62);
   color: #2f64dd;
+  opacity: 0.72;
   -webkit-backdrop-filter: blur(12px) saturate(130%);
   backdrop-filter: blur(12px) saturate(130%);
   box-shadow:
-    0 14px 34px rgba(58, 93, 164, 0.15),
-    inset 0 1px 0 rgba(255, 255, 255, 0.82);
-  animation: auth-security-drift 7.5s ease-in-out infinite;
+    0 12px 28px rgba(58, 93, 164, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.68);
+  animation: auth-security-drift 9.5s ease-in-out infinite;
 }
 
 .auth-security-icon-lock {
@@ -172,12 +173,12 @@ button {
 }
 
 :root[data-theme="dark"] .auth-security-icon {
-  border-color: rgba(72, 151, 255, 0.26);
-  background: rgba(7, 18, 36, 0.72);
+  border-color: rgba(72, 151, 255, 0.2);
+  background: rgba(7, 18, 36, 0.58);
   color: #60b7ff;
   box-shadow:
-    0 16px 38px rgba(0, 0, 0, 0.34),
-    inset 0 1px 0 rgba(166, 215, 255, 0.12);
+    0 14px 32px rgba(0, 0, 0, 0.26),
+    inset 0 1px 0 rgba(166, 215, 255, 0.1);
 }
 
 .auth-shell .auth-card {
@@ -197,7 +198,7 @@ button {
     0 34px 90px rgba(38, 78, 138, 0.18),
     0 1px 2px rgba(15, 23, 42, 0.05),
     inset 0 1px 0 rgba(255, 255, 255, 0.72);
-  transform: translateX(clamp(0px, 9vw, 128px));
+  transform: none;
 }
 
 .auth-shell .auth-card::before {
@@ -557,7 +558,7 @@ button {
     transform: translate3d(0, 0, 0);
   }
   50% {
-    transform: translate3d(0, -8px, 0);
+    transform: translate3d(0, -5px, 0);
   }
 }
 
@@ -3711,10 +3712,6 @@ input:-webkit-autofill:focus {
 }
 
 @media (max-width: 1120px) {
-  .auth-shell .auth-card {
-    transform: translateX(clamp(0px, 5vw, 54px));
-  }
-
   .auth-security-icon-fingerprint,
   .auth-security-icon-key {
     display: none;
@@ -3758,7 +3755,7 @@ input:-webkit-autofill:focus {
     width: 48px;
     height: 48px;
     border-radius: 14px;
-    opacity: 0.64;
+    opacity: 0.42;
   }
 
   .auth-security-icon-lock {

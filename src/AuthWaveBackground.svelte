@@ -98,7 +98,7 @@
     const drawOrbits = (isDark, time) => {
       context.save();
       context.lineWidth = isDark ? 0.9 : 0.8;
-      context.strokeStyle = isDark ? 'rgba(83, 150, 255, 0.24)' : 'rgba(65, 99, 226, 0.17)';
+      context.strokeStyle = isDark ? 'rgba(83, 150, 255, 0.17)' : 'rgba(65, 99, 226, 0.12)';
 
       const orbitCount = width < 620 ? 3 : 5;
       for (let index = 0; index < orbitCount; index += 1) {
@@ -128,9 +128,9 @@
 
         context.beginPath();
         context.arc(nodeX, nodeY, index % 2 === 0 ? 3.1 : 2.2, 0, Math.PI * 2);
-        context.fillStyle = isDark ? 'rgba(53, 174, 255, 0.9)' : 'rgba(78, 99, 235, 0.62)';
-        context.shadowColor = isDark ? 'rgba(53, 174, 255, 0.78)' : 'rgba(78, 99, 235, 0.3)';
-        context.shadowBlur = isDark ? 11 : 6;
+        context.fillStyle = isDark ? 'rgba(53, 174, 255, 0.67)' : 'rgba(78, 99, 235, 0.48)';
+        context.shadowColor = isDark ? 'rgba(53, 174, 255, 0.42)' : 'rgba(78, 99, 235, 0.2)';
+        context.shadowBlur = isDark ? 8 : 4;
         context.fill();
         context.shadowBlur = 0;
       }
@@ -140,22 +140,22 @@
     const drawVaultDoor = (isDark, time, compact) => {
       const radius = compact
         ? Math.min(width * 0.5, height * 0.22)
-        : Math.min(width * 0.205, height * 0.37, 320);
+        : Math.min(width * 0.18, height * 0.32, 280);
       const centerX = compact
         ? width * -0.08
-        : width * 0.22 + (pointerX - 0.5) * 24;
+        : width * 0.145 + (pointerX - 0.5) * 14;
       const centerY = compact
         ? height * 0.76
-        : height * 0.57 + (pointerY - 0.5) * 16;
-      const rotation = (reducedMotion.matches ? 0 : time * 0.012) + (pointerX - 0.5) * 0.035;
-      const opacity = compact ? (isDark ? 0.36 : 0.24) : 1;
+        : height * 0.58 + (pointerY - 0.5) * 10;
+      const rotation = (reducedMotion.matches ? 0 : time * 0.008) + (pointerX - 0.5) * 0.02;
+      const opacity = compact ? (isDark ? 0.26 : 0.18) : (isDark ? 0.62 : 0.48);
 
       context.save();
       context.globalAlpha = opacity;
 
       const aura = context.createRadialGradient(centerX, centerY, radius * 0.3, centerX, centerY, radius * 1.42);
-      aura.addColorStop(0, isDark ? 'rgba(35, 126, 255, 0.2)' : 'rgba(77, 105, 225, 0.11)');
-      aura.addColorStop(0.56, isDark ? 'rgba(12, 75, 180, 0.1)' : 'rgba(91, 129, 225, 0.05)');
+      aura.addColorStop(0, isDark ? 'rgba(35, 126, 255, 0.12)' : 'rgba(77, 105, 225, 0.07)');
+      aura.addColorStop(0.56, isDark ? 'rgba(12, 75, 180, 0.06)' : 'rgba(91, 129, 225, 0.035)');
       aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
       context.fillStyle = aura;
       context.beginPath();
@@ -405,7 +405,7 @@
           speed: 0.16,
           tilt: -0.16,
           spacing: 3.35,
-          alpha: isDark ? 0.23 : 0.14,
+          alpha: isDark ? 0.16 : 0.1,
           hueStart: 198,
           hueEnd: 224,
           lines: 23,
@@ -421,7 +421,7 @@
           speed: -0.13,
           tilt: 0.1,
           spacing: 3.1,
-          alpha: isDark ? 0.19 : 0.11,
+          alpha: isDark ? 0.13 : 0.08,
           hueStart: 214,
           hueEnd: 246,
           lines: 19,
@@ -437,7 +437,7 @@
           speed: 0.11,
           tilt: 0.18,
           spacing: 3,
-          alpha: isDark ? 0.2 : 0.12,
+          alpha: isDark ? 0.14 : 0.085,
           hueStart: 236,
           hueEnd: 270,
           lines: 18,
