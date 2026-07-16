@@ -1,5 +1,6 @@
 <script>
   import { onMount } from 'svelte';
+  import AuthWaveBackground from './AuthWaveBackground.svelte';
   import SimpleBrandIcon from './SimpleBrandIcon.svelte';
   import {
     IconArrowsSort,
@@ -403,70 +404,6 @@
 
   function cleanPin(value) {
     return value.replace(/\D/g, '').slice(0, 4);
-  }
-
-  function interactiveAuthField(node) {
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const finePointer = window.matchMedia('(pointer: fine)');
-    let frame = 0;
-    let lightX = 0;
-    let lightY = 0;
-    let fieldX = 0;
-    let fieldY = 0;
-
-    const render = () => {
-      node.style.setProperty('--auth-light-x', `${lightX}px`);
-      node.style.setProperty('--auth-light-y', `${lightY}px`);
-      node.style.setProperty('--auth-field-x', `${fieldX}px`);
-      node.style.setProperty('--auth-field-y', `${fieldY}px`);
-      frame = 0;
-    };
-
-    const queueRender = () => {
-      if (!frame) frame = window.requestAnimationFrame(render);
-    };
-
-    const reset = () => {
-      lightX = 0;
-      lightY = 0;
-      fieldX = 0;
-      fieldY = 0;
-      node.classList.remove('auth-field-active');
-      queueRender();
-    };
-
-    const handlePointerMove = (event) => {
-      if (reducedMotion.matches || !finePointer.matches) return;
-
-      const bounds = node.getBoundingClientRect();
-      const halfWidth = Math.max(bounds.width / 2, 1);
-      const halfHeight = Math.max(bounds.height / 2, 1);
-      lightX = event.clientX - (bounds.left + halfWidth);
-      lightY = event.clientY - (bounds.top + halfHeight);
-      fieldX = Math.max(-18, Math.min(18, (lightX / halfWidth) * 18));
-      fieldY = Math.max(-12, Math.min(12, (lightY / halfHeight) * 12));
-      node.classList.add('auth-field-active');
-      queueRender();
-    };
-
-    const handlePreferenceChange = () => {
-      if (reducedMotion.matches || !finePointer.matches) reset();
-    };
-
-    node.addEventListener('pointermove', handlePointerMove, { passive: true });
-    node.addEventListener('pointerleave', reset);
-    reducedMotion.addEventListener?.('change', handlePreferenceChange);
-    finePointer.addEventListener?.('change', handlePreferenceChange);
-
-    return {
-      destroy() {
-        node.removeEventListener('pointermove', handlePointerMove);
-        node.removeEventListener('pointerleave', reset);
-        reducedMotion.removeEventListener?.('change', handlePreferenceChange);
-        finePointer.removeEventListener?.('change', handlePreferenceChange);
-        if (frame) window.cancelAnimationFrame(frame);
-      }
-    };
   }
 
   function normalizeAccount(account) {
@@ -1530,16 +1467,8 @@
 </script>
 
 {#if !isUnlocked}
-  <main class="auth-shell" use:interactiveAuthField>
-    <div class="auth-atmosphere" aria-hidden="true">
-      <span class="auth-pointer-light"></span>
-      <span class="auth-pointer-lens"></span>
-      <span class="auth-vault-stage">
-        <span class="auth-vault-ring auth-vault-ring-one"></span>
-        <span class="auth-vault-ring auth-vault-ring-two"></span>
-        <span class="auth-vault-ring auth-vault-ring-three"></span>
-      </span>
-    </div>
+  <main class="auth-shell">
+    <AuthWaveBackground {theme} />
 
     <section class="auth-card">
       <header class="auth-header">
