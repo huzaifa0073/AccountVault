@@ -116,6 +116,70 @@ button {
   height: 100%;
 }
 
+.auth-security-icons {
+  position: fixed;
+  z-index: 0;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.auth-security-icon {
+  position: absolute;
+  display: grid;
+  width: 58px;
+  height: 58px;
+  place-items: center;
+  border: 1px solid rgba(59, 130, 246, 0.24);
+  border-radius: 17px;
+  background: rgba(244, 248, 255, 0.76);
+  color: #2f64dd;
+  -webkit-backdrop-filter: blur(12px) saturate(130%);
+  backdrop-filter: blur(12px) saturate(130%);
+  box-shadow:
+    0 14px 34px rgba(58, 93, 164, 0.15),
+    inset 0 1px 0 rgba(255, 255, 255, 0.82);
+  animation: auth-security-drift 7.5s ease-in-out infinite;
+}
+
+.auth-security-icon-lock {
+  top: 20%;
+  left: 5.5%;
+}
+
+.auth-security-icon-fingerprint {
+  top: 5.5%;
+  left: 24%;
+  animation-delay: -2.1s;
+}
+
+.auth-security-icon-key {
+  top: 8%;
+  right: 8%;
+  animation-delay: -4.4s;
+}
+
+.auth-security-icon-shield {
+  top: 34%;
+  right: 4%;
+  animation-delay: -1.2s;
+}
+
+.auth-security-icon-id {
+  right: 8%;
+  bottom: 13%;
+  animation-delay: -5.6s;
+}
+
+:root[data-theme="dark"] .auth-security-icon {
+  border-color: rgba(72, 151, 255, 0.26);
+  background: rgba(7, 18, 36, 0.72);
+  color: #60b7ff;
+  box-shadow:
+    0 16px 38px rgba(0, 0, 0, 0.34),
+    inset 0 1px 0 rgba(166, 215, 255, 0.12);
+}
+
 .auth-shell .auth-card {
   position: relative;
   z-index: 1;
@@ -133,6 +197,7 @@ button {
     0 34px 90px rgba(38, 78, 138, 0.18),
     0 1px 2px rgba(15, 23, 42, 0.05),
     inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  transform: translateX(clamp(0px, 9vw, 128px));
 }
 
 .auth-shell .auth-card::before {
@@ -484,6 +549,16 @@ button {
     0 34px 96px rgba(0, 0, 0, 0.62),
     0 0 64px rgba(24, 99, 210, 0.08),
     inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+@keyframes auth-security-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -8px, 0);
+  }
 }
 
 :root[data-theme="dark"] .google-login {
@@ -3636,6 +3711,15 @@ input:-webkit-autofill:focus {
 }
 
 @media (max-width: 1120px) {
+  .auth-shell .auth-card {
+    transform: translateX(clamp(0px, 5vw, 54px));
+  }
+
+  .auth-security-icon-fingerprint,
+  .auth-security-icon-key {
+    display: none;
+  }
+
   .hero {
     grid-template-columns: minmax(0, 1fr) minmax(390px, 0.76fr);
   }
@@ -3666,6 +3750,32 @@ input:-webkit-autofill:focus {
 }
 
 @media (max-width: 760px) {
+  .auth-shell .auth-card {
+    transform: none;
+  }
+
+  .auth-security-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    opacity: 0.64;
+  }
+
+  .auth-security-icon-lock {
+    top: 9%;
+    left: -12px;
+  }
+
+  .auth-security-icon-shield {
+    top: auto;
+    right: -13px;
+    bottom: 12%;
+  }
+
+  .auth-security-icon-id {
+    display: none;
+  }
+
   .shell {
     width: min(100% - 20px, 1440px);
     padding: 10px 0;
@@ -3956,6 +4066,10 @@ input:-webkit-autofill:focus {
   }
 
   .sort-menu {
+    animation: none;
+  }
+
+  .auth-security-icon {
     animation: none;
   }
 

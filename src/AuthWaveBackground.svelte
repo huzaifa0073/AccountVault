@@ -1,5 +1,6 @@
 <script>
   import { onMount } from 'svelte';
+  import { IconFingerprint, IconId, IconKey, IconLock, IconShieldLock } from '@tabler/icons-svelte';
 
   export let theme = 'light';
 
@@ -96,24 +97,201 @@
 
     const drawOrbits = (isDark, time) => {
       context.save();
-      context.lineWidth = 0.75;
-      context.strokeStyle = isDark ? 'rgba(83, 150, 255, 0.14)' : 'rgba(74, 110, 236, 0.085)';
+      context.lineWidth = isDark ? 0.9 : 0.8;
+      context.strokeStyle = isDark ? 'rgba(83, 150, 255, 0.24)' : 'rgba(65, 99, 226, 0.17)';
 
       const orbitCount = width < 620 ? 3 : 5;
       for (let index = 0; index < orbitCount; index += 1) {
         const drift = reducedMotion.matches ? 0 : Math.sin(time * 0.11 + index) * 7;
+        const centerX = width * (0.51 + (index - 2) * 0.018);
+        const centerY = height * 0.48 + drift;
+        const radiusX = width * (0.46 + index * 0.075);
+        const radiusY = height * (0.27 + index * 0.052);
+        const rotation = -0.15 + index * 0.035;
         context.beginPath();
         context.ellipse(
-          width * (0.51 + (index - 2) * 0.018),
-          height * 0.48 + drift,
-          width * (0.46 + index * 0.075),
-          height * (0.27 + index * 0.052),
-          -0.15 + index * 0.035,
+          centerX,
+          centerY,
+          radiusX,
+          radiusY,
+          rotation,
           Math.PI * (1.04 + index * 0.035),
           Math.PI * (1.91 + index * 0.022)
         );
         context.stroke();
+
+        const nodeAngle = 3.55 + index * 0.41 + (reducedMotion.matches ? 0 : time * (0.025 + index * 0.004));
+        const ellipseX = radiusX * Math.cos(nodeAngle);
+        const ellipseY = radiusY * Math.sin(nodeAngle);
+        const nodeX = centerX + ellipseX * Math.cos(rotation) - ellipseY * Math.sin(rotation);
+        const nodeY = centerY + ellipseX * Math.sin(rotation) + ellipseY * Math.cos(rotation);
+
+        context.beginPath();
+        context.arc(nodeX, nodeY, index % 2 === 0 ? 3.1 : 2.2, 0, Math.PI * 2);
+        context.fillStyle = isDark ? 'rgba(53, 174, 255, 0.9)' : 'rgba(78, 99, 235, 0.62)';
+        context.shadowColor = isDark ? 'rgba(53, 174, 255, 0.78)' : 'rgba(78, 99, 235, 0.3)';
+        context.shadowBlur = isDark ? 11 : 6;
+        context.fill();
+        context.shadowBlur = 0;
       }
+      context.restore();
+    };
+
+    const drawVaultDoor = (isDark, time, compact) => {
+      const radius = compact
+        ? Math.min(width * 0.5, height * 0.22)
+        : Math.min(width * 0.205, height * 0.37, 320);
+      const centerX = compact
+        ? width * -0.08
+        : width * 0.22 + (pointerX - 0.5) * 24;
+      const centerY = compact
+        ? height * 0.76
+        : height * 0.57 + (pointerY - 0.5) * 16;
+      const rotation = (reducedMotion.matches ? 0 : time * 0.012) + (pointerX - 0.5) * 0.035;
+      const opacity = compact ? (isDark ? 0.36 : 0.24) : 1;
+
+      context.save();
+      context.globalAlpha = opacity;
+
+      const aura = context.createRadialGradient(centerX, centerY, radius * 0.3, centerX, centerY, radius * 1.42);
+      aura.addColorStop(0, isDark ? 'rgba(35, 126, 255, 0.2)' : 'rgba(77, 105, 225, 0.11)');
+      aura.addColorStop(0.56, isDark ? 'rgba(12, 75, 180, 0.1)' : 'rgba(91, 129, 225, 0.05)');
+      aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      context.fillStyle = aura;
+      context.beginPath();
+      context.arc(centerX, centerY, radius * 1.42, 0, Math.PI * 2);
+      context.fill();
+
+      context.translate(centerX, centerY);
+
+      const outerMetal = context.createRadialGradient(-radius * 0.24, -radius * 0.28, radius * 0.06, 0, 0, radius);
+      if (isDark) {
+        outerMetal.addColorStop(0, '#315784');
+        outerMetal.addColorStop(0.42, '#142c4e');
+        outerMetal.addColorStop(0.78, '#08172d');
+        outerMetal.addColorStop(1, '#17375e');
+      } else {
+        outerMetal.addColorStop(0, '#ffffff');
+        outerMetal.addColorStop(0.4, '#e3ebf7');
+        outerMetal.addColorStop(0.78, '#b9c8dc');
+        outerMetal.addColorStop(1, '#eef4fc');
+      }
+
+      context.fillStyle = outerMetal;
+      context.strokeStyle = isDark ? 'rgba(91, 165, 255, 0.72)' : 'rgba(69, 92, 161, 0.42)';
+      context.lineWidth = Math.max(2, radius * 0.018);
+      context.shadowColor = isDark ? 'rgba(28, 118, 255, 0.42)' : 'rgba(69, 92, 161, 0.17)';
+      context.shadowBlur = isDark ? 24 : 14;
+      context.beginPath();
+      context.arc(0, 0, radius, 0, Math.PI * 2);
+      context.fill();
+      context.stroke();
+      context.shadowBlur = 0;
+
+      const innerMetal = context.createRadialGradient(-radius * 0.18, -radius * 0.2, radius * 0.02, 0, 0, radius * 0.82);
+      if (isDark) {
+        innerMetal.addColorStop(0, '#203e67');
+        innerMetal.addColorStop(0.5, '#0d2342');
+        innerMetal.addColorStop(1, '#071426');
+      } else {
+        innerMetal.addColorStop(0, '#f9fbff');
+        innerMetal.addColorStop(0.55, '#d8e2ef');
+        innerMetal.addColorStop(1, '#b8c8dd');
+      }
+
+      context.fillStyle = innerMetal;
+      context.strokeStyle = isDark ? 'rgba(108, 173, 255, 0.42)' : 'rgba(75, 93, 143, 0.34)';
+      context.lineWidth = Math.max(2, radius * 0.012);
+      context.beginPath();
+      context.arc(0, 0, radius * 0.82, 0, Math.PI * 2);
+      context.fill();
+      context.stroke();
+
+      context.save();
+      context.rotate(rotation);
+      context.setLineDash([radius * 0.018, radius * 0.04]);
+      context.strokeStyle = isDark ? 'rgba(130, 192, 255, 0.48)' : 'rgba(64, 82, 137, 0.3)';
+      context.lineWidth = Math.max(1.2, radius * 0.008);
+      context.beginPath();
+      context.arc(0, 0, radius * 0.9, 0, Math.PI * 2);
+      context.stroke();
+      context.setLineDash([]);
+
+      for (let index = 0; index < 18; index += 1) {
+        const angle = (index / 18) * Math.PI * 2;
+        const boltRadius = radius * 0.885;
+        const boltX = Math.cos(angle) * boltRadius;
+        const boltY = Math.sin(angle) * boltRadius;
+        const bolt = context.createRadialGradient(
+          boltX - radius * 0.012,
+          boltY - radius * 0.012,
+          0,
+          boltX,
+          boltY,
+          radius * 0.026
+        );
+        bolt.addColorStop(0, isDark ? '#b8ddff' : '#ffffff');
+        bolt.addColorStop(1, isDark ? '#244d79' : '#8295ad');
+        context.fillStyle = bolt;
+        context.beginPath();
+        context.arc(boltX, boltY, radius * 0.021, 0, Math.PI * 2);
+        context.fill();
+      }
+      context.restore();
+
+      const panelGradient = context.createRadialGradient(-radius * 0.12, -radius * 0.15, 0, 0, 0, radius * 0.62);
+      panelGradient.addColorStop(0, isDark ? '#17385f' : '#f8fbff');
+      panelGradient.addColorStop(1, isDark ? '#071a32' : '#cbd7e7');
+      context.fillStyle = panelGradient;
+      context.strokeStyle = isDark ? 'rgba(99, 173, 255, 0.42)' : 'rgba(70, 89, 140, 0.32)';
+      context.lineWidth = Math.max(2, radius * 0.012);
+      context.beginPath();
+      context.arc(0, 0, radius * 0.64, 0, Math.PI * 2);
+      context.fill();
+      context.stroke();
+
+      context.save();
+      context.rotate(-rotation * 0.7);
+      context.strokeStyle = isDark ? 'rgba(154, 207, 255, 0.76)' : 'rgba(70, 89, 140, 0.46)';
+      context.lineCap = 'round';
+      context.lineWidth = Math.max(5, radius * 0.042);
+      for (let index = 0; index < 6; index += 1) {
+        const angle = (index / 6) * Math.PI * 2;
+        context.beginPath();
+        context.moveTo(Math.cos(angle) * radius * 0.18, Math.sin(angle) * radius * 0.18);
+        context.lineTo(Math.cos(angle) * radius * 0.49, Math.sin(angle) * radius * 0.49);
+        context.stroke();
+        context.fillStyle = isDark ? '#9ad1ff' : '#6f84a3';
+        context.beginPath();
+        context.arc(Math.cos(angle) * radius * 0.53, Math.sin(angle) * radius * 0.53, radius * 0.045, 0, Math.PI * 2);
+        context.fill();
+      }
+      context.restore();
+
+      const hubGradient = context.createRadialGradient(-radius * 0.08, -radius * 0.1, 0, 0, 0, radius * 0.25);
+      hubGradient.addColorStop(0, isDark ? '#d8ecff' : '#ffffff');
+      hubGradient.addColorStop(0.45, isDark ? '#4a83be' : '#dce6f3');
+      hubGradient.addColorStop(1, isDark ? '#102b4d' : '#9badc4');
+      context.fillStyle = hubGradient;
+      context.strokeStyle = isDark ? 'rgba(104, 183, 255, 0.78)' : 'rgba(71, 90, 142, 0.44)';
+      context.lineWidth = Math.max(2, radius * 0.014);
+      context.beginPath();
+      context.arc(0, 0, radius * 0.25, 0, Math.PI * 2);
+      context.fill();
+      context.stroke();
+
+      context.fillStyle = isDark ? '#031020' : '#62728b';
+      context.beginPath();
+      context.arc(0, -radius * 0.035, radius * 0.047, 0, Math.PI * 2);
+      context.fill();
+      context.beginPath();
+      context.moveTo(-radius * 0.035, -radius * 0.006);
+      context.lineTo(-radius * 0.064, radius * 0.11);
+      context.lineTo(radius * 0.064, radius * 0.11);
+      context.lineTo(radius * 0.035, -radius * 0.006);
+      context.closePath();
+      context.fill();
+
       context.restore();
     };
 
@@ -227,7 +405,7 @@
           speed: 0.16,
           tilt: -0.16,
           spacing: 3.35,
-          alpha: isDark ? 0.17 : 0.085,
+          alpha: isDark ? 0.23 : 0.14,
           hueStart: 198,
           hueEnd: 224,
           lines: 23,
@@ -243,7 +421,7 @@
           speed: -0.13,
           tilt: 0.1,
           spacing: 3.1,
-          alpha: isDark ? 0.13 : 0.065,
+          alpha: isDark ? 0.19 : 0.11,
           hueStart: 214,
           hueEnd: 246,
           lines: 19,
@@ -259,7 +437,7 @@
           speed: 0.11,
           tilt: 0.18,
           spacing: 3,
-          alpha: isDark ? 0.14 : 0.07,
+          alpha: isDark ? 0.2 : 0.12,
           hueStart: 236,
           hueEnd: 270,
           lines: 18,
@@ -269,7 +447,10 @@
         }
       ];
 
-      ribbons.forEach((ribbon) => drawRibbon(ribbon, isDark, time, compact));
+      drawRibbon(ribbons[0], isDark, time, compact);
+      drawRibbon(ribbons[1], isDark, time, compact);
+      drawVaultDoor(isDark, time, compact);
+      drawRibbon(ribbons[2], isDark, time, compact);
       drawParticles(isDark, time, compact);
       context.restore();
 
@@ -337,4 +518,12 @@
 
 <div class="auth-wave-background" aria-hidden="true">
   <canvas bind:this={canvas} class="auth-wave-canvas"></canvas>
+</div>
+
+<div class="auth-security-icons" aria-hidden="true">
+  <span class="auth-security-icon auth-security-icon-lock"><IconLock size={28} stroke={1.8} /></span>
+  <span class="auth-security-icon auth-security-icon-fingerprint"><IconFingerprint size={31} stroke={1.7} /></span>
+  <span class="auth-security-icon auth-security-icon-key"><IconKey size={28} stroke={1.8} /></span>
+  <span class="auth-security-icon auth-security-icon-shield"><IconShieldLock size={28} stroke={1.8} /></span>
+  <span class="auth-security-icon auth-security-icon-id"><IconId size={28} stroke={1.8} /></span>
 </div>
