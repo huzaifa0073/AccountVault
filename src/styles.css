@@ -1,25 +1,25 @@
 :root {
   color: #172033;
-  background: #edf2f7;
-  --page: #edf2f7;
-  --page-soft: #e7eef8;
-  --panel: rgba(255, 255, 255, 0.86);
+  background: #f3f7fc;
+  --page: #f3f7fc;
+  --page-soft: #eaf1f9;
+  --panel: rgba(255, 255, 255, 0.92);
   --panel-strong: #ffffff;
-  --panel-soft: #f8faff;
-  --text: #0f172a;
-  --muted: #64748b;
-  --border: #dbe3ef;
-  --accent: #4f46e5;
-  --accent-2: #7c3aed;
+  --panel-soft: #f7f9fc;
+  --text: #14213d;
+  --muted: #607086;
+  --border: #d7e1ed;
+  --accent: #2563eb;
+  --accent-2: #0ea5e9;
   --active: #16a34a;
-  --accent-soft: #eef2ff;
+  --accent-soft: #eaf2ff;
   --gold: #e7bf32;
   --gold-ink: #17130a;
   --gold-soft: rgba(231, 191, 50, 0.14);
   --shadow: 0 18px 60px rgba(15, 23, 42, 0.08);
   --hero:
-    radial-gradient(circle at top left, rgba(99, 102, 241, 0.22), transparent 32%),
-    linear-gradient(135deg, #ffffff, #dfe9f8);
+    radial-gradient(circle at top left, rgba(37, 99, 235, 0.18), transparent 34%),
+    linear-gradient(135deg, #ffffff, #e5f0ff);
   font-family:
     Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-synthesis: none;
@@ -37,14 +37,14 @@
   --text: #f5f5f4;
   --muted: #aaa7a0;
   --border: rgba(255, 255, 255, 0.09);
-  --accent: #2f8cff;
-  --accent-2: #6ef27a;
+  --accent: #3b82f6;
+  --accent-2: #38bdf8;
   --active: #6ef27a;
   --accent-soft: rgba(47, 140, 255, 0.14);
   --shadow: 0 24px 90px rgba(0, 0, 0, 0.52);
   --hero:
     radial-gradient(circle at 12% 8%, rgba(47, 140, 255, 0.16), transparent 28%),
-    radial-gradient(circle at 92% 14%, rgba(110, 242, 122, 0.1), transparent 32%),
+    radial-gradient(circle at 92% 14%, rgba(56, 189, 248, 0.1), transparent 32%),
     linear-gradient(135deg, rgba(18, 18, 18, 0.98), rgba(31, 31, 31, 0.92) 52%, rgba(13, 13, 13, 0.98));
 }
 
@@ -58,8 +58,8 @@ body {
   margin: 0;
   overflow-x: hidden;
   background:
-    radial-gradient(circle at 8% -10%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 28%),
-    radial-gradient(circle at 92% 8%, color-mix(in srgb, var(--accent-2) 13%, transparent), transparent 30%),
+    radial-gradient(circle at 8% -10%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 30%),
+    radial-gradient(circle at 92% 8%, color-mix(in srgb, var(--accent-2) 8%, transparent), transparent 32%),
     var(--page);
   transition:
     background 280ms ease,
@@ -90,28 +90,23 @@ button {
   padding: 32px 20px;
 }
 
-.auth-card {
+.auth-shell .auth-card {
   position: relative;
   display: grid;
-  width: min(560px, 100%);
-  gap: 17px;
+  width: min(520px, 100%);
+  gap: 15px;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 24px;
-  padding: 24px;
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--panel-strong) 96%, var(--accent) 4%), var(--panel));
+  border-radius: 22px;
+  padding: 25px;
+  background: var(--panel-strong);
   box-shadow:
-    0 28px 80px rgba(15, 23, 42, 0.14),
-    inset 0 1px 0 color-mix(in srgb, #ffffff 56%, transparent);
+    0 28px 74px rgba(33, 73, 125, 0.13),
+    0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
-.auth-card::before {
-  position: absolute;
-  inset: 0 0 auto;
-  height: 3px;
-  background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 40%, #ffffff));
-  content: "";
+.auth-shell .auth-card::before {
+  display: none;
 }
 
 .auth-header,
@@ -133,19 +128,18 @@ button {
 
 .auth-brand-mark {
   display: grid;
-  width: 40px;
-  height: 40px;
+  width: 38px;
+  height: 38px;
   flex: 0 0 auto;
   place-items: center;
   border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--border));
-  border-radius: 12px;
+  border-radius: 11px;
   background: var(--accent-soft);
   color: var(--accent);
 }
 
 .auth-brand-copy,
-.connected-account-copy,
-.google-login-copy {
+.connected-account-copy {
   display: grid;
   min-width: 0;
 }
@@ -161,8 +155,7 @@ button {
 }
 
 .auth-brand-copy small,
-.connected-account-copy small,
-.google-login-copy small {
+.connected-account-copy small {
   color: var(--muted);
   font-size: 0.72rem;
   font-weight: 650;
@@ -170,8 +163,8 @@ button {
 
 .auth-title-block {
   display: grid;
-  gap: 8px;
-  padding-top: 5px;
+  gap: 6px;
+  padding-top: 3px;
 }
 
 .auth-title-block .eyebrow {
@@ -182,16 +175,16 @@ button {
   max-width: none;
   margin: 0;
   color: var(--text);
-  font-size: clamp(2rem, 7vw, 2.75rem);
-  line-height: 1.02;
-  letter-spacing: -0.055em;
+  font-size: clamp(2rem, 7vw, 2.55rem);
+  line-height: 1.06;
+  letter-spacing: -0.05em;
 }
 
 .auth-card .hero-copy {
   max-width: 48ch;
   color: var(--muted);
-  font-size: 0.92rem;
-  line-height: 1.55;
+  font-size: 0.9rem;
+  line-height: 1.5;
 }
 
 .auth-notice {
@@ -215,29 +208,39 @@ button {
 }
 
 .google-login {
-  display: grid;
+  display: flex;
   width: 100%;
-  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 12px;
-  min-height: 64px;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 9px 12px;
-  background: var(--panel-strong);
-  color: var(--text);
-  text-align: left;
-  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.06);
+  justify-content: center;
+  gap: 11px;
+  min-height: 56px;
+  border: 1px solid #747775;
+  border-radius: 13px;
+  padding: 0 16px;
+  background: #ffffff;
+  color: #1f1f1f;
+  text-align: center;
+  box-shadow: 0 2px 5px rgba(30, 64, 110, 0.08);
   transition:
     background 180ms ease,
     border-color 180ms ease,
-    box-shadow 180ms ease;
+    box-shadow 180ms ease,
+    transform 120ms ease;
 }
 
 .google-login:hover {
-  border-color: color-mix(in srgb, var(--accent) 52%, var(--border));
-  background: color-mix(in srgb, var(--panel-strong) 94%, var(--accent) 6%);
-  box-shadow: 0 10px 26px color-mix(in srgb, var(--accent) 12%, transparent);
+  border-color: #5f6368;
+  background: #f8fafc;
+  box-shadow: 0 5px 14px rgba(37, 99, 235, 0.12);
+}
+
+.google-login:active {
+  transform: scale(0.99);
+}
+
+.google-login:disabled {
+  cursor: wait;
+  opacity: 0.72;
 }
 
 .google-login:focus-visible,
@@ -247,34 +250,27 @@ button {
 }
 
 .google-login-copy {
-  gap: 3px;
-}
-
-.google-login-copy strong {
-  color: var(--text);
-  font-size: 0.9rem;
-  font-weight: 800;
-}
-
-.google-login-arrow {
-  color: var(--muted);
-  transition: transform 180ms ease, color 180ms ease;
-}
-
-.google-login:hover .google-login-arrow {
-  color: var(--accent);
-  transform: translateX(2px);
+  color: inherit;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: 0;
 }
 
 .google-mark {
   display: grid;
-  width: 36px;
-  height: 36px;
+  width: 24px;
+  height: 24px;
   flex: 0 0 auto;
   place-items: center;
-  border: 1px solid var(--border);
-  border-radius: 11px;
-  background: #ffffff;
+  background: transparent;
+}
+
+.google-mark img {
+  display: block;
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
 }
 
 .connected-account {
@@ -333,41 +329,29 @@ button {
 }
 
 .auth-security-note {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: start;
-  gap: 10px;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 11px 12px;
-  background: var(--panel-soft);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 2px 1px;
+  color: var(--muted);
 }
 
 .auth-security-note > span {
   display: grid;
-  width: 30px;
-  height: 30px;
+  width: 27px;
+  height: 27px;
+  flex: 0 0 auto;
   place-items: center;
-  border-radius: 9px;
+  border-radius: 8px;
   background: var(--accent-soft);
   color: var(--accent);
 }
 
 .auth-security-note p {
-  display: grid;
-  gap: 3px;
   margin: 0;
-}
-
-.auth-security-note strong {
-  color: var(--text);
-  font-size: 0.8rem;
-}
-
-.auth-security-note small {
-  color: var(--muted);
-  font-size: 0.72rem;
-  line-height: 1.45;
+  font-size: 0.74rem;
+  font-weight: 650;
+  line-height: 1.4;
 }
 
 .auth-pin-grid {
@@ -378,6 +362,9 @@ button {
 
 .auth-field {
   gap: 7px;
+  color: color-mix(in srgb, var(--text) 82%, var(--muted));
+  font-size: 0.78rem;
+  font-weight: 750;
 }
 
 .auth-field input {
@@ -404,13 +391,21 @@ button {
 .auth-card .primary {
   min-height: 50px;
   border-radius: 14px;
+  background: #2563eb;
+  color: #ffffff;
+  box-shadow: 0 10px 24px rgba(37, 99, 235, 0.22);
+}
+
+.auth-card .primary:hover {
+  background: #1d4ed8;
+  box-shadow: 0 12px 28px rgba(37, 99, 235, 0.26);
 }
 
 .auth-card .ghost {
   min-height: 46px;
   border: 1px solid var(--border);
   border-radius: 14px;
-  background: var(--panel-soft);
+  background: #ffffff;
   color: var(--text);
 }
 
@@ -452,8 +447,38 @@ button {
 }
 
 :root[data-theme="dark"] .auth-shell .auth-card {
-  background: linear-gradient(180deg, rgba(25, 25, 25, 0.98), rgba(14, 14, 14, 0.98));
+  background: #141516;
   background-size: auto;
+  box-shadow:
+    0 30px 80px rgba(0, 0, 0, 0.46),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+:root[data-theme="dark"] .google-login {
+  border-color: #8e918f;
+  background: #131314;
+  color: #e3e3e3;
+  box-shadow: none;
+}
+
+:root[data-theme="dark"] .google-login:hover {
+  border-color: #a9aca9;
+  background: #1b1c1e;
+  box-shadow: 0 6px 18px rgba(59, 130, 246, 0.12);
+}
+
+:root[data-theme="dark"] .auth-card .primary {
+  background: #3b82f6;
+  color: #ffffff;
+  box-shadow: 0 10px 26px rgba(59, 130, 246, 0.2);
+}
+
+:root[data-theme="dark"] .auth-card .primary:hover {
+  background: #2563eb;
+}
+
+:root[data-theme="dark"] .auth-card .ghost {
+  background: #1b1c1e;
 }
 
 .hero {
@@ -465,14 +490,14 @@ button {
   border: 1px solid rgba(255, 255, 255, 0.7);
   border-radius: 32px;
   background:
-    radial-gradient(circle at top left, rgba(99, 102, 241, 0.22), transparent 32%),
-    linear-gradient(135deg, #ffffff, #dfe9f8);
+    radial-gradient(circle at top left, rgba(37, 99, 235, 0.18), transparent 34%),
+    linear-gradient(135deg, #ffffff, #e5f0ff);
   box-shadow: 0 24px 80px rgba(15, 23, 42, 0.12);
 }
 
 .eyebrow {
   margin: 0 0 8px;
-  color: #6366f1;
+  color: #2563eb;
   font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.14em;
@@ -879,9 +904,9 @@ textarea {
 input:focus,
 textarea:focus,
 select:focus {
-  border-color: #818cf8;
+  border-color: #60a5fa;
   background: white;
-  box-shadow: 0 0 0 4px rgba(129, 140, 248, 0.18);
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.14);
 }
 
 .search {
@@ -899,13 +924,13 @@ select:focus {
   border: 0;
   border-radius: 999px;
   padding: 9px 12px;
-  background: #eef2ff;
-  color: #4338ca;
+  background: #eff6ff;
+  color: #1d4ed8;
   font-weight: 800;
 }
 
 .chips button.active {
-  background: #4f46e5;
+  background: #2563eb;
   color: white;
 }
 
@@ -928,8 +953,8 @@ select:focus {
 
 .account-row:hover,
 .account-row.selected {
-  border-color: #c7d2fe;
-  background: #eef2ff;
+  border-color: #bfdbfe;
+  background: #eff6ff;
 }
 
 .service {
@@ -940,7 +965,7 @@ select:focus {
 
 .game-tag,
 .game-title {
-  color: #6366f1;
+  color: #2563eb;
   font-weight: 800;
 }
 
@@ -1101,7 +1126,7 @@ select:focus {
 
 .linked-section,
 .quick-links-section {
-  border: 1px solid #e0e7ff;
+  border: 1px solid #dbeafe;
   border-radius: 22px;
   padding: 18px;
   background: #f8faff;
@@ -1131,8 +1156,8 @@ select:focus {
   flex: 0 0 auto;
   border-radius: 999px;
   padding: 8px 12px;
-  background: #eef2ff;
-  color: #4338ca;
+  background: #eff6ff;
+  color: #1d4ed8;
   font-size: 0.78rem;
   font-weight: 900;
 }
@@ -1142,7 +1167,7 @@ select:focus {
 }
 
 .collapsed-card {
-  border: 1px solid #e0e7ff;
+  border: 1px solid #dbeafe;
   border-radius: 18px;
   padding: 14px;
   background: #f8faff;
@@ -1211,8 +1236,8 @@ select:focus {
   gap: 10px;
   border-radius: 14px;
   padding: 9px 10px;
-  background: #eef2ff;
-  color: #3730a3;
+  background: #eff6ff;
+  color: #1e40af;
   font-size: 0.85rem;
   font-weight: 750;
 }
@@ -1225,7 +1250,7 @@ select:focus {
   border: 0;
   border-radius: 999px;
   background: white;
-  color: #4338ca;
+  color: #1d4ed8;
   font-weight: 900;
 }
 
@@ -1245,9 +1270,9 @@ select:focus {
 
 .primary {
   padding: 15px 18px;
-  background: linear-gradient(135deg, #4f46e5, #7c3aed);
+  background: linear-gradient(135deg, #2563eb, #0ea5e9);
   color: white;
-  box-shadow: 0 16px 28px rgba(79, 70, 229, 0.24);
+  box-shadow: 0 16px 28px rgba(37, 99, 235, 0.22);
 }
 
 .danger {
@@ -1258,8 +1283,8 @@ select:focus {
 
 .ghost {
   padding: 0 14px;
-  background: #eef2ff;
-  color: #4338ca;
+  background: #eff6ff;
+  color: #1d4ed8;
 }
 
 .small {
@@ -1400,7 +1425,7 @@ select:focus {
   width: 320px;
   height: 320px;
   border-radius: 999px;
-  background: radial-gradient(circle, rgba(124, 58, 237, 0.2), transparent 65%);
+  background: radial-gradient(circle, rgba(14, 165, 233, 0.16), transparent 65%);
   content: "";
   pointer-events: none;
   animation: slowFloat 7s ease-in-out infinite;
@@ -1597,6 +1622,22 @@ select:focus {
 :root[data-theme="dark"] select {
   background: rgba(2, 6, 23, 0.36);
   border-color: rgba(148, 163, 184, 0.2);
+}
+
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  box-shadow: 0 0 0 1000px var(--panel-strong) inset;
+  -webkit-text-fill-color: var(--text);
+  caret-color: var(--text);
+}
+
+:root[data-theme="dark"] input:-webkit-autofill,
+:root[data-theme="dark"] input:-webkit-autofill:hover,
+:root[data-theme="dark"] input:-webkit-autofill:focus {
+  box-shadow: 0 0 0 1000px #0f1116 inset;
+  -webkit-text-fill-color: var(--text);
+  caret-color: var(--text);
 }
 
 :root[data-theme="dark"] input:hover,
@@ -3779,10 +3820,10 @@ select:focus {
     padding: 10px;
   }
 
-  .auth-card {
-    gap: 15px;
-    border-radius: 20px;
-    padding: 18px;
+  .auth-shell .auth-card {
+    gap: 14px;
+    border-radius: 18px;
+    padding: 17px;
   }
 
   .auth-header {
@@ -3802,11 +3843,7 @@ select:focus {
   }
 
   .google-login {
-    min-height: 60px;
-  }
-
-  .google-login-copy small {
-    font-size: 0.68rem;
+    min-height: 54px;
   }
 
   .connected-account {
@@ -3814,7 +3851,7 @@ select:focus {
   }
 
   .auth-security-note {
-    padding: 10px;
+    padding: 2px 1px;
   }
 
   .hero-command-center .theme-toggle.theme-toggle {
@@ -3880,7 +3917,6 @@ select:focus {
   .theme-orb,
   .theme-icon,
   .google-login,
-  .google-login-arrow,
   .sort-trigger,
   .sort-chevron,
   .sort-menu button {

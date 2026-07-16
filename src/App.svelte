@@ -2,7 +2,6 @@
   import { onMount } from 'svelte';
   import SimpleBrandIcon from './SimpleBrandIcon.svelte';
   import {
-    IconArrowRight,
     IconArrowsSort,
     IconBrandOpenai,
     IconCheck,
@@ -65,6 +64,7 @@
   const USERNAME_KEY = 'account-vault.username.v1';
   const THEME_KEY = 'account-vault.theme.v1';
   const PROFILE_CACHE_KEY = 'account-vault.profile-cache.v1';
+  const GOOGLE_LOGO_URL = 'https://developers.google.com/static/identity/images/g-logo.png';
   const favoriteButtonAnimations = new WeakMap();
   const platformOptions = [
     { name: 'Steam', logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/8/83/Steam_icon_logo.svg', brandColor: '#1b75bb' },
@@ -1496,7 +1496,7 @@
 
       {#if accessEmail}
         <div class="connected-account">
-          <span class="google-mark"><SimpleBrandIcon icon={siGoogle} color="#4285f4" /></span>
+          <span class="google-mark"><img src={GOOGLE_LOGO_URL} alt="" /></span>
           <span class="connected-account-copy">
             <small>Signed in with Google</small>
             <strong>{accessEmail}</strong>
@@ -1505,20 +1505,13 @@
         </div>
       {:else if identityLoading}
         <button class="google-login" type="button" disabled>
-          <span class="google-mark"><SimpleBrandIcon icon={siGoogle} color="#4285f4" /></span>
-          <span class="google-login-copy">
-            <strong>Checking Google sign-in</strong>
-            <small>This will only take a moment</small>
-          </span>
+          <span class="google-mark"><img src={GOOGLE_LOGO_URL} alt="" /></span>
+          <span class="google-login-copy">Checking Google sign-in</span>
         </button>
       {:else}
         <button class="google-login" type="button" disabled={googleLoginBusy} on:click={signInWithGoogle}>
-          <span class="google-mark"><SimpleBrandIcon icon={siGoogle} color="#4285f4" /></span>
-          <span class="google-login-copy">
-            <strong>{googleLoginBusy ? 'Opening Google...' : 'Sign in with Google'}</strong>
-            <small>Use the same vault on any device</small>
-          </span>
-          <IconArrowRight class="google-login-arrow" size={19} stroke={1.9} aria-hidden="true" />
+          <span class="google-mark"><img src={GOOGLE_LOGO_URL} alt="" /></span>
+          <span class="google-login-copy">{googleLoginBusy ? 'Opening Google...' : 'Sign in with Google'}</span>
         </button>
 
         <div class="divider"><span>or use your vault username</span></div>
@@ -1536,10 +1529,7 @@
 
       <div class="auth-security-note">
         <span aria-hidden="true"><IconShieldLock size={19} stroke={1.9} /></span>
-        <p>
-          <strong>Google identifies your vault. Your PIN unlocks it.</strong>
-          <small>Your PIN stays private and is still required after Google sign-in.</small>
-        </p>
+        <p>Your sign-in finds your vault. Your PIN keeps it private.</p>
       </div>
 
       {#if vaultMode === 'setup'}
