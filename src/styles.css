@@ -4595,6 +4595,35 @@ textarea:focus {
   will-change: transform;
 }
 
+.typing-strike {
+  position: fixed;
+  z-index: 120;
+  display: inline-grid;
+  min-width: 0.2em;
+  place-items: center;
+  color: color-mix(in srgb, var(--accent) 78%, var(--text));
+  line-height: 1;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  transform-origin: center;
+  contain: layout paint style;
+  will-change: transform, opacity;
+}
+
+.typing-strike::after {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 2px);
+  width: 1px;
+  height: 1.05em;
+  border-radius: 999px;
+  background: currentColor;
+  content: '';
+  opacity: 0.55;
+  transform: translateY(-50%);
+}
+
 input:not(:placeholder-shown),
 textarea:not(:placeholder-shown) {
   border-color: color-mix(in srgb, var(--accent) 25%, var(--border));
@@ -4632,5 +4661,9 @@ textarea:not(:placeholder-shown) {
   textarea:focus,
   select:focus {
     transform: none;
+  }
+
+  .typing-strike {
+    display: none;
   }
 }
