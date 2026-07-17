@@ -27,6 +27,7 @@
     let pointerX = 0.5;
     let pointerY = 0.5;
     let lastFrame = 0;
+    let inputFocused = false;
     const startedAt = performance.now();
 
     const clamp = (value, minimum, maximum) => Math.min(maximum, Math.max(minimum, value));
@@ -376,7 +377,7 @@
     };
 
     const render = (now, force = false) => {
-      if (!force && !reducedMotion.matches && now - lastFrame < 20) {
+      if (!force && !reducedMotion.matches && now - lastFrame < 33) {
         frame = window.requestAnimationFrame(render);
         return;
       }
@@ -454,7 +455,7 @@
       drawParticles(isDark, time, compact);
       context.restore();
 
-      if (!reducedMotion.matches && visible) frame = window.requestAnimationFrame(render);
+      if (!reducedMotion.matches && visible && !inputFocused) frame = window.requestAnimationFrame(render);
       else frame = 0;
     };
 
@@ -462,7 +463,7 @@
       const bounds = canvas.getBoundingClientRect();
       width = Math.max(1, bounds.width);
       height = Math.max(1, bounds.height);
-      pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
+      pixelRatio = Math.min(window.devicePixelRatio || 1, 1.25);
       canvas.width = Math.round(width * pixelRatio);
       canvas.height = Math.round(height * pixelRatio);
       render(performance.now(), true);
@@ -483,8 +484,20 @@
     const startAnimation = () => {
       if (frame) window.cancelAnimationFrame(frame);
       frame = 0;
-      if (!reducedMotion.matches && visible) frame = window.requestAnimationFrame(render);
+      if (!reducedMotion.matches && visible && !inputFocused) frame = window.requestAnimationFrame(render);
       else render(performance.now(), true);
+    };
+
+    const handleFocusIn = (event) => {
+      if (!event.target.matches('input, textarea, select')) return;
+      inputFocused = true;
+      startAnimation();
+    };
+
+    const handleFocusOut = (event) => {
+      if (!event.target.matches('input, textarea, select')) return;
+      inputFocused = false;
+      startAnimation();
     };
 
     const handleVisibility = () => {
@@ -496,6 +509,8 @@
     resizeObserver.observe(canvas);
     host.addEventListener('pointermove', handlePointerMove, { passive: true });
     host.addEventListener('pointerleave', resetPointer);
+    host.addEventListener('focusin', handleFocusIn);
+    host.addEventListener('focusout', handleFocusOut);
     document.addEventListener('visibilitychange', handleVisibility);
     reducedMotion.addEventListener?.('change', startAnimation);
     finePointer.addEventListener?.('change', resetPointer);
@@ -508,6 +523,8 @@
       resizeObserver.disconnect();
       host.removeEventListener('pointermove', handlePointerMove);
       host.removeEventListener('pointerleave', resetPointer);
+      host.removeEventListener('focusin', handleFocusIn);
+      host.removeEventListener('focusout', handleFocusOut);
       document.removeEventListener('visibilitychange', handleVisibility);
       reducedMotion.removeEventListener?.('change', startAnimation);
       finePointer.removeEventListener?.('change', resetPointer);

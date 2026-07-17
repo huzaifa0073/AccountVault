@@ -219,6 +219,14 @@
     recovery: false
   };
   let theme = 'light';
+  let accountEditTimer = null;
+  let pendingAccountEdits = new Map();
+  let accountSaveTimer = null;
+  let pendingAccountSnapshot = null;
+  let vaultWriteQueue = Promise.resolve();
+  const typingAnimations = new WeakMap();
+  const ACCOUNT_EDIT_DELAY = 280;
+  const ACCOUNT_SAVE_DELAY = 720;
 
   function googleAuthErrorMessage(code) {
     const messages = {
@@ -288,12 +296,50 @@
     const closeSortMenuOutside = (event) => {
       if (sortMenuOpen && sortPicker && !sortPicker.contains(event.target)) sortMenuOpen = false;
     };
+    const flushEditedAccount = (event) => {
+      if (pendingAccountEdits.size && event.target.closest('.library-editor')) flushPendingAccountEdits();
+    };
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const animateTypingFeedback = (event) => {
+      const field = event.target;
+      if (
+        !field.matches?.('input:not([type="file"]):not([type="checkbox"]):not([type="radio"]), textarea') ||
+        reducedMotion.matches ||
+        typeof field.animate !== 'function'
+      ) {
+        return;
+      }
+
+      typingAnimations.get(field)?.cancel();
+      const animation = field.animate(
+        [
+          { transform: 'translateY(-1px) scale(0.997)' },
+          { transform: 'translateY(-1px) scale(1)' }
+        ],
+        {
+          duration: 120,
+          easing: 'cubic-bezier(0.16, 1, 0.3, 1)'
+        }
+      );
+      typingAnimations.set(field, animation);
+    };
+    const flushBeforeLeave = () => {
+      flushPendingAccountEdits({ saveImmediately: true });
+      flushPendingAccountSave();
+    };
     window.addEventListener('pointerdown', closeSortMenuOutside);
+    window.addEventListener('focusout', flushEditedAccount);
+    window.addEventListener('input', animateTypingFeedback, { passive: true });
+    window.addEventListener('pagehide', flushBeforeLeave);
 
     return () => {
       window.removeEventListener('hashchange', syncActivePage);
       window.removeEventListener('pointerdown', closeSortMenuOutside);
+      window.removeEventListener('focusout', flushEditedAccount);
+      window.removeEventListener('input', animateTypingFeedback);
+      window.removeEventListener('pagehide', flushBeforeLeave);
       if (pinRevealTimer) window.clearTimeout(pinRevealTimer);
+      flushBeforeLeave();
     };
   });
 
@@ -894,13 +940,59 @@
     const encrypted = await encryptVault(currentVaultPayload(nextAccounts, nextProfile), vaultKey, salt);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(encrypted));
     if (syncCloud) {
-      await syncCloudVault(encrypted);
+      await syncCloudVault(encrypted, nextAccounts.length);
     }
   }
 
-  function saveAccounts(nextAccounts) {
+  function queueVaultWrite(nextAccounts = accounts, nextProfile = profile) {
+    const accountSnapshot = nextAccounts.map(normalizeAccount);
+    const profileSnapshot = normalizeProfile(nextProfile);
+    vaultWriteQueue = vaultWriteQueue
+      .catch(() => {})
+      .then(() => writeEncryptedVault(accountSnapshot, null, true, profileSnapshot));
+    return vaultWriteQueue;
+  }
+
+  function flushPendingAccountSave() {
+    if (accountSaveTimer) {
+      window.clearTimeout(accountSaveTimer);
+      accountSaveTimer = null;
+    }
+    if (!pendingAccountSnapshot) return;
+    const snapshot = pendingAccountSnapshot;
+    pendingAccountSnapshot = null;
+    queueVaultWrite(snapshot, profile);
+  }
+
+  function flushPendingAccountEdits({ saveImmediately = false } = {}) {
+    if (accountEditTimer) {
+      window.clearTimeout(accountEditTimer);
+      accountEditTimer = null;
+    }
+    if (!pendingAccountEdits.size) return;
+
+    const edits = pendingAccountEdits;
+    pendingAccountEdits = new Map();
+    const updatedAt = new Date().toISOString();
+    const nextAccounts = accounts.map((account) => {
+      const patch = edits.get(account.id);
+      return patch ? { ...account, ...patch, updatedAt } : account;
+    });
+
+    saveAccounts(nextAccounts, { deferred: !saveImmediately });
+  }
+
+  function saveAccounts(nextAccounts, { deferred = false } = {}) {
     accounts = nextAccounts.map(normalizeAccount);
-    writeEncryptedVault(accounts, null, true, profile);
+    pendingAccountSnapshot = accounts;
+
+    if (!deferred) {
+      flushPendingAccountSave();
+      return;
+    }
+
+    if (accountSaveTimer) window.clearTimeout(accountSaveTimer);
+    accountSaveTimer = window.setTimeout(flushPendingAccountSave, ACCOUNT_SAVE_DELAY);
   }
 
   async function saveProfile(nextProfile, successMessage = 'Profile saved.') {
@@ -1000,19 +1092,19 @@
     }
   }
 
-  async function syncCloudVault(encryptedVault) {
+  async function syncCloudVault(encryptedVault, accountCount = accounts.length) {
     const username = normalizedCloudUsername();
     const authHash = cloudAuthHash || sessionStorage.getItem(SESSION_AUTH_KEY);
     if (!username || !authHash || !encryptedVault) return;
 
     try {
       syncStatus = 'Saving to cloud...';
-      await vaultApi('save', { username, authHash, vault: encryptedVault, accountCount: accounts.length });
+      await vaultApi('save', { username, authHash, vault: encryptedVault, accountCount });
       syncStatus = 'Saved to cloud.';
     } catch (error) {
       if (error.status === 401 || error.status === 404) {
         try {
-          await vaultApi('register', { username, authHash, vault: encryptedVault, accountCount: accounts.length });
+          await vaultApi('register', { username, authHash, vault: encryptedVault, accountCount });
           syncStatus = 'Cloud vault created.';
           return;
         } catch {
@@ -1072,18 +1164,15 @@
   }
 
   function updateAccount(id, key, value) {
-    saveAccounts(
-      accounts.map((account) =>
-        account.id === id
-          ? {
-              ...account,
-              [key]: value,
-              email: key === 'loginEmail' ? value : account.email,
-              updatedAt: new Date().toISOString()
-            }
-          : account
-      )
-    );
+    const edits = pendingAccountEdits.get(id) ?? {};
+    pendingAccountEdits.set(id, {
+      ...edits,
+      [key]: value,
+      ...(key === 'loginEmail' ? { email: value } : {})
+    });
+
+    if (accountEditTimer) window.clearTimeout(accountEditTimer);
+    accountEditTimer = window.setTimeout(flushPendingAccountEdits, ACCOUNT_EDIT_DELAY);
   }
 
   function animateFavoriteButton(button, toFavorite) {
@@ -1216,6 +1305,7 @@
   }
 
   function updateAccountStatus(id, value) {
+    flushPendingAccountEdits();
     saveAccounts(
       accounts.map((account) =>
         account.id === id
@@ -1242,7 +1332,8 @@
               updatedAt: new Date().toISOString()
             }
           : account
-      )
+      ),
+      { deferred: true }
     );
   }
 
@@ -1480,7 +1571,8 @@
               updatedAt: new Date().toISOString()
             }
           : account
-      )
+      ),
+      { deferred: true }
     );
   }
 

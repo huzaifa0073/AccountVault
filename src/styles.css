@@ -52,11 +52,17 @@
   box-sizing: border-box;
 }
 
+html {
+  scroll-behavior: auto;
+  scrollbar-gutter: stable;
+}
+
 body {
   min-width: 320px;
   min-height: 100vh;
   margin: 0;
   overflow-x: hidden;
+  overscroll-behavior-y: none;
   background:
     radial-gradient(circle at 8% -10%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 30%),
     radial-gradient(circle at 92% 8%, color-mix(in srgb, var(--accent-2) 8%, transparent), transparent 32%),
@@ -926,11 +932,11 @@ h2 {
   border: 1px solid rgba(47, 140, 255, 0.28);
   border-radius: 20px;
   padding: 8px;
-  background: color-mix(in srgb, var(--panel-strong) 94%, transparent);
-  box-shadow:
-    0 22px 60px rgba(0, 0, 0, 0.28),
-    0 0 0 1px rgba(255, 255, 255, 0.04) inset;
-  backdrop-filter: blur(20px);
+  background: var(--panel-strong);
+  box-shadow: 0 14px 32px color-mix(in srgb, var(--page) 34%, transparent);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  overscroll-behavior: contain;
   animation: platform-menu-in 160ms ease both;
 }
 
@@ -4509,5 +4515,122 @@ input:-webkit-autofill:focus {
   .billing-period-toggle button,
   .plan-button {
     transition-duration: 0.01ms;
+  }
+}
+
+/* Low-cost form feedback and smooth native scrolling */
+.hero,
+.sidebar,
+.details,
+.add-card,
+.library-toolbar,
+.account-settings-page {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.library-add-panel,
+.library-editor {
+  background: var(--panel);
+  background-image: none;
+  box-shadow: 0 12px 34px color-mix(in srgb, var(--page) 46%, transparent);
+  text-rendering: auto;
+}
+
+:root[data-theme="dark"] .library-add-panel,
+:root[data-theme="dark"] .library-editor {
+  background: var(--panel);
+  background-image: none;
+}
+
+:root[data-theme="dark"] .library-add-panel .quick-links-section,
+:root[data-theme="dark"] .library-add-panel .linked-section,
+:root[data-theme="dark"] .library-add-panel .collapsed-card,
+:root[data-theme="dark"] .library-add-panel .notes-section,
+:root[data-theme="dark"] .library-editor .quick-links-section,
+:root[data-theme="dark"] .library-editor .linked-section,
+:root[data-theme="dark"] .library-editor .collapsed-card,
+:root[data-theme="dark"] .library-editor .notes-section {
+  background: var(--panel-soft);
+  background-image: none;
+}
+
+label {
+  transition: color 160ms ease;
+}
+
+label:focus-within {
+  color: var(--accent);
+}
+
+input,
+textarea,
+select {
+  caret-color: var(--accent);
+  outline: 2px solid transparent;
+  outline-offset: 1px;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    outline-color 160ms ease,
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+input:hover,
+textarea:hover,
+select:hover {
+  border-color: color-mix(in srgb, var(--accent) 34%, var(--border));
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  outline-color: color-mix(in srgb, var(--accent) 54%, transparent);
+  box-shadow: none;
+  transform: translateY(-1px);
+}
+
+input:focus,
+textarea:focus {
+  will-change: transform;
+}
+
+input:not(:placeholder-shown),
+textarea:not(:placeholder-shown) {
+  border-color: color-mix(in srgb, var(--accent) 25%, var(--border));
+}
+
+.library-search input:focus,
+.library-search input:not(:placeholder-shown) {
+  border-color: transparent;
+  outline-color: transparent;
+  box-shadow: none;
+  transform: none;
+}
+
+.library-add-panel .platform-menu {
+  background: var(--panel-strong);
+  background-image: none;
+  box-shadow: 0 12px 28px color-mix(in srgb, var(--page) 42%, transparent);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  label,
+  input,
+  textarea,
+  select {
+    transition-duration: 0.01ms;
+  }
+
+  input:focus,
+  textarea:focus,
+  select:focus {
+    transform: none;
   }
 }
