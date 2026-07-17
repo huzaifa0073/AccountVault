@@ -8,11 +8,14 @@
     IconCheck,
     IconChevronDown,
     IconClock,
+    IconCreditCard,
+    IconCrown,
     IconDownload,
     IconLock,
     IconLogout,
     IconSettings,
     IconShieldLock,
+    IconSparkles,
     IconSortAscendingLetters,
     IconUpload
   } from '@tabler/icons-svelte';
@@ -66,6 +69,11 @@
   const THEME_KEY = 'account-vault.theme.v1';
   const PROFILE_CACHE_KEY = 'account-vault.profile-cache.v1';
   const GOOGLE_LOGO_URL = 'https://developers.google.com/static/identity/images/g-logo.png';
+  const PLAN_DETAILS = Object.freeze({
+    free: { name: 'Free', limit: 5 },
+    premium: { name: 'Premium', limit: 100 },
+    pro: { name: 'Pro', limit: null }
+  });
   const favoriteButtonAnimations = new WeakMap();
   const platformOptions = [
     { name: 'Steam', logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/8/83/Steam_icon_logo.svg', brandColor: '#1b75bb' },
@@ -186,6 +194,20 @@
   let accessAvatarUrl = '';
   let cloudAuthHash = '';
   let syncStatus = '';
+  let billing = {
+    plan: 'free',
+    status: 'inactive',
+    limit: 5,
+    usage: 0,
+    currentPeriodEnd: null,
+    cancelAtPeriodEnd: false,
+    hasBillingAccount: false
+  };
+  let billingLoading = false;
+  let billingBusy = '';
+  let billingMessage = '';
+  let upgradeOpen = false;
+  let billingInterval = 'yearly';
   let formSections = {
     linked: false,
     links: false,
@@ -222,6 +244,7 @@
 
     const authParams = new URLSearchParams(window.location.search);
     const googleAuthError = authParams.get('auth_error');
+    const billingResult = authParams.get('billing');
     if (googleAuthError) {
       authError = googleAuthErrorMessage(googleAuthError);
       authParams.delete('auth_error');
@@ -232,9 +255,22 @@
         `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ''}${window.location.hash}`
       );
     }
+    if (billingResult) {
+      billingMessage = billingResult === 'success'
+        ? 'Payment received. Your plan will update in a moment.'
+        : 'Checkout was closed. Your current plan has not changed.';
+      authParams.delete('billing');
+      const cleanQuery = authParams.toString();
+      window.history.replaceState(
+        null,
+        '',
+        `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ''}${window.location.hash}`
+      );
+    }
 
     const rememberedPin = sessionStorage.getItem(SESSION_PIN_KEY);
     loadCloudIdentity().finally(() => {
+      if (normalizedCloudUsername()) loadBillingStatus();
       if (rememberedPin && vaultMode === 'unlock' && !isUnlocked) unlockVault(rememberedPin);
     });
 
@@ -302,6 +338,10 @@
   $: selectedFormGameName =
     form.gameChoice === 'Other / Custom' ? form.customGameName : form.gameChoice;
   $: formIsFortnite = isFortniteName(selectedFormGameName);
+  $: currentPlan = PLAN_DETAILS[billing.plan] ?? PLAN_DETAILS.free;
+  $: accountLimit = billing.limit === null ? Infinity : Number(billing.limit ?? currentPlan.limit ?? 5);
+  $: atAccountLimit = Number.isFinite(accountLimit) && accounts.length >= accountLimit;
+  $: accountAllowanceLabel = Number.isFinite(accountLimit) ? `${accounts.length} of ${accountLimit}` : `${accounts.length} unlimited`;
 
   function chooseSortMode(mode) {
     sortMode = mode;
@@ -463,7 +503,7 @@
       });
       const encryptedVault = await encryptVault(currentVaultPayload(initialAccounts, initialProfile), vaultKey, salt);
       const authHash = await authHashFor(username, pinCode);
-      await vaultApi('register', { username, authHash, vault: encryptedVault });
+      await vaultApi('register', { username, authHash, vault: encryptedVault, accountCount: initialAccounts.length });
       localStorage.setItem(STORAGE_KEY, JSON.stringify(encryptedVault));
       profile = initialProfile;
       saveCachedProfile(initialProfile);
@@ -473,6 +513,7 @@
       localStorage.setItem(USERNAME_KEY, username);
       cloudUsername = username;
       cloudAuthHash = authHash;
+      loadBillingStatus();
       syncStatus = 'Cloud vault created.';
       accounts = initialAccounts;
       selectedId = accounts[0]?.id ?? null;
@@ -532,6 +573,7 @@
       localStorage.setItem(USERNAME_KEY, username);
       cloudUsername = username;
       cloudAuthHash = authHash;
+      loadBillingStatus();
       syncStatus = 'Cloud sync ready.';
       forceCloudUnlock = false;
       syncCloudVault(stored);
@@ -718,6 +760,77 @@
     return data;
   }
 
+  function billingCredentials() {
+    return {
+      username: normalizedCloudUsername(),
+      authHash: cloudAuthHash || sessionStorage.getItem(SESSION_AUTH_KEY) || ''
+    };
+  }
+
+  async function billingApi(endpoint, payload = {}) {
+    const response = await fetch(`/api/billing/${endpoint}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ ...billingCredentials(), ...payload })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const error = new Error(data.error || 'Billing is temporarily unavailable.');
+      error.status = response.status;
+      throw error;
+    }
+    return data;
+  }
+
+  async function loadBillingStatus() {
+    billingLoading = true;
+    try {
+      billing = await billingApi('status');
+      if (billingMessage.includes('Payment received') && billing.plan !== 'free') {
+        billingMessage = `${PLAN_DETAILS[billing.plan]?.name || 'Paid'} is active.`;
+      }
+    } catch (error) {
+      billingMessage = error.status === 503
+        ? 'Billing setup is not finished yet. Your vault remains on the Free plan.'
+        : 'Could not refresh your plan. Try again shortly.';
+    } finally {
+      billingLoading = false;
+    }
+  }
+
+  function openUpgrade() {
+    upgradeOpen = true;
+    billingMessage = '';
+  }
+
+  function closeUpgrade() {
+    if (!billingBusy) upgradeOpen = false;
+  }
+
+  async function beginCheckout(plan) {
+    billingBusy = plan;
+    billingMessage = '';
+    try {
+      const checkout = await billingApi('checkout', { plan, interval: billingInterval });
+      window.location.assign(checkout.url);
+    } catch (error) {
+      billingMessage = error.message;
+      billingBusy = '';
+    }
+  }
+
+  async function openBillingPortal() {
+    billingBusy = 'portal';
+    billingMessage = '';
+    try {
+      const portal = await billingApi('portal');
+      window.location.assign(portal.url);
+    } catch (error) {
+      billingMessage = error.message;
+      billingBusy = '';
+    }
+  }
+
   async function deriveVaultKey(pin, salt) {
     const encoded = new TextEncoder().encode(pin);
     const material = await crypto.subtle.importKey('raw', encoded, 'PBKDF2', false, ['deriveKey']);
@@ -894,12 +1007,12 @@
 
     try {
       syncStatus = 'Saving to cloud...';
-      await vaultApi('save', { username, authHash, vault: encryptedVault });
+      await vaultApi('save', { username, authHash, vault: encryptedVault, accountCount: accounts.length });
       syncStatus = 'Saved to cloud.';
     } catch (error) {
       if (error.status === 401 || error.status === 404) {
         try {
-          await vaultApi('register', { username, authHash, vault: encryptedVault });
+          await vaultApi('register', { username, authHash, vault: encryptedVault, accountCount: accounts.length });
           syncStatus = 'Cloud vault created.';
           return;
         } catch {
@@ -919,6 +1032,10 @@
   }
 
   function addAccount() {
+    if (atAccountLimit) {
+      openUpgrade();
+      return;
+    }
     const gameName = form.gameChoice === 'Other / Custom' ? form.customGameName.trim() : form.gameChoice;
     const service = form.service.trim() || gameName;
     if (!gameName || !service) return;
@@ -1061,6 +1178,10 @@
   }
 
   function openAddAccountPanel() {
+    if (atAccountLimit) {
+      openUpgrade();
+      return;
+    }
     showAddPanel = true;
     showAccountEditor = false;
     gamePickerOpen = false;
@@ -1764,6 +1885,11 @@
                 <dt>Cloud status</dt>
                 <dd>{syncStatus || 'Ready'}</dd>
               </div>
+              <div class="settings-plan-summary">
+                <dt>Current plan</dt>
+                <dd>{currentPlan.name}</dd>
+                <span>{accountAllowanceLabel} accounts</span>
+              </div>
             </dl>
           </aside>
 
@@ -1822,6 +1948,58 @@
               </div>
               {#if profileMessage}
                 <p class="settings-message" aria-live="polite">{profileMessage}</p>
+              {/if}
+            </section>
+
+            <section class="settings-section billing-settings-section" aria-labelledby="billing-settings-title">
+              <div class="settings-section-heading billing-heading">
+                <div>
+                  <h3 id="billing-settings-title">Plan and billing</h3>
+                  <p>Choose the account capacity and tools that fit your vault.</p>
+                </div>
+                <span class:paid={billing.plan !== 'free'} class="plan-status-badge">
+                  {billingLoading ? 'Checking plan' : `${currentPlan.name} plan`}
+                </span>
+              </div>
+
+              <div class="billing-overview">
+                <div class="billing-usage-copy">
+                  <span>Account capacity</span>
+                  <strong>{accountAllowanceLabel}</strong>
+                </div>
+                {#if Number.isFinite(accountLimit)}
+                  <div
+                    class="billing-usage-track"
+                    role="progressbar"
+                    aria-label="Account capacity used"
+                    aria-valuemin="0"
+                    aria-valuemax={accountLimit}
+                    aria-valuenow={Math.min(accounts.length, accountLimit)}
+                  >
+                    <span style={`--usage: ${Math.min(100, (accounts.length / accountLimit) * 100)}%`}></span>
+                  </div>
+                {:else}
+                  <p class="billing-unlimited-note">Your Pro vault has no account limit.</p>
+                {/if}
+                {#if billing.cancelAtPeriodEnd && billing.currentPeriodEnd}
+                  <p class="billing-renewal-note">Your paid plan ends {formatDate(new Date(billing.currentPeriodEnd * 1000).toISOString())}.</p>
+                {/if}
+              </div>
+
+              <div class="settings-action-row billing-actions">
+                {#if billing.hasBillingAccount}
+                  <button class="ghost" type="button" disabled={Boolean(billingBusy)} on:click={openBillingPortal}>
+                    <IconCreditCard size={18} stroke={1.8} aria-hidden="true" />
+                    {billingBusy === 'portal' ? 'Opening billing...' : 'Manage billing'}
+                  </button>
+                {/if}
+                <button class="primary small" type="button" on:click={openUpgrade}>
+                  <IconCrown size={18} stroke={1.8} aria-hidden="true" />
+                  {billing.plan === 'free' ? 'View upgrade options' : 'Compare plans'}
+                </button>
+              </div>
+              {#if billingMessage}
+                <p class="settings-message" aria-live="polite">{billingMessage}</p>
               {/if}
             </section>
 
@@ -2677,6 +2855,107 @@
       </aside>
       </main>
     </section>
+    {/if}
+
+    {#if upgradeOpen}
+      <div
+        class="upgrade-backdrop"
+        role="presentation"
+        tabindex="-1"
+        on:click={(event) => event.target === event.currentTarget && closeUpgrade()}
+        on:keydown={(event) => event.key === 'Escape' && closeUpgrade()}
+      >
+        <div class="upgrade-dialog" role="dialog" aria-modal="true" aria-labelledby="upgrade-title">
+          <header class="upgrade-header">
+            <div>
+              <span class="upgrade-kicker"><IconSparkles size={17} stroke={1.9} /> Account Vault plans</span>
+              <h2 id="upgrade-title">Make room for every account</h2>
+              <p>Your saved entries always remain accessible. Paid plans unlock more capacity and organization.</p>
+            </div>
+            <button class="upgrade-close" type="button" aria-label="Close plan comparison" on:click={closeUpgrade}>Close</button>
+          </header>
+
+          <div class="billing-period-toggle" role="group" aria-label="Billing period">
+            <button class:active={billingInterval === 'monthly'} type="button" on:click={() => (billingInterval = 'monthly')}>Monthly</button>
+            <button class:active={billingInterval === 'yearly'} type="button" on:click={() => (billingInterval = 'yearly')}>
+              Yearly <span>Save up to $12</span>
+            </button>
+          </div>
+
+          <div class="pricing-grid">
+            <article class="pricing-plan free-plan">
+              <div class="pricing-plan-top">
+                <span>Free</span>
+                <strong>$0</strong>
+                <small>Forever</small>
+              </div>
+              <h3>Essential vault</h3>
+              <p>Keep a small collection organized and protected.</p>
+              <ul>
+                <li><IconCheck size={17} stroke={2.2} /> Up to 5 accounts</li>
+                <li><IconCheck size={17} stroke={2.2} /> Cloud sync and encrypted backup</li>
+                <li><IconCheck size={17} stroke={2.2} /> Search, notes and favorites</li>
+              </ul>
+              <button class="plan-button current" type="button" disabled>{billing.plan === 'free' ? 'Current plan' : 'Included features'}</button>
+            </article>
+
+            <article class:current={billing.plan === 'premium'} class="pricing-plan featured">
+              <div class="pricing-recommendation">Best for most people</div>
+              <div class="pricing-plan-top">
+                <span>Premium</span>
+                <strong>{billingInterval === 'yearly' ? '$29' : '$2.99'}</strong>
+                <small>{billingInterval === 'yearly' ? 'per year' : 'per month'}</small>
+              </div>
+              <h3>Your complete library</h3>
+              <p>Plenty of room for personal, gaming and subscription accounts.</p>
+              <ul>
+                <li><IconCheck size={17} stroke={2.2} /> Up to 100 accounts</li>
+                <li><IconCheck size={17} stroke={2.2} /> Expiry reminders and quick links</li>
+                <li><IconCheck size={17} stroke={2.2} /> All current organization tools</li>
+              </ul>
+              <button
+                class="plan-button primary-plan"
+                type="button"
+                disabled={Boolean(billingBusy) || billing.plan === 'premium'}
+                on:click={() => beginCheckout('premium')}
+              >
+                {billingBusy === 'premium' ? 'Opening checkout...' : billing.plan === 'premium' ? 'Current plan' : 'Choose Premium'}
+              </button>
+            </article>
+
+            <article class:current={billing.plan === 'pro'} class="pricing-plan pro-plan">
+              <div class="pricing-plan-top">
+                <span>Pro</span>
+                <strong>{billingInterval === 'yearly' ? '$59' : '$5.99'}</strong>
+                <small>{billingInterval === 'yearly' ? 'per year' : 'per month'}</small>
+              </div>
+              <h3>No limits</h3>
+              <p>Built for larger libraries and future advanced vault tools.</p>
+              <ul>
+                <li><IconCheck size={17} stroke={2.2} /> Unlimited accounts</li>
+                <li><IconCheck size={17} stroke={2.2} /> Everything in Premium</li>
+                <li><IconCheck size={17} stroke={2.2} /> Early access to Pro tools</li>
+              </ul>
+              <button
+                class="plan-button"
+                type="button"
+                disabled={Boolean(billingBusy) || billing.plan === 'pro'}
+                on:click={() => beginCheckout('pro')}
+              >
+                {billingBusy === 'pro' ? 'Opening checkout...' : billing.plan === 'pro' ? 'Current plan' : 'Choose Pro'}
+              </button>
+            </article>
+          </div>
+
+          <footer class="upgrade-footer">
+            <span><IconLock size={16} stroke={1.9} /> Secure checkout powered by Stripe</span>
+            <span>Google Pay, cards and supported wallets available at checkout</span>
+          </footer>
+          {#if billingMessage}
+            <p class="upgrade-error" role="alert">{billingMessage}</p>
+          {/if}
+        </div>
+      </div>
     {/if}
   </main>
 {/if}

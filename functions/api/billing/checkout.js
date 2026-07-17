@@ -1,0 +1,50 @@
+import {
+  billingError,
+  ensureBillingTables,
+  priceIdFor,
+  resolveBillingUser,
+  stripeRequest
+} from '../../_shared/billing.js';
+import { json } from '../../_shared/auth.js';
+
+export async function onRequestPost({ request, env }) {
+  try {
+    const body = await request.json().catch(() => ({}));
+    const user = await resolveBillingUser(request, env, body);
+    if (!user) return json({ error: 'Sign in again before upgrading.' }, 401);
+
+    const plan = body.plan === 'pro' ? 'pro' : body.plan === 'premium' ? 'premium' : '';
+    const interval = body.interval === 'yearly' ? 'yearly' : 'monthly';
+    if (!plan) return json({ error: 'Choose Premium or Pro.' }, 400);
+
+    const priceId = priceIdFor(plan, interval, env);
+    if (!priceId) return json({ error: `The ${plan} ${interval} Stripe price is not configured.` }, 503);
+
+    await ensureBillingTables(env);
+    const current = await env.DB.prepare('SELECT stripe_customer_id FROM vault_subscriptions WHERE user_id = ?')
+      .bind(user.userId)
+      .first();
+
+    const origin = new URL(request.url).origin;
+    const params = {
+      mode: 'subscription',
+      'line_items[0][price]': priceId,
+      'line_items[0][quantity]': '1',
+      success_url: `${origin}/?billing=success#settings`,
+      cancel_url: `${origin}/?billing=cancelled#settings`,
+      client_reference_id: user.userId,
+      allow_promotion_codes: 'true',
+      'metadata[user_id]': user.userId,
+      'metadata[plan]': plan,
+      'subscription_data[metadata][user_id]': user.userId,
+      'subscription_data[metadata][plan]': plan
+    };
+    if (current?.stripe_customer_id) params.customer = current.stripe_customer_id;
+    else if (user.email) params.customer_email = user.email;
+
+    const session = await stripeRequest(env, 'checkout/sessions', params);
+    return json({ url: session.url });
+  } catch (error) {
+    return billingError(error);
+  }
+}

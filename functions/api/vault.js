@@ -1,4 +1,5 @@
 import { json, normalizeUsername, readSession } from '../_shared/auth.js';
+import { canStoreAccountCount, recordVaultUsage } from '../_shared/billing.js';
 
 function isValidUserKey(username) {
   return /^[a-z0-9._-]{3,64}$/.test(username) || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(username);
@@ -12,6 +13,11 @@ function isValidVault(vault) {
     typeof vault.iv === 'string' &&
     typeof vault.ciphertext === 'string'
   );
+}
+
+function requestedAccountCount(body) {
+  const count = Number(body.accountCount);
+  return Number.isInteger(count) && count >= 0 ? count : 0;
 }
 
 export async function onRequestPost({ request, env }) {
@@ -52,12 +58,28 @@ export async function onRequestPost({ request, env }) {
       return json({ error: 'That username already exists. Sign in instead.' }, 409);
     }
 
+    const accountCount = requestedAccountCount(body);
+    const storageCheck = await canStoreAccountCount(env, username, accountCount);
+    if (!storageCheck.allowed) {
+      return json(
+        {
+          error: `Your ${storageCheck.entitlement.plan} plan allows ${storageCheck.entitlement.limit} accounts. Upgrade to add another account.`,
+          code: 'account_limit',
+          plan: storageCheck.entitlement.plan,
+          limit: storageCheck.entitlement.limit
+        },
+        402
+      );
+    }
+
     const now = new Date().toISOString();
     await env.DB.prepare(
       'INSERT INTO vault_users (username, auth_hash, vault_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?)'
     )
       .bind(username, authHash, JSON.stringify(body.vault), now, now)
       .run();
+
+    await recordVaultUsage(env, username, accountCount);
 
     return json({ ok: true });
   }
@@ -87,9 +109,25 @@ export async function onRequestPost({ request, env }) {
       return json({ error: 'Invalid username or PIN.' }, 401);
     }
 
+    const accountCount = requestedAccountCount(body);
+    const storageCheck = await canStoreAccountCount(env, username, accountCount);
+    if (!storageCheck.allowed) {
+      return json(
+        {
+          error: `Your ${storageCheck.entitlement.plan} plan allows ${storageCheck.entitlement.limit} accounts. Upgrade to add another account.`,
+          code: 'account_limit',
+          plan: storageCheck.entitlement.plan,
+          limit: storageCheck.entitlement.limit
+        },
+        402
+      );
+    }
+
     await env.DB.prepare('UPDATE vault_users SET vault_json = ?, updated_at = ? WHERE username = ?')
       .bind(JSON.stringify(body.vault), new Date().toISOString(), username)
       .run();
+
+    await recordVaultUsage(env, username, accountCount);
 
     return json({ ok: true });
   }

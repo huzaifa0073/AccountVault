@@ -1,0 +1,179 @@
+import { json, normalizeUsername, readSession } from './auth.js';
+
+export const PLAN_LIMITS = Object.freeze({
+  free: 5,
+  premium: 100,
+  pro: null
+});
+
+const ACTIVE_STATUSES = new Set(['active', 'trialing']);
+
+export async function ensureBillingTables(env) {
+  if (!env.DB) throw new Error('D1 database binding DB is not configured.');
+
+  await env.DB.batch([
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS vault_subscriptions (
+      user_id TEXT PRIMARY KEY,
+      stripe_customer_id TEXT UNIQUE,
+      stripe_subscription_id TEXT UNIQUE,
+      plan TEXT NOT NULL DEFAULT 'free',
+      status TEXT NOT NULL DEFAULT 'inactive',
+      current_period_end INTEGER,
+      cancel_at_period_end INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL
+    )`),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS vault_usage (
+      user_id TEXT PRIMARY KEY,
+      account_count INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL
+    )`),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS stripe_events (
+      event_id TEXT PRIMARY KEY,
+      processed_at TEXT NOT NULL
+    )`)
+  ]);
+}
+
+export function planFromPriceId(priceId, env) {
+  const prices = {
+    [env.STRIPE_PRICE_PREMIUM_MONTHLY]: 'premium',
+    [env.STRIPE_PRICE_PREMIUM_YEARLY]: 'premium',
+    [env.STRIPE_PRICE_PRO_MONTHLY]: 'pro',
+    [env.STRIPE_PRICE_PRO_YEARLY]: 'pro'
+  };
+  return prices[priceId] || 'free';
+}
+
+export function priceIdFor(plan, interval, env) {
+  const key = `STRIPE_PRICE_${String(plan).toUpperCase()}_${String(interval).toUpperCase()}`;
+  return env[key] || '';
+}
+
+export async function resolveBillingUser(request, env, body = {}) {
+  const session = await readSession(request, env);
+  if (session?.email) {
+    return { userId: session.email, email: session.email, method: 'google' };
+  }
+
+  const username = normalizeUsername(body.username);
+  const authHash = String(body.authHash ?? '');
+  if (!username || !/^[a-f0-9]{64}$/.test(authHash) || !env.DB) return null;
+
+  const user = await env.DB.prepare('SELECT auth_hash FROM vault_users WHERE username = ?')
+    .bind(username)
+    .first();
+  if (!user || user.auth_hash !== authHash) return null;
+
+  return { userId: username, email: username.includes('@') ? username : '', method: 'username' };
+}
+
+export async function getEntitlement(env, userId) {
+  await ensureBillingTables(env);
+  const [subscription, usage] = await Promise.all([
+    env.DB.prepare(`SELECT plan, status, current_period_end, cancel_at_period_end, stripe_customer_id
+      FROM vault_subscriptions WHERE user_id = ?`)
+      .bind(userId)
+      .first(),
+    env.DB.prepare('SELECT account_count FROM vault_usage WHERE user_id = ?')
+      .bind(userId)
+      .first()
+  ]);
+
+  const paid = subscription && ACTIVE_STATUSES.has(subscription.status);
+  const plan = paid && (subscription.plan === 'premium' || subscription.plan === 'pro')
+    ? subscription.plan
+    : 'free';
+
+  return {
+    plan,
+    status: subscription?.status || 'inactive',
+    limit: PLAN_LIMITS[plan],
+    usage: Number(usage?.account_count || 0),
+    usageTracked: Boolean(usage),
+    currentPeriodEnd: subscription?.current_period_end || null,
+    cancelAtPeriodEnd: Boolean(subscription?.cancel_at_period_end),
+    hasBillingAccount: Boolean(subscription?.stripe_customer_id)
+  };
+}
+
+export async function recordVaultUsage(env, userId, accountCount) {
+  await ensureBillingTables(env);
+  const now = new Date().toISOString();
+  await env.DB.prepare(`INSERT INTO vault_usage (user_id, account_count, updated_at)
+    VALUES (?, ?, ?)
+    ON CONFLICT(user_id) DO UPDATE SET account_count = excluded.account_count, updated_at = excluded.updated_at`)
+    .bind(userId, accountCount, now)
+    .run();
+}
+
+export async function canStoreAccountCount(env, userId, accountCount) {
+  const entitlement = await getEntitlement(env, userId);
+  const limit = entitlement.limit;
+  if (limit === null || accountCount <= limit) return { allowed: true, entitlement };
+
+  // New vaults do not have a usage row yet. They still need to respect the
+  // Free-plan limit on their first cloud save or registration.
+  if (!entitlement.usageTracked) return { allowed: false, entitlement };
+
+  // A downgrade never traps existing entries. Saving is allowed when the user is
+  // not increasing their previously recorded count, while new entries stay blocked.
+  return {
+    allowed: accountCount <= entitlement.usage,
+    entitlement
+  };
+}
+
+export async function stripeRequest(env, path, params) {
+  if (!env.STRIPE_SECRET_KEY) {
+    const error = new Error('Stripe billing is not configured yet.');
+    error.status = 503;
+    throw error;
+  }
+
+  const response = await fetch(`https://api.stripe.com/v1/${path}`, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${env.STRIPE_SECRET_KEY}`,
+      'content-type': 'application/x-www-form-urlencoded'
+    },
+    body: new URLSearchParams(params)
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(data?.error?.message || 'Stripe could not complete that request.');
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+
+export function billingError(error) {
+  return json({ error: error.message || 'Billing is temporarily unavailable.' }, error.status || 500);
+}
+
+export async function upsertSubscription(env, values) {
+  await ensureBillingTables(env);
+  await env.DB.prepare(`INSERT INTO vault_subscriptions (
+      user_id, stripe_customer_id, stripe_subscription_id, plan, status,
+      current_period_end, cancel_at_period_end, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(user_id) DO UPDATE SET
+      stripe_customer_id = COALESCE(excluded.stripe_customer_id, vault_subscriptions.stripe_customer_id),
+      stripe_subscription_id = COALESCE(excluded.stripe_subscription_id, vault_subscriptions.stripe_subscription_id),
+      plan = excluded.plan,
+      status = excluded.status,
+      current_period_end = excluded.current_period_end,
+      cancel_at_period_end = excluded.cancel_at_period_end,
+      updated_at = excluded.updated_at`)
+    .bind(
+      values.userId,
+      values.customerId || null,
+      values.subscriptionId || null,
+      values.plan || 'free',
+      values.status || 'inactive',
+      values.currentPeriodEnd || null,
+      values.cancelAtPeriodEnd ? 1 : 0,
+      new Date().toISOString()
+    )
+    .run();
+}
