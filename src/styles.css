@@ -917,8 +917,8 @@ h2 {
 .platform-chevron {
   justify-self: end;
   color: var(--muted);
-  font-size: 1.2rem;
-  transition: transform 170ms ease;
+  transform-origin: center;
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .platform-picker.open .platform-chevron {
@@ -4127,12 +4127,16 @@ input:-webkit-autofill:focus {
   .theme-orb,
   .theme-icon,
   .google-login,
+  .platform-trigger,
+  .platform-chevron,
+  .platform-option,
   .sort-trigger,
   .sort-chevron,
   .sort-menu button {
     transition-duration: 0.01ms;
   }
 
+  .platform-menu,
   .sort-menu {
     animation: none;
   }

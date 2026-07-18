@@ -2847,7 +2847,7 @@
                 {/if}
               </span>
               <span>{selectedPlatformOption.name}</span>
-              <span class="platform-chevron">⌄</span>
+              <IconChevronDown class="platform-chevron" size={17} stroke={2.1} aria-hidden="true" />
             </button>
 
             {#if gamePickerOpen}
