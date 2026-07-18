@@ -2396,6 +2396,7 @@
           </div>
           <div class="library-view-controls">
             <div
+              class:open={sortMenuOpen}
               class="sort-picker"
               bind:this={sortPicker}
             >

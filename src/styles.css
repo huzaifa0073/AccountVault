@@ -17,6 +17,7 @@
   --gold-ink: #17130a;
   --gold-soft: rgba(231, 191, 50, 0.14);
   --shadow: 0 18px 60px rgba(15, 23, 42, 0.08);
+  --layer-popover: 60;
   --hero:
     radial-gradient(circle at top left, rgba(37, 99, 235, 0.18), transparent 34%),
     linear-gradient(135deg, #ffffff, #e5f0ff);
@@ -829,7 +830,11 @@ h2 {
 
 .platform-picker {
   position: relative;
-  z-index: 20;
+  z-index: auto;
+}
+
+.platform-picker.open {
+  z-index: var(--layer-popover);
 }
 
 .platform-trigger,
@@ -925,6 +930,7 @@ h2 {
   top: calc(100% + 8px);
   left: 0;
   right: 0;
+  z-index: 1;
   display: grid;
   max-height: 312px;
   gap: 6px;
@@ -3165,6 +3171,11 @@ input:-webkit-autofill:focus {
 .sort-picker {
   position: relative;
   flex: 0 0 auto;
+  z-index: auto;
+}
+
+.sort-picker.open {
+  z-index: var(--layer-popover);
 }
 
 .sort-trigger {
@@ -3254,7 +3265,7 @@ input:-webkit-autofill:focus {
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
-  z-index: 20;
+  z-index: 1;
   display: grid;
   width: 276px;
   gap: 4px;
@@ -3669,6 +3680,7 @@ input:-webkit-autofill:focus {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
+  isolation: isolate;
   padding: 20px;
 }
 

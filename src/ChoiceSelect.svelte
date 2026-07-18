@@ -144,11 +144,11 @@
   .choice-select {
     position: relative;
     min-width: 0;
-    z-index: 24;
+    z-index: auto;
   }
 
   .choice-select.open {
-    z-index: 48;
+    z-index: var(--layer-popover, 60);
   }
 
   .choice-trigger,
@@ -221,6 +221,7 @@
     top: calc(100% + 8px);
     left: 0;
     right: 0;
+    z-index: 1;
     display: grid;
     max-height: 330px;
     gap: 5px;
