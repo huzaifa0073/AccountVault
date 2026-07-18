@@ -55,6 +55,12 @@
       return;
     }
 
+    if ((event.key === 'Enter' || event.key === ' ') && currentIndex >= 0) {
+      event.preventDefault();
+      choose(options[currentIndex]);
+      return;
+    }
+
     if (event.key === 'Tab') {
       open = false;
       return;
