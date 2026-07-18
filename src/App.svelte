@@ -1,6 +1,7 @@
 <script>
   import { onMount } from 'svelte';
   import AuthWaveBackground from './AuthWaveBackground.svelte';
+  import ChoiceSelect from './ChoiceSelect.svelte';
   import SimpleBrandIcon from './SimpleBrandIcon.svelte';
   import {
     IconArrowsSort,
@@ -138,13 +139,18 @@
     { aliases: ['paypal'], icon: siPaypal, label: 'PayPal' }
   ];
   const categoryOptions = [
-    { value: 'Gaming', label: 'Gaming account - Steam, Epic, Fortnite, etc.' },
-    { value: 'Email', label: 'Email account - Gmail, Outlook, etc.' },
-    { value: 'VPN', label: 'VPN or subscription' },
-    { value: 'Social', label: 'Social or chat account' },
-    { value: 'Shopping', label: 'Shopping account' },
-    { value: 'Work', label: 'Work or productivity account' },
-    { value: 'Other', label: 'Other account' }
+    { value: 'Gaming', label: 'Gaming', description: 'Games and launchers such as Steam, Epic Games, or Fortnite.' },
+    { value: 'Email', label: 'Email', description: 'Mail providers such as Gmail, Outlook, or Proton Mail.' },
+    { value: 'VPN', label: 'VPN & subscriptions', description: 'VPN services, streaming, memberships, and recurring plans.' },
+    { value: 'Social', label: 'Social', description: 'Social networks, messaging apps, and community accounts.' },
+    { value: 'Shopping', label: 'Shopping', description: 'Stores, marketplaces, delivery apps, and retail accounts.' },
+    { value: 'Work', label: 'Work & productivity', description: 'Work tools, cloud services, and productivity accounts.' },
+    { value: 'Other', label: 'Other', description: 'Anything that does not fit the categories above.' }
+  ];
+  const statusOptions = [
+    { value: 'Active', label: 'Active', description: 'This account is ready to use.', tone: 'active' },
+    { value: 'Obsolete', label: 'Obsolete', description: 'Keep it for reference, but do not use it.', tone: 'obsolete' },
+    { value: 'Expired', label: 'Expired', description: 'This login or subscription is no longer valid.', tone: 'expired' }
   ];
   const linkedAccountTypes = ['Discord', 'Gmail', 'Xbox', 'PlayStation', 'Epic Games', 'Steam', 'Twitch', 'YouTube', 'Facebook', 'Other'];
 
@@ -469,6 +475,8 @@
   $: selectedAccount = accounts.find((account) => account.id === selectedId) ?? filteredAccounts[0] ?? null;
   $: selectedPlatformOption =
     platformOptions.find((platform) => platform.name === form.gameChoice) ?? platformOptions[0];
+  $: selectedCategoryOption =
+    categoryOptions.find((category) => category.value === form.category) ?? categoryOptions[0];
   $: selectedFormGameName =
     form.gameChoice === 'Other / Custom' ? form.customGameName : form.gameChoice;
   $: formIsFortnite = isFortniteName(selectedFormGameName);
@@ -2873,14 +2881,16 @@
           </label>
         {/if}
 
-        <label>
+        <label class="category-field">
           Category
-          <select bind:value={form.category}>
-            {#each categoryOptions as category}
-              <option value={category.value}>{category.label}</option>
-            {/each}
-          </select>
-          <span class="field-help">Steam, Epic Games, Fortnite, and other game logins belong under Gaming account.</span>
+          <ChoiceSelect
+            id="new-account-category"
+            value={form.category}
+            options={categoryOptions}
+            ariaLabel="Choose an account category"
+            onChange={(category) => (form = { ...form, category })}
+          />
+          <span class="field-help">{selectedCategoryOption.description}</span>
         </label>
 
         <label>
@@ -2893,7 +2903,7 @@
           <input bind:value={form.loginEmail} placeholder="account@gmail.com" />
         </label>
 
-        <label>
+        <label class="compact-form-field password-field">
           Password
           <div class="password-row">
             <input
@@ -2912,13 +2922,16 @@
           <input bind:value={form.service} placeholder="Main account, alt account, ranked account..." />
         </label>
 
-        <label>
+        <label class="compact-form-field status-field">
           Status
-          <select value={form.status} on:change={(event) => updateFormStatus(event.currentTarget.value)}>
-            <option>Active</option>
-            <option>Obsolete</option>
-            <option>Expired</option>
-          </select>
+          <ChoiceSelect
+            id="new-account-status"
+            value={form.status}
+            options={statusOptions}
+            ariaLabel="Choose account status"
+            compact={true}
+            onChange={updateFormStatus}
+          />
         </label>
 
         {#if form.status === 'Expired'}
@@ -2948,13 +2961,23 @@
             </div>
 
             <div class="linked-form">
-              <select bind:value={form.newLinkedType}>
-                {#each linkedAccountTypes as type}
-                  <option>{type}</option>
-                {/each}
-              </select>
-              <input bind:value={form.newLinkedLabel} placeholder="Label" />
-              <input bind:value={form.newLinkedValue} placeholder="Email, username, ID, or note" />
+              <label class="linked-form-field">
+                <span>Account type</span>
+                <select bind:value={form.newLinkedType}>
+                  {#each linkedAccountTypes as type}
+                    <option>{type}</option>
+                  {/each}
+                </select>
+              </label>
+              <label class="linked-form-field">
+                <span>Linked account name</span>
+                <input bind:value={form.newLinkedLabel} placeholder="e.g. Personal Gmail or Main Discord" />
+                <small>The name you want to see in this vault.</small>
+              </label>
+              <label class="linked-form-field">
+                <span>Username, email, or account ID</span>
+                <input bind:value={form.newLinkedValue} placeholder="Enter the login or identifier" />
+              </label>
               <button class="ghost" type="button" on:click={addLinkedToForm}>Add linked account</button>
             </div>
           {/if}

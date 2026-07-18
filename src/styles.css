@@ -3672,6 +3672,50 @@ input:-webkit-autofill:focus {
   padding: 20px;
 }
 
+.library-add-panel .compact-form-field {
+  align-self: start;
+  justify-self: start;
+  width: 100%;
+}
+
+.library-add-panel .password-field {
+  max-width: 400px;
+}
+
+.library-add-panel .password-field .password-row {
+  grid-template-columns: minmax(0, 330px) 62px;
+}
+
+.library-add-panel .password-field .password-row .ghost {
+  min-width: 62px;
+  padding-inline: 10px;
+}
+
+.library-add-panel .status-field {
+  max-width: 260px;
+}
+
+.library-add-panel .linked-form {
+  gap: 12px;
+}
+
+.linked-form-field {
+  gap: 6px;
+}
+
+.linked-form-field > span {
+  color: var(--text);
+  font-size: 0.78rem;
+  font-weight: 820;
+}
+
+.linked-form-field > small {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
 .add-panel-header,
 .library-add-panel .mini-linked,
 .library-add-panel > .primary,
@@ -3777,6 +3821,15 @@ input:-webkit-autofill:focus {
 
   .auth-security-icon-id {
     display: none;
+  }
+
+  .library-add-panel .password-field,
+  .library-add-panel .status-field {
+    max-width: none;
+  }
+
+  .library-add-panel .password-field .password-row {
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 
   .shell {

@@ -1,0 +1,359 @@
+<script>
+  import { tick } from 'svelte';
+  import { IconCheck, IconChevronDown } from '@tabler/icons-svelte';
+
+  export let id = 'choice-select';
+  export let value = '';
+  export let options = [];
+  export let ariaLabel = 'Choose an option';
+  export let compact = false;
+  export let onChange = null;
+
+  let open = false;
+  let root;
+  let trigger;
+  let optionButtons = [];
+
+  $: selected = options.find((option) => option.value === value) ?? options[0] ?? null;
+
+  async function openMenu(direction = 'selected') {
+    open = true;
+    await tick();
+
+    const selectedIndex = Math.max(0, options.findIndex((option) => option.value === value));
+    const targetIndex = direction === 'last' ? options.length - 1 : selectedIndex;
+    optionButtons[targetIndex]?.focus();
+  }
+
+  function closeMenu({ restoreFocus = true } = {}) {
+    open = false;
+    if (restoreFocus) tick().then(() => trigger?.focus());
+  }
+
+  function choose(option) {
+    value = option.value;
+    onChange?.(option.value);
+    closeMenu();
+  }
+
+  function handleTriggerKeydown(event) {
+    if (event.key === 'ArrowDown' || event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      openMenu();
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      openMenu('last');
+    }
+  }
+
+  function handleMenuKeydown(event) {
+    const currentIndex = optionButtons.indexOf(document.activeElement);
+
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeMenu();
+      return;
+    }
+
+    if (event.key === 'Tab') {
+      open = false;
+      return;
+    }
+
+    let nextIndex = currentIndex;
+    if (event.key === 'ArrowDown') nextIndex = (currentIndex + 1) % options.length;
+    else if (event.key === 'ArrowUp') nextIndex = (currentIndex - 1 + options.length) % options.length;
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = options.length - 1;
+    else return;
+
+    event.preventDefault();
+    optionButtons[nextIndex]?.focus();
+  }
+
+  function handleWindowPointerdown(event) {
+    if (open && root && !root.contains(event.target)) closeMenu({ restoreFocus: false });
+  }
+</script>
+
+<svelte:window on:pointerdown={handleWindowPointerdown} />
+
+<div class:compact class:open class="choice-select" bind:this={root}>
+  <button
+    class:has-marker={Boolean(selected?.tone)}
+    class="choice-trigger"
+    type="button"
+    aria-label={ariaLabel}
+    aria-haspopup="listbox"
+    aria-expanded={open}
+    aria-controls={`${id}-menu`}
+    bind:this={trigger}
+    on:click={() => (open ? closeMenu({ restoreFocus: false }) : openMenu())}
+    on:keydown={handleTriggerKeydown}
+  >
+    {#if selected?.tone}
+      <span class={`choice-marker ${selected.tone}`} aria-hidden="true"></span>
+    {/if}
+    <span class="choice-trigger-copy">{selected?.label ?? 'Choose'}</span>
+    <IconChevronDown class="choice-chevron" size={17} stroke={2.1} aria-hidden="true" />
+  </button>
+
+  {#if open}
+    <div
+      id={`${id}-menu`}
+      class="choice-menu"
+      role="listbox"
+      aria-label={ariaLabel}
+      tabindex="-1"
+      on:keydown={handleMenuKeydown}
+    >
+      {#each options as option, index}
+        <button
+          class:has-marker={Boolean(option.tone)}
+          class:selected={option.value === value}
+          class="choice-option"
+          type="button"
+          role="option"
+          aria-selected={option.value === value}
+          bind:this={optionButtons[index]}
+          on:click={() => choose(option)}
+        >
+          {#if option.tone}
+            <span class={`choice-marker ${option.tone}`} aria-hidden="true"></span>
+          {/if}
+          <span class="choice-option-copy">
+            <strong>{option.label}</strong>
+            {#if option.description}<small>{option.description}</small>{/if}
+          </span>
+          <span class="choice-check" class:visible={option.value === value} aria-hidden="true">
+            <IconCheck size={17} stroke={2.4} />
+          </span>
+        </button>
+      {/each}
+    </div>
+  {/if}
+</div>
+
+<style>
+  .choice-select {
+    position: relative;
+    min-width: 0;
+    z-index: 24;
+  }
+
+  .choice-select.open {
+    z-index: 48;
+  }
+
+  .choice-trigger,
+  .choice-option {
+    display: grid;
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    color: var(--text);
+    text-align: left;
+  }
+
+  .choice-trigger.has-marker,
+  .choice-option.has-marker {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .choice-trigger {
+    min-height: 46px;
+    gap: 11px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 0 14px;
+    background: var(--input-bg, var(--panel-strong));
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text) 5%, transparent);
+    font: inherit;
+    font-weight: 820;
+    transition:
+      transform 170ms cubic-bezier(0.16, 1, 0.3, 1),
+      border-color 170ms ease,
+      background-color 170ms ease,
+      box-shadow 170ms ease;
+  }
+
+  .choice-trigger:hover {
+    border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
+  }
+
+  .choice-trigger:focus-visible,
+  .choice-select.open .choice-trigger {
+    border-color: color-mix(in srgb, var(--accent) 74%, var(--border));
+    outline: 2px solid color-mix(in srgb, var(--accent) 46%, transparent);
+    outline-offset: 1px;
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text) 7%, transparent);
+    transform: translateY(-1px);
+  }
+
+  .choice-trigger:active {
+    transform: translateY(0) scale(0.99);
+  }
+
+  .choice-trigger-copy {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .choice-chevron {
+    color: var(--muted);
+    transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .choice-select.open .choice-chevron {
+    transform: rotate(180deg);
+  }
+
+  .choice-menu {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    right: 0;
+    display: grid;
+    max-height: 330px;
+    gap: 5px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border));
+    border-radius: 16px;
+    padding: 7px;
+    background: var(--panel-strong);
+    box-shadow: 0 18px 42px color-mix(in srgb, var(--page) 46%, transparent);
+    animation: choice-menu-enter 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .compact .choice-menu {
+    right: auto;
+    width: min(320px, calc(100vw - 32px));
+  }
+
+  .choice-option {
+    min-height: 52px;
+    gap: 11px;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    padding: 9px 10px;
+    background: transparent;
+    font: inherit;
+    transition:
+      transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+      border-color 150ms ease,
+      background-color 150ms ease;
+  }
+
+  .choice-option:hover,
+  .choice-option:focus-visible {
+    border-color: color-mix(in srgb, var(--accent) 32%, var(--border));
+    outline: none;
+    background: var(--accent-soft);
+    transform: translateX(2px);
+  }
+
+  .choice-option.selected {
+    border-color: color-mix(in srgb, var(--accent) 44%, var(--border));
+    background: color-mix(in srgb, var(--accent-soft) 78%, var(--panel-strong));
+  }
+
+  .choice-option-copy {
+    display: grid;
+    min-width: 0;
+    gap: 2px;
+  }
+
+  .choice-option-copy strong {
+    color: var(--text);
+    font-size: 0.84rem;
+    line-height: 1.2;
+  }
+
+  .choice-option-copy small {
+    color: var(--muted);
+    font-size: 0.72rem;
+    font-weight: 650;
+    line-height: 1.35;
+  }
+
+  .choice-check {
+    display: grid;
+    width: 24px;
+    height: 24px;
+    place-items: center;
+    border-radius: 8px;
+    color: var(--accent);
+    opacity: 0;
+    transform: scale(0.72);
+    transition:
+      opacity 150ms ease,
+      transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .choice-check.visible {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  .choice-marker {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--muted);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--muted) 14%, transparent);
+  }
+
+  .choice-marker.active {
+    background: #67e86f;
+    box-shadow: 0 0 0 4px rgba(103, 232, 111, 0.13);
+  }
+
+  .choice-marker.obsolete {
+    background: #e8c454;
+    box-shadow: 0 0 0 4px rgba(232, 196, 84, 0.13);
+  }
+
+  .choice-marker.expired {
+    background: #ef6f75;
+    box-shadow: 0 0 0 4px rgba(239, 111, 117, 0.13);
+  }
+
+  @keyframes choice-menu-enter {
+    from {
+      opacity: 0;
+      transform: translateY(-6px) scale(0.985);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  @media (max-width: 760px) {
+    .compact .choice-menu {
+      right: 0;
+      width: 100%;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .choice-trigger,
+    .choice-chevron,
+    .choice-option,
+    .choice-check,
+    .choice-menu {
+      animation: none;
+      transition-duration: 0.01ms;
+    }
+
+    .choice-trigger:focus-visible,
+    .choice-select.open .choice-trigger,
+    .choice-option:hover,
+    .choice-option:focus-visible {
+      transform: none;
+    }
+  }
+</style>
