@@ -81,11 +81,11 @@ export async function onRequestPost({ request, env }) {
 
     await recordVaultUsage(env, username, accountCount);
 
-    return json({ ok: true });
+    return json({ ok: true, revision: now });
   }
 
   if (action === 'login') {
-    const user = await env.DB.prepare('SELECT auth_hash, vault_json FROM vault_users WHERE username = ?')
+    const user = await env.DB.prepare('SELECT auth_hash, vault_json, updated_at FROM vault_users WHERE username = ?')
       .bind(username)
       .first();
 
@@ -93,7 +93,7 @@ export async function onRequestPost({ request, env }) {
       return json({ error: 'Invalid username or PIN.' }, 401);
     }
 
-    return json({ ok: true, vault: JSON.parse(user.vault_json) });
+    return json({ ok: true, vault: JSON.parse(user.vault_json), revision: user.updated_at });
   }
 
   if (action === 'save') {
@@ -101,7 +101,7 @@ export async function onRequestPost({ request, env }) {
       return json({ error: 'Invalid encrypted vault payload.' }, 400);
     }
 
-    const user = await env.DB.prepare('SELECT auth_hash FROM vault_users WHERE username = ?')
+    const user = await env.DB.prepare('SELECT auth_hash, vault_json, updated_at FROM vault_users WHERE username = ?')
       .bind(username)
       .first();
 
@@ -123,13 +123,48 @@ export async function onRequestPost({ request, env }) {
       );
     }
 
-    await env.DB.prepare('UPDATE vault_users SET vault_json = ?, updated_at = ? WHERE username = ?')
-      .bind(JSON.stringify(body.vault), new Date().toISOString(), username)
-      .run();
+    const baseRevision = typeof body.baseRevision === 'string' ? body.baseRevision : '';
+    if (baseRevision && user.updated_at !== baseRevision) {
+      return json(
+        {
+          error: 'This vault was updated in another browser. The changes need to be combined.',
+          code: 'vault_conflict',
+          vault: JSON.parse(user.vault_json),
+          revision: user.updated_at
+        },
+        409
+      );
+    }
+
+    const revision = new Date().toISOString();
+    const update = baseRevision
+      ? await env.DB.prepare(
+          'UPDATE vault_users SET vault_json = ?, updated_at = ? WHERE username = ? AND updated_at = ?'
+        )
+          .bind(JSON.stringify(body.vault), revision, username, baseRevision)
+          .run()
+      : await env.DB.prepare('UPDATE vault_users SET vault_json = ?, updated_at = ? WHERE username = ?')
+          .bind(JSON.stringify(body.vault), revision, username)
+          .run();
+
+    if (baseRevision && Number(update.meta?.changes ?? 0) === 0) {
+      const latest = await env.DB.prepare('SELECT vault_json, updated_at FROM vault_users WHERE username = ?')
+        .bind(username)
+        .first();
+      return json(
+        {
+          error: 'This vault was updated in another browser. The changes need to be combined.',
+          code: 'vault_conflict',
+          vault: JSON.parse(latest.vault_json),
+          revision: latest.updated_at
+        },
+        409
+      );
+    }
 
     await recordVaultUsage(env, username, accountCount);
 
-    return json({ ok: true });
+    return json({ ok: true, revision });
   }
 
   if (action === 'changePin') {
@@ -151,11 +186,12 @@ export async function onRequestPost({ request, env }) {
       return json({ error: 'Invalid username or PIN.' }, 401);
     }
 
+    const revision = new Date().toISOString();
     await env.DB.prepare('UPDATE vault_users SET auth_hash = ?, vault_json = ?, updated_at = ? WHERE username = ?')
-      .bind(newAuthHash, JSON.stringify(body.vault), new Date().toISOString(), username)
+      .bind(newAuthHash, JSON.stringify(body.vault), revision, username)
       .run();
 
-    return json({ ok: true });
+    return json({ ok: true, revision });
   }
 
   return json({ error: 'Unknown action.' }, 400);

@@ -68,6 +68,7 @@
   const SESSION_PIN_KEY = 'account-vault.session-pin.v1';
   const SESSION_AUTH_KEY = 'account-vault.session-auth.v1';
   const USERNAME_KEY = 'account-vault.username.v1';
+  const PENDING_SYNC_KEY = 'account-vault.pending-sync.v1';
   const THEME_KEY = 'account-vault.theme.v1';
   const PROFILE_CACHE_KEY = 'account-vault.profile-cache.v1';
   const GOOGLE_LOGO_URL = 'https://developers.google.com/static/identity/images/g-logo.png';
@@ -205,7 +206,10 @@
   let accessProfileName = '';
   let accessAvatarUrl = '';
   let cloudAuthHash = '';
+  let cloudRevision = '';
+  let cloudRefreshBusy = false;
   let syncStatus = '';
+  let accountCreateBusy = false;
   let billing = {
     plan: 'free',
     status: 'inactive',
@@ -236,6 +240,7 @@
   let accountSaveTimer = null;
   let pendingAccountSnapshot = null;
   let vaultWriteQueue = Promise.resolve();
+  let vaultWriteBusy = false;
   const typingAnimations = new WeakMap();
   const typingGlyphAnimations = new WeakMap();
   const typingGlyphs = new WeakMap();
@@ -312,7 +317,12 @@
       if (sortMenuOpen && sortPicker && !sortPicker.contains(event.target)) sortMenuOpen = false;
     };
     const flushEditedAccount = (event) => {
-      if (pendingAccountEdits.size && event.target.closest('.library-editor')) flushPendingAccountEdits();
+      if (pendingAccountEdits.size && event.target.closest('.library-editor')) {
+        flushPendingAccountEdits({ saveImmediately: true });
+      }
+      if (pendingAccountSnapshot && event.target.closest('.library-editor')) {
+        flushPendingAccountSave();
+      }
     };
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const textMeasureCanvas = document.createElement('canvas');
@@ -425,10 +435,16 @@
       flushPendingAccountEdits({ saveImmediately: true });
       flushPendingAccountSave();
     };
+    const refreshWhenActive = () => {
+      if (document.visibilityState === 'visible') refreshVaultFromCloud();
+    };
     window.addEventListener('pointerdown', closeSortMenuOutside);
     window.addEventListener('focusout', flushEditedAccount);
     window.addEventListener('input', animateTypingFeedback, { passive: true });
     window.addEventListener('pagehide', flushBeforeLeave);
+    window.addEventListener('focus', refreshWhenActive);
+    window.addEventListener('online', refreshWhenActive);
+    document.addEventListener('visibilitychange', refreshWhenActive);
 
     return () => {
       window.removeEventListener('hashchange', syncActivePage);
@@ -436,6 +452,9 @@
       window.removeEventListener('focusout', flushEditedAccount);
       window.removeEventListener('input', animateTypingFeedback);
       window.removeEventListener('pagehide', flushBeforeLeave);
+      window.removeEventListener('focus', refreshWhenActive);
+      window.removeEventListener('online', refreshWhenActive);
+      document.removeEventListener('visibilitychange', refreshWhenActive);
       if (pinRevealTimer) window.clearTimeout(pinRevealTimer);
       typingGlyphNodes.forEach((glyph) => glyph.remove());
       typingGlyphNodes.clear();
@@ -651,8 +670,14 @@
       });
       const encryptedVault = await encryptVault(currentVaultPayload(initialAccounts, initialProfile), vaultKey, salt);
       const authHash = await authHashFor(username, pinCode);
-      await vaultApi('register', { username, authHash, vault: encryptedVault, accountCount: initialAccounts.length });
+      const registration = await vaultApi('register', {
+        username,
+        authHash,
+        vault: encryptedVault,
+        accountCount: initialAccounts.length
+      });
       localStorage.setItem(STORAGE_KEY, JSON.stringify(encryptedVault));
+      clearPendingCloudSync();
       profile = initialProfile;
       saveCachedProfile(initialProfile);
       localStorage.removeItem(LEGACY_STORAGE_KEY);
@@ -661,6 +686,7 @@
       localStorage.setItem(USERNAME_KEY, username);
       cloudUsername = username;
       cloudAuthHash = authHash;
+      cloudRevision = registration.revision ?? '';
       loadBillingStatus();
       syncStatus = 'Cloud vault created.';
       accounts = initialAccounts;
@@ -698,21 +724,54 @@
         return;
       }
       const authHash = await authHashFor(username, pinToUse);
-      let stored = forceCloudUnlock ? null : localStorage.getItem(STORAGE_KEY);
-      if (!stored) {
+      const localStored = readStoredVault();
+      const pendingLocalSave = hasPendingCloudSync(username) ? localStored : null;
+      let stored = null;
+      let decryptedVault = null;
+      let loadedFromCloud = false;
+      let localNeedsCloudMerge = false;
+      let cloudLoginError = null;
+
+      try {
         const cloudVault = await vaultApi('login', { username, authHash });
-        stored = JSON.stringify(cloudVault.vault);
-        localStorage.setItem(STORAGE_KEY, stored);
+        cloudRevision = cloudVault.revision ?? '';
+        stored = cloudVault.vault;
+        const cloudSalt = base64ToBytes(stored.salt);
+        vaultKey = await deriveVaultKey(pinToUse, cloudSalt);
+        decryptedVault = await decryptVault(stored, vaultKey);
+        loadedFromCloud = true;
+
+        const localUpdatedAt = new Date(localStored?.updatedAt ?? 0).getTime();
+        const cloudUpdatedAt = new Date(stored.updatedAt ?? 0).getTime();
+        localNeedsCloudMerge = Boolean(
+          localStored && (pendingLocalSave || (Number.isFinite(localUpdatedAt) && localUpdatedAt > cloudUpdatedAt))
+        );
+
+        if (localNeedsCloudMerge) {
+          const localKey = await deriveVaultKey(pinToUse, base64ToBytes(localStored.salt));
+          const localVault = await decryptVault(localStored, localKey);
+          decryptedVault = mergeVaultPayloads(decryptedVault, localVault);
+          stored = await encryptVault(decryptedVault, vaultKey, cloudSalt);
+        }
+
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
+      } catch (error) {
+        cloudLoginError = error;
       }
-      stored = JSON.parse(stored);
-      const salt = base64ToBytes(stored.salt);
-      vaultKey = await deriveVaultKey(pinToUse, salt);
-      const decryptedVault = await decryptVault(stored, vaultKey);
+
+      if (!decryptedVault) {
+        if (!localStored) throw cloudLoginError ?? new Error('No saved vault was found.');
+        stored = localStored;
+        const localSalt = base64ToBytes(stored.salt);
+        vaultKey = await deriveVaultKey(pinToUse, localSalt);
+        decryptedVault = await decryptVault(stored, vaultKey);
+        cloudRevision = '';
+      }
+
       accounts = decryptedVault.accounts.map(normalizeAccount);
       profile = mergeCachedProfile(decryptedVault.profile);
       if (profile.avatarUrl || profile.displayName) {
         saveCachedProfile(profile);
-        writeEncryptedVault(accounts, null, true, profile);
       }
       selectedId = accounts[0]?.id ?? null;
       isUnlocked = true;
@@ -722,9 +781,17 @@
       cloudUsername = username;
       cloudAuthHash = authHash;
       loadBillingStatus();
-      syncStatus = 'Cloud sync ready.';
+      syncStatus = loadedFromCloud
+        ? localNeedsCloudMerge
+          ? 'Restoring unsynced changes...'
+          : 'Up to date with cloud.'
+        : cloudLoginError?.status === 401
+          ? 'Local copy opened. Cloud sign-in needs attention.'
+          : 'Offline copy opened. Changes will sync when you reconnect.';
       forceCloudUnlock = false;
-      syncCloudVault(stored);
+      if (loadedFromCloud && localNeedsCloudMerge) {
+        await syncCloudVault(stored, accounts.length);
+      }
       pinCode = '';
     } catch (error) {
       authError =
@@ -743,6 +810,7 @@
     sessionStorage.removeItem(SESSION_PIN_KEY);
     sessionStorage.removeItem(SESSION_AUTH_KEY);
     cloudAuthHash = '';
+    cloudRevision = '';
     vaultKey = null;
     accounts = [];
     profile = blankProfile();
@@ -811,6 +879,7 @@
       }
 
       localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+      markPendingCloudSync(parsed);
       lockVault();
       vaultMode = 'unlock';
       authError = 'Backup imported. Enter the PIN used for that backup to unlock it.';
@@ -837,9 +906,11 @@
 
         if (previousIdentity && previousIdentity !== normalizedEmail) {
           localStorage.removeItem(STORAGE_KEY);
+          localStorage.removeItem(PENDING_SYNC_KEY);
           sessionStorage.removeItem(SESSION_PIN_KEY);
           sessionStorage.removeItem(SESSION_AUTH_KEY);
           cloudAuthHash = '';
+          cloudRevision = '';
         }
 
         accessEmail = identity.email;
@@ -903,6 +974,8 @@
     if (!response.ok) {
       const error = new Error(data.error || 'Cloud sync failed.');
       error.status = response.status;
+      error.code = data.code;
+      error.data = data;
       throw error;
     }
     return data;
@@ -1012,6 +1085,61 @@
     });
   }
 
+  function readStoredVault() {
+    try {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      return stored ? JSON.parse(stored) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function pendingCloudSync() {
+    try {
+      return JSON.parse(localStorage.getItem(PENDING_SYNC_KEY) ?? 'null');
+    } catch {
+      return null;
+    }
+  }
+
+  function hasPendingCloudSync(username = normalizedCloudUsername()) {
+    const pending = pendingCloudSync();
+    return Boolean(pending && pending.username === username);
+  }
+
+  function markPendingCloudSync(encryptedVault) {
+    const username = normalizedCloudUsername();
+    if (!username || !encryptedVault) return;
+    localStorage.setItem(
+      PENDING_SYNC_KEY,
+      JSON.stringify({ username, updatedAt: encryptedVault.updatedAt ?? new Date().toISOString() })
+    );
+  }
+
+  function clearPendingCloudSync() {
+    localStorage.removeItem(PENDING_SYNC_KEY);
+  }
+
+  function mergeVaultPayloads(cloudVault, localVault) {
+    const mergedAccounts = new Map(cloudVault.accounts.map((account) => [account.id, normalizeAccount(account)]));
+
+    for (const account of localVault.accounts) {
+      const normalized = normalizeAccount(account);
+      const current = mergedAccounts.get(normalized.id);
+      if (!current || new Date(normalized.updatedAt).getTime() >= new Date(current.updatedAt).getTime()) {
+        mergedAccounts.set(normalized.id, normalized);
+      }
+    }
+
+    return normalizeVaultPayload({
+      accounts: [...mergedAccounts.values()],
+      profile: {
+        ...normalizeProfile(cloudVault.profile),
+        ...normalizeProfile(localVault.profile)
+      }
+    });
+  }
+
   async function encryptVault(nextVaultData, key, salt) {
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const encoded = new TextEncoder().encode(JSON.stringify(normalizeVaultPayload(nextVaultData)));
@@ -1042,8 +1170,9 @@
     const encrypted = await encryptVault(currentVaultPayload(nextAccounts, nextProfile), vaultKey, salt);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(encrypted));
     if (syncCloud) {
-      await syncCloudVault(encrypted, nextAccounts.length);
+      return syncCloudVault(encrypted, nextAccounts.length);
     }
+    return true;
   }
 
   function queueVaultWrite(nextAccounts = accounts, nextProfile = profile) {
@@ -1051,7 +1180,14 @@
     const profileSnapshot = normalizeProfile(nextProfile);
     vaultWriteQueue = vaultWriteQueue
       .catch(() => {})
-      .then(() => writeEncryptedVault(accountSnapshot, null, true, profileSnapshot));
+      .then(async () => {
+        vaultWriteBusy = true;
+        try {
+          return await writeEncryptedVault(accountSnapshot, null, true, profileSnapshot);
+        } finally {
+          vaultWriteBusy = false;
+        }
+      });
     return vaultWriteQueue;
   }
 
@@ -1060,10 +1196,10 @@
       window.clearTimeout(accountSaveTimer);
       accountSaveTimer = null;
     }
-    if (!pendingAccountSnapshot) return;
+    if (!pendingAccountSnapshot) return vaultWriteQueue;
     const snapshot = pendingAccountSnapshot;
     pendingAccountSnapshot = null;
-    queueVaultWrite(snapshot, profile);
+    return queueVaultWrite(snapshot, profile);
   }
 
   function flushPendingAccountEdits({ saveImmediately = false } = {}) {
@@ -1089,12 +1225,12 @@
     pendingAccountSnapshot = accounts;
 
     if (!deferred) {
-      flushPendingAccountSave();
-      return;
+      return flushPendingAccountSave();
     }
 
     if (accountSaveTimer) window.clearTimeout(accountSaveTimer);
     accountSaveTimer = window.setTimeout(flushPendingAccountSave, ACCOUNT_SAVE_DELAY);
+    return Promise.resolve(true);
   }
 
   async function saveProfile(nextProfile, successMessage = 'Profile saved.') {
@@ -1104,8 +1240,8 @@
     profileMessage = 'Saving profile...';
 
     try {
-      await writeEncryptedVault(accounts, null, true, profile);
-      profileMessage = successMessage;
+      const synced = await queueVaultWrite(accounts, profile);
+      profileMessage = synced ? successMessage : 'Profile saved here. Cloud sync will retry automatically.';
     } catch {
       profileMessage = 'Could not save profile. Try again.';
     } finally {
@@ -1170,7 +1306,7 @@
       const oldAuthHash = cloudAuthHash || sessionStorage.getItem(SESSION_AUTH_KEY) || (await authHashFor(username, currentPinCode));
       const newAuthHash = await authHashFor(username, newPinCode);
 
-      await vaultApi('changePin', {
+      const pinChange = await vaultApi('changePin', {
         username,
         authHash: oldAuthHash,
         newAuthHash,
@@ -1179,7 +1315,9 @@
 
       vaultKey = nextVaultKey;
       cloudAuthHash = newAuthHash;
+      cloudRevision = pinChange.revision ?? '';
       localStorage.setItem(STORAGE_KEY, JSON.stringify(encrypted));
+      clearPendingCloudSync();
       sessionStorage.setItem(SESSION_PIN_KEY, newPinCode);
       sessionStorage.setItem(SESSION_AUTH_KEY, newAuthHash);
       pinChangeMessage = 'PIN changed and vault re-encrypted.';
@@ -1194,26 +1332,145 @@
     }
   }
 
+  async function resolveVaultConflict(localEncryptedVault, latestVault, latestRevision) {
+    const username = normalizedCloudUsername();
+    const authHash = cloudAuthHash || sessionStorage.getItem(SESSION_AUTH_KEY);
+    const pin = currentSessionPin();
+    if (!username || !authHash || !pin || !latestVault) return false;
+
+    try {
+      syncStatus = 'Combining changes from another browser...';
+      const localKey = await deriveVaultKey(pin, base64ToBytes(localEncryptedVault.salt));
+      const latestKey = await deriveVaultKey(pin, base64ToBytes(latestVault.salt));
+      const localPayload = await decryptVault(localEncryptedVault, localKey);
+      const latestPayload = await decryptVault(latestVault, latestKey);
+      const mergedPayload = mergeVaultPayloads(latestPayload, localPayload);
+      const mergedEncrypted = await encryptVault(
+        mergedPayload,
+        latestKey,
+        base64ToBytes(latestVault.salt)
+      );
+
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(mergedEncrypted));
+      markPendingCloudSync(mergedEncrypted);
+      vaultKey = latestKey;
+      cloudRevision = latestRevision ?? '';
+      accounts = mergedPayload.accounts.map(normalizeAccount);
+      profile = mergeCachedProfile(mergedPayload.profile);
+      selectedId = accounts.some((account) => account.id === selectedId) ? selectedId : accounts[0]?.id ?? null;
+
+      const result = await vaultApi('save', {
+        username,
+        authHash,
+        vault: mergedEncrypted,
+        accountCount: accounts.length,
+        baseRevision: cloudRevision
+      });
+      cloudRevision = result.revision ?? cloudRevision;
+      clearPendingCloudSync();
+      syncStatus = 'Saved and synced across browsers.';
+      return true;
+    } catch {
+      syncStatus = 'Changes are safe on this device. Cloud sync will retry.';
+      return false;
+    }
+  }
+
   async function syncCloudVault(encryptedVault, accountCount = accounts.length) {
     const username = normalizedCloudUsername();
     const authHash = cloudAuthHash || sessionStorage.getItem(SESSION_AUTH_KEY);
-    if (!username || !authHash || !encryptedVault) return;
+    if (!username || !authHash || !encryptedVault) return false;
 
+    markPendingCloudSync(encryptedVault);
     try {
       syncStatus = 'Saving to cloud...';
-      await vaultApi('save', { username, authHash, vault: encryptedVault, accountCount });
-      syncStatus = 'Saved to cloud.';
-    } catch (error) {
-      if (error.status === 401 || error.status === 404) {
+      if (!cloudRevision) {
         try {
-          await vaultApi('register', { username, authHash, vault: encryptedVault, accountCount });
-          syncStatus = 'Cloud vault created.';
-          return;
-        } catch {
-          // Fall through to the generic message below.
+          const existingCloudVault = await vaultApi('login', { username, authHash });
+          return resolveVaultConflict(
+            encryptedVault,
+            existingCloudVault.vault,
+            existingCloudVault.revision
+          );
+        } catch (loginError) {
+          if (loginError.status !== 401 && loginError.status !== 404) throw loginError;
         }
       }
-      syncStatus = 'Cloud sync needs attention.';
+
+      const result = await vaultApi('save', {
+        username,
+        authHash,
+        vault: encryptedVault,
+        accountCount,
+        baseRevision: cloudRevision
+      });
+      cloudRevision = result.revision ?? cloudRevision;
+      clearPendingCloudSync();
+      syncStatus = 'Saved to cloud.';
+      return true;
+    } catch (error) {
+      if (error.status === 409 && error.code === 'vault_conflict' && error.data?.vault) {
+        return resolveVaultConflict(encryptedVault, error.data.vault, error.data.revision);
+      }
+
+      if ((error.status === 401 || error.status === 404) && !cloudRevision) {
+        try {
+          const registration = await vaultApi('register', {
+            username,
+            authHash,
+            vault: encryptedVault,
+            accountCount
+          });
+          cloudRevision = registration.revision ?? '';
+          clearPendingCloudSync();
+          syncStatus = 'Cloud vault created.';
+          return true;
+        } catch {
+          // Keep the pending marker so this exact encrypted copy can be retried later.
+        }
+      }
+      syncStatus = 'Changes are safe on this device. Cloud sync will retry.';
+      return false;
+    }
+  }
+
+  async function refreshVaultFromCloud() {
+    if (
+      !isUnlocked ||
+      cloudRefreshBusy ||
+      vaultWriteBusy ||
+      pendingAccountSnapshot ||
+      pendingAccountEdits.size ||
+      hasPendingCloudSync()
+    ) {
+      return;
+    }
+
+    const username = normalizedCloudUsername();
+    const authHash = cloudAuthHash || sessionStorage.getItem(SESSION_AUTH_KEY);
+    const pin = currentSessionPin();
+    if (!username || !authHash || !pin) return;
+
+    cloudRefreshBusy = true;
+    try {
+      const cloudVault = await vaultApi('login', { username, authHash });
+      if (cloudVault.revision && cloudVault.revision === cloudRevision) return;
+
+      const cloudSalt = base64ToBytes(cloudVault.vault.salt);
+      const refreshedKey = await deriveVaultKey(pin, cloudSalt);
+      const refreshedVault = await decryptVault(cloudVault.vault, refreshedKey);
+      vaultKey = refreshedKey;
+      cloudRevision = cloudVault.revision ?? '';
+      accounts = refreshedVault.accounts.map(normalizeAccount);
+      profile = mergeCachedProfile(refreshedVault.profile);
+      saveCachedProfile(profile);
+      selectedId = accounts.some((account) => account.id === selectedId) ? selectedId : accounts[0]?.id ?? null;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(cloudVault.vault));
+      syncStatus = 'Updated from cloud.';
+    } catch (error) {
+      if (!error.status) syncStatus = 'Offline. Your saved copy is still available.';
+    } finally {
+      cloudRefreshBusy = false;
     }
   }
 
@@ -1225,7 +1482,8 @@
     return Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
   }
 
-  function addAccount() {
+  async function addAccount() {
+    if (accountCreateBusy) return;
     if (atAccountLimit) {
       openUpgrade();
       return;
@@ -1254,15 +1512,26 @@
       updatedAt: new Date().toISOString()
     };
 
-    saveAccounts([newAccount, ...accounts]);
-    selectedId = newAccount.id;
-    showAddPanel = false;
-    showAccountEditor = true;
-    if (window.location.hash === '#add-entry') {
-      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+    const previousAccounts = accounts;
+    accountCreateBusy = true;
+    syncStatus = 'Encrypting account...';
+    try {
+      await saveAccounts([newAccount, ...accounts]);
+      selectedId = newAccount.id;
+      showAddPanel = false;
+      showAccountEditor = true;
+      if (window.location.hash === '#add-entry') {
+        window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+      }
+      form = blankForm();
+      showFormPassword = false;
+    } catch {
+      accounts = previousAccounts;
+      pendingAccountSnapshot = null;
+      syncStatus = 'Could not encrypt this account. Your form is still open—please try again.';
+    } finally {
+      accountCreateBusy = false;
     }
-    form = blankForm();
-    showFormPassword = false;
   }
 
   function updateAccount(id, key, value) {
@@ -1274,7 +1543,10 @@
     });
 
     if (accountEditTimer) window.clearTimeout(accountEditTimer);
-    accountEditTimer = window.setTimeout(flushPendingAccountEdits, ACCOUNT_EDIT_DELAY);
+    accountEditTimer = window.setTimeout(
+      () => flushPendingAccountEdits({ saveImmediately: true }),
+      ACCOUNT_EDIT_DELAY
+    );
   }
 
   function animateFavoriteButton(button, toFavorite) {
@@ -3257,7 +3529,9 @@
           </label>
         </section>
 
-        <button class="primary" type="button" on:click={addAccount}>Save account</button>
+        <button class="primary" type="button" on:click={addAccount} disabled={accountCreateBusy}>
+          {accountCreateBusy ? 'Saving securely...' : 'Save account'}
+        </button>
 
         <p class="security-note">
           Data is encrypted before it is saved to this browser and synced to your cloud vault.
