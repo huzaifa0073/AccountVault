@@ -3665,6 +3665,45 @@ input:-webkit-autofill:focus {
   padding: 20px;
 }
 
+.library-editor .editor-core-grid {
+  grid-template-columns: repeat(2, minmax(260px, 390px));
+  justify-content: start;
+  align-items: start;
+  gap: 14px 16px;
+}
+
+.library-editor .editor-core-grid > label {
+  min-width: 0;
+  width: 100%;
+}
+
+.library-editor .editor-password-field .password-row {
+  grid-template-columns: minmax(0, 320px) 62px;
+}
+
+.library-editor .editor-password-field .password-row .ghost {
+  min-width: 62px;
+  padding-inline: 10px;
+}
+
+.library-editor .editor-status-field {
+  max-width: 260px;
+}
+
+.library-editor .editor-core-grid > .full {
+  width: 100%;
+}
+
+.library-editor .notes-section {
+  gap: 8px;
+  border-radius: 18px;
+  padding: 14px;
+}
+
+.library-editor .notes-section textarea {
+  min-height: 108px;
+}
+
 .panel-actions {
   display: flex;
   flex-wrap: wrap;
@@ -3818,8 +3857,17 @@ input:-webkit-autofill:focus {
 }
 
 @media (max-width: 900px) {
-  .library-add-panel {
+  .library-add-panel,
+  .library-editor .editor-core-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .library-editor .editor-password-field .password-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .library-editor .editor-status-field {
+    max-width: none;
   }
 }
 

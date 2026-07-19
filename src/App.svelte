@@ -2598,8 +2598,8 @@
             </div>
           </div>
 
-          <div class="field-grid">
-            <label>
+          <div class="field-grid editor-core-grid">
+            <label class="editor-platform-field">
               Game / platform
               <input
                 value={selectedAccount.gameName}
@@ -2607,15 +2607,19 @@
               />
             </label>
 
-            <label>
+            <label class="editor-category-field">
               Category
-              <input
+              <ChoiceSelect
+                id={`account-category-${selectedAccount.id}`}
                 value={selectedAccount.category}
-                on:input={(event) => updateAccount(selectedAccount.id, 'category', event.currentTarget.value)}
+                options={categoryOptions}
+                ariaLabel="Choose an account category"
+                compact={true}
+                onChange={(category) => updateAccount(selectedAccount.id, 'category', category)}
               />
             </label>
 
-            <label>
+            <label class="editor-account-id-field">
               Game ID, username or gamertag
               <input
                 value={selectedAccount.username}
@@ -2623,19 +2627,31 @@
               />
             </label>
 
-            <label>
+            <label class="editor-description-field">
+              Account description
+              <input
+                value={selectedAccount.service}
+                placeholder="Main account, alt account, ranked account..."
+                on:input={(event) => updateAccount(selectedAccount.id, 'service', event.currentTarget.value)}
+              />
+            </label>
+
+            <label class="editor-email-field">
               Email
               <input
+                type="email"
+                autocomplete="username"
                 value={selectedAccount.loginEmail}
                 on:input={(event) => updateAccount(selectedAccount.id, 'loginEmail', event.currentTarget.value)}
               />
             </label>
 
-            <label>
+            <label class="editor-password-field">
               Password
               <div class="password-row">
                 <input
                   type={showSelectedPassword ? 'text' : 'password'}
+                  autocomplete="current-password"
                   value={selectedAccount.password}
                   placeholder="Saved password"
                   on:input={(event) => updateAccount(selectedAccount.id, 'password', event.currentTarget.value)}
@@ -2646,16 +2662,7 @@
               </div>
             </label>
 
-            <label class="full">
-              Account description
-              <input
-                value={selectedAccount.service}
-                placeholder="Main account, alt account, ranked account..."
-                on:input={(event) => updateAccount(selectedAccount.id, 'service', event.currentTarget.value)}
-              />
-            </label>
-
-            <label>
+            <label class="editor-status-field">
               Account status
               <ChoiceSelect
                 id={`account-status-${selectedAccount.id}`}
@@ -2802,13 +2809,14 @@
             <section class="notes-section full">
               <div>
                 <p class="eyebrow">Notes</p>
-                <h3>Private account notes</h3>
+                <h3>Account notes</h3>
               </div>
               <label>
-                Notes
+                <span class="sr-only">Account notes</span>
                 <textarea
-                  rows="7"
+                  rows="5"
                   value={selectedAccount.notes}
+                  placeholder="Anything useful to remember about this account"
                   on:input={(event) => updateAccount(selectedAccount.id, 'notes', event.currentTarget.value)}
                 ></textarea>
               </label>
@@ -3046,11 +3054,11 @@
         <section class="mini-linked collapsed-card notes-card">
           <div>
             <p class="eyebrow">Notes</p>
-            <h3>Private account notes</h3>
+            <h3>Account notes</h3>
           </div>
           <label>
-            Notes
-            <textarea bind:value={form.notes} rows="5" placeholder="Anything useful for future you"></textarea>
+            <span class="sr-only">Account notes</span>
+            <textarea bind:value={form.notes} rows="5" placeholder="Anything useful to remember about this account"></textarea>
           </label>
         </section>
 
