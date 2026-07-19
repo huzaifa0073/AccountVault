@@ -1509,7 +1509,8 @@ select:focus {
 
 .saved-account-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 360px));
+  justify-content: start;
   gap: 9px;
 }
 
@@ -1524,6 +1525,7 @@ select:focus {
 
 .saved-account-summary {
   display: grid;
+  width: 100%;
   grid-template-columns: 38px minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
@@ -1586,11 +1588,13 @@ select:focus {
 
 .saved-link-list {
   display: grid;
+  justify-items: start;
   gap: 8px;
 }
 
 .saved-link-summary {
   display: grid;
+  width: min(100%, 520px);
   grid-template-columns: 36px minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
@@ -1600,6 +1604,17 @@ select:focus {
 .saved-link-icon {
   width: 36px;
   height: 36px;
+}
+
+.saved-link-icon.tracker-network-icon {
+  border-color: color-mix(in srgb, #e92743 62%, var(--border));
+  background: #e92743;
+  color: #fff;
+  font-size: 0.64rem;
+  font-weight: 1000;
+  letter-spacing: -0.08em;
+  line-height: 1;
+  text-indent: -0.04em;
 }
 
 .account-section-empty {
@@ -3997,12 +4012,57 @@ input:-webkit-autofill:focus {
 }
 
 .library-editor .editor-password-field .password-row {
-  grid-template-columns: minmax(0, 320px) 62px;
+  max-width: 376px;
+  grid-template-columns: minmax(0, 254px) 44px 62px;
 }
 
 .library-editor .editor-password-field .password-row .ghost {
   min-width: 62px;
   padding-inline: 10px;
+}
+
+.library-editor .copy-field-row {
+  display: grid;
+  max-width: 372px;
+  grid-template-columns: minmax(0, 320px) 44px;
+  gap: 8px;
+}
+
+.field-copy-button {
+  display: grid;
+  width: 44px;
+  height: 46px;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: var(--panel-strong);
+  color: var(--muted);
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease,
+    color 150ms ease,
+    transform 150ms ease;
+}
+
+.field-copy-button:hover {
+  border-color: color-mix(in srgb, var(--accent) 46%, var(--border));
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.field-copy-button:active {
+  transform: scale(0.96);
+}
+
+.field-copy-button:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 58%, transparent);
+  outline-offset: 2px;
+}
+
+.field-copy-button.copied {
+  border-color: color-mix(in srgb, var(--active) 54%, var(--border));
+  background: color-mix(in srgb, var(--active) 12%, var(--panel-strong));
+  color: var(--active);
 }
 
 .library-editor .editor-status-field {
@@ -4021,6 +4081,31 @@ input:-webkit-autofill:focus {
 
 .library-editor .notes-section textarea {
   min-height: 108px;
+}
+
+.library-editor .notebook-notes {
+  line-height: 1.75;
+  transition:
+    border-color 160ms ease,
+    background-color 180ms ease,
+    outline-color 160ms ease,
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.library-editor .notebook-notes:placeholder-shown {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 29px,
+    color-mix(in srgb, var(--accent) 16%, transparent) 29px,
+    color-mix(in srgb, var(--accent) 16%, transparent) 30px
+  );
+  background-position: 0 12px;
+  background-size: 100% 30px;
+}
+
+.library-editor .notebook-notes:not(:placeholder-shown) {
+  background-image: none;
 }
 
 .panel-actions {
@@ -4218,7 +4303,7 @@ input:-webkit-autofill:focus {
   }
 
   .library-editor .editor-password-field .password-row {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 254px) 44px 62px;
   }
 
   .library-editor .editor-status-field {
@@ -4484,6 +4569,15 @@ input:-webkit-autofill:focus {
 }
 
 @media (max-width: 520px) {
+  .library-editor .copy-field-row {
+    max-width: none;
+    grid-template-columns: minmax(0, 1fr) 44px;
+  }
+
+  .library-editor .editor-password-field .password-row {
+    max-width: none;
+    grid-template-columns: minmax(0, 1fr) 44px 62px;
+  }
   .auth-shell {
     align-items: start;
     padding: 10px;

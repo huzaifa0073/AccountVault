@@ -9,6 +9,7 @@
     IconCheck,
     IconChevronDown,
     IconClock,
+    IconCopy,
     IconCreditCard,
     IconCrown,
     IconDownload,
@@ -185,6 +186,8 @@
   let gamePickerOpen = false;
   let showSelectedPassword = false;
   let showFormPassword = false;
+  let copiedEditorField = '';
+  let copyFeedbackTimer = null;
   let currentPinCode = '';
   let newPinCode = '';
   let confirmNewPinCode = '';
@@ -456,6 +459,7 @@
       window.removeEventListener('online', refreshWhenActive);
       document.removeEventListener('visibilitychange', refreshWhenActive);
       if (pinRevealTimer) window.clearTimeout(pinRevealTimer);
+      if (copyFeedbackTimer) window.clearTimeout(copyFeedbackTimer);
       typingGlyphNodes.forEach((glyph) => glyph.remove());
       typingGlyphNodes.clear();
       flushBeforeLeave();
@@ -502,9 +506,6 @@
     platformOptions.find((platform) => platform.name === form.gameChoice) ?? platformOptions[0];
   $: selectedCategoryOption =
     categoryOptions.find((category) => category.value === form.category) ?? categoryOptions[0];
-  $: selectedFormGameName =
-    form.gameChoice === 'Other / Custom' ? form.customGameName : form.gameChoice;
-  $: formIsFortnite = isFortniteName(selectedFormGameName);
   $: currentPlan = PLAN_DETAILS[billing.plan] ?? PLAN_DETAILS.free;
   $: accountLimit = billing.limit === null ? Infinity : Number(billing.limit ?? currentPlan.limit ?? 5);
   $: atAccountLimit = Number.isFinite(accountLimit) && accounts.length >= accountLimit;
@@ -1779,6 +1780,47 @@
     }
   }
 
+  function isTrackerNetworkLink(link) {
+    const host = displayLinkHost(link?.url ?? '').toLowerCase();
+    const label = link?.label?.trim().toLowerCase() ?? '';
+    return host === 'fortnitetracker.com' || host.endsWith('.fortnitetracker.com') || host === 'tracker.gg' || host.endsWith('.tracker.gg') || label === 'trn';
+  }
+
+  function fallbackCopyText(value) {
+    const copyArea = document.createElement('textarea');
+    copyArea.value = value;
+    copyArea.setAttribute('readonly', '');
+    copyArea.style.position = 'fixed';
+    copyArea.style.opacity = '0';
+    document.body.appendChild(copyArea);
+    copyArea.select();
+    const copied = document.execCommand('copy');
+    copyArea.remove();
+    if (!copied) throw new Error('Copy command was not available.');
+  }
+
+  async function copyEditorValue(event, fieldName, fallbackValue = '') {
+    const field = event.currentTarget.closest('.copy-field-row, .password-row')?.querySelector('input');
+    const value = `${field?.value ?? fallbackValue}`;
+    if (!value) return;
+
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(value);
+      } else {
+        fallbackCopyText(value);
+      }
+      copiedEditorField = fieldName;
+      if (copyFeedbackTimer) window.clearTimeout(copyFeedbackTimer);
+      copyFeedbackTimer = window.setTimeout(() => {
+        copiedEditorField = '';
+        copyFeedbackTimer = null;
+      }, 1600);
+    } catch {
+      copiedEditorField = '';
+    }
+  }
+
   function fortniteTrackerUrl(username) {
     const cleanUsername = username?.trim();
     return cleanUsername
@@ -2025,7 +2067,9 @@
   }
 
   function addLinkToForm() {
-    const isTracker = form.newLinkType === 'Fortnite Tracker' && formIsFortnite;
+    const selectedFormGameName =
+      form.gameChoice === 'Other / Custom' ? form.customGameName : form.gameChoice;
+    const isTracker = form.newLinkType === 'Fortnite Tracker' && isFortniteName(selectedFormGameName);
     if (!isTracker && !form.newLinkLabel.trim() && !form.newLinkUrl.trim()) return;
 
     form = {
@@ -2930,10 +2974,26 @@
 
             <label class="editor-account-id-field">
               Game ID, username or gamertag
-              <input
-                value={selectedAccount.username}
-                on:input={(event) => updateAccount(selectedAccount.id, 'username', event.currentTarget.value)}
-              />
+              <div class="copy-field-row">
+                <input
+                  value={selectedAccount.username}
+                  on:input={(event) => updateAccount(selectedAccount.id, 'username', event.currentTarget.value)}
+                />
+                <button
+                  class:copied={copiedEditorField === 'account-id'}
+                  class="field-copy-button"
+                  type="button"
+                  aria-label={copiedEditorField === 'account-id' ? 'Game ID copied' : 'Copy game ID, username, or gamertag'}
+                  title={copiedEditorField === 'account-id' ? 'Copied' : 'Copy'}
+                  on:click={(event) => copyEditorValue(event, 'account-id', selectedAccount.username)}
+                >
+                  {#if copiedEditorField === 'account-id'}
+                    <IconCheck size={17} stroke={2.2} />
+                  {:else}
+                    <IconCopy size={17} stroke={1.9} />
+                  {/if}
+                </button>
+              </div>
             </label>
 
             <label class="editor-description-field">
@@ -2947,12 +3007,28 @@
 
             <label class="editor-email-field">
               Email
-              <input
-                type="email"
-                autocomplete="username"
-                value={selectedAccount.loginEmail}
-                on:input={(event) => updateAccount(selectedAccount.id, 'loginEmail', event.currentTarget.value)}
-              />
+              <div class="copy-field-row">
+                <input
+                  type="email"
+                  autocomplete="username"
+                  value={selectedAccount.loginEmail}
+                  on:input={(event) => updateAccount(selectedAccount.id, 'loginEmail', event.currentTarget.value)}
+                />
+                <button
+                  class:copied={copiedEditorField === 'email'}
+                  class="field-copy-button"
+                  type="button"
+                  aria-label={copiedEditorField === 'email' ? 'Email copied' : 'Copy email'}
+                  title={copiedEditorField === 'email' ? 'Copied' : 'Copy'}
+                  on:click={(event) => copyEditorValue(event, 'email', selectedAccount.loginEmail)}
+                >
+                  {#if copiedEditorField === 'email'}
+                    <IconCheck size={17} stroke={2.2} />
+                  {:else}
+                    <IconCopy size={17} stroke={1.9} />
+                  {/if}
+                </button>
+              </div>
             </label>
 
             <label class="editor-password-field">
@@ -2965,6 +3041,20 @@
                   placeholder="Saved password"
                   on:input={(event) => updateAccount(selectedAccount.id, 'password', event.currentTarget.value)}
                 />
+                <button
+                  class:copied={copiedEditorField === 'password'}
+                  class="field-copy-button"
+                  type="button"
+                  aria-label={copiedEditorField === 'password' ? 'Password copied' : 'Copy password'}
+                  title={copiedEditorField === 'password' ? 'Copied' : 'Copy'}
+                  on:click={(event) => copyEditorValue(event, 'password', selectedAccount.password)}
+                >
+                  {#if copiedEditorField === 'password'}
+                    <IconCheck size={17} stroke={2.2} />
+                  {:else}
+                    <IconCopy size={17} stroke={1.9} />
+                  {/if}
+                </button>
                 <button class="ghost" type="button" on:click={() => (showSelectedPassword = !showSelectedPassword)}>
                   {showSelectedPassword ? 'Hide' : 'Show'}
                 </button>
@@ -3192,7 +3282,11 @@
                 <div class="saved-link-list">
                   {#each selectedAccount.links as link}
                     <article class="saved-link-summary">
-                      <span class="saved-link-icon" aria-hidden="true"><IconExternalLink size={18} stroke={1.8} /></span>
+                      {#if isTrackerNetworkLink(link)}
+                        <span class="saved-link-icon tracker-network-icon" aria-hidden="true">TRN</span>
+                      {:else}
+                        <span class="saved-link-icon" aria-hidden="true"><IconExternalLink size={18} stroke={1.8} /></span>
+                      {/if}
                       <span class="saved-link-copy">
                         <strong>{link.label || 'Saved link'}</strong>
                         <span>{displayLinkHost(link.url)}</span>
@@ -3264,6 +3358,7 @@
               <label>
                 <span class="sr-only">Account notes</span>
                 <textarea
+                  class="notebook-notes"
                   rows="5"
                   value={selectedAccount.notes}
                   placeholder="Anything useful to remember about this account"
@@ -3468,8 +3563,11 @@
               {/each}
             </div>
 
-            <div class="linked-form quick-link-form" class:single-link-form={!formIsFortnite}>
-              {#if formIsFortnite}
+            <div
+              class="linked-form quick-link-form"
+              class:single-link-form={!isFortniteName(form.gameChoice === 'Other / Custom' ? form.customGameName : form.gameChoice)}
+            >
+              {#if isFortniteName(form.gameChoice === 'Other / Custom' ? form.customGameName : form.gameChoice)}
                 <label class="linked-form-field quick-link-type-field">
                   <span>Link type</span>
                   <ChoiceSelect
@@ -3483,7 +3581,7 @@
                 </label>
               {/if}
 
-              {#if form.newLinkType === 'Fortnite Tracker' && formIsFortnite}
+              {#if form.newLinkType === 'Fortnite Tracker' && isFortniteName(form.gameChoice === 'Other / Custom' ? form.customGameName : form.gameChoice)}
                 <p class="quick-link-helper">This will open the Fortnite Tracker page for this username.</p>
               {:else}
                 <label class="linked-form-field">
