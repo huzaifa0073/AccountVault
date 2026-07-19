@@ -4080,7 +4080,7 @@ input:-webkit-autofill:focus {
 
 .library-add-panel .linked-account-form,
 .library-add-panel .quick-link-form {
-  align-items: end;
+  align-items: start;
   max-width: 900px;
 }
 
