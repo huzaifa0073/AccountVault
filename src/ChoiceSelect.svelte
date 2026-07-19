@@ -109,7 +109,9 @@
       </span>
     {/if}
     <span class="choice-trigger-copy">{selected?.label ?? 'Choose'}</span>
-    <IconChevronDown class="choice-chevron" size={17} stroke={2.1} aria-hidden="true" />
+    <span class="choice-chevron" aria-hidden="true">
+      <IconChevronDown size={17} stroke={2.1} />
+    </span>
   </button>
 
   {#if open}
@@ -224,11 +226,24 @@
   }
 
   .choice-chevron {
+    display: grid;
+    width: 20px;
+    height: 20px;
+    flex: 0 0 auto;
+    place-items: center;
     color: var(--muted);
-    transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+    transform-origin: 50% 50%;
+    transition:
+      color 160ms ease,
+      transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .choice-chevron :global(svg) {
+    display: block;
   }
 
   .choice-select.open .choice-chevron {
+    color: var(--accent);
     transform: rotate(180deg);
   }
 
@@ -327,10 +342,18 @@
     height: 26px;
     place-items: center;
     border-radius: 9px;
+    line-height: 0;
     transition:
       color 160ms ease,
       background-color 160ms ease,
       transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .choice-status-icon :global(svg) {
+    display: block;
+    width: 17px;
+    height: 17px;
+    margin: auto;
   }
 
   .choice-option:hover .choice-status-icon,
