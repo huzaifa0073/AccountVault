@@ -1,6 +1,6 @@
 <script>
   import { tick } from 'svelte';
-  import { IconCheck, IconChevronDown } from '@tabler/icons-svelte';
+  import { IconArchive, IconCalendarX, IconCheck, IconChevronDown } from '@tabler/icons-svelte';
 
   export let id = 'choice-select';
   export let value = '';
@@ -98,7 +98,15 @@
     on:keydown={handleTriggerKeydown}
   >
     {#if selected?.tone}
-      <span class={`choice-marker ${selected.tone}`} aria-hidden="true"></span>
+      <span class={`choice-status-icon ${selected.tone}`} aria-hidden="true">
+        {#if selected.tone === 'active'}
+          <span class="choice-marker"></span>
+        {:else if selected.tone === 'obsolete'}
+          <IconArchive size={17} stroke={2.2} />
+        {:else if selected.tone === 'expired'}
+          <IconCalendarX size={17} stroke={2.2} />
+        {/if}
+      </span>
     {/if}
     <span class="choice-trigger-copy">{selected?.label ?? 'Choose'}</span>
     <IconChevronDown class="choice-chevron" size={17} stroke={2.1} aria-hidden="true" />
@@ -125,7 +133,15 @@
           on:click={() => choose(option)}
         >
           {#if option.tone}
-            <span class={`choice-marker ${option.tone}`} aria-hidden="true"></span>
+            <span class={`choice-status-icon ${option.tone}`} aria-hidden="true">
+              {#if option.tone === 'active'}
+                <span class="choice-marker"></span>
+              {:else if option.tone === 'obsolete'}
+                <IconArchive size={17} stroke={2.2} />
+              {:else if option.tone === 'expired'}
+                <IconCalendarX size={17} stroke={2.2} />
+              {/if}
+            </span>
           {/if}
           <span class="choice-option-copy">
             <strong>{option.label}</strong>
@@ -305,27 +321,43 @@
     transform: scale(1);
   }
 
+  .choice-status-icon {
+    display: grid;
+    width: 26px;
+    height: 26px;
+    place-items: center;
+    border-radius: 9px;
+    transition:
+      color 160ms ease,
+      background-color 160ms ease,
+      transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .choice-option:hover .choice-status-icon,
+  .choice-option:focus-visible .choice-status-icon {
+    transform: scale(1.06);
+  }
+
+  .choice-status-icon.active {
+    background: rgba(103, 232, 111, 0.12);
+  }
+
+  .choice-status-icon.obsolete {
+    background: rgba(232, 196, 84, 0.12);
+    color: #e8c454;
+  }
+
+  .choice-status-icon.expired {
+    background: rgba(239, 111, 117, 0.12);
+    color: #ef6f75;
+  }
+
   .choice-marker {
     width: 10px;
     height: 10px;
     border-radius: 50%;
-    background: var(--muted);
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--muted) 14%, transparent);
-  }
-
-  .choice-marker.active {
     background: #67e86f;
     box-shadow: 0 0 0 4px rgba(103, 232, 111, 0.13);
-  }
-
-  .choice-marker.obsolete {
-    background: #e8c454;
-    box-shadow: 0 0 0 4px rgba(232, 196, 84, 0.13);
-  }
-
-  .choice-marker.expired {
-    background: #ef6f75;
-    box-shadow: 0 0 0 4px rgba(239, 111, 117, 0.13);
   }
 
   @keyframes choice-menu-enter {
@@ -350,6 +382,7 @@
     .choice-trigger,
     .choice-chevron,
     .choice-option,
+    .choice-status-icon,
     .choice-check,
     .choice-menu {
       animation: none;

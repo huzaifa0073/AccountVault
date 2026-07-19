@@ -2656,15 +2656,15 @@
             </label>
 
             <label>
-              Status
-              <select
+              Account status
+              <ChoiceSelect
+                id={`account-status-${selectedAccount.id}`}
                 value={selectedAccount.status}
-                on:change={(event) => updateAccountStatus(selectedAccount.id, event.currentTarget.value)}
-              >
-                <option>Active</option>
-                <option>Obsolete</option>
-                <option>Expired</option>
-              </select>
+                options={statusOptions}
+                ariaLabel="Choose account status"
+                compact={true}
+                onChange={(status) => updateAccountStatus(selectedAccount.id, status)}
+              />
             </label>
 
             {#if selectedAccount.status === 'Expired'}
@@ -2834,53 +2834,55 @@
           <button class="ghost" type="button" on:click={closeAddAccountPanel}>Close</button>
         </div>
 
-        <label>
-          What game/platform is this?
-          <div class="platform-picker" class:open={gamePickerOpen}>
-            <button class="platform-trigger" type="button" on:click={() => (gamePickerOpen = !gamePickerOpen)}>
-              <span class="platform-logo" style={`--platform-color: ${selectedPlatformOption.brandColor}`}>
-                <span class="platform-logo-fallback" aria-hidden="true" hidden={Boolean(selectedPlatformOption.logoUrl)}>
-                  {platformInitial(selectedPlatformOption.name)}
+        <div class="platform-field-group">
+          <label class="platform-field">
+            What game/platform is this?
+            <div class="platform-picker" class:open={gamePickerOpen}>
+              <button class="platform-trigger" type="button" on:click={() => (gamePickerOpen = !gamePickerOpen)}>
+                <span class="platform-logo" style={`--platform-color: ${selectedPlatformOption.brandColor}`}>
+                  <span class="platform-logo-fallback" aria-hidden="true" hidden={Boolean(selectedPlatformOption.logoUrl)}>
+                    {platformInitial(selectedPlatformOption.name)}
+                  </span>
+                  {#if selectedPlatformOption.logoUrl}
+                    <img src={selectedPlatformOption.logoUrl} alt="" on:error={hideBrokenPlatformLogo} />
+                  {/if}
                 </span>
-                {#if selectedPlatformOption.logoUrl}
-                  <img src={selectedPlatformOption.logoUrl} alt="" on:error={hideBrokenPlatformLogo} />
-                {/if}
-              </span>
-              <span>{selectedPlatformOption.name}</span>
-              <IconChevronDown class="platform-chevron" size={17} stroke={2.1} aria-hidden="true" />
-            </button>
+                <span>{selectedPlatformOption.name}</span>
+                <IconChevronDown class="platform-chevron" size={17} stroke={2.1} aria-hidden="true" />
+              </button>
 
-            {#if gamePickerOpen}
-              <div class="platform-menu">
-                {#each platformOptions as platform}
-                  <button
-                    class:selected={form.gameChoice === platform.name}
-                    class="platform-option"
-                    type="button"
-                    on:click={() => selectPlatform(platform)}
-                  >
-                    <span class="platform-logo" style={`--platform-color: ${platform.brandColor}`}>
-                      <span class="platform-logo-fallback" aria-hidden="true" hidden={Boolean(platform.logoUrl)}>
-                        {platformInitial(platform.name)}
+              {#if gamePickerOpen}
+                <div class="platform-menu">
+                  {#each platformOptions as platform}
+                    <button
+                      class:selected={form.gameChoice === platform.name}
+                      class="platform-option"
+                      type="button"
+                      on:click={() => selectPlatform(platform)}
+                    >
+                      <span class="platform-logo" style={`--platform-color: ${platform.brandColor}`}>
+                        <span class="platform-logo-fallback" aria-hidden="true" hidden={Boolean(platform.logoUrl)}>
+                          {platformInitial(platform.name)}
+                        </span>
+                        {#if platform.logoUrl}
+                          <img src={platform.logoUrl} alt="" on:error={hideBrokenPlatformLogo} />
+                        {/if}
                       </span>
-                      {#if platform.logoUrl}
-                        <img src={platform.logoUrl} alt="" on:error={hideBrokenPlatformLogo} />
-                      {/if}
-                    </span>
-                    <span>{platform.name}</span>
-                  </button>
-                {/each}
-              </div>
-            {/if}
-          </div>
-        </label>
-
-        {#if form.gameChoice === 'Other / Custom'}
-          <label>
-            Custom game/platform name
-            <input bind:value={form.customGameName} placeholder="Old RuneScape, Ubisoft, EA, custom server..." />
+                      <span>{platform.name}</span>
+                    </button>
+                  {/each}
+                </div>
+              {/if}
+            </div>
           </label>
-        {/if}
+
+          {#if form.gameChoice === 'Other / Custom'}
+            <label>
+              Custom game/platform name
+              <input bind:value={form.customGameName} placeholder="Old RuneScape, Ubisoft, EA, custom server..." />
+            </label>
+          {/if}
+        </div>
 
         <label class="category-field">
           Category
@@ -2894,14 +2896,19 @@
           <span class="field-help">{selectedCategoryOption.description}</span>
         </label>
 
-        <label>
+        <label class="account-id-field">
           Game ID, username or gamertag
           <input bind:value={form.username} placeholder="Game ID, username or gamertag" />
         </label>
 
-        <label>
+        <label class="description-field">
+          Account description
+          <input bind:value={form.service} placeholder="Main account, alt account, ranked account..." />
+        </label>
+
+        <label class="email-field">
           Email
-          <input bind:value={form.loginEmail} placeholder="account@gmail.com" />
+          <input bind:value={form.loginEmail} type="email" autocomplete="username" placeholder="account@gmail.com" />
         </label>
 
         <label class="compact-form-field password-field">
@@ -2910,6 +2917,7 @@
             <input
               bind:value={form.password}
               type={showFormPassword ? 'text' : 'password'}
+              autocomplete="current-password"
               placeholder="Password for this account"
             />
             <button class="ghost" type="button" on:click={() => (showFormPassword = !showFormPassword)}>
@@ -2918,13 +2926,8 @@
           </div>
         </label>
 
-        <label>
-          Account description
-          <input bind:value={form.service} placeholder="Main account, alt account, ranked account..." />
-        </label>
-
         <label class="compact-form-field status-field">
-          Status
+          Account status
           <ChoiceSelect
             id="new-account-status"
             value={form.status}

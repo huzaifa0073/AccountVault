@@ -850,12 +850,10 @@ h2 {
 }
 
 .platform-trigger {
-  min-height: 52px;
-  border-radius: 18px;
-  padding: 9px 12px;
-  background:
-    radial-gradient(circle at 20% 0%, rgba(47, 140, 255, 0.12), transparent 34%),
-    var(--panel-strong);
+  min-height: 46px;
+  border-radius: 16px;
+  padding: 6px 12px;
+  background: var(--panel-strong);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
   transition:
     transform 170ms ease,
@@ -874,8 +872,8 @@ h2 {
 
 .platform-logo {
   display: grid;
-  width: 32px;
-  height: 32px;
+  width: 30px;
+  height: 30px;
   place-items: center;
   overflow: hidden;
   border-radius: 12px;
@@ -3678,7 +3676,8 @@ input:-webkit-autofill:focus {
 
 .library-add-panel {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 390px));
+  justify-content: start;
   gap: 14px;
   isolation: isolate;
   padding: 20px;
@@ -3688,6 +3687,13 @@ input:-webkit-autofill:focus {
   align-self: start;
   justify-self: start;
   width: 100%;
+}
+
+.library-add-panel .platform-field-group {
+  display: grid;
+  align-self: start;
+  min-width: 0;
+  gap: 12px;
 }
 
 .library-add-panel .password-field {
@@ -3805,6 +3811,12 @@ input:-webkit-autofill:focus {
 
   .pin-change-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 900px) {
+  .library-add-panel {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
