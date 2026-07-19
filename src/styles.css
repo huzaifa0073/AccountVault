@@ -4085,11 +4085,15 @@ input:-webkit-autofill:focus {
 }
 
 .library-add-panel .linked-account-form {
-  grid-template-columns: minmax(180px, 220px) minmax(220px, 270px) minmax(260px, 360px);
+  grid-template-columns: minmax(150px, 180px) minmax(220px, 270px) minmax(260px, 360px);
 }
 
 .library-add-panel .quick-link-form {
   grid-template-columns: minmax(180px, 220px) minmax(210px, 250px) minmax(280px, 390px);
+}
+
+.library-add-panel .quick-link-form.single-link-form {
+  grid-template-columns: minmax(210px, 250px) minmax(280px, 390px);
 }
 
 .library-add-panel .compact-submit-button {

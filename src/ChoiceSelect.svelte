@@ -7,6 +7,7 @@
   export let options = [];
   export let ariaLabel = 'Choose an option';
   export let compact = false;
+  export let narrow = false;
   export let onChange = null;
 
   let open = false;
@@ -84,7 +85,7 @@
 
 <svelte:window on:pointerdown={handleWindowPointerdown} />
 
-<div class:compact class:open class="choice-select" bind:this={root}>
+<div class:compact class:narrow class:open class="choice-select" bind:this={root}>
   <button
     class:has-marker={Boolean(selected?.tone)}
     class="choice-trigger"
@@ -279,6 +280,16 @@
     width: min(320px, calc(100vw - 32px));
   }
 
+  .choice-select.narrow .choice-menu {
+    right: auto;
+    width: min(220px, calc(100vw - 32px));
+  }
+
+  .choice-select.narrow .choice-option {
+    min-height: 44px;
+    padding: 7px 9px;
+  }
+
   .choice-option {
     min-height: 52px;
     gap: 11px;
@@ -421,7 +432,8 @@
   }
 
   @media (max-width: 760px) {
-    .compact .choice-menu {
+    .compact .choice-menu,
+    .choice-select.narrow .choice-menu {
       right: 0;
       width: 100%;
     }

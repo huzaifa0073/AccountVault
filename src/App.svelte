@@ -486,9 +486,6 @@
   $: selectedFormGameName =
     form.gameChoice === 'Other / Custom' ? form.customGameName : form.gameChoice;
   $: formIsFortnite = isFortniteName(selectedFormGameName);
-  $: availableQuickLinkTypeOptions = formIsFortnite
-    ? quickLinkTypeOptions
-    : quickLinkTypeOptions.filter((option) => option.value !== 'Fortnite Tracker');
   $: currentPlan = PLAN_DETAILS[billing.plan] ?? PLAN_DETAILS.free;
   $: accountLimit = billing.limit === null ? Infinity : Number(billing.limit ?? currentPlan.limit ?? 5);
   $: atAccountLimit = Number.isFinite(accountLimit) && accounts.length >= accountLimit;
@@ -2770,6 +2767,7 @@
                             options={linkedAccountTypeOptions}
                             ariaLabel="Choose linked account type"
                             compact={true}
+                            narrow={true}
                             onChange={(type) => updateLinkedAccount(selectedAccount.id, linked.id, 'type', type)}
                           />
                         </label>
@@ -3161,6 +3159,7 @@
                   options={linkedAccountTypeOptions}
                   ariaLabel="Choose linked account type"
                   compact={true}
+                  narrow={true}
                   onChange={(newLinkedType) => (form = { ...form, newLinkedType })}
                 />
               </label>
@@ -3197,18 +3196,20 @@
               {/each}
             </div>
 
-            <div class="linked-form quick-link-form">
-              <label class="linked-form-field quick-link-type-field">
-                <span>Link type</span>
-                <ChoiceSelect
-                  id="new-quick-link-type"
-                  value={formIsFortnite ? form.newLinkType : 'Custom link'}
-                  options={availableQuickLinkTypeOptions}
-                  ariaLabel="Choose quick link type"
-                  compact={true}
-                  onChange={(newLinkType) => (form = { ...form, newLinkType })}
-                />
-              </label>
+            <div class="linked-form quick-link-form" class:single-link-form={!formIsFortnite}>
+              {#if formIsFortnite}
+                <label class="linked-form-field quick-link-type-field">
+                  <span>Link type</span>
+                  <ChoiceSelect
+                    id="new-quick-link-type"
+                    value={form.newLinkType}
+                    options={quickLinkTypeOptions}
+                    ariaLabel="Choose quick link type"
+                    compact={true}
+                    onChange={(newLinkType) => (form = { ...form, newLinkType })}
+                  />
+                </label>
+              {/if}
 
               {#if form.newLinkType === 'Fortnite Tracker' && formIsFortnite}
                 <p class="quick-link-helper">This will open the Fortnite Tracker page for this username.</p>
