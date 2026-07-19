@@ -12,6 +12,7 @@
     IconCreditCard,
     IconCrown,
     IconDownload,
+    IconExternalLink,
     IconLock,
     IconLogout,
     IconSettings,
@@ -1490,6 +1491,17 @@
     return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
   }
 
+  function displayLinkHost(url) {
+    const safeUrl = normalizeUrl(url ?? '');
+    if (!safeUrl) return 'Website address not added yet';
+
+    try {
+      return new URL(safeUrl).hostname.replace(/^www\./i, '');
+    } catch {
+      return url;
+    }
+  }
+
   function fortniteTrackerUrl(username) {
     const cleanUsername = username?.trim();
     return cleanUsername
@@ -1602,6 +1614,26 @@
 
   function toggleDetailSection(section) {
     detailSections = { ...detailSections, [section]: !detailSections[section] };
+  }
+
+  function manageLinkedAccounts(accountId, hasLinkedAccounts) {
+    if (detailSections.linked) {
+      detailSections = { ...detailSections, linked: false };
+      return;
+    }
+
+    detailSections = { ...detailSections, linked: true };
+    if (!hasLinkedAccounts) addLinkedAccount(accountId);
+  }
+
+  function manageQuickLinks(accountId, hasLinks) {
+    if (detailSections.links) {
+      detailSections = { ...detailSections, links: false };
+      return;
+    }
+
+    detailSections = { ...detailSections, links: true };
+    if (!hasLinks) addAccountLink(accountId);
   }
 
   function applyTheme(nextTheme) {
@@ -2685,124 +2717,265 @@
               </label>
             {/if}
 
-            <section class="linked-section full">
-              <button class="section-toggle" type="button" on:click={() => toggleDetailSection('linked')}>
+            <section class="linked-section account-info-section full">
+              <div class="account-section-header">
                 <div>
                   <p class="eyebrow">Linked accounts</p>
-                  <h3>Accounts connected to this login</h3>
+                  <div class="account-section-title-row">
+                    <h3>Connected accounts</h3>
+                    {#if selectedAccount.linkedAccounts.length}
+                      <span class="account-section-count">{selectedAccount.linkedAccounts.length}</span>
+                    {/if}
+                  </div>
+                  <p class="account-section-description">Other accounts used with this login, such as Discord, Gmail, Xbox, or Steam.</p>
                 </div>
-                <span>{detailSections.linked ? 'Close' : 'Open'}</span>
-              </button>
+                <button
+                  class="section-manage-button"
+                  type="button"
+                  aria-expanded={detailSections.linked}
+                  on:click={() => manageLinkedAccounts(selectedAccount.id, selectedAccount.linkedAccounts.length > 0)}
+                >
+                  {detailSections.linked ? 'Done' : selectedAccount.linkedAccounts.length ? 'Manage' : 'Add account'}
+                </button>
+              </div>
 
               {#if detailSections.linked}
-                <div class="section-action-row">
-                  <button class="ghost" type="button" on:click={() => addLinkedAccount(selectedAccount.id)}>
-                    Add linked
-                  </button>
-                </div>
-
-                <div class="linked-list">
-                  {#each selectedAccount.linkedAccounts as linked}
-                    <div class="linked-row">
-                      <select
-                        value={linked.type}
-                        on:change={(event) =>
-                          updateLinkedAccount(selectedAccount.id, linked.id, 'type', event.currentTarget.value)}
-                      >
-                        {#each linkedAccountTypes as type}
-                          <option>{type}</option>
-                        {/each}
-                      </select>
-                      <input
-                        value={linked.label}
-                        placeholder="Label, e.g. Main Discord"
-                        on:input={(event) =>
-                          updateLinkedAccount(selectedAccount.id, linked.id, 'label', event.currentTarget.value)}
-                      />
-                      <input
-                        value={linked.value}
-                        placeholder="Email, username, ID, or note"
-                        on:input={(event) =>
-                          updateLinkedAccount(selectedAccount.id, linked.id, 'value', event.currentTarget.value)}
-                      />
-                      <button class="danger small" type="button" on:click={() => removeLinkedAccount(selectedAccount.id, linked.id)}>
-                        Remove
-                      </button>
+                <div class="account-section-editor">
+                  <div class="account-section-editor-heading">
+                    <div>
+                      <strong>Edit linked accounts</strong>
+                      <span>Give each account a clear name so it is easy to recognize later.</span>
                     </div>
-                  {:else}
-                    <p class="empty">No linked accounts yet. Add Discord, Xbox, Epic, Twitch, or whatever belongs here.</p>
+                    <button class="ghost small" type="button" on:click={() => addLinkedAccount(selectedAccount.id)}>
+                      Add another
+                    </button>
+                  </div>
+
+                  <div class="linked-list account-editor-list">
+                    {#each selectedAccount.linkedAccounts as linked}
+                      <div class="linked-editor-row">
+                        <label>
+                          Account type
+                          <select
+                            value={linked.type}
+                            on:change={(event) =>
+                              updateLinkedAccount(selectedAccount.id, linked.id, 'type', event.currentTarget.value)}
+                          >
+                            {#each linkedAccountTypes as type}
+                              <option>{type}</option>
+                            {/each}
+                          </select>
+                        </label>
+                        <label>
+                          Account name
+                          <input
+                            value={linked.label}
+                            placeholder="Main Discord"
+                            on:input={(event) =>
+                              updateLinkedAccount(selectedAccount.id, linked.id, 'label', event.currentTarget.value)}
+                          />
+                        </label>
+                        <label>
+                          Email, username, or ID
+                          <input
+                            value={linked.value}
+                            placeholder="name@example.com or username"
+                            on:input={(event) =>
+                              updateLinkedAccount(selectedAccount.id, linked.id, 'value', event.currentTarget.value)}
+                          />
+                        </label>
+                        <button class="danger small linked-remove-button" type="button" on:click={() => removeLinkedAccount(selectedAccount.id, linked.id)}>
+                          Remove
+                        </button>
+                      </div>
+                    {:else}
+                      <button class="account-section-empty" type="button" on:click={() => addLinkedAccount(selectedAccount.id)}>
+                        <strong>No linked accounts yet</strong>
+                        <span>Add the first account connected to this login.</span>
+                      </button>
+                    {/each}
+                  </div>
+                </div>
+              {:else if selectedAccount.linkedAccounts.length}
+                <div class="saved-account-grid">
+                  {#each selectedAccount.linkedAccounts as linked}
+                    {@const linkedIcon = accountIconFor({ gameName: linked.type, service: linked.type, loginEmail: linked.value, category: linked.type === 'Gmail' ? 'Email' : 'Other' })}
+                    <article class="saved-account-summary">
+                      <span class="saved-account-icon" aria-hidden="true">
+                        {#if linkedIcon.type === 'image'}
+                          <img src={linkedIcon.src} alt="" />
+                        {:else if linkedIcon.type === 'brand'}
+                          <SimpleBrandIcon icon={linkedIcon.icon} color={linkedIcon.color} />
+                        {:else if linkedIcon.type === 'openai'}
+                          <IconBrandOpenai stroke={1.8} style={`color: ${linkedIcon.color}`} />
+                        {:else}
+                          {linkedIcon.text}
+                        {/if}
+                      </span>
+                      <span class="saved-account-copy">
+                        <strong>{linked.label || linked.type}</strong>
+                        <span>{linked.value || 'Account details not added yet'}</span>
+                      </span>
+                      <span class="saved-account-type">{linked.type}</span>
+                    </article>
                   {/each}
                 </div>
+              {:else}
+                <button
+                  class="account-section-empty"
+                  type="button"
+                  on:click={() => manageLinkedAccounts(selectedAccount.id, false)}
+                >
+                  <strong>No linked accounts yet</strong>
+                  <span>Add Discord, Gmail, Xbox, Steam, or another related account.</span>
+                </button>
               {/if}
             </section>
 
-            <section class="quick-links-section full">
-              <button class="section-toggle" type="button" on:click={() => toggleDetailSection('links')}>
+            <section class="quick-links-section account-info-section full">
+              <div class="account-section-header">
                 <div>
                   <p class="eyebrow">Quick links</p>
-                  <h3>Open trackers and account pages</h3>
+                  <div class="account-section-title-row">
+                    <h3>Trackers and account pages</h3>
+                    {#if selectedAccount.links.length}
+                      <span class="account-section-count">{selectedAccount.links.length}</span>
+                    {/if}
+                  </div>
+                  <p class="account-section-description">Open saved websites for this account without searching for them again.</p>
                 </div>
-                <span>{detailSections.links ? 'Close' : 'Open'}</span>
-              </button>
+                <button
+                  class="section-manage-button"
+                  type="button"
+                  aria-expanded={detailSections.links}
+                  on:click={() => manageQuickLinks(selectedAccount.id, selectedAccount.links.length > 0)}
+                >
+                  {detailSections.links ? 'Done' : selectedAccount.links.length ? 'Manage' : 'Add link'}
+                </button>
+              </div>
 
               {#if detailSections.links}
-                <div class="button-row">
-                  {#if isFortniteName(selectedAccount.gameName)}
-                    <button class="ghost" type="button" on:click={() => addFortniteTrackerLink(selectedAccount.id)}>
-                      Add Fortnite Tracker
-                    </button>
-                  {/if}
-                  <button class="ghost" type="button" on:click={() => addAccountLink(selectedAccount.id)}>
-                    Add custom link
-                  </button>
-                </div>
-
-                <div class="linked-list">
-                  {#each selectedAccount.links as link}
-                    <div class="link-row">
-                      <input
-                        value={link.label}
-                        placeholder="Link label"
-                        on:input={(event) =>
-                          updateAccountLink(selectedAccount.id, link.id, 'label', event.currentTarget.value)}
-                      />
-                      <input
-                        value={link.url}
-                        placeholder="https://example.com/account"
-                        on:input={(event) =>
-                          updateAccountLink(selectedAccount.id, link.id, 'url', event.currentTarget.value)}
-                      />
-                      <button class="ghost small" type="button" on:click={() => openExternalLink(link.url)}>
-                        Go to
-                      </button>
-                      <button class="danger small" type="button" on:click={() => removeAccountLink(selectedAccount.id, link.id)}>
-                        Remove
+                <div class="account-section-editor">
+                  <div class="account-section-editor-heading">
+                    <div>
+                      <strong>Edit quick links</strong>
+                      <span>Use a short name and paste the full website address.</span>
+                    </div>
+                    <div class="button-row compact-actions">
+                      {#if isFortniteName(selectedAccount.gameName)}
+                        <button class="ghost small" type="button" on:click={() => addFortniteTrackerLink(selectedAccount.id)}>
+                          Add tracker
+                        </button>
+                      {/if}
+                      <button class="ghost small" type="button" on:click={() => addAccountLink(selectedAccount.id)}>
+                        Add another
                       </button>
                     </div>
-                  {:else}
-                    <p class="empty">No quick links yet. Add a custom link for this account.</p>
+                  </div>
+
+                  <div class="linked-list account-editor-list">
+                    {#each selectedAccount.links as link}
+                      <div class="link-editor-row">
+                        <label>
+                          Link name
+                          <input
+                            value={link.label}
+                            placeholder="Fortnite Tracker"
+                            on:input={(event) =>
+                              updateAccountLink(selectedAccount.id, link.id, 'label', event.currentTarget.value)}
+                          />
+                        </label>
+                        <label>
+                          Website address
+                          <input
+                            value={link.url}
+                            placeholder="https://example.com/account"
+                            on:input={(event) =>
+                              updateAccountLink(selectedAccount.id, link.id, 'url', event.currentTarget.value)}
+                          />
+                        </label>
+                        <div class="link-editor-actions">
+                          <button class="ghost small" type="button" disabled={!link.url} on:click={() => openExternalLink(link.url)}>
+                            Visit
+                          </button>
+                          <button class="danger small" type="button" on:click={() => removeAccountLink(selectedAccount.id, link.id)}>
+                            Remove
+                          </button>
+                        </div>
+                      </div>
+                    {:else}
+                      <button class="account-section-empty" type="button" on:click={() => addAccountLink(selectedAccount.id)}>
+                        <strong>No quick links yet</strong>
+                        <span>Add a tracker, profile, or account page.</span>
+                      </button>
+                    {/each}
+                  </div>
+                </div>
+              {:else if selectedAccount.links.length}
+                <div class="saved-link-list">
+                  {#each selectedAccount.links as link}
+                    <article class="saved-link-summary">
+                      <span class="saved-link-icon" aria-hidden="true"><IconExternalLink size={18} stroke={1.8} /></span>
+                      <span class="saved-link-copy">
+                        <strong>{link.label || 'Saved link'}</strong>
+                        <span>{displayLinkHost(link.url)}</span>
+                      </span>
+                      <button class="ghost small" type="button" disabled={!link.url} on:click={() => openExternalLink(link.url)}>
+                        Visit
+                      </button>
+                    </article>
                   {/each}
                 </div>
+              {:else}
+                <button
+                  class="account-section-empty"
+                  type="button"
+                  on:click={() => manageQuickLinks(selectedAccount.id, false)}
+                >
+                  <strong>No quick links yet</strong>
+                  <span>Add a tracker, profile, or account page for one-click access.</span>
+                </button>
               {/if}
             </section>
 
-            <section class="quick-links-section full">
-              <button class="section-toggle" type="button" on:click={() => toggleDetailSection('recovery')}>
+            <section class="quick-links-section account-info-section recovery-info-section full">
+              <div class="account-section-header">
                 <div>
                   <p class="eyebrow">Recovery</p>
-                  <h3>Recovery and security reminder</h3>
+                  <h3>Recovery details</h3>
+                  <p class="account-section-description">Keep a recovery email, backup-code location, or security reminder here.</p>
                 </div>
-                <span>{detailSections.recovery ? 'Close' : 'Open'}</span>
-              </button>
+                <button
+                  class="section-manage-button"
+                  type="button"
+                  aria-expanded={detailSections.recovery}
+                  on:click={() => toggleDetailSection('recovery')}
+                >
+                  {detailSections.recovery ? 'Done' : selectedAccount.recovery ? 'Edit' : 'Add details'}
+                </button>
+              </div>
 
               {#if detailSections.recovery}
-                <label>
-                  Recovery / security reminder
-                  <input
-                    value={selectedAccount.recovery}
-                    on:input={(event) => updateAccount(selectedAccount.id, 'recovery', event.currentTarget.value)}
-                  />
-                </label>
+                <div class="account-section-editor recovery-editor">
+                  <label>
+                    Recovery email, backup-code location, or reminder
+                    <input
+                      value={selectedAccount.recovery}
+                      placeholder="Example: Backup codes are in my secure drive"
+                      on:input={(event) => updateAccount(selectedAccount.id, 'recovery', event.currentTarget.value)}
+                    />
+                  </label>
+                </div>
+              {:else if selectedAccount.recovery}
+                <div class="protected-summary">
+                  <strong>Recovery information saved</strong>
+                  <span>Select Edit to review or update it.</span>
+                </div>
+              {:else}
+                <button class="account-section-empty" type="button" on:click={() => toggleDetailSection('recovery')}>
+                  <strong>No recovery details saved</strong>
+                  <span>Add a reminder that can help you recover this account.</span>
+                </button>
               {/if}
             </section>
 
