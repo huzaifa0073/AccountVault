@@ -154,6 +154,11 @@
     { value: 'Expired', label: 'Expired', description: 'This login or subscription is no longer valid.', tone: 'expired' }
   ];
   const linkedAccountTypes = ['Discord', 'Gmail', 'Xbox', 'PlayStation', 'Epic Games', 'Steam', 'Twitch', 'YouTube', 'Facebook', 'Other'];
+  const linkedAccountTypeOptions = linkedAccountTypes.map((type) => ({ value: type, label: type }));
+  const quickLinkTypeOptions = [
+    { value: 'Custom link', label: 'Website link', description: 'Save a tracker, profile, or account page.' },
+    { value: 'Fortnite Tracker', label: 'Fortnite Tracker', description: 'Build a tracker link from this Fortnite username.' }
+  ];
 
   let accounts = [];
   let search = '';
@@ -481,6 +486,9 @@
   $: selectedFormGameName =
     form.gameChoice === 'Other / Custom' ? form.customGameName : form.gameChoice;
   $: formIsFortnite = isFortniteName(selectedFormGameName);
+  $: availableQuickLinkTypeOptions = formIsFortnite
+    ? quickLinkTypeOptions
+    : quickLinkTypeOptions.filter((option) => option.value !== 'Fortnite Tracker');
   $: currentPlan = PLAN_DETAILS[billing.plan] ?? PLAN_DETAILS.free;
   $: accountLimit = billing.limit === null ? Infinity : Number(billing.limit ?? currentPlan.limit ?? 5);
   $: atAccountLimit = Number.isFinite(accountLimit) && accounts.length >= accountLimit;
@@ -1712,7 +1720,7 @@
               ...account,
               links: [
                 ...account.links,
-                link ?? { id: crypto.randomUUID(), label: 'New link', url: '' }
+                link ?? { id: crypto.randomUUID(), label: '', url: '' }
               ],
               updatedAt: new Date().toISOString()
             }
@@ -2756,21 +2764,20 @@
                       <div class="linked-editor-row">
                         <label>
                           Account type
-                          <select
+                          <ChoiceSelect
+                            id={`linked-account-type-${selectedAccount.id}-${linked.id}`}
                             value={linked.type}
-                            on:change={(event) =>
-                              updateLinkedAccount(selectedAccount.id, linked.id, 'type', event.currentTarget.value)}
-                          >
-                            {#each linkedAccountTypes as type}
-                              <option>{type}</option>
-                            {/each}
-                          </select>
+                            options={linkedAccountTypeOptions}
+                            ariaLabel="Choose linked account type"
+                            compact={true}
+                            onChange={(type) => updateLinkedAccount(selectedAccount.id, linked.id, 'type', type)}
+                          />
                         </label>
                         <label>
-                          Account name
+                          Account label
                           <input
                             value={linked.label}
-                            placeholder="Main Discord"
+                            placeholder="Personal Gmail or Main Discord"
                             on:input={(event) =>
                               updateLinkedAccount(selectedAccount.id, linked.id, 'label', event.currentTarget.value)}
                           />
@@ -2880,7 +2887,7 @@
                           Link name
                           <input
                             value={link.label}
-                            placeholder="Fortnite Tracker"
+                            placeholder="Tracker or profile page"
                             on:input={(event) =>
                               updateAccountLink(selectedAccount.id, link.id, 'label', event.currentTarget.value)}
                           />
@@ -3145,25 +3152,28 @@
               {/each}
             </div>
 
-            <div class="linked-form">
-              <label class="linked-form-field">
+            <div class="linked-form linked-account-form">
+              <label class="linked-form-field linked-type-field">
                 <span>Account type</span>
-                <select bind:value={form.newLinkedType}>
-                  {#each linkedAccountTypes as type}
-                    <option>{type}</option>
-                  {/each}
-                </select>
+                <ChoiceSelect
+                  id="new-linked-account-type"
+                  value={form.newLinkedType}
+                  options={linkedAccountTypeOptions}
+                  ariaLabel="Choose linked account type"
+                  compact={true}
+                  onChange={(newLinkedType) => (form = { ...form, newLinkedType })}
+                />
               </label>
               <label class="linked-form-field">
-                <span>Linked account name</span>
-                <input bind:value={form.newLinkedLabel} placeholder="e.g. Personal Gmail or Main Discord" />
-                <small>The name you want to see in this vault.</small>
+                <span>Account label</span>
+                <input bind:value={form.newLinkedLabel} placeholder="Personal Gmail or Main Discord" />
+                <small>A short name to help you recognize this account.</small>
               </label>
               <label class="linked-form-field">
-                <span>Username, email, or account ID</span>
-                <input bind:value={form.newLinkedValue} placeholder="Enter the login or identifier" />
+                <span>Login or account ID</span>
+                <input bind:value={form.newLinkedValue} placeholder="Email, username, gamertag, or ID" />
               </label>
-              <button class="ghost" type="button" on:click={addLinkedToForm}>Add linked account</button>
+              <button class="ghost compact-submit-button" type="button" on:click={addLinkedToForm}>Add linked account</button>
             </div>
           {/if}
         </section>
@@ -3187,22 +3197,33 @@
               {/each}
             </div>
 
-            <div class="linked-form">
-              <select bind:value={form.newLinkType}>
-                <option>Custom link</option>
-                {#if formIsFortnite}
-                  <option>Fortnite Tracker</option>
-                {/if}
-              </select>
+            <div class="linked-form quick-link-form">
+              <label class="linked-form-field quick-link-type-field">
+                <span>Link type</span>
+                <ChoiceSelect
+                  id="new-quick-link-type"
+                  value={formIsFortnite ? form.newLinkType : 'Custom link'}
+                  options={availableQuickLinkTypeOptions}
+                  ariaLabel="Choose quick link type"
+                  compact={true}
+                  onChange={(newLinkType) => (form = { ...form, newLinkType })}
+                />
+              </label>
 
-              {#if form.newLinkType === 'Fortnite Tracker'}
-                <p class="empty">This will open the Fortnite Tracker page for this username.</p>
+              {#if form.newLinkType === 'Fortnite Tracker' && formIsFortnite}
+                <p class="quick-link-helper">This will open the Fortnite Tracker page for this username.</p>
               {:else}
-                <input bind:value={form.newLinkLabel} placeholder="Link label" />
-                <input bind:value={form.newLinkUrl} placeholder="https://example.com/account" />
+                <label class="linked-form-field">
+                  <span>Link name</span>
+                  <input bind:value={form.newLinkLabel} placeholder="Tracker or profile page" />
+                </label>
+                <label class="linked-form-field">
+                  <span>Website address</span>
+                  <input bind:value={form.newLinkUrl} placeholder="https://example.com/account" />
+                </label>
               {/if}
 
-              <button class="ghost" type="button" on:click={addLinkToForm}>Add link</button>
+              <button class="ghost compact-submit-button" type="button" on:click={addLinkToForm}>Add link</button>
             </div>
           {/if}
         </section>

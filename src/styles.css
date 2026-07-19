@@ -4078,6 +4078,38 @@ input:-webkit-autofill:focus {
   gap: 12px;
 }
 
+.library-add-panel .linked-account-form,
+.library-add-panel .quick-link-form {
+  align-items: end;
+  max-width: 900px;
+}
+
+.library-add-panel .linked-account-form {
+  grid-template-columns: minmax(180px, 220px) minmax(220px, 270px) minmax(260px, 360px);
+}
+
+.library-add-panel .quick-link-form {
+  grid-template-columns: minmax(180px, 220px) minmax(210px, 250px) minmax(280px, 390px);
+}
+
+.library-add-panel .compact-submit-button {
+  grid-column: 1 / -1;
+  justify-self: start;
+  min-width: 180px;
+  min-height: 42px;
+  padding: 9px 16px;
+}
+
+.quick-link-helper {
+  align-self: center;
+  max-width: 420px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 650;
+  line-height: 1.45;
+}
+
 .linked-form-field {
   gap: 6px;
 }
@@ -4401,6 +4433,16 @@ input:-webkit-autofill:focus {
   .linked-editor-row,
   .link-editor-row {
     grid-template-columns: 1fr;
+  }
+
+  .library-add-panel .linked-account-form,
+  .library-add-panel .quick-link-form {
+    grid-template-columns: 1fr;
+    max-width: none;
+  }
+
+  .library-add-panel .compact-submit-button {
+    width: 100%;
   }
 
   .account-section-header,
