@@ -102,9 +102,13 @@
         {#if selected.tone === 'active'}
           <span class="choice-marker"></span>
         {:else if selected.tone === 'obsolete'}
-          <IconArchive size={17} stroke={2.2} />
+          <span class="choice-status-glyph obsolete-glyph">
+            <IconArchive size={17} stroke={2.2} />
+          </span>
         {:else if selected.tone === 'expired'}
-          <IconCalendarX size={17} stroke={2.2} />
+          <span class="choice-status-glyph expired-glyph">
+            <IconCalendarX size={17} stroke={2.2} />
+          </span>
         {/if}
       </span>
     {/if}
@@ -139,9 +143,13 @@
               {#if option.tone === 'active'}
                 <span class="choice-marker"></span>
               {:else if option.tone === 'obsolete'}
-                <IconArchive size={17} stroke={2.2} />
+                <span class="choice-status-glyph obsolete-glyph">
+                  <IconArchive size={17} stroke={2.2} />
+                </span>
               {:else if option.tone === 'expired'}
-                <IconCalendarX size={17} stroke={2.2} />
+                <span class="choice-status-glyph expired-glyph">
+                  <IconCalendarX size={17} stroke={2.2} />
+                </span>
               {/if}
             </span>
           {/if}
@@ -337,9 +345,13 @@
   }
 
   .choice-status-icon {
+    position: relative;
     display: grid;
     width: 26px;
     height: 26px;
+    align-self: center;
+    justify-self: center;
+    flex: 0 0 26px;
     place-items: center;
     border-radius: 9px;
     line-height: 0;
@@ -349,11 +361,25 @@
       transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
-  .choice-status-icon :global(svg) {
+  .choice-status-glyph {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    display: grid;
+    width: 18px;
+    height: 18px;
+    place-items: center;
+    transform: translate(-50%, -50%);
+  }
+
+  .choice-status-glyph.expired-glyph {
+    transform: translate(calc(-50% - 0.5px), -50%);
+  }
+
+  .choice-status-glyph :global(svg) {
     display: block;
     width: 17px;
     height: 17px;
-    margin: auto;
   }
 
   .choice-option:hover .choice-status-icon,
