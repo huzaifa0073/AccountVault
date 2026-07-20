@@ -4120,13 +4120,40 @@ input:-webkit-autofill:focus {
   padding: 8px 11px;
 }
 
+.add-drawer-layer {
+  position: fixed;
+  z-index: 90;
+  inset: 0;
+  display: flex;
+  justify-content: flex-end;
+  padding: 12px;
+  background: rgba(3, 8, 16, 0.58);
+  overscroll-behavior: contain;
+}
+
+body:has(.add-drawer-layer) {
+  overflow: hidden;
+}
+
 .library-add-panel {
+  position: relative;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 390px));
-  justify-content: start;
-  gap: 14px;
+  width: min(660px, 100%);
+  max-height: calc(100dvh - 24px);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: 12px;
+  overflow-x: hidden;
+  overflow-y: auto;
   isolation: isolate;
-  padding: 20px;
+  padding: 0 18px 18px;
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border));
+  border-radius: 22px;
+  box-shadow: -24px 0 70px rgba(2, 8, 18, 0.28);
+  overscroll-behavior: contain;
+  scrollbar-color: color-mix(in srgb, var(--accent) 38%, transparent) transparent;
+  scrollbar-width: thin;
+  contain: layout paint style;
 }
 
 .library-add-panel .compact-form-field {
@@ -4139,7 +4166,7 @@ input:-webkit-autofill:focus {
   display: grid;
   align-self: start;
   min-width: 0;
-  gap: 12px;
+  gap: 8px;
 }
 
 .library-add-panel .password-field {
@@ -4218,26 +4245,100 @@ input:-webkit-autofill:focus {
 
 .add-panel-header,
 .library-add-panel .mini-linked,
-.library-add-panel > .primary,
-.library-add-panel > .security-note {
+.library-add-panel .add-panel-footer {
   grid-column: 1 / -1;
 }
 
 .add-panel-header {
+  position: sticky;
+  z-index: 4;
+  top: 0;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
+  margin: 0 -18px;
   border-bottom: 1px solid var(--border);
-  padding-bottom: 14px;
+  padding: 17px 18px 14px;
+  background: var(--panel);
 }
 
 .add-panel-header h2 {
   margin: 0;
+  font-size: 1.45rem;
+  letter-spacing: -0.025em;
 }
 
-.library-add-panel > .primary {
-  min-height: 46px;
+.add-panel-header > div {
+  display: grid;
+  gap: 2px;
+}
+
+.add-panel-header > div > p:last-child {
+  max-width: 46ch;
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 0.73rem;
+  line-height: 1.4;
+}
+
+.drawer-close {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  padding: 0;
+  background: var(--panel-strong);
+  color: var(--muted);
+  font-size: 1.45rem;
+  line-height: 1;
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease,
+    color 150ms ease,
+    transform 150ms ease;
+}
+
+.drawer-close:hover {
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.drawer-close:active {
+  transform: scale(0.95);
+}
+
+.add-panel-footer {
+  position: sticky;
+  z-index: 4;
+  bottom: -18px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  margin: 2px -18px -18px;
+  border-top: 1px solid var(--border);
+  padding: 12px 18px;
+  background: var(--panel);
+}
+
+.add-panel-footer .security-note {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.69rem;
+  line-height: 1.35;
+}
+
+.add-panel-footer .primary {
+  min-width: 170px;
+  min-height: 44px;
+  padding-inline: 20px;
 }
 
 @keyframes pageIn {
@@ -4312,6 +4413,18 @@ input:-webkit-autofill:focus {
 }
 
 @media (max-width: 760px) {
+  .add-drawer-layer {
+    padding: 0;
+  }
+
+  .library-add-panel {
+    width: 100%;
+    min-height: 100dvh;
+    max-height: 100dvh;
+    border-width: 0;
+    border-radius: 0;
+  }
+
   .auth-shell .auth-card {
     transform: none;
   }
@@ -4458,9 +4571,21 @@ input:-webkit-autofill:focus {
 
   .add-panel-header,
   .library-add-panel .mini-linked,
-  .library-add-panel > .primary,
-  .library-add-panel > .security-note {
+  .library-add-panel .add-panel-footer {
     grid-column: auto;
+  }
+
+  .add-panel-footer {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .add-panel-footer .security-note {
+    display: none;
+  }
+
+  .add-panel-footer .primary {
+    width: 100%;
   }
 
   .settings-page-header,

@@ -1,5 +1,7 @@
 <script>
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
+  import { cubicOut } from 'svelte/easing';
+  import { fade, fly } from 'svelte/transition';
   import AuthWaveBackground from './AuthWaveBackground.svelte';
   import ChoiceSelect from './ChoiceSelect.svelte';
   import SimpleBrandIcon from './SimpleBrandIcon.svelte';
@@ -174,6 +176,8 @@
   let selectedId = null;
   let showAccountEditor = false;
   let showAddPanel = false;
+  let addPanelElement;
+  let addPanelTrigger;
   let form = blankForm();
   let profile = blankProfile();
   let profileMessage = '';
@@ -971,9 +975,21 @@
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ action, ...payload })
     });
-    const data = await response.json().catch(() => ({}));
+    const raw = await response.text();
+    let data = {};
+    if (raw) {
+      try {
+        data = JSON.parse(raw);
+      } catch {
+        data = {};
+      }
+    }
     if (!response.ok) {
-      const error = new Error(data.error || 'Cloud sync failed.');
+      const fallback =
+        response.status === 404
+          ? 'Cloud API is not available. Run npm run dev:full locally, or use the deployed site.'
+          : 'Cloud sync failed.';
+      const error = new Error(data.error || fallback);
       error.status = response.status;
       error.code = data.code;
       error.data = data;
@@ -1641,21 +1657,57 @@
     showAddPanel = false;
   }
 
-  function openAddAccountPanel() {
+  async function openAddAccountPanel(event) {
     if (atAccountLimit) {
       openUpgrade();
       return;
     }
+    if (event?.currentTarget instanceof HTMLElement) addPanelTrigger = event.currentTarget;
     showAddPanel = true;
     showAccountEditor = false;
     gamePickerOpen = false;
     window.location.hash = 'add-entry';
+    await tick();
+    addPanelElement?.querySelector('.platform-trigger')?.focus();
   }
 
-  function closeAddAccountPanel() {
+  async function closeAddAccountPanel() {
     showAddPanel = false;
+    gamePickerOpen = false;
     if (window.location.hash === '#add-entry') {
       window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+    }
+    await tick();
+    addPanelTrigger?.focus?.();
+  }
+
+  function handleAddPanelKeydown(event) {
+    if (!showAddPanel) return;
+
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      if (gamePickerOpen) {
+        gamePickerOpen = false;
+      } else {
+        closeAddAccountPanel();
+      }
+      return;
+    }
+
+    if (event.key !== 'Tab' || !addPanelElement) return;
+    const focusable = [...addPanelElement.querySelectorAll(
+      'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
+    )].filter((element) => element.offsetParent !== null);
+    if (!focusable.length) return;
+
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
     }
   }
 
@@ -2127,6 +2179,8 @@
     }).format(new Date(value));
   }
 </script>
+
+<svelte:window on:keydown={handleAddPanelKeydown} />
 
 {#if !isUnlocked}
   <main class="auth-shell">
@@ -3378,13 +3432,31 @@
         {/if}
       </section>
 
-      <aside class:hidden={!showAddPanel} class="add-card library-add-panel" id="add-entry">
+      {#if showAddPanel}
+      <div
+        class="add-drawer-layer"
+        role="presentation"
+        transition:fade={{ duration: 150 }}
+        on:click={(event) => event.target === event.currentTarget && closeAddAccountPanel()}
+      >
+      <div
+        bind:this={addPanelElement}
+        class="add-card library-add-panel"
+        id="add-entry"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="add-account-title"
+        transition:fly={{ x: 56, duration: 260, easing: cubicOut }}
+      >
         <div class="add-panel-header">
           <div>
             <p class="eyebrow">Add account</p>
-            <h2>New entry</h2>
+            <h2 id="add-account-title">New entry</h2>
+            <p>Save the essentials now. You can add extra details whenever you need them.</p>
           </div>
-          <button class="ghost" type="button" on:click={closeAddAccountPanel}>Close</button>
+          <button class="drawer-close" type="button" aria-label="Close add account" on:click={closeAddAccountPanel}>
+            <span aria-hidden="true">&times;</span>
+          </button>
         </div>
 
         <div class="platform-field-group">
@@ -3627,14 +3699,15 @@
           </label>
         </section>
 
-        <button class="primary" type="button" on:click={addAccount} disabled={accountCreateBusy}>
-          {accountCreateBusy ? 'Saving securely...' : 'Save account'}
-        </button>
-
-        <p class="security-note">
-          Data is encrypted before it is saved to this browser and synced to your cloud vault.
-        </p>
-      </aside>
+        <footer class="add-panel-footer">
+          <p class="security-note">Encrypted and synced to your cloud vault.</p>
+          <button class="primary" type="button" on:click={addAccount} disabled={accountCreateBusy}>
+            {accountCreateBusy ? 'Saving securely...' : 'Save account'}
+          </button>
+        </footer>
+      </div>
+      </div>
+      {/if}
       </main>
     </section>
     {/if}
