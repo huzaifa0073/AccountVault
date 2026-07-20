@@ -978,6 +978,84 @@ h2 {
   }
 }
 
+.custom-game-field {
+  display: grid;
+  gap: 5px;
+}
+
+.custom-game-autocomplete {
+  position: relative;
+  z-index: auto;
+}
+
+.custom-game-autocomplete.open {
+  z-index: var(--layer-popover);
+}
+
+.custom-game-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  z-index: 1;
+  display: grid;
+  gap: 4px;
+  max-height: 240px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 8px;
+  background: var(--panel-strong);
+  box-shadow: 0 14px 32px color-mix(in srgb, var(--page) 34%, transparent);
+  overscroll-behavior: contain;
+  animation: platform-menu-in 160ms ease both;
+}
+
+.custom-game-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  padding: 8px 10px;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.88rem;
+  font-weight: 750;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    transform 150ms ease,
+    background 150ms ease,
+    border-color 150ms ease;
+}
+
+.custom-game-option:hover,
+.custom-game-option.selected {
+  transform: translateX(3px);
+  border-color: rgba(47, 140, 255, 0.45);
+  background: var(--accent-soft);
+}
+
+.custom-game-option-logo,
+.custom-game-option-fallback {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  object-fit: contain;
+}
+
+.custom-game-option-fallback {
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--accent-soft) 80%, transparent);
+  color: var(--accent);
+  font-size: 0.72rem;
+  font-weight: 850;
+}
+
 .details {
   min-height: 640px;
   padding: 28px;

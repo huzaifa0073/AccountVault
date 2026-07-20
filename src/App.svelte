@@ -3,7 +3,7 @@
   import AuthWaveBackground from './AuthWaveBackground.svelte';
   import ChoiceSelect from './ChoiceSelect.svelte';
   import SimpleBrandIcon from './SimpleBrandIcon.svelte';
-  import { gameLogoForText } from './lib/gameLogos.js';
+  import { GAME_LOGO_RULES, gameLogoForText } from './lib/gameLogos.js';
   import { identifyVaultUser, resetLogRocketSession } from './lib/logrocket.js';
   import {
     IconArrowsSort,
@@ -203,6 +203,8 @@
   let panelCloseTimer;
   const PANEL_TRANSITION_MS = 260;
   let gamePickerOpen = false;
+  let customGameSuggestOpen = false;
+  let customGameSuggestIndex = 0;
   let showSelectedPassword = false;
   let showFormPassword = false;
   let copiedEditorField = '';
@@ -535,6 +537,10 @@
     platformOptions.find((platform) => platform.name === form.gameChoice) ?? platformOptions[0];
   $: selectedCategoryOption =
     categoryOptions.find((category) => category.value === form.category) ?? categoryOptions[0];
+  $: customGameCatalog = buildCustomGameCatalog(accounts);
+  $: customGameMatches =
+    form.gameChoice === 'Other / Custom' ? matchCustomGameSuggestions(form.customGameName, customGameCatalog) : [];
+  $: if (customGameSuggestIndex >= customGameMatches.length) customGameSuggestIndex = 0;
   $: currentPlan = PLAN_DETAILS[billing.plan] ?? PLAN_DETAILS.free;
   $: accountLimit = billing.limit === null ? Infinity : Number(billing.limit ?? currentPlan.limit ?? 5);
   $: atAccountLimit = Number.isFinite(accountLimit) && accounts.length >= accountLimit;
@@ -1810,6 +1816,7 @@
     beginPanelClose(() => {
       showAddPanel = false;
       gamePickerOpen = false;
+      closeCustomGameSuggestions();
       if (window.location.hash === '#add-entry') {
         window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
       }
@@ -1822,7 +1829,9 @@
 
     if (event.key === 'Escape') {
       event.preventDefault();
-      if (gamePickerOpen) {
+      if (customGameSuggestOpen) {
+        closeCustomGameSuggestions();
+      } else if (gamePickerOpen) {
         gamePickerOpen = false;
       } else {
         closeAddAccountPanel();
@@ -2028,6 +2037,229 @@
     return gameLogoForText(value)?.logoUrl ?? '';
   }
 
+  function formatGameSuggestionName(value) {
+    const text = String(value ?? '').trim();
+    if (!text) return '';
+
+    const knownNames = {
+      'league of legends': 'League of Legends',
+      'call of duty': 'Call of Duty',
+      'world of warcraft': 'World of Warcraft',
+      'counter strike 2': 'Counter-Strike 2',
+      'counter strike': 'Counter-Strike',
+      'old school runescape': 'Old School RuneScape',
+      runescape: 'RuneScape',
+      'dead by daylight': 'Dead by Daylight',
+      'escape from tarkov': 'Escape from Tarkov',
+      'assassins creed': "Assassin's Creed",
+      'rainbow six siege': 'Rainbow Six Siege',
+      'grand theft auto': 'Grand Theft Auto',
+      'honkai star rail': 'Honkai: Star Rail',
+      'genshin impact': 'Genshin Impact',
+      'rocket league': 'Rocket League',
+      'apex legends': 'Apex Legends',
+      playstation: 'PlayStation',
+      'battle net': 'Battle.net',
+      'battlenet': 'Battle.net'
+    };
+
+    const normalized = normalizeLogoText(text);
+    if (knownNames[normalized]) return knownNames[normalized];
+
+    return text
+      .split(/\s+/)
+      .map((word, index) => {
+        const lower = word.toLowerCase();
+        if (['of', 'the', 'and', 'a', 'from', 'by'].includes(lower) && index > 0) return lower;
+        if (['ii', 'iii', 'iv', 'vi', 'cs2', 'gta', 'ea', 'osrs', 'dbd', 'r6', 'fps'].includes(lower)) {
+          return lower.toUpperCase();
+        }
+        return lower.charAt(0).toUpperCase() + lower.slice(1);
+      })
+      .join(' ');
+  }
+
+  function buildCustomGameCatalog(existingAccounts = []) {
+    const entries = new Map();
+
+    const addSuggestion = (name, aliases = [], logoUrl = '') => {
+      const displayName = formatGameSuggestionName(name);
+      const key = normalizeLogoText(displayName);
+      if (!key || key === 'other custom') return;
+
+      const current = entries.get(key) ?? {
+        name: displayName,
+        aliases: new Set([key]),
+        logoUrl: ''
+      };
+
+      current.name = displayName;
+      if (!current.logoUrl && logoUrl) current.logoUrl = logoUrl;
+
+      for (const alias of [displayName, name, ...aliases]) {
+        const normalizedAlias = normalizeLogoText(alias);
+        if (normalizedAlias) current.aliases.add(normalizedAlias);
+      }
+
+      entries.set(key, current);
+    };
+
+    for (const platform of platformOptions) {
+      addSuggestion(platform.name, [platform.name], platform.logoUrl);
+    }
+
+    for (const rule of automaticLogoRules) {
+      addSuggestion(rule.label, rule.aliases, '');
+    }
+
+    for (const rule of GAME_LOGO_RULES) {
+      addSuggestion(rule.aliases[0] || rule.slug.replace(/-/g, ' '), rule.aliases, rule.logoUrl);
+    }
+
+    for (const account of existingAccounts) {
+      if (account?.gameName) addSuggestion(account.gameName, [account.gameName], account.iconUrl || '');
+    }
+
+    return [...entries.values()]
+      .map((entry) => ({
+        name: entry.name,
+        logoUrl: entry.logoUrl,
+        aliases: [...entry.aliases]
+      }))
+      .sort((left, right) => left.name.localeCompare(right.name));
+  }
+
+  function suggestionEditDistance(left, right) {
+    const a = String(left ?? '');
+    const b = String(right ?? '');
+    if (a === b) return 0;
+    if (!a.length) return b.length;
+    if (!b.length) return a.length;
+    if (Math.abs(a.length - b.length) > 4) return 99;
+
+    const rows = Array.from({ length: a.length + 1 }, () => new Array(b.length + 1).fill(0));
+    for (let i = 0; i <= a.length; i += 1) rows[i][0] = i;
+    for (let j = 0; j <= b.length; j += 1) rows[0][j] = j;
+
+    for (let i = 1; i <= a.length; i += 1) {
+      for (let j = 1; j <= b.length; j += 1) {
+        const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+        rows[i][j] = Math.min(rows[i - 1][j] + 1, rows[i][j - 1] + 1, rows[i - 1][j - 1] + cost);
+      }
+    }
+
+    return rows[a.length][b.length];
+  }
+
+  function scoreCustomGameSuggestion(query, suggestion) {
+    const normalizedQuery = normalizeLogoText(query);
+    if (!normalizedQuery || normalizedQuery.length < 1) return 0;
+
+    let best = 0;
+    for (const alias of suggestion.aliases) {
+      if (alias === normalizedQuery) {
+        best = Math.max(best, 100);
+        continue;
+      }
+      if (alias.startsWith(normalizedQuery)) {
+        best = Math.max(best, 92 - Math.min(alias.length - normalizedQuery.length, 20));
+        continue;
+      }
+      if (alias.includes(normalizedQuery)) {
+        best = Math.max(best, 74);
+        continue;
+      }
+
+      const distance = suggestionEditDistance(normalizedQuery, alias);
+      const maxLen = Math.max(normalizedQuery.length, alias.length);
+      const allowed = Math.max(1, Math.floor(maxLen * 0.28));
+      if (distance <= allowed) {
+        best = Math.max(best, 62 - distance * 6);
+      }
+
+      const queryTokens = normalizedQuery.split(' ').filter(Boolean);
+      const aliasTokens = alias.split(' ').filter(Boolean);
+      if (queryTokens.length && queryTokens.every((token) => aliasTokens.some((aliasToken) => {
+        if (aliasToken.startsWith(token) || token.startsWith(aliasToken)) return true;
+        return suggestionEditDistance(token, aliasToken) <= 1;
+      }))) {
+        best = Math.max(best, 58);
+      }
+    }
+
+    return best;
+  }
+
+  function matchCustomGameSuggestions(query, catalog = customGameCatalog) {
+    const normalizedQuery = normalizeLogoText(query);
+    if (!normalizedQuery) {
+      return catalog.slice(0, 8);
+    }
+
+    return catalog
+      .map((suggestion) => ({ suggestion, score: scoreCustomGameSuggestion(normalizedQuery, suggestion) }))
+      .filter((entry) => entry.score >= 50)
+      .sort((left, right) => right.score - left.score || left.suggestion.name.localeCompare(right.suggestion.name))
+      .slice(0, 8)
+      .map((entry) => entry.suggestion);
+  }
+
+  function openCustomGameSuggestions() {
+    customGameSuggestOpen = true;
+    customGameSuggestIndex = 0;
+  }
+
+  function closeCustomGameSuggestions() {
+    customGameSuggestOpen = false;
+    customGameSuggestIndex = 0;
+  }
+
+  function selectCustomGameSuggestion(suggestion) {
+    if (!suggestion?.name) return;
+    form = {
+      ...form,
+      customGameName: suggestion.name,
+      iconUrl: suggestion.logoUrl || defaultGameIcon(suggestion.name)
+    };
+    closeCustomGameSuggestions();
+  }
+
+  function onCustomGameInput() {
+    form = { ...form, customGameName: form.customGameName };
+    openCustomGameSuggestions();
+  }
+
+  function onCustomGameKeydown(event) {
+    if (!customGameSuggestOpen && ['ArrowDown', 'ArrowUp'].includes(event.key) && customGameMatches.length) {
+      openCustomGameSuggestions();
+    }
+
+    if (!customGameSuggestOpen || !customGameMatches.length) return;
+
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      customGameSuggestIndex = (customGameSuggestIndex + 1) % customGameMatches.length;
+      return;
+    }
+
+    if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      customGameSuggestIndex = (customGameSuggestIndex - 1 + customGameMatches.length) % customGameMatches.length;
+      return;
+    }
+
+    if (event.key === 'Enter' && customGameMatches[customGameSuggestIndex]) {
+      event.preventDefault();
+      selectCustomGameSuggestion(customGameMatches[customGameSuggestIndex]);
+      return;
+    }
+
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeCustomGameSuggestions();
+    }
+  }
+
   function normalizeLogoText(value) {
     return String(value ?? '')
       .toLowerCase()
@@ -2102,6 +2334,7 @@
       customGameName: platform.name === 'Other / Custom' ? form.customGameName : ''
     };
     gamePickerOpen = false;
+    closeCustomGameSuggestions();
   }
 
   function platformInitial(value) {
@@ -3806,9 +4039,45 @@
           </label>
 
           {#if form.gameChoice === 'Other / Custom'}
-            <label>
+            <label class="custom-game-field">
               Custom game/platform name
-              <input bind:value={form.customGameName} placeholder="Old RuneScape, Ubisoft, EA, custom server..." />
+              <div class="custom-game-autocomplete" class:open={customGameSuggestOpen && customGameMatches.length > 0}>
+                <input
+                  bind:value={form.customGameName}
+                  placeholder="Old RuneScape, Ubisoft, EA, custom server..."
+                  autocomplete="off"
+                  spellcheck="false"
+                  role="combobox"
+                  aria-autocomplete="list"
+                  aria-expanded={customGameSuggestOpen && customGameMatches.length > 0}
+                  aria-controls="custom-game-suggestions"
+                  on:focus={openCustomGameSuggestions}
+                  on:input={onCustomGameInput}
+                  on:keydown={onCustomGameKeydown}
+                  on:blur={closeCustomGameSuggestions}
+                />
+                {#if customGameSuggestOpen && customGameMatches.length > 0}
+                  <div id="custom-game-suggestions" class="custom-game-menu" role="listbox">
+                    {#each customGameMatches as suggestion, index}
+                      <button
+                        class="custom-game-option"
+                        class:selected={index === customGameSuggestIndex}
+                        type="button"
+                        role="option"
+                        aria-selected={index === customGameSuggestIndex}
+                        on:mousedown|preventDefault={() => selectCustomGameSuggestion(suggestion)}
+                      >
+                        {#if suggestion.logoUrl}
+                          <img class="custom-game-option-logo" src={suggestion.logoUrl} alt="" />
+                        {:else}
+                          <span class="custom-game-option-fallback" aria-hidden="true">{suggestion.name.slice(0, 1)}</span>
+                        {/if}
+                        <span>{suggestion.name}</span>
+                      </button>
+                    {/each}
+                  </div>
+                {/if}
+              </div>
             </label>
           {/if}
         </div>
