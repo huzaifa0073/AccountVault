@@ -3864,6 +3864,23 @@ input:-webkit-autofill:focus {
   white-space: nowrap;
 }
 
+.vault-sidebar.collapsed .vault-sidebar-brand {
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  padding-inline: 0;
+}
+
+.vault-sidebar.collapsed .vault-brand-lockup {
+  justify-content: center;
+}
+
+.vault-sidebar.collapsed .sidebar-toggle {
+  width: 34px;
+  height: 34px;
+}
+
 .vault-sidebar.collapsed .vault-sidebar-welcome,
 .vault-sidebar.collapsed .vault-brand-copy,
 .vault-sidebar.collapsed .vault-nav-label,
@@ -5494,6 +5511,18 @@ input:-webkit-autofill:focus {
   .vault-sidebar.collapsed .vault-profile-copy,
   .vault-sidebar.collapsed .vault-sidebar-upgrade-copy {
     display: revert;
+  }
+
+  .vault-sidebar.collapsed .vault-sidebar-brand {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 2px 4px 8px;
+  }
+
+  .vault-sidebar.collapsed .vault-brand-lockup {
+    justify-content: flex-start;
   }
 
   .vault-sidebar.collapsed .vault-brand-copy,
