@@ -4,5 +4,5 @@ pages_build_output_dir = "dist"
 
 [[d1_databases]]
 binding = "DB"
-database_name = "account-vault-local"
-database_id = "00000000-0000-0000-0000-000000000001"
+database_name = "account-vault-db"
+database_id = "dc2c1849-a6ec-4a90-b5cb-5643bfa57a1e"
