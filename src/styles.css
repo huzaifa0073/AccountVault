@@ -1868,6 +1868,7 @@ button:disabled {
 
 .shell.vault-layout.side-panel-open {
   width: min(100% - 24px, 1520px);
+  min-height: 0;
   margin-inline: auto;
   padding: 12px 0 18px;
 }
@@ -1877,7 +1878,7 @@ button:disabled {
 }
 
 .shell.vault-layout.side-panel-open .shell-content {
-  padding: 0;
+  padding: 0 16px 0 0;
 }
 
 @keyframes shellIn {
@@ -3295,32 +3296,57 @@ input:-webkit-autofill:focus {
 }
 
 .shell.vault-layout {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) 0fr;
+  display: flex;
   align-items: stretch;
-  gap: 16px;
+  gap: 0;
   width: min(100% - 24px, 1520px);
   padding: 12px 0 18px;
-  transition: grid-template-columns 440ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.shell.vault-layout.side-panel-open {
-  grid-template-columns: auto minmax(0, 1fr) min(420px, 34vw);
+  transition: none;
 }
 
 .shell.vault-layout .vault-sidebar {
-  grid-column: 1;
+  flex: 0 0 auto;
+  margin-right: 16px;
 }
 
 .shell.vault-layout .shell-content {
-  grid-column: 2;
+  flex: 1 1 auto;
   min-width: 0;
-  transition: opacity 320ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.shell.vault-layout .library-side-panel {
-  grid-column: 3;
+.vault-panel-slot {
+  display: flex;
+  flex: 0 0 auto;
+  width: 0;
   min-width: 0;
+  overflow: hidden;
+  pointer-events: none;
+  transition: width 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.vault-panel-slot.open {
+  width: 420px;
+  pointer-events: auto;
+}
+
+.vault-panel-slot .library-side-panel {
+  width: 420px;
+  min-width: 420px;
+  flex: 0 0 420px;
+  height: calc(100dvh - 24px);
+  max-height: calc(100dvh - 24px);
+}
+
+@media (max-width: 1280px) {
+  .vault-panel-slot.open {
+    width: min(420px, 34vw);
+  }
+
+  .vault-panel-slot .library-side-panel {
+    width: min(420px, 34vw);
+    min-width: min(420px, 34vw);
+    flex-basis: min(420px, 34vw);
+  }
 }
 
 .sidebar-backdrop {
@@ -4662,8 +4688,8 @@ input:-webkit-autofill:focus {
 .add-card.library-add-panel,
 .library-add-panel,
 .details.library-editor.library-side-panel {
-  position: sticky;
-  top: 12px;
+  position: relative;
+  top: auto;
   z-index: 5;
   display: flex;
   width: 100%;
@@ -4673,22 +4699,17 @@ input:-webkit-autofill:focus {
   flex-direction: column;
   align-self: stretch;
   overflow: hidden;
-  isolation: isolate;
   padding: 14px 12px;
   border: 1px solid color-mix(in srgb, var(--border) 88%, #d8cbb8 12%);
   border-radius: 24px;
-  background:
-    linear-gradient(180deg, color-mix(in srgb, #f8f3ea 72%, var(--panel-strong) 28%), color-mix(in srgb, #efe6d8 48%, var(--panel) 52%));
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, #ffffff 72%, transparent),
-    0 18px 44px color-mix(in srgb, var(--page) 70%, transparent);
+  background: #f3ebe0;
+  box-shadow: 0 12px 28px color-mix(in srgb, var(--page) 55%, transparent);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  contain: layout paint style;
+  contain: paint;
   overscroll-behavior: contain;
   scrollbar-color: color-mix(in srgb, var(--accent) 38%, transparent) transparent;
   scrollbar-width: thin;
-  will-change: transform, opacity;
 }
 
 :root[data-theme="dark"] .library-side-panel,
@@ -4696,11 +4717,8 @@ input:-webkit-autofill:focus {
 :root[data-theme="dark"] .library-add-panel,
 :root[data-theme="dark"] .details.library-editor.library-side-panel {
   border-color: color-mix(in srgb, var(--border) 90%, #3a342c 10%);
-  background:
-    linear-gradient(180deg, color-mix(in srgb, #1a1814 58%, var(--panel-strong) 42%), color-mix(in srgb, #12100d 42%, var(--panel) 58%));
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, #ffffff 6%, transparent),
-    0 18px 44px rgba(0, 0, 0, 0.34);
+  background: #171512;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.34);
 }
 
 .details.library-editor.library-side-panel {
@@ -5103,9 +5121,8 @@ input:-webkit-autofill:focus {
   }
 
   .shell.vault-layout.side-panel-open {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr);
+    display: flex;
+    flex-direction: column;
     width: min(100% - 16px, 100%);
     padding: 8px 0 12px;
   }
@@ -5114,9 +5131,25 @@ input:-webkit-autofill:focus {
     display: none;
   }
 
-  .shell.vault-layout.side-panel-open .library-side-panel {
-    grid-column: 1;
-    grid-row: 1;
+  .shell.vault-layout .vault-sidebar {
+    margin-right: 0;
+  }
+
+  .vault-panel-slot {
+    width: 0;
+    height: calc(100dvh - 16px);
+  }
+
+  .vault-panel-slot.open {
+    width: 100%;
+  }
+
+  .vault-panel-slot .library-side-panel {
+    width: 100%;
+    min-width: 100%;
+    flex-basis: 100%;
+    height: 100%;
+    max-height: none;
   }
 
   .shell.side-panel-open .shell-content {

@@ -1,7 +1,5 @@
 <script>
   import { onMount, tick } from 'svelte';
-  import { fly } from 'svelte/transition';
-  import { cubicIn, cubicOut } from 'svelte/easing';
   import AuthWaveBackground from './AuthWaveBackground.svelte';
   import ChoiceSelect from './ChoiceSelect.svelte';
   import SimpleBrandIcon from './SimpleBrandIcon.svelte';
@@ -197,8 +195,8 @@
   let sidebarOpen = true;
   let mobileSidebarOpen = false;
   let sidePanelActive = false;
-  const panelFlyIn = { x: 32, duration: 440, easing: cubicOut, opacity: 0.96 };
-  const panelFlyOut = { x: 32, duration: 380, easing: cubicIn, opacity: 0.96 };
+  let panelCloseTimer;
+  const PANEL_TRANSITION_MS = 260;
   let gamePickerOpen = false;
   let showSelectedPassword = false;
   let showFormPassword = false;
@@ -327,6 +325,7 @@
       if (window.location.hash === '#add-entry') {
         showAddPanel = true;
         showAccountEditor = false;
+        tick().then(() => beginPanelOpen());
       }
       if (activePage !== 'settings') hideCurrentPin();
     };
@@ -844,10 +843,29 @@
     isUnlocked = false;
   }
 
-  $: if (showAddPanel || showAccountEditor) sidePanelActive = true;
+  function beginPanelOpen() {
+    clearTimeout(panelCloseTimer);
+    if (sidePanelActive) return;
+    sidePanelActive = false;
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        sidePanelActive = true;
+      });
+    });
+  }
 
-  function handlePanelOutro() {
-    if (!showAddPanel && !showAccountEditor) sidePanelActive = false;
+  function beginPanelClose(onClosed) {
+    clearTimeout(panelCloseTimer);
+    sidePanelActive = false;
+    panelCloseTimer = setTimeout(() => {
+      onClosed?.();
+    }, PANEL_TRANSITION_MS);
+  }
+
+  function closeAccountEditor() {
+    beginPanelClose(() => {
+      showAccountEditor = false;
+    });
   }
 
   function toggleSidebar() {
@@ -1682,12 +1700,13 @@
 
   function openAccountEditor(id) {
     if (showAccountEditor && selectedId === id) {
-      showAccountEditor = false;
+      closeAccountEditor();
       return;
     }
     selectedId = id;
     showAccountEditor = true;
     showAddPanel = false;
+    beginPanelOpen();
   }
 
   async function openAddAccountPanel(event) {
@@ -1701,18 +1720,20 @@
     gamePickerOpen = false;
     formSections = { linked: true, links: true, recovery: true };
     window.location.hash = 'add-entry';
+    beginPanelOpen();
     await tick();
     addPanelElement?.querySelector('.platform-trigger')?.focus();
   }
 
   async function closeAddAccountPanel() {
-    showAddPanel = false;
-    gamePickerOpen = false;
-    if (window.location.hash === '#add-entry') {
-      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
-    }
-    await tick();
-    addPanelTrigger?.focus?.();
+    beginPanelClose(() => {
+      showAddPanel = false;
+      gamePickerOpen = false;
+      if (window.location.hash === '#add-entry') {
+        window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+      }
+      addPanelTrigger?.focus?.();
+    });
   }
 
   function handleAddPanelKeydown(event) {
@@ -2196,7 +2217,9 @@
     const nextAccounts = accounts.filter((account) => account.id !== id);
     saveAccounts(nextAccounts);
     selectedId = nextAccounts[0]?.id ?? null;
-    showAccountEditor = false;
+    beginPanelClose(() => {
+      showAccountEditor = false;
+    });
   }
 
   function effectiveStatus(account) {
@@ -3083,14 +3106,13 @@
 
     </div>
 
+    {#if activePage === 'vault'}
+      <aside class="vault-panel-slot" class:open={sidePanelActive} aria-hidden={!sidePanelActive}>
       {#if showAccountEditor && selectedAccount}
       {@const selectedIcon = accountIconFor(selectedAccount)}
       <section
         class="details library-editor library-side-panel"
         aria-label="Account details"
-        in:fly={panelFlyIn}
-        out:fly={panelFlyOut}
-        on:outroend={handlePanelOutro}
       >
           <div class="panel-header">
             <div class="account-hero">
@@ -3139,7 +3161,7 @@
               >
                 {selectedAccount.favorite ? '★ Favorited' : '☆ Favorite'}
               </button>
-              <button class="ghost" type="button" on:click={() => (showAccountEditor = false)}>Close</button>
+              <button class="ghost" type="button" on:click={closeAccountEditor}>Close</button>
               <button class="danger" type="button" on:click={() => deleteAccount(selectedAccount.id)}>Delete</button>
             </div>
           </div>
@@ -3570,9 +3592,6 @@
         id="add-entry"
         role="region"
         aria-labelledby="add-account-title"
-        in:fly={panelFlyIn}
-        out:fly={panelFlyOut}
-        on:outroend={handlePanelOutro}
       >
         <header class="add-panel-header">
           <div>
@@ -3830,6 +3849,8 @@
         </footer>
       </div>
       {/if}
+      </aside>
+    {/if}
 
     {#if upgradeOpen}
       <div
