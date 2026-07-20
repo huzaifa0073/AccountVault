@@ -1691,6 +1691,7 @@
     currentAnimation?.cancel();
 
     if (motionLayer) {
+      motionLayer.style.transition = 'none';
       const keyframes = toFavorite
         ? [
             { transform: 'scale(1)' },
@@ -1708,6 +1709,7 @@
       });
       favoriteButtonAnimations.set(button, bounce);
       const clearBounce = () => {
+        motionLayer.style.transition = '';
         if (favoriteButtonAnimations.get(button) === bounce) {
           favoriteButtonAnimations.delete(button);
         }
@@ -1756,8 +1758,10 @@
 
   function toggleFavorite(id, event) {
     event?.stopPropagation();
+    event?.preventDefault();
     const account = accounts.find((item) => item.id === id);
-    const toFavorite = !account?.favorite;
+    if (!account) return;
+    const toFavorite = !account.favorite;
     animateFavoriteButton(event?.currentTarget, toFavorite);
     saveAccounts(accounts.map((item) => (item.id === id ? { ...item, favorite: toFavorite } : item)));
   }
@@ -3155,6 +3159,7 @@
           {#each filteredAccounts as account}
             {@const cardIcon = accountIconFor(account)}
             <article class:selected={showAccountEditor && selectedId === account.id} class="library-account-card">
+              <div class="library-card-shell">
               <button class="library-card-main" type="button" on:click={() => openAccountEditor(account.id)}>
                 <span class="library-card-top">
                   <span class="library-card-icon" aria-hidden="true">
@@ -3197,7 +3202,7 @@
                 aria-pressed={account.favorite}
                 aria-label={account.favorite ? 'Remove from favorites' : 'Add to favorites'}
                 title={account.favorite ? 'Remove from favorites' : 'Add to favorites'}
-                on:click={(event) => toggleFavorite(account.id, event)}
+                on:click|stopPropagation={(event) => toggleFavorite(account.id, event)}
               >
                 <span class="favorite-glow" aria-hidden="true"></span>
                 <span class="favorite-motion-layer" aria-hidden="true">
@@ -3209,6 +3214,7 @@
                   </svg>
                 </span>
               </button>
+              </div>
             </article>
           {:else}
             <div class="library-empty">
