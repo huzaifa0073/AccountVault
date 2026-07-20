@@ -3,6 +3,7 @@
   import AuthWaveBackground from './AuthWaveBackground.svelte';
   import ChoiceSelect from './ChoiceSelect.svelte';
   import SimpleBrandIcon from './SimpleBrandIcon.svelte';
+  import { gameLogoForText } from './lib/gameLogos.js';
   import {
     IconArrowsSort,
     IconBrandOpenai,
@@ -31,14 +32,12 @@
   } from '@tabler/icons-svelte';
   import {
     siApple,
-    siBattledotnet,
     siClaude,
     siDiscord,
     siDropbox,
     siEa,
     siEpicgames,
     siFacebook,
-    siFortnite,
     siGithub,
     siGmail,
     siGogdotcom,
@@ -55,18 +54,15 @@
     siProtonvpn,
     siReddit,
     siRiotgames,
-    siRoblox,
     siRockstargames,
     siSignal,
     siSnapchat,
     siSpotify,
-    siSteam,
     siSurfshark,
     siTelegram,
     siTiktok,
     siTwitch,
     siUbisoft,
-    siValorant,
     siX,
     siYoutube
   } from 'simple-icons';
@@ -86,23 +82,24 @@
     premium: { name: 'Premium', limit: 100 },
     pro: { name: 'Pro', limit: null }
   });
-  const APEX_LEGENDS_LOGO_URL = '/brands/apex-legends.svg';
+  const APEX_LEGENDS_LOGO_URL = '/brands/apex-legends.png';
   const LEGACY_BROKEN_ICON_URLS = new Set([
     'https://upload.wikimedia.org/wikipedia/commons/3/3e/Apex_legends_logo.svg',
-    'https://upload.wikimedia.org/wikipedia/commons/3/3e/Apex_Legends_logo.svg'
+    'https://upload.wikimedia.org/wikipedia/commons/3/3e/Apex_Legends_logo.svg',
+    '/brands/apex-legends.svg'
   ]);
   const platformOptions = [
-    { name: 'Steam', logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/8/83/Steam_icon_logo.svg', brandColor: '#1b75bb' },
+    { name: 'Steam', logoUrl: '/brands/steam.png', brandColor: '#1b75bb' },
     { name: 'Epic Games', logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/3/31/Epic_Games_logo.svg', brandColor: '#313131' },
-    { name: 'Minecraft', logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/6/64/Minecraft-creeper-face.svg', brandColor: '#62b046' },
-    { name: 'Roblox', logoUrl: 'https://cdn.simpleicons.org/roblox/e2231a', brandColor: '#e2231a' },
-    { name: 'Fortnite', logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/7/7c/Fortnite_F_lettermark_logo.png', brandColor: '#2f6fe4' },
-    { name: 'Valorant', logoUrl: 'https://cdn.simpleicons.org/valorant/ff4655', brandColor: '#ff4655' },
+    { name: 'Minecraft', logoUrl: '/brands/minecraft.png', brandColor: '#62b046' },
+    { name: 'Roblox', logoUrl: '/brands/roblox.png', brandColor: '#e2231a' },
+    { name: 'Fortnite', logoUrl: '/brands/fortnite.png', brandColor: '#2f6fe4' },
+    { name: 'Valorant', logoUrl: '/brands/valorant.png', brandColor: '#ff4655' },
     { name: 'Riot Games', logoUrl: 'https://cdn.simpleicons.org/riotgames/d32936', brandColor: '#d32936' },
-    { name: 'Battle.net', logoUrl: 'https://cdn.simpleicons.org/battledotnet/148eff', brandColor: '#148eff' },
-    { name: 'Xbox', logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/f/f9/Xbox_one_logo.svg', brandColor: '#107c10' },
-    { name: 'PlayStation', logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/4/4e/Playstation_logo_colour.svg', brandColor: '#0070d1' },
-    { name: 'Nintendo', logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/5/51/Nintendo_logo.svg', brandColor: '#e60012' },
+    { name: 'Battle.net', logoUrl: '/brands/battle-net.png', brandColor: '#148eff' },
+    { name: 'Xbox', logoUrl: '/brands/xbox.png', brandColor: '#107c10' },
+    { name: 'PlayStation', logoUrl: '/brands/playstation.png', brandColor: '#0070d1' },
+    { name: 'Nintendo', logoUrl: '/brands/nintendo.png', brandColor: '#e60012' },
     {
       name: 'Apex Legends',
       logoUrl: APEX_LEGENDS_LOGO_URL,
@@ -121,16 +118,12 @@
     { aliases: ['claude ai', 'claude', 'anthropic'], icon: siClaude, label: 'Claude' },
     { aliases: ['twitter', 'twitter x', 'x com', 'x'], icon: siX, color: 'var(--text)', label: 'X' },
     { aliases: ['epic games', 'epicgames'], icon: siEpicgames, color: 'var(--text)', label: 'Epic Games' },
-    { aliases: ['battle net', 'battlenet'], icon: siBattledotnet, label: 'Battle.net' },
     { aliases: ['riot games', 'riotgames'], icon: siRiotgames, label: 'Riot Games' },
     { aliases: ['league of legends', 'leagueoflegends', 'lol'], icon: siLeagueoflegends, label: 'League of Legends' },
     { aliases: ['rockstar games', 'rockstar'], icon: siRockstargames, label: 'Rockstar Games' },
+    { aliases: ['grand theft auto', 'gta', 'gta 5', 'gta v', 'gta online'], icon: siRockstargames, label: 'Grand Theft Auto' },
     { aliases: ['gog com', 'gog'], icon: siGogdotcom, label: 'GOG' },
     { aliases: ['electronic arts', 'ea games', 'ea app', 'ea'], icon: siEa, label: 'EA' },
-    { aliases: ['fortnite'], icon: siFortnite, label: 'Fortnite' },
-    { aliases: ['valorant'], icon: siValorant, label: 'Valorant' },
-    { aliases: ['roblox'], icon: siRoblox, label: 'Roblox' },
-    { aliases: ['steam'], icon: siSteam, label: 'Steam' },
     { aliases: ['ubisoft connect', 'ubisoft'], icon: siUbisoft, label: 'Ubisoft' },
     { aliases: ['discord'], icon: siDiscord, label: 'Discord' },
     { aliases: ['proton mail', 'protonmail'], icon: siProtonmail, label: 'Proton Mail' },
@@ -156,102 +149,7 @@
     { aliases: ['dropbox'], icon: siDropbox, label: 'Dropbox' },
     { aliases: ['spotify'], icon: siSpotify, label: 'Spotify' },
     { aliases: ['netflix'], icon: siNetflix, label: 'Netflix' },
-    { aliases: ['paypal'], icon: siPaypal, label: 'PayPal' },
-    {
-      aliases: ['apex legends', 'apex'],
-      logoUrl: APEX_LEGENDS_LOGO_URL,
-      label: 'Apex Legends'
-    },
-    {
-      aliases: ['call of duty', 'cod', 'warzone', 'modern warfare', 'black ops'],
-      logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/9/9c/Call_of_Duty_logo.svg',
-      label: 'Call of Duty'
-    },
-    {
-      aliases: ['counter strike 2', 'counter strike', 'cs2', 'csgo', 'cs go'],
-      logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/d/db/Counter-Strike_2_logo.svg',
-      label: 'Counter-Strike'
-    },
-    {
-      aliases: ['overwatch 2', 'overwatch'],
-      logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/5/55/Overwatch_2_logo.svg',
-      label: 'Overwatch'
-    },
-    {
-      aliases: ['pubg', 'playerunknowns battlegrounds', 'playerunknown'],
-      logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/9/98/PUBG_Studios_logo.svg',
-      label: 'PUBG'
-    },
-    {
-      aliases: ['grand theft auto', 'gta', 'gta 5', 'gta v', 'gta online'],
-      icon: siRockstargames,
-      label: 'Grand Theft Auto'
-    },
-    {
-      aliases: ['world of warcraft', 'wow'],
-      logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/8/87/World_of_Warcraft_logo.svg',
-      label: 'World of Warcraft'
-    },
-    {
-      aliases: ['runescape', 'old school runescape', 'osrs'],
-      logoUrl: 'https://upload.wikimedia.org/wikipedia/en/0/0d/RuneScape_logo.png',
-      label: 'RuneScape'
-    },
-    {
-      aliases: ['dota 2', 'dota2'],
-      logoUrl: 'https://upload.wikimedia.org/wikipedia/en/0/0d/Dota_2_logo.svg',
-      label: 'Dota 2'
-    },
-    {
-      aliases: ['halo', 'halo infinite'],
-      logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/f/f1/Halo_Infinite_logo.svg',
-      label: 'Halo'
-    },
-    {
-      aliases: ['rocket league'],
-      logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/e/e0/Rocket_League_logo.svg',
-      label: 'Rocket League'
-    },
-    {
-      aliases: ['among us'],
-      logoUrl: 'https://upload.wikimedia.org/wikipedia/en/9/9a/Among_Us_logo.svg',
-      label: 'Among Us'
-    },
-    {
-      aliases: ['fall guys'],
-      logoUrl: 'https://upload.wikimedia.org/wikipedia/en/4/4e/Fall_Guys_logo.svg',
-      label: 'Fall Guys'
-    },
-    {
-      aliases: ['rainbow six siege', 'rainbow six', 'r6 siege', 'siege'],
-      logoUrl: 'https://upload.wikimedia.org/wikipedia/en/8/84/Tom_Clancy%27s_Rainbow_Six_Siege_logo.png',
-      label: 'Rainbow Six Siege'
-    },
-    {
-      aliases: ['destiny 2', 'destiny'],
-      logoUrl: 'https://upload.wikimedia.org/wikipedia/en/0/05/Destiny_2_logo.svg',
-      label: 'Destiny 2'
-    },
-    {
-      aliases: ['minecraft'],
-      logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/6/64/Minecraft-creeper-face.svg',
-      label: 'Minecraft'
-    },
-    {
-      aliases: ['xbox'],
-      logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/f/f9/Xbox_one_logo.svg',
-      label: 'Xbox'
-    },
-    {
-      aliases: ['playstation', 'ps5', 'ps4'],
-      logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/4/4e/Playstation_logo_colour.svg',
-      label: 'PlayStation'
-    },
-    {
-      aliases: ['nintendo', 'switch'],
-      logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/5/51/Nintendo_logo.svg',
-      label: 'Nintendo'
-    }
+    { aliases: ['paypal'], icon: siPaypal, label: 'PayPal' }
   ];
   const categoryOptions = [
     { value: 'Gaming', label: 'Gaming', description: 'Games and launchers such as Steam, Epic Games, or Fortnite.' },
@@ -2060,21 +1958,12 @@
     return value?.trim().toLowerCase() === 'fortnite';
   }
 
-  function automaticLogoForText(value) {
-    const text = normalizeLogoText(value);
-    if (!text) return null;
-
-    return automaticLogoRules.find((rule) =>
-      rule.aliases.some((alias) => logoRuleMatches(text, alias))
-    );
-  }
-
   function defaultGameIcon(value) {
     const game = value?.trim().toLowerCase();
     const platformMatch = platformOptions.find((platform) => platform.name.toLowerCase() === game)?.logoUrl;
     if (platformMatch) return platformMatch;
 
-    return automaticLogoForText(value)?.logoUrl ?? '';
+    return gameLogoForText(value)?.logoUrl ?? '';
   }
 
   function normalizeLogoText(value) {
@@ -2112,15 +2001,17 @@
     const explicitIcon = normalizeIconUrl(account?.iconUrl);
     if (explicitIcon) return { type: 'image', src: explicitIcon };
 
+    const gameLogo = gameLogoForText(`${account?.gameName ?? ''} ${account?.service ?? ''}`);
+    if (gameLogo?.logoUrl) {
+      return { type: 'image', src: gameLogo.logoUrl, label: gameLogo.slug };
+    }
+
     const automaticLogo = automaticLogoForAccount(account);
     if (automaticLogo?.kind === 'openai') {
       return { type: 'openai', color: automaticLogo.color, label: automaticLogo.label };
     }
     if (automaticLogo?.kind === 'battlefield') {
       return { type: 'battlefield', label: automaticLogo.label };
-    }
-    if (automaticLogo?.logoUrl) {
-      return { type: 'image', src: automaticLogo.logoUrl, label: automaticLogo.label };
     }
     if (automaticLogo?.icon) {
       return {

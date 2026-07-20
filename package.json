@@ -10,6 +10,7 @@
     "dev:full": "npm run dev",
     "db:local": "wrangler d1 execute account-vault-db --local --file=./schema.sql",
     "db:remote": "wrangler d1 execute account-vault-db --remote --file=./schema.sql",
+    "logos:sync": "node scripts/fetch-1000logos.mjs",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",
     "deploy": "npm run build && wrangler pages deploy dist --project-name=accountvault --commit-dirty=true"
