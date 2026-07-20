@@ -4696,6 +4696,12 @@ input:-webkit-autofill:focus {
 
 .library-account-grid.list-layout {
   grid-template-columns: 1fr;
+  gap: 8px;
+  max-width: 920px;
+}
+
+.list-layout .library-account-card {
+  border-radius: 16px;
 }
 
 .list-layout .library-card-shell {
@@ -4704,25 +4710,51 @@ input:-webkit-autofill:focus {
 }
 
 .list-layout .library-card-main {
-  grid-template-columns: minmax(0, 1.1fr) minmax(140px, 0.9fr) auto;
+  grid-template-columns: minmax(160px, 1fr) minmax(180px, 1.15fr) auto;
   align-items: center;
-  gap: 16px;
-  padding: 12px 4px 12px 14px;
+  column-gap: 20px;
+  row-gap: 0;
+  padding: 9px 6px 9px 12px;
+}
+
+.list-layout .library-card-top {
+  gap: 10px;
+}
+
+.list-layout .library-card-title strong {
+  font-size: 0.88rem;
+}
+
+.list-layout .library-card-title span,
+.list-layout .library-card-identity,
+.list-layout .library-card-footer > span:last-child {
+  font-size: 0.7rem;
+}
+
+.list-layout .library-card-identity {
+  min-width: 0;
+  padding-right: 0;
 }
 
 .list-layout .favorite-toggle {
   align-self: center;
-  margin: 0 10px 0 0;
+  width: 34px;
+  height: 34px;
+  margin: 0 8px 0 0;
 }
 
 .list-layout .library-card-icon {
-  width: 42px;
-  height: 42px;
-  border-radius: 12px;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  padding: 4px;
 }
 
 .list-layout .library-card-footer {
+  justify-content: flex-end;
+  gap: 10px;
   padding-right: 0;
+  white-space: nowrap;
 }
 
 .library-empty {
