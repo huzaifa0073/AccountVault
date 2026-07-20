@@ -2531,7 +2531,19 @@
       >
         <header class="vault-sidebar-brand">
           <div class="vault-brand-lockup">
-            <img class="vault-brand-icon" src="/vault-icon.svg" alt="" width="34" height="34" />
+            <button
+              class="vault-brand-home"
+              type="button"
+              aria-label="Go to home"
+              title="Go to home"
+              on:click={() => {
+                openVault();
+                showAllAccounts();
+                closeMobileSidebar();
+              }}
+            >
+              <img class="vault-brand-icon" src="/vault-icon.svg" alt="" width="34" height="34" />
+            </button>
             {#if sidebarOpen}
               <div class="vault-brand-copy">
                 <span>Private library</span>

@@ -3484,6 +3484,28 @@ input:-webkit-autofill:focus {
   gap: 10px;
 }
 
+.vault-brand-home {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  cursor: pointer;
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+
+.vault-brand-home:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 18px rgba(46, 93, 255, 0.24);
+}
+
+.vault-brand-home:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+
 .vault-brand-icon {
   flex: 0 0 auto;
   border-radius: 11px;
