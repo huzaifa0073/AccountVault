@@ -2102,9 +2102,11 @@
 
   function hideBrokenCardIcon(event) {
     const image = event.currentTarget;
+    const shell = image.closest('.library-card-icon, .account-hero-icon, .saved-account-icon');
     image.hidden = true;
-    const fallback = image.nextElementSibling;
+    const fallback = shell?.querySelector('.library-card-icon-fallback');
     if (fallback) fallback.hidden = false;
+    if (shell) shell.classList.add('brand-icon-broken');
   }
 
   function hideBrokenPlatformLogo(event) {
@@ -3157,8 +3159,10 @@
                 <span class="library-card-top">
                   <span class="library-card-icon" aria-hidden="true">
                     {#if cardIcon.type === 'image'}
-                      <img src={cardIcon.src} alt="" on:error={hideBrokenCardIcon} />
-                      <span class="library-card-icon-fallback" hidden>{cardIcon.text ?? (account.gameName || account.service || 'A').trim().slice(0, 1).toUpperCase()}</span>
+                      <img class="brand-icon-image" src={cardIcon.src} alt="" on:error={hideBrokenCardIcon} />
+                      <span class="library-card-icon-fallback" hidden>
+                        {(account.gameName || account.service || 'A').trim().slice(0, 1).toUpperCase()}
+                      </span>
                     {:else if cardIcon.type === 'brand'}
                       <SimpleBrandIcon icon={cardIcon.icon} color={cardIcon.color} />
                     {:else if cardIcon.type === 'openai'}
@@ -3240,7 +3244,10 @@
             <div class="account-hero">
               <div class="account-hero-icon" aria-hidden="true">
                 {#if selectedIcon.type === 'image'}
-                  <img src={selectedIcon.src} alt="" />
+                  <img class="brand-icon-image" src={selectedIcon.src} alt="" on:error={hideBrokenCardIcon} />
+                  <span class="library-card-icon-fallback" hidden>
+                    {(selectedAccount.gameName || selectedAccount.service || 'A').trim().slice(0, 1).toUpperCase()}
+                  </span>
                 {:else if selectedIcon.type === 'brand'}
                   <SimpleBrandIcon icon={selectedIcon.icon} color={selectedIcon.color} />
                 {:else if selectedIcon.type === 'openai'}
