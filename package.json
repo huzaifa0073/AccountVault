@@ -4,9 +4,10 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite --host 127.0.0.1 --port 5173 --strictPort",
+    "dev": "sh scripts/dev-full.sh",
+    "dev:vite": "vite --host 127.0.0.1 --port 5173 --strictPort",
     "dev:stop": "sh scripts/stop-dev.sh",
-    "dev:full": "sh scripts/dev-full.sh",
+    "dev:full": "npm run dev",
     "db:local": "wrangler d1 execute account-vault-db --local --file=./schema.sql",
     "db:remote": "wrangler d1 execute account-vault-db --remote --file=./schema.sql",
     "build": "vite build",

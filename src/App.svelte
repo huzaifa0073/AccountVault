@@ -1,5 +1,7 @@
 <script>
   import { onMount, tick } from 'svelte';
+  import { fly } from 'svelte/transition';
+  import { cubicIn, cubicOut } from 'svelte/easing';
   import AuthWaveBackground from './AuthWaveBackground.svelte';
   import ChoiceSelect from './ChoiceSelect.svelte';
   import SimpleBrandIcon from './SimpleBrandIcon.svelte';
@@ -12,11 +14,17 @@
     IconCopy,
     IconCreditCard,
     IconCrown,
+    IconArchive,
+    IconCategory,
+    IconDeviceGamepad2,
     IconDownload,
     IconExternalLink,
+    IconLayoutSidebar,
     IconLock,
     IconLogout,
+    IconMenu2,
     IconSettings,
+    IconStar,
     IconShieldLock,
     IconSparkles,
     IconSortAscendingLetters,
@@ -71,6 +79,7 @@
   const USERNAME_KEY = 'account-vault.username.v1';
   const PENDING_SYNC_KEY = 'account-vault.pending-sync.v1';
   const THEME_KEY = 'account-vault.theme.v1';
+  const SIDEBAR_KEY = 'account-vault.sidebar.v1';
   const PROFILE_CACHE_KEY = 'account-vault.profile-cache.v1';
   const GOOGLE_LOGO_URL = 'https://developers.google.com/static/identity/images/g-logo.png';
   const PLAN_DETAILS = Object.freeze({
@@ -185,6 +194,11 @@
   let showCurrentPin = false;
   let pinRevealTimer = null;
   let heroImportInput;
+  let sidebarOpen = true;
+  let mobileSidebarOpen = false;
+  let sidePanelActive = false;
+  const panelFlyIn = { x: 32, duration: 440, easing: cubicOut, opacity: 0.96 };
+  const panelFlyOut = { x: 32, duration: 380, easing: cubicIn, opacity: 0.96 };
   let gamePickerOpen = false;
   let showSelectedPassword = false;
   let showFormPassword = false;
@@ -270,6 +284,7 @@
       localStorage.getItem(THEME_KEY) ??
       (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
     applyTheme(theme);
+    sidebarOpen = localStorage.getItem(SIDEBAR_KEY) !== '0';
     cloudUsername = localStorage.getItem(USERNAME_KEY) ?? '';
     cloudAuthHash = sessionStorage.getItem(SESSION_AUTH_KEY) ?? '';
     vaultMode = localStorage.getItem(STORAGE_KEY) ? 'unlock' : 'setup';
@@ -829,6 +844,26 @@
     isUnlocked = false;
   }
 
+  $: if (showAddPanel || showAccountEditor) sidePanelActive = true;
+
+  function handlePanelOutro() {
+    if (!showAddPanel && !showAccountEditor) sidePanelActive = false;
+  }
+
+  function toggleSidebar() {
+    sidebarOpen = !sidebarOpen;
+    localStorage.setItem(SIDEBAR_KEY, sidebarOpen ? '1' : '0');
+  }
+
+  function toggleMobileSidebar() {
+    mobileSidebarOpen = !mobileSidebarOpen;
+    if (mobileSidebarOpen) sidebarOpen = true;
+  }
+
+  function closeMobileSidebar() {
+    mobileSidebarOpen = false;
+  }
+
   function openVault() {
     activePage = 'vault';
     hideCurrentPin();
@@ -985,7 +1020,7 @@
     if (!response.ok) {
       const fallback =
         response.status === 404
-          ? 'Cloud API is not available. Run npm run dev:full locally, or use the deployed site.'
+          ? 'Cloud API is not available. Restart with npm run dev, or use the deployed site.'
           : 'Cloud sync failed.';
       const error = new Error(data.error || fallback);
       error.status = response.status;
@@ -2348,97 +2383,236 @@
     </section>
   </main>
 {:else}
-  <main class="shell" class:side-panel-open={showAddPanel || showAccountEditor}>
-    <div class="shell-content">
+  <main
+    class="shell"
+    class:side-panel-open={sidePanelActive}
+    class:vault-layout={activePage === 'vault'}
+    class:sidebar-collapsed={activePage === 'vault' && !sidebarOpen}
+  >
     {#if activePage === 'vault'}
-    <section class="hero" aria-label="Account Vault header">
-      <div class="hero-main">
-        <div class="hero-brand">
-          <p class="eyebrow">Private account library</p>
-          <h1>Account Vault</h1>
-        </div>
+      {#if mobileSidebarOpen}
+        <button class="sidebar-backdrop" type="button" aria-label="Close navigation" on:click={closeMobileSidebar}></button>
+      {/if}
 
-        <div class="hero-context">
-          <p class="welcome-line">Welcome back, {currentProfileName}</p>
-          <p class="hero-copy">Find and manage every saved account from one private library.</p>
-        </div>
-      </div>
-
-      <aside class="hero-command-center" aria-label="Vault controls">
-        <div class="hero-command-top">
+      <aside
+        class="vault-sidebar"
+        class:collapsed={!sidebarOpen}
+        class:mobile-open={mobileSidebarOpen}
+        aria-label="Vault navigation"
+      >
+        <header class="vault-sidebar-brand">
+          <div class="vault-brand-lockup">
+            <img class="vault-brand-icon" src="/vault-icon.svg" alt="" width="34" height="34" />
+            {#if sidebarOpen}
+              <div class="vault-brand-copy">
+                <span>Private library</span>
+                <strong>Account Vault</strong>
+              </div>
+            {/if}
+          </div>
           <button
-            class="theme-toggle"
+            class="sidebar-toggle"
             type="button"
-            aria-pressed={theme === 'dark'}
-            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-            on:click={toggleTheme}
+            aria-label={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
+            title={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
+            on:click={toggleSidebar}
           >
-            <span class="theme-state theme-state-light" aria-hidden="true">Light</span>
-            <span class="theme-state theme-state-dark" aria-hidden="true">Dark</span>
-            <span class="theme-orb" aria-hidden="true">
-              <span class="theme-orb-halo"></span>
-              <span class="theme-icon theme-icon-sun"></span>
-              <span class="theme-icon theme-icon-moon"></span>
-            </span>
+            <IconLayoutSidebar size={18} stroke={1.8} />
           </button>
-        </div>
+        </header>
 
-        <div
-          class="hero-count"
-          aria-label={`${accounts.length} ${accounts.length === 1 ? 'saved account' : 'saved accounts'}`}
-        >
-          <strong>{accounts.length}</strong>
-          <span>{accounts.length === 1 ? 'Saved account' : 'Saved accounts'}</span>
-        </div>
+        {#if sidebarOpen}
+          <p class="vault-sidebar-welcome">Welcome back, {currentProfileName}</p>
+        {/if}
 
-        <div class="hero-action-grid" class:has-sign-out={Boolean(accessEmail)} aria-label="Vault actions">
+        <nav class="vault-sidebar-nav" aria-label="Account views">
           <button
-            class="vault-action"
+            class:active={activeLibraryView === 'all' && activeCategory === 'All' && activePlatform === 'All'}
+            class="vault-nav-button"
             type="button"
-            aria-label="Download encrypted backup"
-            title="Download an encrypted backup"
-            on:click={exportEncryptedBackup}
+            title="All accounts"
+            on:click={() => {
+              showAllAccounts();
+              closeMobileSidebar();
+            }}
           >
-            <span class="vault-action-icon"><IconDownload size={18} stroke={1.8} /></span>
-            <span class="vault-action-copy"><strong>Export</strong></span>
+            <span class="vault-nav-icon" aria-hidden="true"><IconArchive size={18} stroke={1.8} /></span>
+            <span class="vault-nav-label">All accounts</span>
+            <strong>{accounts.length}</strong>
           </button>
           <button
-            class="vault-action"
+            class:active={activeLibraryView === 'favorites'}
+            class="vault-nav-button"
             type="button"
-            aria-label="Restore encrypted backup"
-            title="Restore an encrypted backup"
-            on:click={() => heroImportInput?.click()}
+            title="Favorites"
+            on:click={() => {
+              showFavoriteAccounts();
+              closeMobileSidebar();
+            }}
           >
-            <span class="vault-action-icon"><IconUpload size={18} stroke={1.8} /></span>
-            <span class="vault-action-copy"><strong>Import</strong></span>
+            <span class="vault-nav-icon" aria-hidden="true"><IconStar size={18} stroke={1.8} /></span>
+            <span class="vault-nav-label">Favorites</span>
+            <strong>{favoriteCount}</strong>
           </button>
-          <input
-            class="vault-action-file"
-            bind:this={heroImportInput}
-            type="file"
-            accept="application/json,.json"
-            aria-label="Choose an encrypted backup to restore"
-            on:change={importEncryptedBackup}
-          />
-          <a class="vault-action settings-shortcut" href="#settings" aria-label="Open account settings" title="Open account settings">
-            <span class="vault-action-icon"><IconSettings size={18} stroke={1.8} /></span>
-            <span class="vault-action-copy"><strong>Settings</strong></span>
-          </a>
-          <button class="vault-action hero-lock-action" type="button" title="Lock the vault" on:click={lockVault}>
-            <span class="vault-action-icon"><IconLock size={18} stroke={1.8} /></span>
-            <span class="vault-action-copy"><strong>Lock</strong></span>
-          </button>
-          {#if accessEmail}
-            <button class="vault-action sign-out-action" type="button" title="Sign out of Google" on:click={signOutGoogle}>
-              <span class="vault-action-icon"><IconLogout size={18} stroke={1.8} /></span>
-              <span class="vault-action-copy"><strong>Sign out</strong></span>
+        </nav>
+
+        <section class="vault-filter-group">
+          <p><IconCategory size={14} stroke={1.8} aria-hidden="true" /> <span>Categories</span></p>
+          {#each categories.filter((category) => category !== 'All') as category}
+            <button
+              class:active={activeLibraryView === 'all' && activeCategory === category}
+              class="vault-nav-button"
+              type="button"
+              title={category}
+              on:click={() => {
+                activeLibraryView = 'all';
+                activeCategory = category;
+                activePlatform = 'All';
+                closeMobileSidebar();
+              }}
+            >
+              <span class="vault-nav-label">{category}</span>
+              <strong>{accountCountForCategory(category)}</strong>
             </button>
-          {/if}
-        </div>
+          {/each}
+        </section>
+
+        <section class="vault-filter-group">
+          <p><IconDeviceGamepad2 size={14} stroke={1.8} aria-hidden="true" /> <span>Platforms</span></p>
+          {#each platforms.filter((platform) => platform !== 'All') as platform}
+            <button
+              class:active={activeLibraryView === 'all' && activePlatform === platform}
+              class="vault-nav-button"
+              type="button"
+              title={platform}
+              on:click={() => {
+                activeLibraryView = 'all';
+                activePlatform = platform;
+                activeCategory = 'All';
+                closeMobileSidebar();
+              }}
+            >
+              <span class="vault-nav-label">{platform}</span>
+              <strong>{accountCountForPlatform(platform)}</strong>
+            </button>
+          {/each}
+        </section>
+
+        <div class="vault-sidebar-spacer" aria-hidden="true"></div>
+
+        <section class="vault-sidebar-controls" aria-label="Vault controls">
+          <div class="vault-sidebar-meta">
+            <button
+              class="theme-toggle"
+              type="button"
+              aria-pressed={theme === 'dark'}
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              on:click={toggleTheme}
+            >
+              <span class="theme-state theme-state-light" aria-hidden="true">Light</span>
+              <span class="theme-state theme-state-dark" aria-hidden="true">Dark</span>
+              <span class="theme-orb" aria-hidden="true">
+                <span class="theme-orb-halo"></span>
+                <span class="theme-icon theme-icon-sun"></span>
+                <span class="theme-icon theme-icon-moon"></span>
+              </span>
+            </button>
+
+            <div
+              class="vault-sidebar-count"
+              aria-label={`${accounts.length} ${accounts.length === 1 ? 'saved account' : 'saved accounts'}`}
+              title={`${accounts.length} saved accounts`}
+            >
+              <strong>{accounts.length}</strong>
+              {#if sidebarOpen}
+                <span>{accounts.length === 1 ? 'Saved account' : 'Saved accounts'}</span>
+              {/if}
+            </div>
+          </div>
+
+          <div class="vault-sidebar-actions" class:has-sign-out={Boolean(accessEmail)} aria-label="Vault actions">
+            <button class="vault-action" type="button" aria-label="Download encrypted backup" title="Export backup" on:click={exportEncryptedBackup}>
+              <span class="vault-action-icon"><IconDownload size={18} stroke={1.8} /></span>
+              {#if sidebarOpen}<span class="vault-action-copy"><strong>Export</strong></span>{/if}
+            </button>
+            <button class="vault-action" type="button" aria-label="Restore encrypted backup" title="Import backup" on:click={() => heroImportInput?.click()}>
+              <span class="vault-action-icon"><IconUpload size={18} stroke={1.8} /></span>
+              {#if sidebarOpen}<span class="vault-action-copy"><strong>Import</strong></span>{/if}
+            </button>
+            <input
+              class="vault-action-file"
+              bind:this={heroImportInput}
+              type="file"
+              accept="application/json,.json"
+              aria-label="Choose an encrypted backup to restore"
+              on:change={importEncryptedBackup}
+            />
+            <a class="vault-action settings-shortcut" href="#settings" aria-label="Open account settings" title="Settings">
+              <span class="vault-action-icon"><IconSettings size={18} stroke={1.8} /></span>
+              {#if sidebarOpen}<span class="vault-action-copy"><strong>Settings</strong></span>{/if}
+            </a>
+            <button class="vault-action hero-lock-action" type="button" title="Lock vault" on:click={lockVault}>
+              <span class="vault-action-icon"><IconLock size={18} stroke={1.8} /></span>
+              {#if sidebarOpen}<span class="vault-action-copy"><strong>Lock</strong></span>{/if}
+            </button>
+            {#if accessEmail}
+              <button class="vault-action sign-out-action" type="button" title="Sign out of Google" on:click={signOutGoogle}>
+                <span class="vault-action-icon"><IconLogout size={18} stroke={1.8} /></span>
+                {#if sidebarOpen}<span class="vault-action-copy"><strong>Sign out</strong></span>{/if}
+              </button>
+            {/if}
+          </div>
+        </section>
+
+        {#if billing.plan === 'free'}
+          <div class="vault-sidebar-upgrade">
+            {#if sidebarOpen}
+              <div class="vault-sidebar-upgrade-copy">
+                <span>{currentPlan.name} plan</span>
+                <strong>{accountAllowanceLabel}</strong>
+                {#if Number.isFinite(accountLimit)}
+                  <div
+                    class="billing-usage-track vault-upgrade-track"
+                    role="progressbar"
+                    aria-label="Account capacity used"
+                    aria-valuemin="0"
+                    aria-valuemax={accountLimit}
+                    aria-valuenow={Math.min(accounts.length, accountLimit)}
+                  >
+                    <span style={`--usage: ${Math.min(100, (accounts.length / accountLimit) * 100)}%`}></span>
+                  </div>
+                {/if}
+              </div>
+              <button class="primary small vault-upgrade-button" type="button" on:click={openUpgrade}>Upgrade</button>
+            {:else}
+              <button class="vault-upgrade-icon" type="button" aria-label="Upgrade plan" title="Upgrade plan" on:click={openUpgrade}>
+                <IconCrown size={18} stroke={1.8} />
+              </button>
+            {/if}
+          </div>
+        {/if}
+
+        <footer class="vault-sidebar-profile">
+          <a class="vault-profile-button" href="#settings" title="Account settings">
+            <span class="vault-profile-avatar" aria-hidden="true">
+              {#if currentProfileAvatar}
+                <img src={currentProfileAvatar} alt="" referrerpolicy="no-referrer" />
+              {:else}
+                {currentProfileInitial}
+              {/if}
+            </span>
+            {#if sidebarOpen}
+              <span class="vault-profile-copy">
+                <strong>{currentProfileName}</strong>
+                <span>{currentProfileIdentity || 'Local account'}</span>
+              </span>
+            {/if}
+          </a>
+        </footer>
       </aside>
-    </section>
     {/if}
 
+    <div class="shell-content">
     {#if activePage === 'settings'}
       <section class="account-settings-page" aria-labelledby="settings-title">
         <header class="settings-page-header">
@@ -2727,65 +2901,17 @@
       </section>
     {:else}
     <section class="workspace library-shell">
-      <aside class="sidebar library-sidebar">
-        <header class="library-sidebar-header">
-          <div>
-            <span>Account library</span>
-            <strong>Browse</strong>
-          </div>
-          <a href="#settings">Settings</a>
-        </header>
-
-        <nav class="library-nav" aria-label="Account views">
-          <button class:active={activeLibraryView === 'all' && activeCategory === 'All' && activePlatform === 'All'} type="button" on:click={showAllAccounts}>
-            <span>All accounts</span>
-            <strong>{accounts.length}</strong>
-          </button>
-          <button class:active={activeLibraryView === 'favorites'} type="button" on:click={showFavoriteAccounts}>
-            <span>Favorites</span>
-            <strong>{favoriteCount}</strong>
-          </button>
-        </nav>
-
-        <section class="library-filter-group">
-          <p>Categories</p>
-          {#each categories.filter((category) => category !== 'All') as category}
-            <button
-              class:active={activeLibraryView === 'all' && activeCategory === category}
-              type="button"
-              on:click={() => {
-                activeLibraryView = 'all';
-                activeCategory = category;
-                activePlatform = 'All';
-              }}
-            >
-              <span>{category}</span>
-              <strong>{accountCountForCategory(category)}</strong>
-            </button>
-          {/each}
-        </section>
-
-        <section class="library-filter-group">
-          <p>Platforms</p>
-          {#each platforms.filter((platform) => platform !== 'All') as platform}
-            <button
-              class:active={activeLibraryView === 'all' && activePlatform === platform}
-              type="button"
-              on:click={() => {
-                activeLibraryView = 'all';
-                activePlatform = platform;
-                activeCategory = 'All';
-              }}
-            >
-              <span>{platform}</span>
-              <strong>{accountCountForPlatform(platform)}</strong>
-            </button>
-          {/each}
-        </section>
-      </aside>
-
       <main class="library-main">
         <header class="library-toolbar">
+          <button
+            class="mobile-sidebar-toggle"
+            type="button"
+            aria-label="Open navigation"
+            title="Open navigation"
+            on:click={toggleMobileSidebar}
+          >
+            <IconMenu2 size={20} stroke={1.9} />
+          </button>
           <label class="library-search">
             <span aria-hidden="true">⌕</span>
             <input bind:value={search} placeholder="Search by account, game, email, username, or notes..." />
@@ -2959,7 +3085,13 @@
 
       {#if showAccountEditor && selectedAccount}
       {@const selectedIcon = accountIconFor(selectedAccount)}
-      <section class="details library-editor library-side-panel" aria-label="Account details">
+      <section
+        class="details library-editor library-side-panel"
+        aria-label="Account details"
+        in:fly={panelFlyIn}
+        out:fly={panelFlyOut}
+        on:outroend={handlePanelOutro}
+      >
           <div class="panel-header">
             <div class="account-hero">
               <div class="account-hero-icon" aria-hidden="true">
@@ -3438,6 +3570,9 @@
         id="add-entry"
         role="region"
         aria-labelledby="add-account-title"
+        in:fly={panelFlyIn}
+        out:fly={panelFlyOut}
+        on:outroend={handlePanelOutro}
       >
         <header class="add-panel-header">
           <div>
