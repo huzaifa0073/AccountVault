@@ -4,8 +4,9 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite --host 127.0.0.1",
-    "dev:full": "wrangler pages dev \"npm run dev\"",
+    "dev": "vite",
+    "dev:stop": "sh scripts/stop-dev.sh",
+    "dev:full": "npm run dev:stop && npm run db:local && wrangler pages dev --proxy 5173 -- npm run dev",
     "db:local": "wrangler d1 execute account-vault-local --local --file=./schema.sql",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1"

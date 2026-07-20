@@ -1842,7 +1842,21 @@ button:disabled {
 /* Polished responsive shell + theme layer */
 .shell {
   width: min(1320px, calc(100% - 28px));
-  animation: pageIn 520ms ease both;
+  animation: shellIn 420ms ease both;
+  transition: width 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.shell:has(.add-panel-open) {
+  width: min(1720px, calc(100% - 28px));
+}
+
+@keyframes shellIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 .auth-card,
@@ -3254,6 +3268,11 @@ input:-webkit-autofill:focus {
   grid-template-columns: 242px minmax(0, 1fr);
   align-items: start;
   gap: 14px;
+  transition: grid-template-columns 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.workspace.library-shell.add-panel-open {
+  grid-template-columns: 242px minmax(0, 1fr) minmax(320px, 420px);
 }
 
 .library-sidebar {
@@ -4124,44 +4143,48 @@ input:-webkit-autofill:focus {
   padding: 8px 11px;
 }
 
-.add-drawer-layer {
-  position: fixed;
-  z-index: 90;
-  inset: 0;
-  display: flex;
-  justify-content: flex-end;
-  padding: 0;
-  background: color-mix(in srgb, var(--page) 42%, rgba(3, 8, 16, 0.62));
-  overscroll-behavior: contain;
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
-}
-
-body:has(.add-drawer-layer) {
-  overflow: hidden;
-}
-
-.add-card.library-add-panel {
-  padding: 0;
-  border-radius: 20px 0 0 20px;
-  border-right: 0;
-  box-shadow: -20px 0 60px rgba(2, 8, 18, 0.28);
-}
-
+.add-card.library-add-panel,
 .library-add-panel {
-  position: relative;
+  position: sticky;
+  top: 14px;
+  z-index: 4;
   display: flex;
-  width: min(520px, 100%);
-  height: 100dvh;
-  max-height: 100dvh;
+  width: 100%;
+  max-height: calc(100dvh - 28px);
+  margin: 0;
   flex-direction: column;
-  align-self: stretch;
+  align-self: start;
   overflow: hidden;
   isolation: isolate;
+  padding: 0;
   border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--border));
-  border-right: 0;
-  animation: none;
+  border-radius: 20px;
+  background: var(--panel);
+  background-image: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  animation: addPanelPushIn 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
   contain: layout paint style;
+}
+
+@keyframes addPanelPushIn {
+  from {
+    opacity: 0.55;
+    transform: translateX(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+:root[data-theme="dark"] .add-card.library-add-panel,
+:root[data-theme="dark"] .library-add-panel {
+  border-color: color-mix(in srgb, var(--accent) 24%, var(--border));
+  background: var(--panel);
+  background-image: none;
+  box-shadow: none;
 }
 
 .add-panel-body {
@@ -4468,8 +4491,12 @@ body:has(.add-drawer-layer) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .add-card {
+  .add-card:not(.library-add-panel) {
     grid-column: 1 / -1;
+  }
+
+  .workspace.library-shell.add-panel-open {
+    grid-template-columns: 220px minmax(0, 1fr) minmax(280px, 360px);
   }
 
   .settings-layout {
@@ -4501,17 +4528,23 @@ body:has(.add-drawer-layer) {
 }
 
 @media (max-width: 760px) {
-  .add-drawer-layer {
-    padding: 0;
+  .workspace.library-shell,
+  .workspace.library-shell.add-panel-open {
+    grid-template-columns: 1fr;
+  }
+
+  .workspace.library-shell.add-panel-open .library-sidebar {
+    display: none;
   }
 
   .add-card.library-add-panel,
   .library-add-panel {
+    position: relative;
+    top: 0;
     width: 100%;
-    min-height: 100dvh;
-    max-height: 100dvh;
-    border-width: 0;
-    border-radius: 0;
+    max-height: none;
+    border-radius: 18px;
+    animation: none;
   }
 
   .add-panel-form {
@@ -4604,7 +4637,8 @@ body:has(.add-drawer-layer) {
     grid-template-columns: 1fr;
   }
 
-  .workspace.library-shell {
+  .workspace.library-shell,
+  .workspace.library-shell.add-panel-open {
     grid-template-columns: 1fr;
   }
 

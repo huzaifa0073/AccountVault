@@ -1,7 +1,5 @@
 <script>
   import { onMount, tick } from 'svelte';
-  import { cubicOut } from 'svelte/easing';
-  import { fade, fly } from 'svelte/transition';
   import AuthWaveBackground from './AuthWaveBackground.svelte';
   import ChoiceSelect from './ChoiceSelect.svelte';
   import SimpleBrandIcon from './SimpleBrandIcon.svelte';
@@ -2727,7 +2725,7 @@
         </div>
       </section>
     {:else}
-    <section class="workspace library-shell">
+    <section class="workspace library-shell" class:add-panel-open={showAddPanel}>
       <aside class="sidebar library-sidebar">
         <header class="library-sidebar-header">
           <div>
@@ -3435,19 +3433,11 @@
 
       {#if showAddPanel}
       <div
-        class="add-drawer-layer"
-        role="presentation"
-        transition:fade={{ duration: 150 }}
-        on:click={(event) => event.target === event.currentTarget && closeAddAccountPanel()}
-      >
-      <div
         bind:this={addPanelElement}
         class="add-card library-add-panel"
         id="add-entry"
-        role="dialog"
-        aria-modal="true"
+        role="region"
         aria-labelledby="add-account-title"
-        transition:fly={{ x: 480, duration: 340, easing: cubicOut }}
       >
         <header class="add-panel-header">
           <div>
@@ -3703,7 +3693,6 @@
             {accountCreateBusy ? 'Saving securely...' : 'Save account'}
           </button>
         </footer>
-      </div>
       </div>
       {/if}
       </main>
