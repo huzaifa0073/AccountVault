@@ -1,0 +1,3 @@
+SESSION_SECRET=replace-with-a-long-random-string-for-google-sign-in
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=

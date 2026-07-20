@@ -1666,6 +1666,7 @@
     showAddPanel = true;
     showAccountEditor = false;
     gamePickerOpen = false;
+    formSections = { linked: true, links: true, recovery: true };
     window.location.hash = 'add-entry';
     await tick();
     addPanelElement?.querySelector('.platform-trigger')?.focus();
@@ -3446,22 +3447,23 @@
         role="dialog"
         aria-modal="true"
         aria-labelledby="add-account-title"
-        transition:fly={{ x: 56, duration: 260, easing: cubicOut }}
+        transition:fly={{ x: 480, duration: 340, easing: cubicOut }}
       >
-        <div class="add-panel-header">
+        <header class="add-panel-header">
           <div>
             <p class="eyebrow">Add account</p>
             <h2 id="add-account-title">New entry</h2>
-            <p>Save the essentials now. You can add extra details whenever you need them.</p>
           </div>
           <button class="drawer-close" type="button" aria-label="Close add account" on:click={closeAddAccountPanel}>
             <span aria-hidden="true">&times;</span>
           </button>
-        </div>
+        </header>
 
+        <div class="add-panel-body">
+        <div class="add-panel-form">
         <div class="platform-field-group">
           <label class="platform-field">
-            What game/platform is this?
+            Platform
             <div class="platform-picker" class:open={gamePickerOpen}>
               <button class="platform-trigger" type="button" on:click={() => (gamePickerOpen = !gamePickerOpen)}>
                 <span class="platform-logo" style={`--platform-color: ${selectedPlatformOption.brandColor}`}>
@@ -3509,7 +3511,7 @@
           {/if}
         </div>
 
-        <label class="category-field">
+        <label class="category-field add-panel-field-half">
           Category
           <ChoiceSelect
             id="new-account-category"
@@ -3518,25 +3520,36 @@
             ariaLabel="Choose an account category"
             onChange={(category) => (form = { ...form, category })}
           />
-          <span class="field-help">{selectedCategoryOption.description}</span>
         </label>
 
-        <label class="account-id-field">
-          Game ID, username or gamertag
-          <input bind:value={form.username} placeholder="Game ID, username or gamertag" />
+        <label class="compact-form-field status-field add-panel-field-half">
+          Account status
+          <ChoiceSelect
+            id="new-account-status"
+            value={form.status}
+            options={statusOptions}
+            ariaLabel="Choose account status"
+            compact={true}
+            onChange={updateFormStatus}
+          />
         </label>
 
-        <label class="description-field">
-          Account description
-          <input bind:value={form.service} placeholder="Main account, alt account, ranked account..." />
+        <label class="account-id-field add-panel-field-half">
+          Username / gamertag
+          <input bind:value={form.username} placeholder="Game ID or gamertag" />
         </label>
 
-        <label class="email-field">
+        <label class="email-field add-panel-field-half">
           Email
           <input bind:value={form.loginEmail} type="email" autocomplete="username" placeholder="account@gmail.com" />
         </label>
 
-        <label class="compact-form-field password-field">
+        <label class="description-field">
+          Label / description
+          <input bind:value={form.service} placeholder="Main, alt, ranked..." />
+        </label>
+
+        <label class="compact-form-field password-field add-panel-field-half">
           Password
           <div class="password-row">
             <input
@@ -3551,32 +3564,20 @@
           </div>
         </label>
 
-        <label class="compact-form-field status-field">
-          Account status
-          <ChoiceSelect
-            id="new-account-status"
-            value={form.status}
-            options={statusOptions}
-            ariaLabel="Choose account status"
-            compact={true}
-            onChange={updateFormStatus}
-          />
-        </label>
-
         {#if form.status === 'Expired'}
-          <label>
+          <label class="add-panel-field-half">
             Expiry date
             <input bind:value={form.expiresAt} type="date" />
           </label>
         {/if}
 
-        <section class="mini-linked collapsed-card">
+        <section class="mini-linked add-panel-section">
           <button class="section-toggle compact-toggle" type="button" on:click={() => toggleFormSection('linked')}>
             <div>
-              <p class="eyebrow">Linked accounts</p>
-              <h3>Discord, Xbox, Gmail, etc.</h3>
+              <p class="eyebrow">Linked</p>
+              <h3>Discord, Xbox, Gmail…</h3>
             </div>
-            <span>{formSections.linked ? 'Close' : 'Open'}</span>
+            <span>{formSections.linked ? 'Hide' : 'Show'}</span>
           </button>
 
           {#if formSections.linked}
@@ -3603,9 +3604,8 @@
                 />
               </label>
               <label class="linked-form-field">
-                <span>Account label</span>
-                <input bind:value={form.newLinkedLabel} placeholder="Personal Gmail or Main Discord" />
-                <small>A short name to help you recognize this account.</small>
+                <span>Label</span>
+                <input bind:value={form.newLinkedLabel} placeholder="Personal Gmail" />
               </label>
               <label class="linked-form-field">
                 <span>Login or account ID</span>
@@ -3616,13 +3616,13 @@
           {/if}
         </section>
 
-        <section class="mini-linked collapsed-card">
+        <section class="mini-linked add-panel-section">
           <button class="section-toggle compact-toggle" type="button" on:click={() => toggleFormSection('links')}>
             <div>
-              <p class="eyebrow">Quick links</p>
-              <h3>Custom links and trackers</h3>
+              <p class="eyebrow">Links</p>
+              <h3>Trackers & URLs</h3>
             </div>
-            <span>{formSections.links ? 'Close' : 'Open'}</span>
+            <span>{formSections.links ? 'Hide' : 'Show'}</span>
           </button>
 
           {#if formSections.links}
@@ -3671,33 +3671,31 @@
           {/if}
         </section>
 
-        <section class="mini-linked collapsed-card">
+        <section class="mini-linked add-panel-section">
           <button class="section-toggle compact-toggle" type="button" on:click={() => toggleFormSection('recovery')}>
             <div>
               <p class="eyebrow">Recovery</p>
-              <h3>Recovery and security reminder</h3>
+              <h3>2FA & backup reminders</h3>
             </div>
-            <span>{formSections.recovery ? 'Close' : 'Open'}</span>
+            <span>{formSections.recovery ? 'Hide' : 'Show'}</span>
           </button>
 
           {#if formSections.recovery}
             <label>
               Recovery info
-              <input bind:value={form.recovery} placeholder="2FA app, recovery email, backup code location..." />
+              <input bind:value={form.recovery} placeholder="2FA app, backup codes, recovery email..." />
             </label>
           {/if}
         </section>
 
-        <section class="mini-linked collapsed-card notes-card">
-          <div>
-            <p class="eyebrow">Notes</p>
-            <h3>Account notes</h3>
-          </div>
+        <section class="mini-linked add-panel-section notes-card">
           <label>
-            <span class="sr-only">Account notes</span>
-            <textarea bind:value={form.notes} rows="5" placeholder="Anything useful to remember about this account"></textarea>
+            Notes
+            <textarea bind:value={form.notes} rows="3" placeholder="Anything else to remember"></textarea>
           </label>
         </section>
+        </div>
+        </div>
 
         <footer class="add-panel-footer">
           <p class="security-note">Encrypted and synced to your cloud vault.</p>

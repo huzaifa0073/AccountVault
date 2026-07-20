@@ -1,0 +1,8 @@
+name = "account-vault"
+compatibility_date = "2024-09-23"
+pages_build_output_dir = "dist"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "account-vault-local"
+database_id = "00000000-0000-0000-0000-000000000001"
