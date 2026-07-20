@@ -5031,6 +5031,7 @@ input:-webkit-autofill:focus {
 
 .add-panel-form > .platform-field-group,
 .add-panel-form > .description-field,
+.add-panel-form > .password-field,
 .add-panel-form > .add-panel-section,
 .add-panel-form > .notes-card {
   grid-column: 1 / -1;

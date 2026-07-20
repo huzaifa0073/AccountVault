@@ -3851,7 +3851,7 @@
           <input bind:value={form.service} placeholder="Main, alt, ranked..." />
         </label>
 
-        <label class="compact-form-field password-field add-panel-field-half">
+        <label class="compact-form-field password-field">
           Password
           <div class="password-row">
             <input
