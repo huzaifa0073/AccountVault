@@ -23,6 +23,7 @@
   },
   "dependencies": {
     "@tabler/icons-svelte": "^3.44.0",
+    "logrocket": "^12.1.1",
     "simple-icons": "^16.26.0"
   }
 }

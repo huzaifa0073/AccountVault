@@ -2225,6 +2225,44 @@ input:-webkit-autofill:focus {
   animation: pageIn 280ms ease both;
 }
 
+.account-settings-page.embedded-settings-page {
+  border-radius: 18px;
+  animation: none;
+}
+
+.embedded-settings-page .settings-page-header {
+  align-items: center;
+  padding: 18px 20px;
+  background: var(--panel);
+}
+
+.embedded-settings-page .settings-page-header h2 {
+  margin-top: 0;
+  font-size: clamp(1.35rem, 2.4vw, 1.85rem);
+  letter-spacing: -0.04em;
+}
+
+.embedded-settings-page .settings-page-header p {
+  margin-top: 6px;
+  font-size: 0.86rem;
+}
+
+.settings-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.settings-logout-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 14px;
+}
+
 .settings-page-header {
   display: flex;
   align-items: flex-end;
@@ -3727,7 +3765,10 @@ input:-webkit-autofill:focus {
   padding: 8px;
   background: transparent;
   color: inherit;
+  text-align: left;
   text-decoration: none;
+  cursor: pointer;
+  font: inherit;
 }
 
 .vault-profile-button:hover {

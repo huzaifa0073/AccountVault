@@ -4,6 +4,7 @@
   import ChoiceSelect from './ChoiceSelect.svelte';
   import SimpleBrandIcon from './SimpleBrandIcon.svelte';
   import { gameLogoForText } from './lib/gameLogos.js';
+  import { identifyVaultUser, resetLogRocketSession } from './lib/logrocket.js';
   import {
     IconArrowsSort,
     IconBrandOpenai,
@@ -495,6 +496,14 @@
   $: currentProfileInitial = currentProfileName.trim().slice(0, 1).toUpperCase();
   $: currentProfileAvatar = profile.avatarUrl?.trim() || accessAvatarUrl;
   $: currentProfileIdentity = (accessEmail || cloudUsername).trim().toLowerCase();
+
+  $: if (isUnlocked && normalizedCloudUsername()) {
+    identifyVaultUser(normalizedCloudUsername(), {
+      name: currentProfileName,
+      email: accessEmail || undefined,
+      accountType: accessEmail ? 'google' : 'username'
+    });
+  }
   $: filteredAccounts = accounts
     .filter((account) => activeLibraryView !== 'favorites' || account.favorite)
     .filter((account) => activeCategory === 'All' || account.category === activeCategory)
@@ -905,6 +914,18 @@
     window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
   }
 
+  function openSettings() {
+    activePage = 'settings';
+    closeMobileSidebar();
+    if (sidePanelActive) {
+      beginPanelClose(() => {
+        showAddPanel = false;
+        showAccountEditor = false;
+      });
+    }
+    window.location.hash = 'settings';
+  }
+
   function revealCurrentPin() {
     showCurrentPin = true;
     if (pinRevealTimer) window.clearTimeout(pinRevealTimer);
@@ -967,6 +988,16 @@
     return (accessEmail || cloudUsername).trim().toLowerCase();
   }
 
+  function syncAuthLogRocketUser() {
+    const username = cloudUsername.trim().toLowerCase();
+    if (username.length >= 3) {
+      identifyVaultUser(username, {
+        name: displayNameFromIdentity(username),
+        stage: 'auth'
+      });
+    }
+  }
+
   async function loadCloudIdentity() {
     identityLoading = true;
     try {
@@ -991,6 +1022,12 @@
         accessAvatarUrl = String(identity.picture ?? '').trim();
         cloudUsername = identity.email;
         localStorage.setItem(USERNAME_KEY, identity.email);
+        identifyVaultUser(identity.email, {
+          name: accessProfileName || displayNameFromIdentity(identity.email),
+          email: identity.email,
+          accountType: 'google',
+          stage: 'auth'
+        });
 
         if (typeof identity.hasVault === 'boolean') {
           vaultMode = identity.hasVault ? 'unlock' : 'setup';
@@ -1024,6 +1061,16 @@
       cloudUsername = '';
       localStorage.removeItem(USERNAME_KEY);
     }
+    resetLogRocketSession();
+    lockVault();
+  }
+
+  async function signOutAccount() {
+    if (accessEmail) {
+      await signOutGoogle();
+      return;
+    }
+    resetLogRocketSession();
     lockVault();
   }
 
@@ -2350,6 +2397,7 @@
             autocapitalize="none"
             autocomplete="username"
             placeholder="your-name"
+            on:blur={syncAuthLogRocketUser}
           />
         </label>
       {/if}
@@ -2450,11 +2498,11 @@
   <main
     class="shell"
     class:side-panel-open={sidePanelActive}
-    class:vault-layout={activePage === 'vault'}
-    class:sidebar-collapsed={activePage === 'vault' && !sidebarOpen}
+    class:vault-layout={isUnlocked}
+    class:sidebar-collapsed={!sidebarOpen}
   >
-    {#if activePage === 'vault'}
-      {#if mobileSidebarOpen || sidePanelActive}
+    {#if isUnlocked}
+      {#if isUnlocked && (mobileSidebarOpen || (activePage === 'vault' && sidePanelActive))}
         <button class="sidebar-backdrop" type="button" aria-label="Close panel" on:click={closeMobileOverlays}></button>
       {/if}
 
@@ -2505,6 +2553,7 @@
             type="button"
             title="All accounts"
             on:click={() => {
+              openVault();
               showAllAccounts();
               closeMobileSidebar();
             }}
@@ -2519,6 +2568,7 @@
             type="button"
             title="Favorites"
             on:click={() => {
+              openVault();
               showFavoriteAccounts();
               closeMobileSidebar();
             }}
@@ -2526,6 +2576,19 @@
             <span class="vault-nav-icon" aria-hidden="true"><IconStar size={18} stroke={1.8} /></span>
             <span class="vault-nav-label">Favorites</span>
             <strong>{favoriteCount}</strong>
+          </button>
+          <button
+            class:active={activePage === 'settings'}
+            class="vault-nav-button"
+            type="button"
+            title="Settings"
+            on:click={() => {
+              openSettings();
+              closeMobileSidebar();
+            }}
+          >
+            <span class="vault-nav-icon" aria-hidden="true"><IconSettings size={18} stroke={1.8} /></span>
+            <span class="vault-nav-label">Settings</span>
           </button>
         </nav>
 
@@ -2538,6 +2601,7 @@
               type="button"
               title={category}
               on:click={() => {
+                openVault();
                 activeLibraryView = 'all';
                 activeCategory = category;
                 activePlatform = 'All';
@@ -2559,6 +2623,7 @@
               type="button"
               title={platform}
               on:click={() => {
+                openVault();
                 activeLibraryView = 'all';
                 activePlatform = platform;
                 activeCategory = 'All';
@@ -2620,10 +2685,10 @@
               aria-label="Choose an encrypted backup to restore"
               on:change={importEncryptedBackup}
             />
-            <a class="vault-action settings-shortcut" href="#settings" aria-label="Open account settings" title="Settings">
+            <button class="vault-action settings-shortcut" type="button" aria-label="Open account settings" title="Settings" on:click={openSettings}>
               <span class="vault-action-icon"><IconSettings size={18} stroke={1.8} /></span>
               {#if sidebarOpen}<span class="vault-action-copy"><strong>Settings</strong></span>{/if}
-            </a>
+            </button>
             <button class="vault-action hero-lock-action" type="button" title="Lock vault" on:click={lockVault}>
               <span class="vault-action-icon"><IconLock size={18} stroke={1.8} /></span>
               {#if sidebarOpen}<span class="vault-action-copy"><strong>Lock</strong></span>{/if}
@@ -2666,7 +2731,7 @@
         {/if}
 
         <footer class="vault-sidebar-profile">
-          <a class="vault-profile-button" href="#settings" title="Account settings">
+          <button class="vault-profile-button" type="button" title="Account settings" on:click={openSettings}>
             <span class="vault-profile-avatar" aria-hidden="true">
               {#if currentProfileAvatar}
                 <img src={currentProfileAvatar} alt="" referrerpolicy="no-referrer" />
@@ -2680,21 +2745,26 @@
                 <span>{currentProfileIdentity || 'Local account'}</span>
               </span>
             {/if}
-          </a>
+          </button>
         </footer>
       </aside>
     {/if}
 
     <div class="shell-content">
     {#if activePage === 'settings'}
-      <section class="account-settings-page" aria-labelledby="settings-title">
-        <header class="settings-page-header">
+      <section class="account-settings-page embedded-settings-page" aria-labelledby="settings-title">
+        <header class="settings-page-header embedded-settings-header">
           <div>
-            <button class="settings-back" type="button" on:click={openVault}>Back to vault</button>
             <h2 id="settings-title">Account settings</h2>
             <p>Manage your profile, PIN, appearance, backups, and active session.</p>
           </div>
-          <span class="settings-security-badge">Vault unlocked</span>
+          <div class="settings-header-actions">
+            <span class="settings-security-badge">Vault unlocked</span>
+            <button class="danger settings-logout-button" type="button" on:click={signOutAccount}>
+              <IconLogout size={18} stroke={1.8} aria-hidden="true" />
+              Log out
+            </button>
+          </div>
         </header>
 
         <div class="settings-layout">
@@ -2963,9 +3033,10 @@
                 </div>
                 <div class="session-actions">
                   <button class="ghost" type="button" on:click={lockVault}>Lock vault</button>
-                  {#if accessEmail}
-                    <button class="danger" type="button" on:click={signOutGoogle}>Sign out Google</button>
-                  {/if}
+                  <button class="danger" type="button" on:click={signOutAccount}>
+                    <IconLogout size={18} stroke={1.8} aria-hidden="true" />
+                    Log out
+                  </button>
                 </div>
               </div>
             </section>
