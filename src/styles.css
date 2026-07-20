@@ -1841,13 +1841,33 @@ button:disabled {
 
 /* Polished responsive shell + theme layer */
 .shell {
+  display: flex;
+  align-items: stretch;
   width: min(1320px, calc(100% - 28px));
+  margin-inline: auto;
   animation: shellIn 420ms ease both;
-  transition: width 280ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition:
+    width 280ms cubic-bezier(0.16, 1, 0.3, 1),
+    margin 280ms cubic-bezier(0.16, 1, 0.3, 1),
+    padding 280ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.shell:has(.add-panel-open) {
-  width: min(1720px, calc(100% - 28px));
+.shell-content {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+}
+
+.shell.side-panel-open {
+  width: 100%;
+  max-width: none;
+  min-height: 100dvh;
+  margin: 0;
+  padding: 0;
+}
+
+.shell.side-panel-open .shell-content {
+  padding: 32px clamp(14px, 2vw, 28px);
 }
 
 @keyframes shellIn {
@@ -3268,11 +3288,6 @@ input:-webkit-autofill:focus {
   grid-template-columns: 242px minmax(0, 1fr);
   align-items: start;
   gap: 14px;
-  transition: grid-template-columns 280ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.workspace.library-shell.add-panel-open {
-  grid-template-columns: 242px minmax(0, 1fr) minmax(320px, 420px);
 }
 
 .library-sidebar {
@@ -4143,35 +4158,44 @@ input:-webkit-autofill:focus {
   padding: 8px 11px;
 }
 
+.library-side-panel,
 .add-card.library-add-panel,
-.library-add-panel {
+.library-add-panel,
+.details.library-editor.library-side-panel {
   position: sticky;
-  top: 14px;
-  z-index: 4;
+  top: 0;
+  z-index: 5;
   display: flex;
-  width: 100%;
-  max-height: calc(100dvh - 28px);
+  flex: 0 0 min(440px, 100%);
+  width: min(440px, 100%);
+  height: 100dvh;
+  max-height: 100dvh;
   margin: 0;
   flex-direction: column;
-  align-self: start;
+  align-self: stretch;
   overflow: hidden;
+  overflow-y: auto;
   isolation: isolate;
   padding: 0;
-  border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--border));
-  border-radius: 20px;
+  border: 0;
+  border-left: 1px solid color-mix(in srgb, var(--accent) 24%, var(--border));
+  border-radius: 0;
   background: var(--panel);
   background-image: none;
   box-shadow: none;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  animation: addPanelPushIn 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: sidePanelPushIn 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
   contain: layout paint style;
+  overscroll-behavior: contain;
+  scrollbar-color: color-mix(in srgb, var(--accent) 38%, transparent) transparent;
+  scrollbar-width: thin;
 }
 
-@keyframes addPanelPushIn {
+@keyframes sidePanelPushIn {
   from {
-    opacity: 0.55;
-    transform: translateX(28px);
+    opacity: 0.7;
+    transform: translateX(100%);
   }
   to {
     opacity: 1;
@@ -4179,12 +4203,66 @@ input:-webkit-autofill:focus {
   }
 }
 
+:root[data-theme="dark"] .library-side-panel,
 :root[data-theme="dark"] .add-card.library-add-panel,
-:root[data-theme="dark"] .library-add-panel {
+:root[data-theme="dark"] .library-add-panel,
+:root[data-theme="dark"] .details.library-editor.library-side-panel {
   border-color: color-mix(in srgb, var(--accent) 24%, var(--border));
+  border-width: 0 0 0 1px;
   background: var(--panel);
   background-image: none;
   box-shadow: none;
+}
+
+.details.library-editor.library-side-panel {
+  padding: 16px 16px 18px;
+}
+
+.details.library-editor.library-side-panel .panel-header {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  margin: -16px -16px 14px;
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.details.library-editor.library-side-panel .account-hero-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  font-size: 1.2rem;
+}
+
+.details.library-editor.library-side-panel .panel-actions {
+  justify-content: flex-start;
+}
+
+.details.library-editor.library-side-panel .editor-core-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.details.library-editor.library-side-panel .editor-password-field .password-row,
+.details.library-editor.library-side-panel .copy-field-row {
+  max-width: none;
+  width: 100%;
+}
+
+.details.library-editor.library-side-panel .editor-password-field .password-row {
+  grid-template-columns: minmax(0, 1fr) 44px auto;
+}
+
+.details.library-editor.library-side-panel .copy-field-row {
+  grid-template-columns: minmax(0, 1fr) 44px;
+}
+
+.details.library-editor.library-side-panel .editor-status-field {
+  max-width: none;
 }
 
 .add-panel-body {
@@ -4495,10 +4573,6 @@ input:-webkit-autofill:focus {
     grid-column: 1 / -1;
   }
 
-  .workspace.library-shell.add-panel-open {
-    grid-template-columns: 220px minmax(0, 1fr) minmax(280px, 360px);
-  }
-
   .settings-layout {
     grid-template-columns: 230px minmax(0, 1fr);
   }
@@ -4528,23 +4602,31 @@ input:-webkit-autofill:focus {
 }
 
 @media (max-width: 760px) {
-  .workspace.library-shell,
-  .workspace.library-shell.add-panel-open {
+  .workspace.library-shell {
     grid-template-columns: 1fr;
   }
 
-  .workspace.library-shell.add-panel-open .library-sidebar {
+  .shell.side-panel-open {
+    flex-direction: column;
+  }
+
+  .shell.side-panel-open .shell-content {
     display: none;
   }
 
+  .library-side-panel,
   .add-card.library-add-panel,
-  .library-add-panel {
+  .library-add-panel,
+  .details.library-editor.library-side-panel {
     position: relative;
     top: 0;
+    flex: 1 1 auto;
     width: 100%;
-    max-height: none;
-    border-radius: 18px;
-    animation: none;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-left: 0;
+    border-radius: 0;
+    animation: sidePanelPushIn 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
   .add-panel-form {
@@ -4637,8 +4719,7 @@ input:-webkit-autofill:focus {
     grid-template-columns: 1fr;
   }
 
-  .workspace.library-shell,
-  .workspace.library-shell.add-panel-open {
+  .workspace.library-shell {
     grid-template-columns: 1fr;
   }
 

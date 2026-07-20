@@ -2348,7 +2348,8 @@
     </section>
   </main>
 {:else}
-  <main class="shell">
+  <main class="shell" class:side-panel-open={showAddPanel || showAccountEditor}>
+    <div class="shell-content">
     {#if activePage === 'vault'}
     <section class="hero" aria-label="Account Vault header">
       <div class="hero-main">
@@ -2725,7 +2726,7 @@
         </div>
       </section>
     {:else}
-    <section class="workspace library-shell" class:add-panel-open={showAddPanel}>
+    <section class="workspace library-shell">
       <aside class="sidebar library-sidebar">
         <header class="library-sidebar-header">
           <div>
@@ -2949,9 +2950,16 @@
           {/each}
         </div>
 
-      <section class:hidden={!showAccountEditor} class="details library-editor">
-        {#if selectedAccount}
-          {@const selectedIcon = accountIconFor(selectedAccount)}
+
+      </main>
+    </section>
+    {/if}
+
+    </div>
+
+      {#if showAccountEditor && selectedAccount}
+      {@const selectedIcon = accountIconFor(selectedAccount)}
+      <section class="details library-editor library-side-panel" aria-label="Account details">
           <div class="panel-header">
             <div class="account-hero">
               <div class="account-hero-icon" aria-hidden="true">
@@ -3420,21 +3428,13 @@
               </label>
             </section>
           </div>
-        {:else}
-          <div class="empty-state">
-            <div class="empty-orb">＋</div>
-            <p class="eyebrow">Fresh vault</p>
-            <h2>You have no accounts yet</h2>
-            <p>Add your first game, Gmail, VPN, or custom account to start building your private vault.</p>
-            <a class="primary empty-cta" href="#add-entry">Add new entry</a>
-          </div>
-        {/if}
       </section>
+      {/if}
 
       {#if showAddPanel}
       <div
         bind:this={addPanelElement}
-        class="add-card library-add-panel"
+        class="add-card library-add-panel library-side-panel"
         id="add-entry"
         role="region"
         aria-labelledby="add-account-title"
@@ -3695,9 +3695,6 @@
         </footer>
       </div>
       {/if}
-      </main>
-    </section>
-    {/if}
 
     {#if upgradeOpen}
       <div
