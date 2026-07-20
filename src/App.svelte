@@ -26,7 +26,8 @@
     IconShieldLock,
     IconSparkles,
     IconSortAscendingLetters,
-    IconUpload
+    IconUpload,
+    IconX
   } from '@tabler/icons-svelte';
   import {
     siApple,
@@ -875,11 +876,25 @@
 
   function toggleMobileSidebar() {
     mobileSidebarOpen = !mobileSidebarOpen;
-    if (mobileSidebarOpen) sidebarOpen = true;
+    if (mobileSidebarOpen) {
+      sidebarOpen = true;
+      if (sidePanelActive) {
+        beginPanelClose(() => {
+          showAddPanel = false;
+          showAccountEditor = false;
+        });
+      }
+    }
   }
 
   function closeMobileSidebar() {
     mobileSidebarOpen = false;
+  }
+
+  function closeMobileOverlays() {
+    mobileSidebarOpen = false;
+    if (showAddPanel) closeAddAccountPanel();
+    else if (showAccountEditor) closeAccountEditor();
   }
 
   function openVault() {
@@ -1706,6 +1721,7 @@
     selectedId = id;
     showAccountEditor = true;
     showAddPanel = false;
+    mobileSidebarOpen = false;
     beginPanelOpen();
   }
 
@@ -1717,6 +1733,7 @@
     if (event?.currentTarget instanceof HTMLElement) addPanelTrigger = event.currentTarget;
     showAddPanel = true;
     showAccountEditor = false;
+    mobileSidebarOpen = false;
     gamePickerOpen = false;
     formSections = { linked: true, links: true, recovery: true };
     window.location.hash = 'add-entry';
@@ -2413,8 +2430,8 @@
     class:sidebar-collapsed={activePage === 'vault' && !sidebarOpen}
   >
     {#if activePage === 'vault'}
-      {#if mobileSidebarOpen}
-        <button class="sidebar-backdrop" type="button" aria-label="Close navigation" on:click={closeMobileSidebar}></button>
+      {#if mobileSidebarOpen || sidePanelActive}
+        <button class="sidebar-backdrop" type="button" aria-label="Close panel" on:click={closeMobileOverlays}></button>
       {/if}
 
       <aside
@@ -2441,6 +2458,15 @@
             on:click={toggleSidebar}
           >
             <IconLayoutSidebar size={18} stroke={1.8} />
+          </button>
+          <button
+            class="sidebar-close"
+            type="button"
+            aria-label="Close navigation"
+            title="Close navigation"
+            on:click={closeMobileSidebar}
+          >
+            <IconX size={18} stroke={1.9} />
           </button>
         </header>
 
