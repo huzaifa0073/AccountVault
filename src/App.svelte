@@ -86,7 +86,11 @@
     premium: { name: 'Premium', limit: 100 },
     pro: { name: 'Pro', limit: null }
   });
-  const favoriteButtonAnimations = new WeakMap();
+  const APEX_LEGENDS_LOGO_URL = '/brands/apex-legends.svg';
+  const LEGACY_BROKEN_ICON_URLS = new Set([
+    'https://upload.wikimedia.org/wikipedia/commons/3/3e/Apex_legends_logo.svg',
+    'https://upload.wikimedia.org/wikipedia/commons/3/3e/Apex_Legends_logo.svg'
+  ]);
   const platformOptions = [
     { name: 'Steam', logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/8/83/Steam_icon_logo.svg', brandColor: '#1b75bb' },
     { name: 'Epic Games', logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/3/31/Epic_Games_logo.svg', brandColor: '#313131' },
@@ -101,7 +105,7 @@
     { name: 'Nintendo', logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/5/51/Nintendo_logo.svg', brandColor: '#e60012' },
     {
       name: 'Apex Legends',
-      logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/3/3e/Apex_legends_logo.svg',
+      logoUrl: APEX_LEGENDS_LOGO_URL,
       brandColor: '#da2925'
     },
     { name: 'Other / Custom', logoUrl: '', brandColor: '#64748b' }
@@ -155,7 +159,7 @@
     { aliases: ['paypal'], icon: siPaypal, label: 'PayPal' },
     {
       aliases: ['apex legends', 'apex'],
-      logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/3/3e/Apex_legends_logo.svg',
+      logoUrl: APEX_LEGENDS_LOGO_URL,
       label: 'Apex Legends'
     },
     {
@@ -734,7 +738,7 @@
   function normalizeAccount(account) {
     return {
       gameName: account.gameName ?? account.service ?? '',
-      iconUrl: account.iconUrl ?? defaultGameIcon(account.gameName ?? account.service ?? ''),
+      iconUrl: normalizeIconUrl(account.iconUrl) || defaultGameIcon(account.gameName ?? account.service ?? ''),
       service: account.service ?? account.gameName ?? '',
       username: account.username ?? '',
       loginEmail: account.loginEmail ?? account.email ?? '',
@@ -2105,7 +2109,7 @@
   }
 
   function accountIconFor(account) {
-    const explicitIcon = account?.iconUrl?.trim();
+    const explicitIcon = normalizeIconUrl(account?.iconUrl);
     if (explicitIcon) return { type: 'image', src: explicitIcon };
 
     const automaticLogo = automaticLogoForAccount(account);
@@ -2149,6 +2153,20 @@
 
   function platformInitial(value) {
     return value?.slice(0, 1) || '?';
+  }
+
+  function normalizeIconUrl(value) {
+    const iconUrl = String(value ?? '').trim();
+    if (!iconUrl) return '';
+    if (LEGACY_BROKEN_ICON_URLS.has(iconUrl)) return APEX_LEGENDS_LOGO_URL;
+    return iconUrl;
+  }
+
+  function hideBrokenCardIcon(event) {
+    const image = event.currentTarget;
+    image.hidden = true;
+    const fallback = image.nextElementSibling;
+    if (fallback) fallback.hidden = false;
   }
 
   function hideBrokenPlatformLogo(event) {
@@ -3177,7 +3195,8 @@
                 <span class="library-card-top">
                   <span class="library-card-icon" aria-hidden="true">
                     {#if cardIcon.type === 'image'}
-                      <img src={cardIcon.src} alt="" />
+                      <img src={cardIcon.src} alt="" on:error={hideBrokenCardIcon} />
+                      <span class="library-card-icon-fallback" hidden>{cardIcon.text ?? (account.gameName || account.service || 'A').trim().slice(0, 1).toUpperCase()}</span>
                     {:else if cardIcon.type === 'brand'}
                       <SimpleBrandIcon icon={cardIcon.icon} color={cardIcon.color} />
                     {:else if cardIcon.type === 'openai'}
