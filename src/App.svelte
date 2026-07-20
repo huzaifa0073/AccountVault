@@ -99,6 +99,11 @@
     { name: 'Xbox', logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/f/f9/Xbox_one_logo.svg', brandColor: '#107c10' },
     { name: 'PlayStation', logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/4/4e/Playstation_logo_colour.svg', brandColor: '#0070d1' },
     { name: 'Nintendo', logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/5/51/Nintendo_logo.svg', brandColor: '#e60012' },
+    {
+      name: 'Apex Legends',
+      logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/3/3e/Apex_legends_logo.svg',
+      brandColor: '#da2925'
+    },
     { name: 'Other / Custom', logoUrl: '', brandColor: '#64748b' }
   ];
   const popularGames = platformOptions.map((platform) => platform.name);
@@ -147,7 +152,102 @@
     { aliases: ['dropbox'], icon: siDropbox, label: 'Dropbox' },
     { aliases: ['spotify'], icon: siSpotify, label: 'Spotify' },
     { aliases: ['netflix'], icon: siNetflix, label: 'Netflix' },
-    { aliases: ['paypal'], icon: siPaypal, label: 'PayPal' }
+    { aliases: ['paypal'], icon: siPaypal, label: 'PayPal' },
+    {
+      aliases: ['apex legends', 'apex'],
+      logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/3/3e/Apex_legends_logo.svg',
+      label: 'Apex Legends'
+    },
+    {
+      aliases: ['call of duty', 'cod', 'warzone', 'modern warfare', 'black ops'],
+      logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/9/9c/Call_of_Duty_logo.svg',
+      label: 'Call of Duty'
+    },
+    {
+      aliases: ['counter strike 2', 'counter strike', 'cs2', 'csgo', 'cs go'],
+      logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/d/db/Counter-Strike_2_logo.svg',
+      label: 'Counter-Strike'
+    },
+    {
+      aliases: ['overwatch 2', 'overwatch'],
+      logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/5/55/Overwatch_2_logo.svg',
+      label: 'Overwatch'
+    },
+    {
+      aliases: ['pubg', 'playerunknowns battlegrounds', 'playerunknown'],
+      logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/9/98/PUBG_Studios_logo.svg',
+      label: 'PUBG'
+    },
+    {
+      aliases: ['grand theft auto', 'gta', 'gta 5', 'gta v', 'gta online'],
+      icon: siRockstargames,
+      label: 'Grand Theft Auto'
+    },
+    {
+      aliases: ['world of warcraft', 'wow'],
+      logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/8/87/World_of_Warcraft_logo.svg',
+      label: 'World of Warcraft'
+    },
+    {
+      aliases: ['runescape', 'old school runescape', 'osrs'],
+      logoUrl: 'https://upload.wikimedia.org/wikipedia/en/0/0d/RuneScape_logo.png',
+      label: 'RuneScape'
+    },
+    {
+      aliases: ['dota 2', 'dota2'],
+      logoUrl: 'https://upload.wikimedia.org/wikipedia/en/0/0d/Dota_2_logo.svg',
+      label: 'Dota 2'
+    },
+    {
+      aliases: ['halo', 'halo infinite'],
+      logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/f/f1/Halo_Infinite_logo.svg',
+      label: 'Halo'
+    },
+    {
+      aliases: ['rocket league'],
+      logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/e/e0/Rocket_League_logo.svg',
+      label: 'Rocket League'
+    },
+    {
+      aliases: ['among us'],
+      logoUrl: 'https://upload.wikimedia.org/wikipedia/en/9/9a/Among_Us_logo.svg',
+      label: 'Among Us'
+    },
+    {
+      aliases: ['fall guys'],
+      logoUrl: 'https://upload.wikimedia.org/wikipedia/en/4/4e/Fall_Guys_logo.svg',
+      label: 'Fall Guys'
+    },
+    {
+      aliases: ['rainbow six siege', 'rainbow six', 'r6 siege', 'siege'],
+      logoUrl: 'https://upload.wikimedia.org/wikipedia/en/8/84/Tom_Clancy%27s_Rainbow_Six_Siege_logo.png',
+      label: 'Rainbow Six Siege'
+    },
+    {
+      aliases: ['destiny 2', 'destiny'],
+      logoUrl: 'https://upload.wikimedia.org/wikipedia/en/0/05/Destiny_2_logo.svg',
+      label: 'Destiny 2'
+    },
+    {
+      aliases: ['minecraft'],
+      logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/6/64/Minecraft-creeper-face.svg',
+      label: 'Minecraft'
+    },
+    {
+      aliases: ['xbox'],
+      logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/f/f9/Xbox_one_logo.svg',
+      label: 'Xbox'
+    },
+    {
+      aliases: ['playstation', 'ps5', 'ps4'],
+      logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/4/4e/Playstation_logo_colour.svg',
+      label: 'PlayStation'
+    },
+    {
+      aliases: ['nintendo', 'switch'],
+      logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/5/51/Nintendo_logo.svg',
+      label: 'Nintendo'
+    }
   ];
   const categoryOptions = [
     { value: 'Gaming', label: 'Gaming', description: 'Games and launchers such as Steam, Epic Games, or Fortnite.' },
@@ -1956,9 +2056,21 @@
     return value?.trim().toLowerCase() === 'fortnite';
   }
 
+  function automaticLogoForText(value) {
+    const text = normalizeLogoText(value);
+    if (!text) return null;
+
+    return automaticLogoRules.find((rule) =>
+      rule.aliases.some((alias) => logoRuleMatches(text, alias))
+    );
+  }
+
   function defaultGameIcon(value) {
     const game = value?.trim().toLowerCase();
-    return platformOptions.find((platform) => platform.name.toLowerCase() === game)?.logoUrl ?? '';
+    const platformMatch = platformOptions.find((platform) => platform.name.toLowerCase() === game)?.logoUrl;
+    if (platformMatch) return platformMatch;
+
+    return automaticLogoForText(value)?.logoUrl ?? '';
   }
 
   function normalizeLogoText(value) {
@@ -2002,6 +2114,9 @@
     }
     if (automaticLogo?.kind === 'battlefield') {
       return { type: 'battlefield', label: automaticLogo.label };
+    }
+    if (automaticLogo?.logoUrl) {
+      return { type: 'image', src: automaticLogo.logoUrl, label: automaticLogo.label };
     }
     if (automaticLogo?.icon) {
       return {
