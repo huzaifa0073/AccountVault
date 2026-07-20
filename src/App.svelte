@@ -83,6 +83,7 @@
     premium: { name: 'Premium', limit: 100 },
     pro: { name: 'Pro', limit: null }
   });
+  const favoriteButtonAnimations = new WeakMap();
   const APEX_LEGENDS_LOGO_URL = '/brands/apex-legends.png';
   const LEGACY_BROKEN_ICON_URLS = new Set([
     'https://upload.wikimedia.org/wikipedia/commons/3/3e/Apex_legends_logo.svg',
@@ -1758,12 +1759,22 @@
 
   function toggleFavorite(id, event) {
     event?.stopPropagation();
-    event?.preventDefault();
     const account = accounts.find((item) => item.id === id);
     if (!account) return;
     const toFavorite = !account.favorite;
-    animateFavoriteButton(event?.currentTarget, toFavorite);
-    saveAccounts(accounts.map((item) => (item.id === id ? { ...item, favorite: toFavorite } : item)));
+    const updatedAt = new Date().toISOString();
+
+    // Persist the state first so a browser animation failure can never block
+    // favoriting or cloud sync.
+    saveAccounts(
+      accounts.map((item) => (item.id === id ? { ...item, favorite: toFavorite, updatedAt } : item))
+    );
+
+    try {
+      animateFavoriteButton(event?.currentTarget, toFavorite);
+    } catch {
+      // The visual effect is optional; the favorite state is already saved.
+    }
   }
 
   function openAccountEditor(id) {
@@ -3202,7 +3213,7 @@
                 aria-pressed={account.favorite}
                 aria-label={account.favorite ? 'Remove from favorites' : 'Add to favorites'}
                 title={account.favorite ? 'Remove from favorites' : 'Add to favorites'}
-                on:click|stopPropagation={(event) => toggleFavorite(account.id, event)}
+                on:click={(event) => toggleFavorite(account.id, event)}
               >
                 <span class="favorite-glow" aria-hidden="true"></span>
                 <span class="favorite-motion-layer" aria-hidden="true">
