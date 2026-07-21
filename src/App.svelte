@@ -203,8 +203,8 @@
   let panelCloseTimer;
   const PANEL_TRANSITION_MS = 260;
   let gamePickerOpen = false;
-  let customGameSuggestOpen = false;
-  let customGameSuggestIndex = 0;
+  let platformQuery = 'Steam';
+  let platformSuggestIndex = 0;
   let showSelectedPassword = false;
   let showFormPassword = false;
   let copiedEditorField = '';
@@ -534,13 +534,20 @@
           : 'All accounts';
   $: selectedAccount = accounts.find((account) => account.id === selectedId) ?? filteredAccounts[0] ?? null;
   $: selectedPlatformOption =
-    platformOptions.find((platform) => platform.name === form.gameChoice) ?? platformOptions[0];
+    form.gameChoice === 'Other / Custom'
+      ? {
+          name: form.customGameName || platformQuery || 'Other / Custom',
+          logoUrl: form.iconUrl || defaultGameIcon(form.customGameName || platformQuery),
+          brandColor: '#64748b'
+        }
+      : platformOptions.find((platform) => platform.name === form.gameChoice) ?? platformOptions[0];
   $: selectedCategoryOption =
     categoryOptions.find((category) => category.value === form.category) ?? categoryOptions[0];
   $: customGameCatalog = buildCustomGameCatalog(accounts);
-  $: customGameMatches =
-    form.gameChoice === 'Other / Custom' ? matchCustomGameSuggestions(form.customGameName, customGameCatalog) : [];
-  $: if (customGameSuggestIndex >= customGameMatches.length) customGameSuggestIndex = 0;
+  $: platformMatches = gamePickerOpen ? matchPlatformSuggestions(platformQuery, customGameCatalog) : [];
+  $: if (platformSuggestIndex >= platformMatches.length) platformSuggestIndex = 0;
+  $: platformPreview =
+    (gamePickerOpen && platformMatches[platformSuggestIndex]) || selectedPlatformOption;
   $: currentPlan = PLAN_DETAILS[billing.plan] ?? PLAN_DETAILS.free;
   $: accountLimit = billing.limit === null ? Infinity : Number(billing.limit ?? currentPlan.limit ?? 5);
   $: atAccountLimit = Number.isFinite(accountLimit) && accounts.length >= accountLimit;
@@ -852,6 +859,7 @@
     profile = blankProfile();
     selectedId = null;
     form = blankForm();
+    platformQuery = form.gameChoice;
     showSelectedPassword = false;
     showFormPassword = false;
     hideCurrentPin();
@@ -1663,6 +1671,7 @@
         window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
       }
       form = blankForm();
+      platformQuery = form.gameChoice;
       showFormPassword = false;
     } catch {
       accounts = previousAccounts;
@@ -1809,14 +1818,13 @@
     window.location.hash = 'add-entry';
     beginPanelOpen();
     await tick();
-    addPanelElement?.querySelector('.platform-trigger')?.focus();
+    addPanelElement?.querySelector('.platform-search-input')?.focus();
   }
 
   async function closeAddAccountPanel() {
     beginPanelClose(() => {
       showAddPanel = false;
-      gamePickerOpen = false;
-      closeCustomGameSuggestions();
+      closePlatformPicker();
       if (window.location.hash === '#add-entry') {
         window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
       }
@@ -1829,10 +1837,10 @@
 
     if (event.key === 'Escape') {
       event.preventDefault();
-      if (customGameSuggestOpen) {
-        closeCustomGameSuggestions();
-      } else if (gamePickerOpen) {
-        gamePickerOpen = false;
+      if (gamePickerOpen) {
+        platformQuery =
+          form.gameChoice === 'Other / Custom' ? form.customGameName || '' : form.gameChoice;
+        closePlatformPicker();
       } else {
         closeAddAccountPanel();
       }
@@ -2190,74 +2198,148 @@
     return best;
   }
 
-  function matchCustomGameSuggestions(query, catalog = customGameCatalog) {
+  function matchCustomGameSuggestions(query, catalog = customGameCatalog, limit = 8) {
     const normalizedQuery = normalizeLogoText(query);
     if (!normalizedQuery) {
-      return catalog.slice(0, 8);
+      return catalog.slice(0, limit);
     }
 
     return catalog
       .map((suggestion) => ({ suggestion, score: scoreCustomGameSuggestion(normalizedQuery, suggestion) }))
       .filter((entry) => entry.score >= 50)
       .sort((left, right) => right.score - left.score || left.suggestion.name.localeCompare(right.suggestion.name))
-      .slice(0, 8)
+      .slice(0, limit)
       .map((entry) => entry.suggestion);
   }
 
-  function openCustomGameSuggestions() {
-    customGameSuggestOpen = true;
-    customGameSuggestIndex = 0;
+  function matchPlatformSuggestions(query, catalog = customGameCatalog) {
+    const normalizedQuery = normalizeLogoText(query);
+    if (!normalizedQuery) {
+      const popular = platformOptions
+        .filter((platform) => platform.name !== 'Other / Custom')
+        .map((platform) => ({
+          name: platform.name,
+          logoUrl: platform.logoUrl,
+          aliases: [normalizeLogoText(platform.name)]
+        }));
+      const extras = catalog.filter(
+        (suggestion) => !popular.some((platform) => platform.name.toLowerCase() === suggestion.name.toLowerCase())
+      );
+      return [...popular, ...extras].slice(0, 12);
+    }
+
+    return matchCustomGameSuggestions(query, catalog, 12);
   }
 
-  function closeCustomGameSuggestions() {
-    customGameSuggestOpen = false;
-    customGameSuggestIndex = 0;
+  function openPlatformPicker() {
+    gamePickerOpen = true;
+    platformSuggestIndex = 0;
   }
 
-  function selectCustomGameSuggestion(suggestion) {
+  function closePlatformPicker() {
+    gamePickerOpen = false;
+    platformSuggestIndex = 0;
+  }
+
+  function platformBrandColor(name) {
+    return platformOptions.find((platform) => platform.name === name)?.brandColor || '#64748b';
+  }
+
+  function choosePlatformSuggestion(suggestion) {
     if (!suggestion?.name) return;
+
+    const builtIn = platformOptions.find(
+      (platform) =>
+        platform.name !== 'Other / Custom' && platform.name.toLowerCase() === suggestion.name.toLowerCase()
+    );
+
+    if (builtIn) {
+      selectPlatform(builtIn);
+      return;
+    }
+
     form = {
       ...form,
+      gameChoice: 'Other / Custom',
       customGameName: suggestion.name,
-      iconUrl: suggestion.logoUrl || defaultGameIcon(suggestion.name)
+      iconUrl: suggestion.logoUrl || defaultGameIcon(suggestion.name),
+      category: 'Gaming'
     };
-    closeCustomGameSuggestions();
+    platformQuery = suggestion.name;
+    closePlatformPicker();
   }
 
-  function onCustomGameInput() {
-    form = { ...form, customGameName: form.customGameName };
-    openCustomGameSuggestions();
-  }
-
-  function onCustomGameKeydown(event) {
-    if (!customGameSuggestOpen && ['ArrowDown', 'ArrowUp'].includes(event.key) && customGameMatches.length) {
-      openCustomGameSuggestions();
-    }
-
-    if (!customGameSuggestOpen || !customGameMatches.length) return;
-
-    if (event.key === 'ArrowDown') {
-      event.preventDefault();
-      customGameSuggestIndex = (customGameSuggestIndex + 1) % customGameMatches.length;
+  function commitPlatformQuery() {
+    const query = platformQuery.trim();
+    if (!query) {
+      platformQuery =
+        form.gameChoice === 'Other / Custom' ? form.customGameName || '' : form.gameChoice;
+      closePlatformPicker();
       return;
     }
 
-    if (event.key === 'ArrowUp') {
-      event.preventDefault();
-      customGameSuggestIndex = (customGameSuggestIndex - 1 + customGameMatches.length) % customGameMatches.length;
+    const builtIn = platformOptions.find(
+      (platform) => platform.name !== 'Other / Custom' && platform.name.toLowerCase() === query.toLowerCase()
+    );
+    if (builtIn) {
+      selectPlatform(builtIn);
       return;
     }
 
-    if (event.key === 'Enter' && customGameMatches[customGameSuggestIndex]) {
+    const ranked = matchCustomGameSuggestions(query, customGameCatalog, 1);
+    const best = ranked[0];
+    if (best && scoreCustomGameSuggestion(query, best) >= 70) {
+      choosePlatformSuggestion(best);
+      return;
+    }
+
+    choosePlatformSuggestion({
+      name: formatGameSuggestionName(query),
+      logoUrl: defaultGameIcon(query)
+    });
+  }
+
+  function onPlatformQueryInput() {
+    openPlatformPicker();
+  }
+
+  function onPlatformQueryKeydown(event) {
+    if (!gamePickerOpen && ['ArrowDown', 'ArrowUp'].includes(event.key)) {
+      openPlatformPicker();
+    }
+
+    if (event.key === 'ArrowDown' && platformMatches.length) {
       event.preventDefault();
-      selectCustomGameSuggestion(customGameMatches[customGameSuggestIndex]);
+      platformSuggestIndex = (platformSuggestIndex + 1) % platformMatches.length;
+      return;
+    }
+
+    if (event.key === 'ArrowUp' && platformMatches.length) {
+      event.preventDefault();
+      platformSuggestIndex = (platformSuggestIndex - 1 + platformMatches.length) % platformMatches.length;
+      return;
+    }
+
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      if (gamePickerOpen && platformMatches[platformSuggestIndex]) {
+        choosePlatformSuggestion(platformMatches[platformSuggestIndex]);
+      } else {
+        commitPlatformQuery();
+      }
       return;
     }
 
     if (event.key === 'Escape') {
       event.preventDefault();
-      closeCustomGameSuggestions();
+      platformQuery =
+        form.gameChoice === 'Other / Custom' ? form.customGameName || '' : form.gameChoice;
+      closePlatformPicker();
     }
+  }
+
+  function onPlatformQueryBlur() {
+    commitPlatformQuery();
   }
 
   function normalizeLogoText(value) {
@@ -2333,8 +2415,8 @@
       category: 'Gaming',
       customGameName: platform.name === 'Other / Custom' ? form.customGameName : ''
     };
-    gamePickerOpen = false;
-    closeCustomGameSuggestions();
+    platformQuery = platform.name === 'Other / Custom' ? form.customGameName || '' : platform.name;
+    closePlatformPicker();
   }
 
   function platformInitial(value) {
@@ -4000,86 +4082,62 @@
           <label class="platform-field">
             Platform
             <div class="platform-picker" class:open={gamePickerOpen}>
-              <button class="platform-trigger" type="button" on:click={() => (gamePickerOpen = !gamePickerOpen)}>
-                <span class="platform-logo" style={`--platform-color: ${selectedPlatformOption.brandColor}`}>
-                  <span class="platform-logo-fallback" aria-hidden="true" hidden={Boolean(selectedPlatformOption.logoUrl)}>
-                    {platformInitial(selectedPlatformOption.name)}
+              <div class="platform-trigger platform-search">
+                <span class="platform-logo" style={`--platform-color: ${platformBrandColor(platformPreview.name)}`}>
+                  <span class="platform-logo-fallback" aria-hidden="true" hidden={Boolean(platformPreview.logoUrl)}>
+                    {platformInitial(platformPreview.name)}
                   </span>
-                  {#if selectedPlatformOption.logoUrl}
-                    <img src={selectedPlatformOption.logoUrl} alt="" on:error={hideBrokenPlatformLogo} />
+                  {#if platformPreview.logoUrl}
+                    <img src={platformPreview.logoUrl} alt="" on:error={hideBrokenPlatformLogo} />
                   {/if}
                 </span>
-                <span>{selectedPlatformOption.name}</span>
+                <input
+                  class="platform-search-input"
+                  bind:value={platformQuery}
+                  placeholder="Type a game or platform..."
+                  autocomplete="off"
+                  spellcheck="false"
+                  role="combobox"
+                  aria-autocomplete="list"
+                  aria-expanded={gamePickerOpen && platformMatches.length > 0}
+                  aria-controls="platform-suggestions"
+                  on:focus={openPlatformPicker}
+                  on:input={onPlatformQueryInput}
+                  on:keydown={onPlatformQueryKeydown}
+                  on:blur={onPlatformQueryBlur}
+                />
                 <IconChevronDown class="platform-chevron" size={17} stroke={2.1} aria-hidden="true" />
-              </button>
+              </div>
 
-              {#if gamePickerOpen}
-                <div class="platform-menu">
-                  {#each platformOptions as platform}
+              {#if gamePickerOpen && platformMatches.length > 0}
+                <div id="platform-suggestions" class="platform-menu" role="listbox">
+                  {#each platformMatches as suggestion, index}
                     <button
-                      class:selected={form.gameChoice === platform.name}
+                      class:selected={index === platformSuggestIndex ||
+                        (form.gameChoice === 'Other / Custom'
+                          ? form.customGameName === suggestion.name
+                          : form.gameChoice === suggestion.name)}
                       class="platform-option"
                       type="button"
-                      on:click={() => selectPlatform(platform)}
+                      role="option"
+                      aria-selected={index === platformSuggestIndex}
+                      on:mousedown|preventDefault={() => choosePlatformSuggestion(suggestion)}
                     >
-                      <span class="platform-logo" style={`--platform-color: ${platform.brandColor}`}>
-                        <span class="platform-logo-fallback" aria-hidden="true" hidden={Boolean(platform.logoUrl)}>
-                          {platformInitial(platform.name)}
+                      <span class="platform-logo" style={`--platform-color: ${platformBrandColor(suggestion.name)}`}>
+                        <span class="platform-logo-fallback" aria-hidden="true" hidden={Boolean(suggestion.logoUrl)}>
+                          {platformInitial(suggestion.name)}
                         </span>
-                        {#if platform.logoUrl}
-                          <img src={platform.logoUrl} alt="" on:error={hideBrokenPlatformLogo} />
+                        {#if suggestion.logoUrl}
+                          <img src={suggestion.logoUrl} alt="" on:error={hideBrokenPlatformLogo} />
                         {/if}
                       </span>
-                      <span>{platform.name}</span>
+                      <span>{suggestion.name}</span>
                     </button>
                   {/each}
                 </div>
               {/if}
             </div>
           </label>
-
-          {#if form.gameChoice === 'Other / Custom'}
-            <label class="custom-game-field">
-              Custom game/platform name
-              <div class="custom-game-autocomplete" class:open={customGameSuggestOpen && customGameMatches.length > 0}>
-                <input
-                  bind:value={form.customGameName}
-                  placeholder="Old RuneScape, Ubisoft, EA, custom server..."
-                  autocomplete="off"
-                  spellcheck="false"
-                  role="combobox"
-                  aria-autocomplete="list"
-                  aria-expanded={customGameSuggestOpen && customGameMatches.length > 0}
-                  aria-controls="custom-game-suggestions"
-                  on:focus={openCustomGameSuggestions}
-                  on:input={onCustomGameInput}
-                  on:keydown={onCustomGameKeydown}
-                  on:blur={closeCustomGameSuggestions}
-                />
-                {#if customGameSuggestOpen && customGameMatches.length > 0}
-                  <div id="custom-game-suggestions" class="custom-game-menu" role="listbox">
-                    {#each customGameMatches as suggestion, index}
-                      <button
-                        class="custom-game-option"
-                        class:selected={index === customGameSuggestIndex}
-                        type="button"
-                        role="option"
-                        aria-selected={index === customGameSuggestIndex}
-                        on:mousedown|preventDefault={() => selectCustomGameSuggestion(suggestion)}
-                      >
-                        {#if suggestion.logoUrl}
-                          <img class="custom-game-option-logo" src={suggestion.logoUrl} alt="" />
-                        {:else}
-                          <span class="custom-game-option-fallback" aria-hidden="true">{suggestion.name.slice(0, 1)}</span>
-                        {/if}
-                        <span>{suggestion.name}</span>
-                      </button>
-                    {/each}
-                  </div>
-                {/if}
-              </div>
-            </label>
-          {/if}
         </div>
 
         <label class="category-field add-panel-field-half">
