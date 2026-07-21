@@ -4119,7 +4119,7 @@
           <label class="platform-field">
             <span class="platform-field-heading">
               <span>Game or platform</span>
-              <span class="platform-field-hint">Type to search and autofill</span>
+              <span class="platform-field-hint"><IconSparkles size={12} stroke={2} /> Smart autofill</span>
             </span>
             <div
               class="platform-picker"
@@ -4129,12 +4129,14 @@
             >
               <div class="platform-trigger platform-search">
                 <span class="platform-leading" aria-hidden="true">
-                  {#if platformPreview.logoUrl}
+                  {#if platformPreview.name}
                     <span class="platform-logo" style={`--platform-color: ${platformBrandColor(platformPreview.name)}`}>
                       <span class="platform-logo-fallback" hidden={Boolean(platformPreview.logoUrl)}>
                         {platformInitial(platformPreview.name)}
                       </span>
-                      <img src={platformPreview.logoUrl} alt="" on:error={hideBrokenPlatformLogo} />
+                      {#if platformPreview.logoUrl}
+                        <img src={platformPreview.logoUrl} alt="" on:error={hideBrokenPlatformLogo} />
+                      {/if}
                     </span>
                   {:else}
                     <span class="platform-search-icon">
@@ -4145,13 +4147,16 @@
                 <input
                   class="platform-search-input"
                   bind:value={platformQuery}
-                  placeholder="Search Fortnite, Steam, League of Legends..."
+                  placeholder="Search games and platforms"
                   autocomplete="off"
                   spellcheck="false"
                   role="combobox"
                   aria-autocomplete="list"
-                  aria-expanded={gamePickerOpen && platformMatches.length > 0}
+                  aria-expanded={gamePickerOpen}
                   aria-controls="platform-suggestions"
+                  aria-activedescendant={gamePickerOpen && platformMatches[platformSuggestIndex]
+                    ? `platform-option-${platformSuggestIndex}`
+                    : undefined}
                   on:focus={openPlatformPicker}
                   on:input={onPlatformQueryInput}
                   on:keydown={onPlatformQueryKeydown}
@@ -4177,6 +4182,7 @@
                   <p class="platform-menu-caption">{platformMenuCaption}</p>
                   {#each platformMatches as suggestion, index}
                     <button
+                      id={`platform-option-${index}`}
                       class:selected={index === platformSuggestIndex}
                       class="platform-option"
                       type="button"
@@ -4194,7 +4200,10 @@
                       </span>
                       <span class="platform-option-copy">
                         <strong>{suggestion.name}</strong>
-                        <small>Tap to autofill</small>
+                        <small>Recognized match</small>
+                      </span>
+                      <span class="platform-option-check" aria-hidden="true">
+                        {#if index === platformSuggestIndex}<IconCheck size={15} stroke={2.3} />{/if}
                       </span>
                     </button>
                   {:else}
@@ -4202,6 +4211,7 @@
                       class="platform-option platform-option-custom"
                       type="button"
                       role="option"
+                      aria-selected="false"
                       on:mousedown|preventDefault={() =>
                         choosePlatformSuggestion({
                           name: formatGameSuggestionName(platformQuery),
@@ -4222,6 +4232,7 @@
                       class="platform-option platform-option-custom"
                       type="button"
                       role="option"
+                      aria-selected="false"
                       on:mousedown|preventDefault={() =>
                         choosePlatformSuggestion({
                           name: formatGameSuggestionName(platformQuery),

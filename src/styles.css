@@ -839,16 +839,24 @@ h2 {
 
 .platform-field-heading {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 10px;
 }
 
 .platform-field-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--border));
+  border-radius: 999px;
+  padding: 3px 7px;
+  background: color-mix(in srgb, var(--accent-soft) 34%, transparent);
   color: var(--muted);
-  font-size: 0.68rem;
-  font-weight: 700;
+  font-size: 0.64rem;
+  font-weight: 750;
   letter-spacing: 0.02em;
+  white-space: nowrap;
 }
 
 .platform-field-error {
@@ -870,15 +878,18 @@ h2 {
 }
 
 .platform-trigger {
-  min-height: 44px;
-  border-radius: 14px;
-  padding: 8px 10px;
-  background: var(--panel-strong);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  min-height: 48px;
+  border-radius: 15px;
+  padding: 8px 11px;
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--panel-strong) 96%, var(--accent) 4%), var(--panel-strong));
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, white 5%, transparent),
+    0 1px 0 color-mix(in srgb, var(--page) 35%, transparent);
   transition:
-    border-color 170ms ease,
-    box-shadow 170ms ease,
-    background 170ms ease;
+    border-color 180ms ease,
+    box-shadow 220ms ease,
+    background 180ms ease;
 }
 
 .platform-trigger.platform-search {
@@ -896,37 +907,53 @@ h2 {
 
 .platform-search-icon {
   display: grid;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   place-items: center;
-  border-radius: 9px;
+  border-radius: 10px;
   border: 1px solid color-mix(in srgb, var(--border) 88%, transparent);
-  background: color-mix(in srgb, var(--panel) 78%, transparent);
+  background:
+    linear-gradient(145deg, color-mix(in srgb, var(--panel) 68%, white 3%), color-mix(in srgb, var(--panel) 90%, transparent));
   color: var(--muted);
+  transition:
+    color 180ms ease,
+    border-color 180ms ease,
+    background 180ms ease,
+    transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.platform-search-input {
+.library-add-panel .platform-search .platform-search-input {
+  height: auto;
+  min-height: 0;
   width: 100%;
   min-width: 0;
   border: 0;
   border-radius: 0;
   padding: 0;
+  outline: 0;
   background: transparent;
   box-shadow: none;
   color: var(--text);
   font-size: 0.9rem;
   font-weight: 750;
   letter-spacing: -0.01em;
+  line-height: 1.35;
+  transform: none;
 }
 
-.platform-search-input:focus {
+.library-add-panel .platform-search .platform-search-input:hover,
+.library-add-panel .platform-search .platform-search-input:focus,
+.library-add-panel .platform-search .platform-search-input:not(:placeholder-shown) {
+  border: 0;
   outline: none;
+  background: transparent;
   box-shadow: none;
+  transform: none;
 }
 
 .platform-search-input::placeholder {
-  color: color-mix(in srgb, var(--muted) 88%, transparent);
-  font-weight: 600;
+  color: color-mix(in srgb, var(--muted) 76%, transparent);
+  font-weight: 580;
 }
 
 .platform-clear {
@@ -940,19 +967,32 @@ h2 {
   background: color-mix(in srgb, var(--panel) 72%, transparent);
   color: var(--muted);
   cursor: pointer;
+  transition:
+    color 160ms ease,
+    background 160ms ease,
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .platform-clear:hover {
   color: var(--text);
   background: color-mix(in srgb, var(--accent-soft) 70%, transparent);
+  transform: rotate(8deg) scale(1.04);
 }
 
 .platform-trigger:hover,
 .platform-picker.open .platform-trigger {
-  border-color: rgba(47, 140, 255, 0.55);
+  border-color: color-mix(in srgb, var(--accent) 58%, var(--border));
   box-shadow:
-    0 10px 22px rgba(47, 140, 255, 0.12),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    0 0 0 3px color-mix(in srgb, var(--accent) 11%, transparent),
+    0 12px 28px color-mix(in srgb, var(--accent) 10%, transparent),
+    inset 0 1px 0 color-mix(in srgb, white 7%, transparent);
+}
+
+.platform-picker.open .platform-search-icon {
+  border-color: color-mix(in srgb, var(--accent) 36%, var(--border));
+  background: color-mix(in srgb, var(--accent-soft) 60%, var(--panel));
+  color: var(--accent);
+  transform: scale(1.04);
 }
 
 .platform-logo {
@@ -968,6 +1008,14 @@ h2 {
   font-size: 0.82rem;
   font-weight: 950;
   box-shadow: 0 6px 14px color-mix(in srgb, var(--platform-color, var(--accent)) 16%, transparent);
+  transition:
+    transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms ease;
+}
+
+.platform-picker.open .platform-leading .platform-logo {
+  transform: scale(1.04);
+  box-shadow: 0 8px 18px color-mix(in srgb, var(--platform-color, var(--accent)) 22%, transparent);
 }
 
 .platform-logo-fallback,
@@ -1019,17 +1067,20 @@ h2 {
   z-index: 1;
   display: grid;
   max-height: 300px;
-  gap: 4px;
+  gap: 3px;
   overflow: auto;
-  border: 1px solid rgba(47, 140, 255, 0.28);
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--border));
   border-radius: 16px;
-  padding: 8px;
-  background: var(--panel-strong);
-  box-shadow: 0 14px 32px color-mix(in srgb, var(--page) 34%, transparent);
+  padding: 7px;
+  background:
+    linear-gradient(155deg, color-mix(in srgb, var(--panel-strong) 97%, var(--accent) 3%), var(--panel-strong));
+  box-shadow:
+    0 18px 42px color-mix(in srgb, var(--page) 45%, transparent),
+    inset 0 1px 0 color-mix(in srgb, white 5%, transparent);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   overscroll-behavior: contain;
-  animation: platform-menu-in 160ms ease both;
+  animation: platform-menu-in 190ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .platform-menu-caption {
@@ -1043,15 +1094,15 @@ h2 {
 }
 
 .platform-option {
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr) 22px;
   border-radius: 12px;
   padding: 8px 10px;
   background: transparent;
   font-weight: 850;
   transition:
-    transform 150ms ease,
-    background 150ms ease,
-    border-color 150ms ease;
+    background 160ms ease,
+    border-color 160ms ease,
+    box-shadow 180ms ease;
 }
 
 .platform-option-copy {
@@ -1079,17 +1130,32 @@ h2 {
   border-style: dashed;
 }
 
+.platform-option-check {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border-radius: 999px;
+  color: var(--accent);
+}
+
 .platform-option:hover,
 .platform-option.selected {
-  transform: translateX(2px);
   border-color: rgba(47, 140, 255, 0.45);
   background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--accent) 72%, transparent);
+}
+
+.platform-option:hover .platform-logo,
+.platform-option.selected .platform-logo,
+.platform-option:hover .platform-search-icon {
+  transform: scale(1.06);
 }
 
 @keyframes platform-menu-in {
   from {
     opacity: 0;
-    transform: translateY(-8px) scale(0.98);
+    transform: translateY(-6px) scale(0.985);
   }
 
   to {
