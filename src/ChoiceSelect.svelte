@@ -14,10 +14,42 @@
   let root;
   let trigger;
   let optionButtons = [];
+  let alignRight = false;
 
   $: selected = options.find((option) => option.value === value) ?? options[0] ?? null;
 
+  function horizontalClipBounds() {
+    let left = 12;
+    let right = window.innerWidth - 12;
+    let ancestor = root?.parentElement;
+
+    while (ancestor) {
+      const style = getComputedStyle(ancestor);
+      if (/(hidden|clip|auto|scroll)/.test(style.overflowX)) {
+        const rect = ancestor.getBoundingClientRect();
+        left = Math.max(left, rect.left);
+        right = Math.min(right, rect.right);
+      }
+      ancestor = ancestor.parentElement;
+    }
+
+    return { left, right };
+  }
+
+  function updateMenuAlignment() {
+    if (!root) return;
+
+    const rect = root.getBoundingClientRect();
+    const preferredWidth = compact ? 320 : narrow ? 220 : rect.width;
+    const bounds = horizontalClipBounds();
+    const fitsRight = rect.left + preferredWidth <= bounds.right;
+    const fitsLeft = rect.right - preferredWidth >= bounds.left;
+
+    alignRight = !fitsRight && fitsLeft;
+  }
+
   async function openMenu(direction = 'selected') {
+    updateMenuAlignment();
     open = true;
     await tick();
 
@@ -83,9 +115,12 @@
   }
 </script>
 
-<svelte:window on:pointerdown={handleWindowPointerdown} />
+<svelte:window
+  on:pointerdown={handleWindowPointerdown}
+  on:resize={() => open && updateMenuAlignment()}
+/>
 
-<div class:compact class:narrow class:open class="choice-select" bind:this={root}>
+<div class:compact class:narrow class:open class:align-right={alignRight} class="choice-select" bind:this={root}>
   <button
     class:has-marker={Boolean(selected?.tone)}
     class="choice-trigger"
@@ -278,6 +313,11 @@
   .compact .choice-menu {
     right: auto;
     width: min(320px, calc(100vw - 32px));
+  }
+
+  .choice-select.align-right .choice-menu {
+    right: 0;
+    left: auto;
   }
 
   .choice-select.narrow .choice-menu {
