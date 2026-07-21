@@ -20,6 +20,11 @@ function requestedAccountCount(body) {
   return Number.isInteger(count) && count >= 0 ? count : 0;
 }
 
+function isSameOriginRequest(request) {
+  const origin = request.headers.get('origin');
+  return !origin || origin === new URL(request.url).origin;
+}
+
 export async function onRequestPost({ request, env }) {
   if (!env.DB) {
     return json({ error: 'D1 database binding DB is not configured.' }, 500);
@@ -39,6 +44,77 @@ export async function onRequestPost({ request, env }) {
 
   if (!isValidUserKey(username)) {
     return json({ error: 'Use a valid username or sign in with Google.' }, 400);
+  }
+
+  if (action === 'recoveryBackup' || action === 'resetPin') {
+    if (!session?.email) {
+      return json({ error: 'Sign in with Google to reset this vault.' }, 401);
+    }
+    if (!isSameOriginRequest(request)) {
+      return json({ error: 'Invalid recovery request.' }, 403);
+    }
+  }
+
+  if (action === 'recoveryBackup') {
+    const user = await env.DB.prepare(
+      `SELECT u.vault_json, u.updated_at, COALESCE(g.account_count, 0) AS account_count
+       FROM vault_users u
+       LEFT JOIN vault_usage g ON g.user_id = u.username
+       WHERE u.username = ?`
+    )
+      .bind(username)
+      .first();
+
+    if (!user) {
+      return json({ error: 'No cloud vault was found for this Google account.' }, 404);
+    }
+
+    return json({
+      ok: true,
+      vault: JSON.parse(user.vault_json),
+      revision: user.updated_at,
+      accountCount: Number(user.account_count ?? 0)
+    });
+  }
+
+  if (action === 'resetPin') {
+    const newAuthHash = String(body.newAuthHash ?? '');
+    const expectedRevision = String(body.expectedRevision ?? '');
+
+    if (body.confirm !== 'RESET_VAULT') {
+      return json({ error: 'Confirm that the encrypted vault will be replaced.' }, 400);
+    }
+    if (!/^[a-f0-9]{64}$/.test(newAuthHash)) {
+      return json({ error: 'Invalid new PIN verifier.' }, 400);
+    }
+    if (!isValidVault(body.vault)) {
+      return json({ error: 'Invalid encrypted vault payload.' }, 400);
+    }
+    if (!expectedRevision) {
+      return json({ error: 'The recovery backup revision is required.' }, 400);
+    }
+
+    const revision = new Date().toISOString();
+    const update = await env.DB.prepare(
+      `UPDATE vault_users
+       SET auth_hash = ?, vault_json = ?, updated_at = ?
+       WHERE username = ? AND updated_at = ?`
+    )
+      .bind(newAuthHash, JSON.stringify(body.vault), revision, username, expectedRevision)
+      .run();
+
+    if (Number(update.meta?.changes ?? 0) === 0) {
+      return json(
+        {
+          error: 'The vault changed after the backup was downloaded. Start the reset again.',
+          code: 'vault_conflict'
+        },
+        409
+      );
+    }
+
+    await recordVaultUsage(env, username, 0);
+    return json({ ok: true, revision });
   }
 
   if (!/^[a-f0-9]{64}$/.test(authHash)) {

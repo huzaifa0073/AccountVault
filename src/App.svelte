@@ -2,9 +2,16 @@
   import { onMount, tick } from 'svelte';
   import AuthWaveBackground from './AuthWaveBackground.svelte';
   import ChoiceSelect from './ChoiceSelect.svelte';
+  import PinRecovery from './PinRecovery.svelte';
   import SimpleBrandIcon from './SimpleBrandIcon.svelte';
+  import TrustedDeviceToggle from './TrustedDeviceToggle.svelte';
   import { GAME_LOGO_RULES, gameLogoForText } from './lib/gameLogos.js';
   import { identifyVaultUser, resetLogRocketSession } from './lib/logrocket.js';
+  import {
+    forgetTrustedDevice,
+    readTrustedDevicePin,
+    rememberTrustedDevicePin
+  } from './lib/trustedDevice.js';
   import {
     IconArrowsSort,
     IconBrandOpenai,
@@ -224,6 +231,7 @@
   let authBusy = false;
   let googleLoginBusy = false;
   let identityLoading = true;
+  let trustThisDevice = true;
   let forceCloudUnlock = false;
   let isUnlocked = false;
   let hasLegacyData = false;
@@ -324,9 +332,16 @@
     }
 
     const rememberedPin = sessionStorage.getItem(SESSION_PIN_KEY);
-    loadCloudIdentity().finally(() => {
+    loadCloudIdentity().finally(async () => {
       if (normalizedCloudUsername()) loadBillingStatus();
-      if (rememberedPin && vaultMode === 'unlock' && !isUnlocked) unlockVault(rememberedPin);
+      if (rememberedPin && vaultMode === 'unlock' && !isUnlocked) {
+        unlockVault(rememberedPin);
+        return;
+      }
+      if (accessEmail && vaultMode === 'unlock' && !isUnlocked) {
+        const trustedPin = await readTrustedDevicePin(accessEmail);
+        if (trustedPin && !isUnlocked) unlockVault(trustedPin, { trustedDevice: true });
+      }
     });
 
     const syncActivePage = () => {
@@ -735,6 +750,9 @@
       localStorage.removeItem(LEGACY_STORAGE_KEY);
       sessionStorage.setItem(SESSION_PIN_KEY, pinCode);
       sessionStorage.setItem(SESSION_AUTH_KEY, authHash);
+      if (accessEmail && trustThisDevice) {
+        await rememberTrustedDevicePin(accessEmail, pinCode).catch(() => false);
+      }
       localStorage.setItem(USERNAME_KEY, username);
       cloudUsername = username;
       cloudAuthHash = authHash;
@@ -765,7 +783,7 @@
     }
   }
 
-  async function unlockVault(pinOverride = null) {
+  async function unlockVault(pinOverride = null, { trustedDevice = false } = {}) {
     authError = '';
     authBusy = true;
     try {
@@ -815,8 +833,12 @@
         if (!localStored) throw cloudLoginError ?? new Error('No saved vault was found.');
         stored = localStored;
         const localSalt = base64ToBytes(stored.salt);
-        vaultKey = await deriveVaultKey(pinToUse, localSalt);
-        decryptedVault = await decryptVault(stored, vaultKey);
+        try {
+          vaultKey = await deriveVaultKey(pinToUse, localSalt);
+          decryptedVault = await decryptVault(stored, vaultKey);
+        } catch (localError) {
+          throw cloudLoginError?.status === 401 ? cloudLoginError : localError;
+        }
         cloudRevision = '';
       }
 
@@ -832,6 +854,9 @@
       localStorage.setItem(USERNAME_KEY, username);
       cloudUsername = username;
       cloudAuthHash = authHash;
+      if (accessEmail && (trustThisDevice || trustedDevice)) {
+        await rememberTrustedDevicePin(accessEmail, pinToUse).catch(() => false);
+      }
       loadBillingStatus();
       syncStatus = loadedFromCloud
         ? localNeedsCloudMerge
@@ -846,8 +871,13 @@
       }
       pinCode = '';
     } catch (error) {
+      if (trustedDevice && accessEmail) {
+        await forgetTrustedDevice(accessEmail).catch(() => undefined);
+      }
       authError =
-        error.status === 401
+        trustedDevice
+          ? 'Automatic unlock expired on this device. Enter your PIN once to trust it again.'
+          : error.status === 401
           ? 'That PIN does not match this account. Check the username and try your original 4-digit PIN.'
           : error.status
             ? error.message
@@ -1477,6 +1507,9 @@
       clearPendingCloudSync();
       sessionStorage.setItem(SESSION_PIN_KEY, newPinCode);
       sessionStorage.setItem(SESSION_AUTH_KEY, newAuthHash);
+      if (accessEmail && trustThisDevice) {
+        await rememberTrustedDevicePin(accessEmail, newPinCode).catch(() => false);
+      }
       pinChangeMessage = 'PIN changed and vault re-encrypted.';
       syncStatus = 'PIN updated.';
       currentPinCode = '';
@@ -2843,6 +2876,10 @@
           </label>
         </div>
 
+        {#if accessEmail}
+          <TrustedDeviceToggle bind:checked={trustThisDevice} />
+        {/if}
+
         <button class="primary" type="button" disabled={authBusy} on:click={setupVault}>
           {authBusy ? 'Creating your account...' : 'Create my account library'}
         </button>
@@ -2873,9 +2910,23 @@
           />
         </label>
 
+        {#if accessEmail}
+          <TrustedDeviceToggle bind:checked={trustThisDevice} />
+        {/if}
+
         <button class="primary" type="button" disabled={authBusy} on:click={() => unlockVault()}>
           {authBusy ? 'Opening...' : 'Open my account library'}
         </button>
+
+        {#if accessEmail}
+          <PinRecovery
+            email={accessEmail}
+            {vaultApi}
+            {authHashFor}
+            {deriveVaultKey}
+            {encryptVault}
+          />
+        {/if}
 
         <button
           class="ghost auth-switch"
