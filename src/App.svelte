@@ -2263,6 +2263,37 @@
     return platformOptions.find((platform) => platform.name === name)?.brandColor || '#64748b';
   }
 
+  function platformSuggestionDescription(suggestion) {
+    const query = normalizeLogoText(platformQuery);
+    const name = normalizeLogoText(suggestion?.name);
+    const aliases = suggestion?.aliases ?? [];
+
+    if (query && query !== name && aliases.includes(query)) {
+      return `Matched alias “${platformQuery.trim()}”`;
+    }
+
+    if (query && query !== name) {
+      const score = scoreCustomGameSuggestion(query, suggestion);
+      if (score >= 50 && score < 70) return 'Possible spelling correction';
+    }
+
+    if (accounts.some((account) => normalizeLogoText(account.gameName) === name)) {
+      return 'Already used in your vault';
+    }
+
+    if (platformOptions.some((platform) => normalizeLogoText(platform.name) === name)) {
+      return 'Popular platform';
+    }
+
+    if (suggestion?.logoUrl) return 'Logo added automatically';
+
+    if (automaticLogoRules.some((rule) => normalizeLogoText(rule.label) === name)) {
+      return 'Recognized service';
+    }
+
+    return 'Suggested game or platform';
+  }
+
   function choosePlatformSuggestion(suggestion) {
     if (!suggestion?.name) return;
 
@@ -4200,7 +4231,7 @@
                       </span>
                       <span class="platform-option-copy">
                         <strong>{suggestion.name}</strong>
-                        <small>Recognized match</small>
+                        <small>{platformSuggestionDescription(suggestion)}</small>
                       </span>
                       <span class="platform-option-check" aria-hidden="true">
                         {#if index === platformSuggestIndex}<IconCheck size={15} stroke={2.3} />{/if}
