@@ -837,32 +837,72 @@ h2 {
   z-index: var(--layer-popover);
 }
 
+.platform-field-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.platform-field-hint {
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.platform-field-error {
+  color: #f87171;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
 .platform-trigger,
 .platform-option {
   display: grid;
   width: 100%;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   border: 1px solid var(--border);
   color: var(--text);
   text-align: left;
 }
 
 .platform-trigger {
-  min-height: 46px;
-  border-radius: 16px;
-  padding: 6px 12px;
+  min-height: 44px;
+  border-radius: 14px;
+  padding: 8px 10px;
   background: var(--panel-strong);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
   transition:
-    transform 170ms ease,
     border-color 170ms ease,
-    box-shadow 170ms ease;
+    box-shadow 170ms ease,
+    background 170ms ease;
 }
 
 .platform-trigger.platform-search {
   cursor: text;
+}
+
+.platform-picker.has-error .platform-trigger {
+  border-color: color-mix(in srgb, #f87171 55%, var(--border));
+}
+
+.platform-leading {
+  display: grid;
+  place-items: center;
+}
+
+.platform-search-icon {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 9px;
+  border: 1px solid color-mix(in srgb, var(--border) 88%, transparent);
+  background: color-mix(in srgb, var(--panel) 78%, transparent);
+  color: var(--muted);
 }
 
 .platform-search-input {
@@ -874,8 +914,8 @@ h2 {
   background: transparent;
   box-shadow: none;
   color: var(--text);
-  font-size: 0.92rem;
-  font-weight: 800;
+  font-size: 0.9rem;
+  font-weight: 750;
   letter-spacing: -0.01em;
 }
 
@@ -885,32 +925,49 @@ h2 {
 }
 
 .platform-search-input::placeholder {
+  color: color-mix(in srgb, var(--muted) 88%, transparent);
+  font-weight: 600;
+}
+
+.platform-clear {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--panel) 72%, transparent);
   color: var(--muted);
-  font-weight: 650;
+  cursor: pointer;
+}
+
+.platform-clear:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent-soft) 70%, transparent);
 }
 
 .platform-trigger:hover,
 .platform-picker.open .platform-trigger {
-  transform: translateY(-1px);
   border-color: rgba(47, 140, 255, 0.55);
   box-shadow:
-    0 12px 26px rgba(47, 140, 255, 0.14),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    0 10px 22px rgba(47, 140, 255, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 .platform-logo {
   display: grid;
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   place-items: center;
   overflow: hidden;
-  border-radius: 12px;
+  border-radius: 9px;
   border: 1px solid color-mix(in srgb, var(--platform-color, var(--accent)) 36%, white);
   background: color-mix(in srgb, var(--platform-color, var(--accent)) 10%, white);
   color: var(--platform-color, var(--accent));
-  font-size: 0.9rem;
+  font-size: 0.82rem;
   font-weight: 950;
-  box-shadow: 0 8px 18px color-mix(in srgb, var(--platform-color, var(--accent)) 18%, transparent);
+  box-shadow: 0 6px 14px color-mix(in srgb, var(--platform-color, var(--accent)) 16%, transparent);
 }
 
 .platform-logo-fallback,
@@ -961,11 +1018,11 @@ h2 {
   right: 0;
   z-index: 1;
   display: grid;
-  max-height: 312px;
-  gap: 6px;
+  max-height: 300px;
+  gap: 4px;
   overflow: auto;
   border: 1px solid rgba(47, 140, 255, 0.28);
-  border-radius: 20px;
+  border-radius: 16px;
   padding: 8px;
   background: var(--panel-strong);
   box-shadow: 0 14px 32px color-mix(in srgb, var(--page) 34%, transparent);
@@ -975,10 +1032,20 @@ h2 {
   animation: platform-menu-in 160ms ease both;
 }
 
+.platform-menu-caption {
+  margin: 0;
+  padding: 4px 8px 6px;
+  color: var(--muted);
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
 .platform-option {
   grid-template-columns: auto minmax(0, 1fr);
-  border-radius: 16px;
-  padding: 9px 10px;
+  border-radius: 12px;
+  padding: 8px 10px;
   background: transparent;
   font-weight: 850;
   transition:
@@ -987,9 +1054,34 @@ h2 {
     border-color 150ms ease;
 }
 
+.platform-option-copy {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+}
+
+.platform-option-copy strong {
+  overflow: hidden;
+  font-size: 0.86rem;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.platform-option-copy small {
+  color: var(--muted);
+  font-size: 0.66rem;
+  font-weight: 650;
+}
+
+.platform-option-custom {
+  margin-top: 2px;
+  border-style: dashed;
+}
+
 .platform-option:hover,
 .platform-option.selected {
-  transform: translateX(3px);
+  transform: translateX(2px);
   border-color: rgba(47, 140, 255, 0.45);
   background: var(--accent-soft);
 }
