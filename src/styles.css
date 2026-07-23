@@ -5760,16 +5760,16 @@ input:-webkit-autofill:focus {
 .field-label-row {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
+  justify-content: flex-start;
+  gap: 5px;
 }
 
 .field-label-row small {
   color: var(--muted);
-  font-size: 0.64rem;
-  font-weight: 750;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
+  font-size: 0.72rem;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 .required-field .field-label-row small {
@@ -5778,7 +5778,7 @@ input:-webkit-autofill:focus {
 
 .optional-field .field-label-row small {
   color: var(--muted);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .account-credential-error,

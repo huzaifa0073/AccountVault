@@ -4190,7 +4190,7 @@
             <label class="editor-account-id-field optional-field">
               <span class="field-label-row">
                 <span>Game ID</span>
-                <small>Optional</small>
+                <small>(optional)</small>
               </span>
               <div class="copy-field-row">
                 <input
@@ -4227,7 +4227,7 @@
             <label class="editor-email-field required-field">
               <span class="field-label-row">
                 <span>Email</span>
-                <small>Required</small>
+                <small>(required)</small>
               </span>
               <div class="copy-field-row">
                 <input
@@ -4258,7 +4258,7 @@
             <label class="editor-password-field required-field">
               <span class="field-label-row">
                 <span>Password</span>
-                <small>Required</small>
+                <small>(required)</small>
               </span>
               <div class="password-row">
                 <input
@@ -4719,7 +4719,7 @@
         <label class="account-id-field add-panel-field-half optional-field">
           <span class="field-label-row">
             <span>Game ID</span>
-            <small>Optional</small>
+            <small>(optional)</small>
           </span>
           <input bind:value={form.username} placeholder="Gamertag or ID" />
         </label>
@@ -4727,7 +4727,7 @@
         <label class="email-field add-panel-field-half required-field">
           <span class="field-label-row">
             <span>Email</span>
-            <small>Required</small>
+            <small>(required)</small>
           </span>
           <input
             bind:value={form.loginEmail}
@@ -4747,7 +4747,7 @@
         <label class="compact-form-field password-field required-field">
           <span class="field-label-row">
             <span>Password</span>
-            <small>Required</small>
+            <small>(required)</small>
           </span>
           <div class="password-row">
             <input
