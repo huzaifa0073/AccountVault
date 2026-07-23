@@ -3,7 +3,6 @@
     IconCheck,
     IconChevronRight,
     IconLock,
-    IconSparkles,
     IconX
   } from '@tabler/icons-svelte';
 
@@ -36,8 +35,11 @@
 <section class:embedded class="paywall" aria-labelledby="paywall-title">
   <header class="paywall-topbar">
     <a class="paywall-brand" href="/" aria-label="Account Vault home">
-      <span><IconLock size={18} stroke={2.1} /></span>
-      Account Vault
+      <span class="paywall-brand-icon"><IconLock size={18} stroke={2.1} /></span>
+      <span class="paywall-brand-copy">
+        <strong>Account Vault</strong>
+        <small>Premium</small>
+      </span>
     </a>
     {#if onClose}
       <button class="paywall-close" type="button" aria-label="Close upgrade" on:click={onClose}>
@@ -47,7 +49,6 @@
   </header>
 
   <div class="paywall-copy">
-    <p class="paywall-kicker"><IconSparkles size={15} stroke={2} /> Account Vault Plus</p>
     <h2 id="paywall-title">Keep your whole account library together.</h2>
     <p>Upgrade once you need more room. Your existing vault stays private and ready to use.</p>
   </div>
@@ -147,12 +148,10 @@
     align-items: center;
     gap: 9px;
     color: var(--text);
-    font-size: 0.83rem;
-    font-weight: 850;
     text-decoration: none;
   }
 
-  .paywall-brand > span {
+  .paywall-brand-icon {
     display: grid;
     width: 30px;
     height: 30px;
@@ -160,6 +159,25 @@
     border-radius: 10px;
     background: var(--accent);
     color: #f8fbff;
+  }
+
+  .paywall-brand-copy {
+    display: grid;
+    gap: 1px;
+    text-align: left;
+  }
+
+  .paywall-brand-copy strong {
+    font-size: 0.83rem;
+    font-weight: 850;
+    line-height: 1.1;
+  }
+
+  .paywall-brand-copy small {
+    color: var(--muted);
+    font-size: 0.67rem;
+    font-weight: 700;
+    line-height: 1.2;
   }
 
   .paywall-close {
@@ -180,20 +198,8 @@
   }
 
   .paywall-copy {
-    margin: 20px auto 18px;
+    margin: 18px auto;
     text-align: center;
-  }
-
-  .paywall-kicker {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    margin: 0 0 8px;
-    color: var(--accent);
-    font-size: 0.72rem;
-    font-weight: 900;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
   }
 
   h2 {
