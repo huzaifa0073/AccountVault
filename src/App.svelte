@@ -4394,30 +4394,6 @@
                     {/each}
                   </div>
                 </div>
-              {:else if selectedAccount.linkedAccounts.length}
-                <div class="saved-account-grid">
-                  {#each selectedAccount.linkedAccounts as linked}
-                    {@const linkedIcon = accountIconFor({ gameName: linked.type, service: linked.type, loginEmail: linked.value, category: linked.type === 'Gmail' ? 'Email' : 'Other' })}
-                    <article class="saved-account-summary">
-                      <span class="saved-account-icon" aria-hidden="true">
-                        {#if linkedIcon.type === 'image'}
-                          <img src={linkedIcon.src} alt="" />
-                        {:else if linkedIcon.type === 'brand'}
-                          <SimpleBrandIcon icon={linkedIcon.icon} color={linkedIcon.color} />
-                        {:else if linkedIcon.type === 'openai'}
-                          <IconBrandOpenai stroke={1.8} style={`color: ${linkedIcon.color}`} />
-                        {:else}
-                          {linkedIcon.text}
-                        {/if}
-                      </span>
-                      <span class="saved-account-copy">
-                        <strong>{linked.label || linked.type}</strong>
-                        <span>{linked.value || 'Account details not added yet'}</span>
-                      </span>
-                      <span class="saved-account-type">{linked.type}</span>
-                    </article>
-                  {/each}
-                </div>
               {/if}
             </section>
 
@@ -4500,25 +4476,6 @@
                     {/each}
                   </div>
                 </div>
-              {:else if selectedAccount.links.length}
-                <div class="saved-link-list">
-                  {#each selectedAccount.links as link}
-                    <article class="saved-link-summary">
-                      {#if isTrackerNetworkLink(link)}
-                        <span class="saved-link-icon tracker-network-icon" aria-hidden="true">TRN</span>
-                      {:else}
-                        <span class="saved-link-icon" aria-hidden="true"><IconExternalLink size={18} stroke={1.8} /></span>
-                      {/if}
-                      <span class="saved-link-copy">
-                        <strong>{link.label || 'Saved link'}</strong>
-                        <span>{displayLinkHost(link.url)}</span>
-                      </span>
-                      <button class="ghost small" type="button" disabled={!link.url} on:click={() => openExternalLink(link.url)}>
-                        Visit
-                      </button>
-                    </article>
-                  {/each}
-                </div>
               {/if}
             </section>
 
@@ -4549,11 +4506,6 @@
                       on:input={(event) => updateAccount(selectedAccount.id, 'recovery', event.currentTarget.value)}
                     />
                   </label>
-                </div>
-              {:else if selectedAccount.recovery}
-                <div class="protected-summary">
-                  <strong>Recovery information saved</strong>
-                  <span>Select Edit to review or update it.</span>
                 </div>
               {/if}
             </section>
