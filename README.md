@@ -16,9 +16,9 @@ Google vaults use a stable random 256-bit per-user key stored in D1 and released
 
 ## Stripe paywall setup
 
-The app includes a server-enforced account-capacity paywall: Free allows 5 accounts, Premium allows 100, and Pro is unlimited. The browser shows the pricing modal, but the Cloudflare Function also checks the limit before every cloud save so the limit cannot be bypassed through the client.
+The app includes a server-enforced account-capacity paywall: Free allows 5 accounts, Premium is $4.99/month for up to 100 accounts, and Pro is $9.99/month with no account limit. Yearly billing is $49 for Premium and $99 for Pro. The browser shows the pricing modal, but the Cloudflare Function also checks the limit before every cloud save so the limit cannot be bypassed through the client.
 
-Create four recurring Stripe Prices, then configure these Cloudflare Pages environment variables (use secret variables for the key and webhook secret):
+Create four recurring Stripe Prices at those amounts, then configure these Cloudflare Pages environment variables (use secret variables for the key and webhook secret). The displayed prices do not change what Stripe charges, so the Price IDs must match:
 
 ```text
 STRIPE_SECRET_KEY=sk_...
@@ -37,4 +37,12 @@ Also configure the existing `DB` D1 binding. In Stripe, add a webhook endpoint a
 - `customer.subscription.deleted`
 
 Enable the Stripe Customer Portal so customers can update payment details, change plans, or cancel. The checkout and portal endpoints use the current request origin for their return URLs, so they work with the deployed domain without an extra URL variable.
+
+You can confirm billing config without signing in:
+
+```text
+GET https://vault.privatesolution.org/api/billing/health
+```
+
+A healthy response returns `"ready": true` when the Stripe secret and all four price IDs are present.
 

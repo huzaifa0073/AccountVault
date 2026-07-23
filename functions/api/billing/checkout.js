@@ -26,12 +26,17 @@ export async function onRequestPost({ request, env }) {
       .first();
 
     const origin = new URL(request.url).origin;
+    const returnToOnboarding = body.returnTo === 'onboarding';
     const params = {
       mode: 'subscription',
       'line_items[0][price]': priceId,
       'line_items[0][quantity]': '1',
-      success_url: `${origin}/?billing=success#settings`,
-      cancel_url: `${origin}/?billing=cancelled#settings`,
+      success_url: returnToOnboarding
+        ? `${origin}/onboarding?step=6&billing=success`
+        : `${origin}/?billing=success#settings`,
+      cancel_url: returnToOnboarding
+        ? `${origin}/onboarding?step=6&billing=cancelled`
+        : `${origin}/?billing=cancelled#settings`,
       client_reference_id: user.userId,
       allow_promotion_codes: 'true',
       'metadata[user_id]': user.userId,

@@ -2,6 +2,8 @@
   import { onMount, tick } from 'svelte';
   import AuthWaveBackground from './AuthWaveBackground.svelte';
   import ChoiceSelect from './ChoiceSelect.svelte';
+  import Onboarding from './Onboarding.svelte';
+  import Paywall from './Paywall.svelte';
   import PinRecovery from './PinRecovery.svelte';
   import SimpleBrandIcon from './SimpleBrandIcon.svelte';
   import { GAME_LOGO_RULES, gameLogoForText } from './lib/gameLogos.js';
@@ -80,6 +82,8 @@
   const THEME_KEY = 'account-vault.theme.v1';
   const SIDEBAR_KEY = 'account-vault.sidebar.v1';
   const PROFILE_CACHE_KEY = 'account-vault.profile-cache.v1';
+  const ONBOARDING_KEY = 'account-vault.onboarding.v1';
+  const ONBOARDING_RESUME_KEY = 'account-vault.onboarding-resume.v1';
   const GOOGLE_LOGO_URL = 'https://developers.google.com/static/identity/images/g-logo.png';
   const PLAN_DETAILS = Object.freeze({
     free: { name: 'Free', limit: 5 },
@@ -254,6 +258,8 @@
   let billingMessage = '';
   let upgradeOpen = false;
   let billingInterval = 'yearly';
+  let onboardingRoute = typeof window !== 'undefined' && window.location.pathname === '/onboarding';
+  let onboardingStartStep = 0;
   let formSections = {
     linked: false,
     links: false,
@@ -300,6 +306,8 @@
     cloudAuthHash = sessionStorage.getItem(SESSION_AUTH_KEY) ?? '';
     vaultMode = localStorage.getItem(STORAGE_KEY) ? 'unlock' : 'setup';
     hasLegacyData = Boolean(localStorage.getItem(LEGACY_STORAGE_KEY));
+    onboardingRoute = window.location.pathname === '/onboarding';
+    onboardingStartStep = Number(new URLSearchParams(window.location.search).get('step')) || 0;
 
     const authParams = new URLSearchParams(window.location.search);
     const googleAuthError = authParams.get('auth_error');
@@ -363,6 +371,7 @@
       if (window.location.hash === '#add-entry') {
         showAddPanel = true;
         showAccountEditor = false;
+        collapseFormSections();
         tick().then(() => beginPanelOpen());
       }
       if (activePage !== 'settings') hideCurrentPin();
@@ -370,6 +379,11 @@
 
     syncActivePage();
     window.addEventListener('hashchange', syncActivePage);
+    const syncPath = () => {
+      onboardingRoute = window.location.pathname === '/onboarding';
+      onboardingStartStep = Number(new URLSearchParams(window.location.search).get('step')) || 0;
+    };
+    window.addEventListener('popstate', syncPath);
     const closeSortMenuOutside = (event) => {
       if (sortMenuOpen && sortPicker && !sortPicker.contains(event.target)) sortMenuOpen = false;
     };
@@ -505,6 +519,7 @@
 
     return () => {
       window.removeEventListener('hashchange', syncActivePage);
+      window.removeEventListener('popstate', syncPath);
       window.removeEventListener('pointerdown', closeSortMenuOutside);
       window.removeEventListener('focusout', flushEditedAccount);
       window.removeEventListener('input', animateTypingFeedback);
@@ -792,6 +807,7 @@
         registration.revision,
         'Google vault created.'
       );
+      resumeOnboardingIfNeeded();
     } catch (error) {
       vaultKey = null;
       if (error.status === 409) {
@@ -950,6 +966,7 @@
       vaultMode = 'unlock';
       pinCode = '';
       confirmPinCode = '';
+      resumeOnboardingIfNeeded();
     } catch (error) {
       vaultKey = null;
       if (error.status === 409) {
@@ -1398,16 +1415,55 @@
     if (!billingBusy) upgradeOpen = false;
   }
 
-  async function beginCheckout(plan) {
+  async function beginCheckout(plan, interval = billingInterval) {
+    billingInterval = interval;
     billingBusy = plan;
     billingMessage = '';
     try {
-      const checkout = await billingApi('checkout', { plan, interval: billingInterval });
+      const checkout = await billingApi('checkout', {
+        plan,
+        interval,
+        returnTo: onboardingRoute ? 'onboarding' : 'settings'
+      });
       window.location.assign(checkout.url);
     } catch (error) {
       billingMessage = error.message;
       billingBusy = '';
     }
+  }
+
+  function openOnboarding(step = 0) {
+    onboardingStartStep = step;
+    onboardingRoute = true;
+    window.history.pushState(null, '', `/onboarding?step=${step}`);
+  }
+
+  function createVaultFromOnboarding(resumeStep = 5) {
+    sessionStorage.setItem(ONBOARDING_RESUME_KEY, String(resumeStep));
+    onboardingRoute = false;
+    vaultMode = 'setup';
+    authError = '';
+    window.history.pushState(null, '', '/');
+  }
+
+  function finishOnboarding(addFirstAccount = false) {
+    localStorage.setItem(ONBOARDING_KEY, 'complete');
+    onboardingRoute = false;
+    window.history.pushState(null, '', addFirstAccount && isUnlocked ? '/#add-entry' : '/');
+    if (addFirstAccount && isUnlocked) {
+      activePage = 'vault';
+      showAddPanel = true;
+      showAccountEditor = false;
+      collapseFormSections();
+      tick().then(() => beginPanelOpen());
+    }
+  }
+
+  function resumeOnboardingIfNeeded() {
+    const resumeStep = Number(sessionStorage.getItem(ONBOARDING_RESUME_KEY));
+    if (!resumeStep) return;
+    sessionStorage.removeItem(ONBOARDING_RESUME_KEY);
+    openOnboarding(resumeStep);
   }
 
   async function openBillingPortal() {
@@ -2056,7 +2112,7 @@
     showAccountEditor = false;
     mobileSidebarOpen = false;
     gamePickerOpen = false;
-    formSections = { linked: true, links: true, recovery: true };
+    collapseFormSections();
     window.location.hash = 'add-entry';
     beginPanelOpen();
     await tick();
@@ -2750,6 +2806,18 @@
     formSections = { ...formSections, [section]: !formSections[section] };
   }
 
+  function collapseFormSections() {
+    formSections = { linked: false, links: false, recovery: false };
+  }
+
+  function formSectionActionLabel(section) {
+    if (formSections[section]) return 'Done';
+    if (section === 'linked' && form.linkedAccounts?.length) return 'Show';
+    if (section === 'links' && form.links?.length) return 'Show';
+    if (section === 'recovery' && form.recovery?.trim()) return 'Show';
+    return 'Add';
+  }
+
   function toggleDetailSection(section) {
     detailSections = { ...detailSections, [section]: !detailSections[section] };
   }
@@ -2951,7 +3019,19 @@
 
 <svelte:window on:keydown={handleAddPanelKeydown} />
 
-{#if !isUnlocked}
+{#if onboardingRoute}
+  <Onboarding
+    initialStep={onboardingStartStep}
+    {isUnlocked}
+    accountCount={accounts.length}
+    {billing}
+    {billingBusy}
+    {billingMessage}
+    onCreateVault={createVaultFromOnboarding}
+    onCheckout={beginCheckout}
+    onFinish={finishOnboarding}
+  />
+{:else if !isUnlocked}
   <main class="auth-shell">
     <AuthWaveBackground {theme} />
 
@@ -3077,6 +3157,10 @@
 
         <button class="primary" type="button" disabled={authBusy} on:click={setupVault}>
           {authBusy ? 'Creating your account...' : accessEmail ? 'Create my Google vault' : 'Create my account library'}
+        </button>
+
+        <button class="auth-tour-link" type="button" on:click={() => openOnboarding(0)}>
+          New to Account Vault? Take the quick tour
         </button>
 
         {#if !accessEmail}
@@ -4626,7 +4710,7 @@
               <p class="eyebrow">Linked</p>
               <h3>Discord, Xbox, Gmail…</h3>
             </div>
-            <span>{formSections.linked ? 'Hide' : 'Show'}</span>
+            <span>{formSectionActionLabel('linked')}</span>
           </button>
 
           {#if formSections.linked}
@@ -4671,7 +4755,7 @@
               <p class="eyebrow">Links</p>
               <h3>Trackers & URLs</h3>
             </div>
-            <span>{formSections.links ? 'Hide' : 'Show'}</span>
+            <span>{formSectionActionLabel('links')}</span>
           </button>
 
           {#if formSections.links}
@@ -4726,7 +4810,7 @@
               <p class="eyebrow">Recovery</p>
               <h3>2FA & backup reminders</h3>
             </div>
-            <span>{formSections.recovery ? 'Hide' : 'Show'}</span>
+            <span>{formSectionActionLabel('recovery')}</span>
           </button>
 
           {#if formSections.recovery}
@@ -4765,95 +4849,14 @@
         on:click={(event) => event.target === event.currentTarget && closeUpgrade()}
         on:keydown={(event) => event.key === 'Escape' && closeUpgrade()}
       >
-        <div class="upgrade-dialog" role="dialog" aria-modal="true" aria-labelledby="upgrade-title">
-          <header class="upgrade-header">
-            <div>
-              <span class="upgrade-kicker"><IconSparkles size={17} stroke={1.9} /> Account Vault plans</span>
-              <h2 id="upgrade-title">Make room for every account</h2>
-              <p>Your saved entries always remain accessible. Paid plans unlock more capacity and organization.</p>
-            </div>
-            <button class="upgrade-close" type="button" aria-label="Close plan comparison" on:click={closeUpgrade}>Close</button>
-          </header>
-
-          <div class="billing-period-toggle" role="group" aria-label="Billing period">
-            <button class:active={billingInterval === 'monthly'} type="button" on:click={() => (billingInterval = 'monthly')}>Monthly</button>
-            <button class:active={billingInterval === 'yearly'} type="button" on:click={() => (billingInterval = 'yearly')}>
-              Yearly <span>Save up to $12</span>
-            </button>
-          </div>
-
-          <div class="pricing-grid">
-            <article class="pricing-plan free-plan">
-              <div class="pricing-plan-top">
-                <span>Free</span>
-                <strong>$0</strong>
-                <small>Forever</small>
-              </div>
-              <h3>Essential vault</h3>
-              <p>Keep a small collection organized and protected.</p>
-              <ul>
-                <li><IconCheck size={17} stroke={2.2} /> Up to 5 accounts</li>
-                <li><IconCheck size={17} stroke={2.2} /> Cloud sync and encrypted backup</li>
-                <li><IconCheck size={17} stroke={2.2} /> Search, notes and favorites</li>
-              </ul>
-              <button class="plan-button current" type="button" disabled>{billing.plan === 'free' ? 'Current plan' : 'Included features'}</button>
-            </article>
-
-            <article class:current={billing.plan === 'premium'} class="pricing-plan featured">
-              <div class="pricing-recommendation">Best for most people</div>
-              <div class="pricing-plan-top">
-                <span>Premium</span>
-                <strong>{billingInterval === 'yearly' ? '$29' : '$2.99'}</strong>
-                <small>{billingInterval === 'yearly' ? 'per year' : 'per month'}</small>
-              </div>
-              <h3>Your complete library</h3>
-              <p>Plenty of room for personal, gaming and subscription accounts.</p>
-              <ul>
-                <li><IconCheck size={17} stroke={2.2} /> Up to 100 accounts</li>
-                <li><IconCheck size={17} stroke={2.2} /> Expiry reminders and quick links</li>
-                <li><IconCheck size={17} stroke={2.2} /> All current organization tools</li>
-              </ul>
-              <button
-                class="plan-button primary-plan"
-                type="button"
-                disabled={Boolean(billingBusy) || billing.plan === 'premium'}
-                on:click={() => beginCheckout('premium')}
-              >
-                {billingBusy === 'premium' ? 'Opening checkout...' : billing.plan === 'premium' ? 'Current plan' : 'Choose Premium'}
-              </button>
-            </article>
-
-            <article class:current={billing.plan === 'pro'} class="pricing-plan pro-plan">
-              <div class="pricing-plan-top">
-                <span>Pro</span>
-                <strong>{billingInterval === 'yearly' ? '$59' : '$5.99'}</strong>
-                <small>{billingInterval === 'yearly' ? 'per year' : 'per month'}</small>
-              </div>
-              <h3>No limits</h3>
-              <p>Built for larger libraries and future advanced vault tools.</p>
-              <ul>
-                <li><IconCheck size={17} stroke={2.2} /> Unlimited accounts</li>
-                <li><IconCheck size={17} stroke={2.2} /> Everything in Premium</li>
-                <li><IconCheck size={17} stroke={2.2} /> Early access to Pro tools</li>
-              </ul>
-              <button
-                class="plan-button"
-                type="button"
-                disabled={Boolean(billingBusy) || billing.plan === 'pro'}
-                on:click={() => beginCheckout('pro')}
-              >
-                {billingBusy === 'pro' ? 'Opening checkout...' : billing.plan === 'pro' ? 'Current plan' : 'Choose Pro'}
-              </button>
-            </article>
-          </div>
-
-          <footer class="upgrade-footer">
-            <span><IconLock size={16} stroke={1.9} /> Secure checkout powered by Stripe</span>
-            <span>Google Pay, cards and supported wallets available at checkout</span>
-          </footer>
-          {#if billingMessage}
-            <p class="upgrade-error" role="alert">{billingMessage}</p>
-          {/if}
+        <div class="upgrade-dialog" role="dialog" aria-modal="true" aria-labelledby="paywall-title">
+          <Paywall
+            {billing}
+            busy={billingBusy}
+            message={billingMessage}
+            onClose={closeUpgrade}
+            onCheckout={beginCheckout}
+          />
         </div>
       </div>
     {/if}
