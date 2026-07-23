@@ -2,10 +2,8 @@
   import {
     IconCheck,
     IconChevronRight,
-    IconCrown,
     IconLock,
     IconSparkles,
-    IconStar,
     IconX
   } from '@tabler/icons-svelte';
 
@@ -16,31 +14,23 @@
   export let onClose = null;
   export let onCheckout = () => {};
 
-  let interval = 'monthly';
-  let selectedPlan = 'premium';
+  let interval = 'yearly';
 
-  const plans = {
-    premium: {
-      name: 'Premium',
-      monthly: 4.99,
-      yearly: 49,
-      summary: 'For a complete personal account library',
-      features: ['Up to 100 accounts', 'Expiry reminders and quick links', 'Every organization tool']
-    },
-    pro: {
-      name: 'Pro',
-      monthly: 9.99,
-      yearly: 99,
-      summary: 'For large libraries with no account limit',
-      features: ['Unlimited accounts', 'Everything in Premium', 'Early access to Pro tools']
-    }
+  const plan = {
+    name: 'Plus',
+    monthly: 4.99,
+    yearly: 49,
+    features: ['Store up to 100 accounts', 'Encrypted cloud sync', 'Quick links and reminders']
   };
 
-  $: selected = plans[selectedPlan];
-  $: yearlyMonthly = selected.yearly / 12;
-  $: yearlySavings = Math.round((1 - selected.yearly / (selected.monthly * 12)) * 100);
-  $: displayedPrice = interval === 'yearly' ? `$${selected.yearly}` : `$${selected.monthly.toFixed(2)}`;
-  $: priceSuffix = interval === 'yearly' ? '/year' : '/month';
+  $: yearlyMonthly = plan.yearly / 12;
+  $: yearlySavings = Math.round((1 - plan.yearly / (plan.monthly * 12)) * 100);
+  $: paidPlanActive = billing.plan === 'premium' || billing.plan === 'pro';
+  $: isYearly = interval === 'yearly';
+  $: disclosure = isYearly
+    ? `Free for 3 days, then $${plan.yearly}/year. Cancel anytime.`
+    : `$${plan.monthly.toFixed(2)}/month. Cancel anytime.`;
+  $: checkoutLabel = isYearly ? 'Start my 3-day free trial' : 'Continue monthly';
 </script>
 
 <section class:embedded class="paywall" aria-labelledby="paywall-title">
@@ -57,71 +47,51 @@
   </header>
 
   <div class="paywall-copy">
-    <span class="paywall-icon" aria-hidden="true"><IconCrown size={25} stroke={1.8} /></span>
     <p class="paywall-kicker"><IconSparkles size={15} stroke={2} /> Account Vault Plus</p>
-    <h2 id="paywall-title">Keep every account in one safe place.</h2>
-    <p>Choose the space you need. Upgrade, switch, or cancel anytime.</p>
+    <h2 id="paywall-title">Keep your whole account library together.</h2>
+    <p>Upgrade once you need more room. Your existing vault stays private and ready to use.</p>
   </div>
 
-  <div class="paywall-proof" aria-label="Customer rating">
-    <span class="proof-stars" aria-hidden="true">
-      {#each Array(5) as _}<IconStar size={15} stroke={0} fill="currentColor" />{/each}
-    </span>
-    <strong>Built for private, everyday use</strong>
-    <span>Encrypted before your vault leaves this device.</span>
-  </div>
-
-  <div class="plan-tabs" role="group" aria-label="Choose a plan">
-    {#each Object.entries(plans) as [key, plan]}
-      <button
-        class:active={selectedPlan === key}
-        type="button"
-        aria-pressed={selectedPlan === key}
-        on:click={() => (selectedPlan = key)}
-      >
-        <span>
-          <strong>{plan.name}</strong>
-          <small>{plan.summary}</small>
-        </span>
-        <b>${plan.monthly.toFixed(2)}<small>/mo</small></b>
-      </button>
-    {/each}
-  </div>
-
-  <div class="billing-choices" role="radiogroup" aria-label="Billing interval">
+  <div class="billing-choices" role="radiogroup" aria-label="Choose billing frequency">
     <button
-      class:selected={interval === 'yearly'}
+      class:selected={isYearly}
       role="radio"
-      aria-checked={interval === 'yearly'}
+      aria-checked={isYearly}
       type="button"
       on:click={() => (interval = 'yearly')}
     >
-      <span class="choice-label">
-        <strong>Yearly</strong>
-        <small>${selected.yearly} billed once a year</small>
+      <span class="choice-main">
+        <span class="choice-heading">
+          <strong>Yearly</strong>
+          <small class="trial-badge">3 days free</small>
+        </span>
+        <small>Then ${plan.yearly} billed once a year</small>
       </span>
       <span class="choice-value">
         <small>Save {yearlySavings}%</small>
-        <strong>${yearlyMonthly.toFixed(2)}/mo</strong>
+        <strong>${yearlyMonthly.toFixed(2)}<span>/mo</span></strong>
       </span>
     </button>
+
     <button
-      class:selected={interval === 'monthly'}
+      class:selected={!isYearly}
       role="radio"
-      aria-checked={interval === 'monthly'}
+      aria-checked={!isYearly}
       type="button"
       on:click={() => (interval = 'monthly')}
     >
-      <span class="choice-label">
-        <strong>Monthly</strong>
-        <small>Simple monthly billing</small>
+      <span class="choice-main">
+        <span class="choice-heading"><strong>Monthly</strong></span>
+        <small>Pay month to month with no trial</small>
       </span>
-      <span class="choice-value"><strong>${selected.monthly.toFixed(2)}/mo</strong></span>
+      <span class="choice-value">
+        <strong>${plan.monthly.toFixed(2)}<span>/mo</span></strong>
+      </span>
     </button>
   </div>
 
-  <div class="paywall-features">
-    {#each selected.features as feature}
+  <div class="paywall-features" aria-label="Plus plan features">
+    {#each plan.features as feature}
       <span><IconCheck size={17} stroke={2.5} /> {feature}</span>
     {/each}
   </div>
@@ -129,20 +99,20 @@
   <button
     class="paywall-continue"
     type="button"
-    disabled={Boolean(busy) || billing.plan === selectedPlan}
-    on:click={() => onCheckout(selectedPlan, interval)}
+    disabled={Boolean(busy) || paidPlanActive}
+    on:click={() => onCheckout('premium', interval)}
   >
     <span>
-      {busy === selectedPlan
+      {busy === 'premium'
         ? 'Opening secure checkout...'
-        : billing.plan === selectedPlan
-          ? `${selected.name} is active`
-          : `Continue with ${selected.name}`}
+        : paidPlanActive
+          ? 'Your paid plan is active'
+          : checkoutLabel}
     </span>
-    {#if busy !== selectedPlan && billing.plan !== selectedPlan}<IconChevronRight size={19} stroke={2.4} />{/if}
+    {#if busy !== 'premium' && !paidPlanActive}<IconChevronRight size={19} stroke={2.4} />{/if}
   </button>
 
-  <p class="paywall-total">{displayedPrice}{priceSuffix}. Cancel anytime.</p>
+  <p class="paywall-total">{paidPlanActive ? 'Manage your subscription from Account settings.' : disclosure}</p>
   <p class="paywall-security"><IconLock size={14} stroke={2} /> Secure checkout powered by Stripe</p>
 
   {#if message}
@@ -152,24 +122,24 @@
 
 <style>
   .paywall {
-    width: min(520px, 100%);
+    width: min(500px, 100%);
     margin: 0 auto;
     color: var(--text);
   }
 
   .paywall:not(.embedded) {
     border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--border));
-    border-radius: 26px;
-    padding: 22px;
+    border-radius: 24px;
+    padding: 20px;
     background: var(--panel-strong);
     box-shadow: 0 28px 90px color-mix(in srgb, var(--page) 62%, transparent);
   }
 
   .paywall-topbar {
     display: flex;
+    min-height: 34px;
     align-items: center;
     justify-content: space-between;
-    min-height: 34px;
   }
 
   .paywall-brand {
@@ -182,18 +152,14 @@
     text-decoration: none;
   }
 
-  .paywall-brand > span,
-  .paywall-icon {
-    display: grid;
-    place-items: center;
-    background: var(--accent);
-    color: #f8fbff;
-  }
-
   .paywall-brand > span {
+    display: grid;
     width: 30px;
     height: 30px;
+    place-items: center;
     border-radius: 10px;
+    background: var(--accent);
+    color: #f8fbff;
   }
 
   .paywall-close {
@@ -205,19 +171,17 @@
     border-radius: 12px;
     background: var(--panel-soft);
     color: var(--muted);
+    transition: border-color 180ms ease, color 180ms ease, transform 180ms ease;
+  }
+
+  .paywall-close:hover {
+    border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
+    color: var(--text);
   }
 
   .paywall-copy {
-    margin: 20px auto 16px;
+    margin: 20px auto 18px;
     text-align: center;
-  }
-
-  .paywall-icon {
-    width: 48px;
-    height: 48px;
-    margin: 0 auto 13px;
-    border-radius: 16px;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
   }
 
   .paywall-kicker {
@@ -233,120 +197,75 @@
   }
 
   h2 {
-    max-width: 440px;
+    max-width: 430px;
     margin: 0 auto;
-    font-size: clamp(1.85rem, 6vw, 2.55rem);
-    line-height: 1.02;
-    letter-spacing: -0.05em;
+    font-size: clamp(1.75rem, 5.5vw, 2.3rem);
+    line-height: 1.06;
+    letter-spacing: -0.045em;
   }
 
   .paywall-copy > p:last-child {
-    max-width: 400px;
+    max-width: 390px;
     margin: 10px auto 0;
     color: var(--muted);
-    font-size: 0.92rem;
-    line-height: 1.5;
+    font-size: 0.88rem;
+    line-height: 1.45;
   }
 
-  .paywall-proof {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 2px 10px;
-    margin: 0 0 14px;
-    border-radius: 15px;
-    padding: 12px 14px;
-    background: color-mix(in srgb, var(--accent) 7%, var(--panel-soft));
-  }
-
-  .proof-stars {
-    display: flex;
-    grid-row: 1 / 3;
-    align-items: center;
-    color: #e6b91e;
-  }
-
-  .paywall-proof strong {
-    font-size: 0.78rem;
-  }
-
-  .paywall-proof > span:last-child {
-    color: var(--muted);
-    font-size: 0.71rem;
-  }
-
-  .plan-tabs,
   .billing-choices {
     display: grid;
     gap: 9px;
   }
 
-  .plan-tabs {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    margin-bottom: 12px;
-  }
-
-  .plan-tabs button,
   .billing-choices button {
+    display: flex;
+    min-height: 72px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
     border: 1px solid var(--border);
     border-radius: 15px;
+    padding: 12px 14px;
     background: var(--panel-soft);
     color: var(--text);
     text-align: left;
     transition: border-color 180ms ease, background 180ms ease, transform 180ms ease;
   }
 
-  .plan-tabs button {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    min-width: 0;
-    padding: 13px;
-  }
-
-  .plan-tabs button.active,
   .billing-choices button.selected {
     border-color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 8%, var(--panel-strong));
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
+    background: color-mix(in srgb, var(--accent) 9%, var(--panel-strong));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 32%, transparent);
   }
 
-  .plan-tabs span,
-  .choice-label,
+  .choice-main,
   .choice-value {
     display: grid;
-    gap: 3px;
+    gap: 4px;
   }
 
-  .plan-tabs strong,
-  .choice-label strong {
-    font-size: 0.88rem;
-  }
-
-  .plan-tabs small,
-  .choice-label small {
-    color: var(--muted);
-    font-size: 0.67rem;
-    line-height: 1.25;
-  }
-
-  .plan-tabs b {
-    white-space: nowrap;
-    font-size: 0.9rem;
-  }
-
-  .plan-tabs b small {
-    margin-left: 1px;
-    font-weight: 700;
-  }
-
-  .billing-choices button {
+  .choice-heading {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 18px;
-    min-height: 62px;
-    padding: 12px 14px;
+    gap: 8px;
+  }
+
+  .choice-heading strong {
+    font-size: 0.92rem;
+  }
+
+  .choice-main > small {
+    color: var(--muted);
+    font-size: 0.7rem;
+  }
+
+  .trial-badge {
+    border-radius: 999px;
+    padding: 3px 7px;
+    background: color-mix(in srgb, var(--active) 16%, transparent);
+    color: var(--active);
+    font-size: 0.63rem;
+    font-weight: 900;
   }
 
   .choice-value {
@@ -354,32 +273,40 @@
     white-space: nowrap;
   }
 
-  .choice-value small {
+  .choice-value > small {
     color: var(--active);
     font-size: 0.67rem;
     font-weight: 850;
   }
 
   .choice-value strong {
-    font-size: 0.85rem;
+    font-size: 1rem;
+  }
+
+  .choice-value strong span {
+    color: var(--muted);
+    font-size: 0.7rem;
+    font-weight: 700;
   }
 
   .paywall-features {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px 14px;
-    margin: 15px 2px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin: 15px 0;
   }
 
   .paywall-features span {
-    display: inline-flex;
-    align-items: center;
+    display: flex;
+    align-items: flex-start;
     gap: 6px;
     color: var(--muted);
-    font-size: 0.73rem;
+    font-size: 0.7rem;
+    line-height: 1.35;
   }
 
   .paywall-features :global(svg) {
+    flex: 0 0 auto;
     color: var(--active);
   }
 
@@ -404,8 +331,8 @@
   }
 
   .paywall-continue:not(:disabled):active,
-  .plan-tabs button:active,
-  .billing-choices button:active {
+  .billing-choices button:active,
+  .paywall-close:active {
     transform: scale(0.985);
   }
 
@@ -446,23 +373,14 @@
       padding: 18px 16px 22px;
     }
 
-    .plan-tabs {
+    .paywall-features {
       grid-template-columns: 1fr;
-    }
-
-    .paywall-proof {
-      grid-template-columns: 1fr;
-      text-align: center;
-    }
-
-    .proof-stars {
-      grid-row: auto;
-      justify-content: center;
+      gap: 7px;
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .plan-tabs button,
+    .paywall-close,
     .billing-choices button,
     .paywall-continue {
       transition-duration: 0.01ms;
