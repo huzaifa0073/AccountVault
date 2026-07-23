@@ -221,6 +221,9 @@
   let showFormPassword = false;
   let copiedEditorField = '';
   let copyFeedbackTimer = null;
+  let editingCredential = '';
+  let editorSaveStatus = '';
+  let editorSaveStatusTimer = null;
   let currentPinCode = '';
   let newPinCode = '';
   let confirmNewPinCode = '';
@@ -1707,6 +1710,48 @@
     });
 
     saveAccounts(nextAccounts, { deferred: !saveImmediately });
+    markEditorSaveStatus(saveImmediately ? 'saved' : 'saving');
+  }
+
+  function markEditorSaveStatus(status) {
+    if (editorSaveStatusTimer) {
+      window.clearTimeout(editorSaveStatusTimer);
+      editorSaveStatusTimer = null;
+    }
+    editorSaveStatus = status;
+    if (status === 'saved') {
+      editorSaveStatusTimer = window.setTimeout(() => {
+        editorSaveStatus = '';
+        editorSaveStatusTimer = null;
+      }, 2200);
+    }
+  }
+
+  function startCredentialEdit(field) {
+    if (editingCredential && editingCredential !== field) {
+      flushPendingAccountEdits({ saveImmediately: true });
+      showSelectedPassword = false;
+    }
+    editingCredential = field;
+    editorCredentialError = '';
+    tick().then(() => {
+      const selector =
+        field === 'email'
+          ? '.editor-email-field input'
+          : '.editor-password-field input';
+      document.querySelector(`.details.library-editor ${selector}`)?.focus();
+    });
+  }
+
+  function finishCredentialEdit() {
+    flushPendingAccountEdits({ saveImmediately: true });
+    editingCredential = '';
+    showSelectedPassword = false;
+  }
+
+  function resetCredentialEdit() {
+    editingCredential = '';
+    showSelectedPassword = false;
   }
 
   function saveAccounts(nextAccounts, { deferred = false } = {}) {
@@ -2074,6 +2119,7 @@
       ...(key === 'loginEmail' ? { email: value } : {})
     });
 
+    markEditorSaveStatus('saving');
     if (accountEditTimer) window.clearTimeout(accountEditTimer);
     accountEditTimer = window.setTimeout(
       () => flushPendingAccountEdits({ saveImmediately: true }),
@@ -2187,6 +2233,7 @@
     mobileSidebarOpen = false;
     collapseDetailSections();
     editorCredentialError = '';
+    resetCredentialEdit();
     beginPanelOpen();
     tick().then(() => {
       document
@@ -4151,6 +4198,11 @@
                     <span>Expired {selectedAccount.expiresAt}</span>
                   {/if}
                   <span>Updated {formatDate(selectedAccount.updatedAt)}</span>
+                  {#if editorSaveStatus}
+                    <span class="editor-save-status" class:saving={editorSaveStatus === 'saving'} aria-live="polite">
+                      {editorSaveStatus === 'saving' ? 'Saving…' : 'Auto-saved'}
+                    </span>
+                  {/if}
                 </div>
               </div>
             </div>
@@ -4231,15 +4283,23 @@
               />
             </label>
 
-            <label class="editor-email-field required-field">
-              <span class="field-label-row">
-                <span>Email</span>
-                <small>(required)</small>
+            <label class="editor-email-field required-field" class:credential-editing={editingCredential === 'email'}>
+              <span class="field-label-row field-label-row-action">
+                <span class="field-label-text">
+                  <span>Email</span>
+                  <small>(required)</small>
+                </span>
+                {#if editingCredential === 'email'}
+                  <button class="field-edit-button" type="button" on:click={finishCredentialEdit}>Done</button>
+                {:else}
+                  <button class="field-edit-button" type="button" on:click={() => startCredentialEdit('email')}>Edit</button>
+                {/if}
               </span>
               <div class="copy-field-row">
                 <input
                   type="email"
                   required
+                  readonly={editingCredential !== 'email'}
                   autocomplete="username"
                   value={selectedAccount.loginEmail}
                   placeholder="account@gmail.com"
@@ -4262,15 +4322,23 @@
               </div>
             </label>
 
-            <label class="editor-password-field required-field">
-              <span class="field-label-row">
-                <span>Password</span>
-                <small>(required)</small>
+            <label class="editor-password-field required-field" class:credential-editing={editingCredential === 'password'}>
+              <span class="field-label-row field-label-row-action">
+                <span class="field-label-text">
+                  <span>Password</span>
+                  <small>(required)</small>
+                </span>
+                {#if editingCredential === 'password'}
+                  <button class="field-edit-button" type="button" on:click={finishCredentialEdit}>Done</button>
+                {:else}
+                  <button class="field-edit-button" type="button" on:click={() => startCredentialEdit('password')}>Edit</button>
+                {/if}
               </span>
               <div class="password-row">
                 <input
                   type={showSelectedPassword ? 'text' : 'password'}
                   required
+                  readonly={editingCredential !== 'password'}
                   autocomplete="current-password"
                   value={selectedAccount.password}
                   placeholder="Saved password"

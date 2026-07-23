@@ -5764,6 +5764,60 @@ input:-webkit-autofill:focus {
   gap: 5px;
 }
 
+.field-label-row-action {
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.field-label-text {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+}
+
+.field-edit-button {
+  flex: 0 0 auto;
+  min-height: 24px;
+  padding: 2px 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--accent);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+}
+
+.field-edit-button:hover {
+  border-color: color-mix(in srgb, var(--accent) 34%, var(--border));
+  background: var(--accent-soft);
+}
+
+.field-edit-button:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  outline-offset: 1px;
+}
+
+.editor-email-field:not(.credential-editing) input[readonly],
+.editor-password-field:not(.credential-editing) input[readonly] {
+  cursor: default;
+  color: color-mix(in srgb, var(--text) 88%, var(--muted));
+  background: color-mix(in srgb, var(--panel-strong) 82%, transparent);
+}
+
+.editor-save-status {
+  color: color-mix(in srgb, #22c55e 72%, var(--text));
+  font-weight: 700;
+}
+
+.editor-save-status.saving {
+  color: var(--muted);
+  font-weight: 650;
+}
+
 .field-label-row small {
   color: var(--muted);
   font-size: 0.72rem;
