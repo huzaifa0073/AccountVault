@@ -215,6 +215,8 @@
   let platformQuery = '';
   let platformSuggestIndex = 0;
   let platformFieldError = '';
+  let accountCredentialError = '';
+  let editorCredentialError = '';
   let showSelectedPassword = false;
   let showFormPassword = false;
   let copiedEditorField = '';
@@ -1981,6 +1983,7 @@
     }
     const gameName = form.gameChoice === 'Other / Custom' ? form.customGameName.trim() : form.gameChoice.trim();
     const service = form.service.trim() || gameName;
+    accountCredentialError = '';
     if (!gameName) {
       platformFieldError = 'Pick a game or platform first.';
       openPlatformPicker();
@@ -1989,6 +1992,24 @@
       return;
     }
     if (!service) return;
+    if (!form.loginEmail.trim()) {
+      accountCredentialError = 'Email is required.';
+      await tick();
+      addPanelElement?.querySelector('.email-field input')?.focus();
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.loginEmail.trim())) {
+      accountCredentialError = 'Enter a valid email address.';
+      await tick();
+      addPanelElement?.querySelector('.email-field input')?.focus();
+      return;
+    }
+    if (!form.password) {
+      accountCredentialError = 'Password is required.';
+      await tick();
+      addPanelElement?.querySelector('.password-field input')?.focus();
+      return;
+    }
 
     const newAccount = {
       id: crypto.randomUUID(),
@@ -2024,6 +2045,7 @@
       form = blankForm();
       platformQuery = '';
       platformFieldError = '';
+      accountCredentialError = '';
       showFormPassword = false;
     } catch {
       accounts = previousAccounts;
@@ -2035,6 +2057,12 @@
   }
 
   function updateAccount(id, key, value) {
+    if ((key === 'loginEmail' || key === 'password') && !String(value ?? '').trim()) {
+      editorCredentialError = key === 'loginEmail' ? 'Email is required.' : 'Password is required.';
+      return;
+    }
+    editorCredentialError = '';
+
     const edits = pendingAccountEdits.get(id) ?? {};
     pendingAccountEdits.set(id, {
       ...edits,
@@ -2154,6 +2182,7 @@
     showAddPanel = false;
     mobileSidebarOpen = false;
     collapseDetailSections();
+    editorCredentialError = '';
     beginPanelOpen();
     tick().then(() => {
       document
@@ -4158,11 +4187,15 @@
               />
             </label>
 
-            <label class="editor-account-id-field">
-              Game ID, username or gamertag
+            <label class="editor-account-id-field optional-field">
+              <span class="field-label-row">
+                <span>Game ID</span>
+                <small>Optional</small>
+              </span>
               <div class="copy-field-row">
                 <input
                   value={selectedAccount.username}
+                  placeholder="Gamertag or ID"
                   on:input={(event) => updateAccount(selectedAccount.id, 'username', event.currentTarget.value)}
                 />
                 <button
@@ -4191,13 +4224,18 @@
               />
             </label>
 
-            <label class="editor-email-field">
-              Email
+            <label class="editor-email-field required-field">
+              <span class="field-label-row">
+                <span>Email</span>
+                <small>Required</small>
+              </span>
               <div class="copy-field-row">
                 <input
                   type="email"
+                  required
                   autocomplete="username"
                   value={selectedAccount.loginEmail}
+                  placeholder="account@gmail.com"
                   on:input={(event) => updateAccount(selectedAccount.id, 'loginEmail', event.currentTarget.value)}
                 />
                 <button
@@ -4217,11 +4255,15 @@
               </div>
             </label>
 
-            <label class="editor-password-field">
-              Password
+            <label class="editor-password-field required-field">
+              <span class="field-label-row">
+                <span>Password</span>
+                <small>Required</small>
+              </span>
               <div class="password-row">
                 <input
                   type={showSelectedPassword ? 'text' : 'password'}
+                  required
                   autocomplete="current-password"
                   value={selectedAccount.password}
                   placeholder="Saved password"
@@ -4246,6 +4288,9 @@
                 </button>
               </div>
             </label>
+            {#if editorCredentialError}
+              <p class="editor-credential-error" role="alert">{editorCredentialError}</p>
+            {/if}
 
             <label class="editor-status-field">
               Account status
@@ -4719,14 +4764,27 @@
           />
         </label>
 
-        <label class="account-id-field add-panel-field-half">
-          Username / gamertag
-          <input bind:value={form.username} placeholder="Game ID or gamertag" />
+        <label class="account-id-field add-panel-field-half optional-field">
+          <span class="field-label-row">
+            <span>Game ID</span>
+            <small>Optional</small>
+          </span>
+          <input bind:value={form.username} placeholder="Gamertag or ID" />
         </label>
 
-        <label class="email-field add-panel-field-half">
-          Email
-          <input bind:value={form.loginEmail} type="email" autocomplete="username" placeholder="account@gmail.com" />
+        <label class="email-field add-panel-field-half required-field">
+          <span class="field-label-row">
+            <span>Email</span>
+            <small>Required</small>
+          </span>
+          <input
+            bind:value={form.loginEmail}
+            type="email"
+            required
+            autocomplete="username"
+            placeholder="account@gmail.com"
+            on:input={() => (accountCredentialError = '')}
+          />
         </label>
 
         <label class="description-field">
@@ -4734,20 +4792,28 @@
           <input bind:value={form.service} placeholder="Main, alt, ranked..." />
         </label>
 
-        <label class="compact-form-field password-field">
-          Password
+        <label class="compact-form-field password-field required-field">
+          <span class="field-label-row">
+            <span>Password</span>
+            <small>Required</small>
+          </span>
           <div class="password-row">
             <input
               bind:value={form.password}
               type={showFormPassword ? 'text' : 'password'}
+              required
               autocomplete="current-password"
               placeholder="Password for this account"
+              on:input={() => (accountCredentialError = '')}
             />
             <button class="ghost" type="button" on:click={() => (showFormPassword = !showFormPassword)}>
               {showFormPassword ? 'Hide' : 'Show'}
             </button>
           </div>
         </label>
+        {#if accountCredentialError}
+          <p class="account-credential-error" role="alert">{accountCredentialError}</p>
+        {/if}
 
         {#if form.status === 'Expired'}
           <label class="add-panel-field-half">

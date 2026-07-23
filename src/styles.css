@@ -5739,8 +5739,67 @@ input:-webkit-autofill:focus {
   font-size: 0.86rem;
 }
 
-.details.library-editor.library-side-panel .notes-section textarea {
-  min-height: 64px;
+.details.library-editor.library-side-panel .editor-account-id-field {
+  max-width: 13.5rem;
+}
+
+.details.library-editor.library-side-panel .editor-account-id-field input,
+.details.library-editor.library-side-panel .editor-account-id-field .field-copy-button {
+  min-height: 34px;
+  height: 34px;
+}
+
+.details.library-editor.library-side-panel .editor-account-id-field .field-copy-button {
+  width: 34px;
+}
+
+.details.library-editor.library-side-panel .editor-account-id-field .copy-field-row {
+  grid-template-columns: minmax(0, 1fr) 34px;
+}
+
+.field-label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.field-label-row small {
+  color: var(--muted);
+  font-size: 0.64rem;
+  font-weight: 750;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.required-field .field-label-row small {
+  color: color-mix(in srgb, var(--accent) 78%, var(--muted));
+}
+
+.optional-field .field-label-row small {
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.account-credential-error,
+.editor-credential-error {
+  margin: 0;
+  color: color-mix(in srgb, #dc2626 78%, var(--text));
+  font-size: 0.76rem;
+  font-weight: 750;
+}
+
+.library-add-panel .account-credential-error {
+  grid-column: 1 / -1;
+}
+
+.details.library-editor.library-side-panel .editor-credential-error {
+  margin-top: -2px;
+}
+
+.library-add-panel .account-id-field input {
+  min-height: 36px;
+  padding: 7px 10px;
 }
 
 @media (prefers-reduced-motion: reduce) {
