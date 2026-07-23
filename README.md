@@ -4,15 +4,15 @@ An account vault for keeping game accounts, Gmail accounts, VPN accounts, recove
 
 ## What works now
 
-Account Vault is a Cloudflare-backed encrypted vault where you can sign in with Google or a username, unlock with a 4-digit PIN, and securely store accounts, passwords, notes, recovery info, linked accounts, custom game/platform entries, and quick links. It supports search, filtering, editing, local encrypted browser storage, and encrypted cloud sync using Cloudflare D1.
+Account Vault is a Cloudflare-backed encrypted vault where you can sign in with Google or use a username and 4-digit PIN to store accounts, passwords, notes, recovery info, linked accounts, custom game/platform entries, and quick links. It supports search, filtering, editing, local encrypted browser storage, and encrypted cloud sync using Cloudflare D1.
 
 
 
 ## Important security note
 
-This app encrypts vault contents before saving them in the browser. Your PIN is not stored, which also means it cannot be recovered if you lose it.
+Username vaults encrypt and decrypt locally with a key derived from the PIN. The PIN is not stored, which also means it cannot be recovered if it is lost.
 
-A 4-digit PIN is convenient, but it is weaker than a long master password. Google sign-in identifies the vault account, while the PIN still encrypts and decrypts the vault contents.
+Google vaults use a stable random 256-bit per-user key stored in D1 and released only to that authenticated Google session. This removes recurring PIN prompts, but it is intentionally not zero-knowledge: the service manages the encryption key. Existing Google vaults remain PIN-encrypted until their owner enters the old PIN once for local migration. If that PIN is lost, the recovery flow downloads the old encrypted backup before replacing it with an empty Google-key vault.
 
 ## Stripe paywall setup
 

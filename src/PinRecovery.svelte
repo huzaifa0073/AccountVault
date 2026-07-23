@@ -3,29 +3,20 @@
 
   export let email = '';
   export let vaultApi;
-  export let authHashFor;
-  export let deriveVaultKey;
+  export let getGoogleVaultKey;
   export let encryptVault;
 
   let open = false;
   let busy = false;
   let error = '';
   let backup = null;
-  let newPin = '';
-  let confirmPin = '';
   let acknowledged = false;
-
-  function cleanPin(value) {
-    return String(value ?? '').replace(/\D/g, '').slice(0, 4);
-  }
 
   function close() {
     if (busy) return;
     open = false;
     error = '';
     backup = null;
-    newPin = '';
-    confirmPin = '';
     acknowledged = false;
   }
 
@@ -61,18 +52,10 @@
     URL.revokeObjectURL(url);
   }
 
-  async function resetPin() {
+  async function resetGoogleVault() {
     error = '';
     if (!backup?.revision) {
-      error = 'Reload the encrypted backup before resetting your PIN.';
-      return;
-    }
-    if (!/^\d{4}$/.test(newPin)) {
-      error = 'Enter a new 4-digit PIN.';
-      return;
-    }
-    if (newPin !== confirmPin) {
-      error = 'The two PIN codes do not match.';
+      error = 'Reload the encrypted backup before resetting your vault.';
       return;
     }
     if (!acknowledged) {
@@ -84,15 +67,14 @@
     try {
       downloadBackup();
       const salt = crypto.getRandomValues(new Uint8Array(16));
-      const vaultKey = await deriveVaultKey(newPin, salt);
+      const vaultKey = await getGoogleVaultKey();
       const emptyVault = await encryptVault(
         { accounts: [], profile: {}, updatedAt: new Date().toISOString() },
         vaultKey,
-        salt
+        salt,
+        'google'
       );
-      const newAuthHash = await authHashFor(email, newPin);
-      await vaultApi('resetPin', {
-        newAuthHash,
+      await vaultApi('resetGoogle', {
         vault: emptyVault,
         expectedRevision: backup.revision,
         confirm: 'RESET_VAULT'
@@ -102,9 +84,9 @@
       localStorage.removeItem('account-vault.pending-sync.v1');
       sessionStorage.removeItem('account-vault.session-pin.v1');
       sessionStorage.removeItem('account-vault.session-auth.v1');
-      window.location.assign(`${window.location.pathname}?pin_reset=success`);
+      window.location.assign(`${window.location.pathname}?vault_reset=success`);
     } catch (requestError) {
-      error = requestError?.message || 'Could not reset the PIN. Your existing vault was not changed.';
+      error = requestError?.message || 'Could not reset the vault. Your existing vault was not changed.';
       if (requestError?.status === 409) backup = null;
     } finally {
       busy = false;
@@ -114,7 +96,7 @@
 
 <button class="recovery-link" type="button" on:click={beginRecovery}>
   <IconKey size={15} stroke={2} />
-  Forgot your PIN?
+  Forgot the old PIN?
 </button>
 
 {#if open}
@@ -125,8 +107,8 @@
       </button>
       <span class="recovery-icon" aria-hidden="true"><IconKey size={23} stroke={1.9} /></span>
       <div class="recovery-heading">
-        <p>Google account recovery</p>
-        <h2 id="pin-recovery-title">Create a new PIN</h2>
+        <p>One-time migration recovery</p>
+        <h2 id="pin-recovery-title">Start a new Google vault</h2>
         <span>Signed in as {email}</span>
       </div>
 
@@ -147,37 +129,12 @@
           <p><strong>Your old data cannot be decrypted without the old PIN.</strong> Resetting starts a new empty cloud vault. The downloaded backup preserves the encrypted copy.</p>
         </div>
 
-        <div class="pin-grid">
-          <label>
-            New 4-digit PIN
-            <input
-              value={newPin}
-              type="password"
-              inputmode="numeric"
-              maxlength="4"
-              autocomplete="new-password"
-              on:input={(event) => (newPin = cleanPin(event.currentTarget.value))}
-            />
-          </label>
-          <label>
-            Confirm new PIN
-            <input
-              value={confirmPin}
-              type="password"
-              inputmode="numeric"
-              maxlength="4"
-              autocomplete="new-password"
-              on:input={(event) => (confirmPin = cleanPin(event.currentTarget.value))}
-            />
-          </label>
-        </div>
-
         <label class="acknowledgement">
           <input type="checkbox" bind:checked={acknowledged} />
-          <span>I understand the backup still requires my old PIN and the cloud vault will restart empty.</span>
+          <span>I understand the backup still requires my old PIN and my Google vault will restart empty.</span>
         </label>
-        <button class="reset-button" type="button" disabled={busy} on:click={resetPin}>
-          {busy ? 'Resetting securely...' : 'Download backup and reset PIN'}
+        <button class="reset-button" type="button" disabled={busy} on:click={resetGoogleVault}>
+          {busy ? 'Resetting securely...' : 'Download backup and start empty'}
         </button>
       {:else}
         <button class="retry-button" type="button" on:click={beginRecovery}>Try again</button>
@@ -298,20 +255,6 @@
   }
   .warning p { color: var(--muted); font-size: 0.73rem; line-height: 1.5; }
   .warning strong { color: var(--text); }
-  .pin-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .pin-grid label { display: grid; gap: 6px; color: var(--muted); font-size: 0.7rem; font-weight: 800; }
-  .pin-grid input {
-    width: 100%;
-    min-height: 44px;
-    border: 1px solid var(--border);
-    border-radius: 11px;
-    padding: 0 12px;
-    background: var(--panel);
-    color: var(--text);
-    font: inherit;
-    font-size: 1rem;
-    letter-spacing: 0.18em;
-  }
   .acknowledgement {
     display: grid;
     grid-template-columns: auto 1fr;
@@ -339,7 +282,6 @@
   .recovery-error { margin: 0; color: #ef6f77; font-size: 0.74rem; font-weight: 750; }
   @media (max-width: 560px) {
     .recovery-card { padding: 21px 17px; border-radius: 19px; }
-    .pin-grid { grid-template-columns: 1fr; }
     .backup-ready { grid-template-columns: auto 1fr; }
     .backup-ready button { grid-column: 1 / -1; }
   }

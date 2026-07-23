@@ -11,7 +11,7 @@ export async function onRequestGet({ request, env }) {
         .first();
       hasVault = Boolean(existingVault);
     } catch {
-      // Identity remains valid if D1 is briefly unavailable. The PIN flow can retry the vault lookup.
+      // Identity remains valid if D1 is briefly unavailable. Vault open/setup can retry.
     }
   }
 

@@ -4,14 +4,9 @@
   import ChoiceSelect from './ChoiceSelect.svelte';
   import PinRecovery from './PinRecovery.svelte';
   import SimpleBrandIcon from './SimpleBrandIcon.svelte';
-  import TrustedDeviceToggle from './TrustedDeviceToggle.svelte';
   import { GAME_LOGO_RULES, gameLogoForText } from './lib/gameLogos.js';
   import { identifyVaultUser, resetLogRocketSession } from './lib/logrocket.js';
-  import {
-    forgetTrustedDevice,
-    readTrustedDevicePin,
-    rememberTrustedDevicePin
-  } from './lib/trustedDevice.js';
+  import { forgetTrustedDevice } from './lib/trustedDevice.js';
   import {
     IconArrowsSort,
     IconBrandOpenai,
@@ -231,7 +226,6 @@
   let authBusy = false;
   let googleLoginBusy = false;
   let identityLoading = true;
-  let trustThisDevice = true;
   let forceCloudUnlock = false;
   let isUnlocked = false;
   let hasLegacyData = false;
@@ -241,6 +235,8 @@
   let accessAvatarUrl = '';
   let cloudAuthHash = '';
   let cloudRevision = '';
+  let pendingGoogleMigration = null;
+  let googleVaultKeyPromise = null;
   let cloudRefreshBusy = false;
   let syncStatus = '';
   let accountCreateBusy = false;
@@ -332,15 +328,33 @@
     }
 
     const rememberedPin = sessionStorage.getItem(SESSION_PIN_KEY);
-    loadCloudIdentity().finally(async () => {
+    const authParamsForReset = new URLSearchParams(window.location.search);
+    if (authParamsForReset.get('vault_reset') === 'success') {
+      authError = '';
+      syncStatus = 'Encrypted backup downloaded. Your empty Google vault is ready.';
+      authParamsForReset.delete('vault_reset');
+      const cleanResetQuery = authParamsForReset.toString();
+      window.history.replaceState(
+        null,
+        '',
+        `${window.location.pathname}${cleanResetQuery ? `?${cleanResetQuery}` : ''}${window.location.hash}`
+      );
+    }
+
+    loadCloudIdentity().then(async () => {
       if (normalizedCloudUsername()) loadBillingStatus();
-      if (rememberedPin && vaultMode === 'unlock' && !isUnlocked) {
-        unlockVault(rememberedPin);
+      if (accessEmail) {
+        sessionStorage.removeItem(SESSION_PIN_KEY);
+        sessionStorage.removeItem(SESSION_AUTH_KEY);
+        await forgetTrustedDevice(accessEmail).catch(() => undefined);
+        if (!isUnlocked) {
+          if (vaultMode === 'setup') await setupGoogleVault();
+          else await openGoogleVault();
+        }
         return;
       }
-      if (accessEmail && vaultMode === 'unlock' && !isUnlocked) {
-        const trustedPin = await readTrustedDevicePin(accessEmail);
-        if (trustedPin && !isUnlocked) unlockVault(trustedPin, { trustedDevice: true });
+      if (rememberedPin && vaultMode === 'unlock' && !isUnlocked) {
+        unlockVault(rememberedPin);
       }
     });
 
@@ -711,7 +725,181 @@
     }
   }
 
+  async function getGoogleVaultKey() {
+    if (!accessEmail) throw new Error('Sign in with Google to open this vault.');
+    if (!googleVaultKeyPromise) {
+      googleVaultKeyPromise = vaultApi('googleKey')
+        .then(({ key }) =>
+          crypto.subtle.importKey('raw', base64ToBytes(key), { name: 'AES-GCM' }, false, [
+            'encrypt',
+            'decrypt'
+          ])
+        )
+        .catch((error) => {
+          googleVaultKeyPromise = null;
+          throw error;
+        });
+    }
+    return googleVaultKeyPromise;
+  }
+
+  function finishVaultUnlock(decryptedVault, stored, revision, status) {
+    accounts = decryptedVault.accounts.map(normalizeAccount);
+    profile = mergeCachedProfile(decryptedVault.profile);
+    if (profile.avatarUrl || profile.displayName) saveCachedProfile(profile);
+    selectedId = accounts[0]?.id ?? null;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
+    localStorage.setItem(USERNAME_KEY, normalizedCloudUsername());
+    clearPendingCloudSync();
+    cloudUsername = normalizedCloudUsername();
+    cloudRevision = revision ?? '';
+    cloudAuthHash = '';
+    isUnlocked = true;
+    vaultMode = 'unlock';
+    forceCloudUnlock = false;
+    syncStatus = status;
+    loadBillingStatus();
+  }
+
+  async function setupGoogleVault() {
+    authError = '';
+    authBusy = true;
+    try {
+      const username = normalizedCloudUsername();
+      if (!username || !accessEmail) throw new Error('Sign in with Google first.');
+      vaultKey = await getGoogleVaultKey();
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const initialAccounts = getLegacyAccounts() ?? [];
+      const initialProfile = normalizeProfile({
+        displayName: accessProfileName || displayNameFromIdentity(username)
+      });
+      const encryptedVault = await encryptVault(
+        currentVaultPayload(initialAccounts, initialProfile),
+        vaultKey,
+        salt,
+        'google'
+      );
+      const registration = await vaultApi('register', {
+        vault: encryptedVault,
+        accountCount: initialAccounts.length
+      });
+      profile = initialProfile;
+      saveCachedProfile(initialProfile);
+      localStorage.removeItem(LEGACY_STORAGE_KEY);
+      finishVaultUnlock(
+        currentVaultPayload(initialAccounts, initialProfile),
+        encryptedVault,
+        registration.revision,
+        'Google vault created.'
+      );
+    } catch (error) {
+      vaultKey = null;
+      if (error.status === 409) {
+        vaultMode = 'unlock';
+        authBusy = false;
+        await openGoogleVault();
+      } else {
+        authError = error.status
+          ? error.message
+          : 'Your Google vault was not created. Check your connection and try again.';
+      }
+    } finally {
+      authBusy = false;
+    }
+  }
+
+  async function openGoogleVault() {
+    if (!accessEmail || authBusy) return;
+    authError = '';
+    authBusy = true;
+    try {
+      const cloudVault = await vaultApi('login');
+      cloudRevision = cloudVault.revision ?? '';
+      if (cloudVault.vault?.keyMode !== 'google') {
+        pendingGoogleMigration = cloudVault;
+        vaultMode = 'migrate';
+        authError = '';
+        return;
+      }
+
+      vaultKey = await getGoogleVaultKey();
+      const decryptedVault = await decryptVault(cloudVault.vault, vaultKey);
+      pendingGoogleMigration = null;
+      finishVaultUnlock(
+        decryptedVault,
+        cloudVault.vault,
+        cloudVault.revision,
+        'Up to date with cloud.'
+      );
+    } catch (error) {
+      vaultKey = null;
+      if (error.status === 404) {
+        vaultMode = 'setup';
+        authBusy = false;
+        await setupGoogleVault();
+        return;
+      }
+      authError = error.status
+        ? error.message
+        : 'Could not open your Google vault. Nothing was created or reset.';
+    } finally {
+      authBusy = false;
+    }
+  }
+
+  async function migrateGoogleVault() {
+    authError = '';
+    if (!pendingGoogleMigration?.vault || !/^\d{4}$/.test(pinCode)) {
+      authError = 'Enter the old 4-digit PIN once to migrate this vault.';
+      return;
+    }
+
+    authBusy = true;
+    try {
+      const oldVault = pendingGoogleMigration.vault;
+      const oldKey = await deriveVaultKey(pinCode, base64ToBytes(oldVault.salt));
+      const decryptedVault = await decryptVault(oldVault, oldKey);
+      const managedKey = await getGoogleVaultKey();
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const migratedVault = await encryptVault(decryptedVault, managedKey, salt, 'google');
+      const migration = await vaultApi('migrateGoogle', {
+        vault: migratedVault,
+        accountCount: decryptedVault.accounts.length,
+        expectedRevision: pendingGoogleMigration.revision
+      });
+
+      vaultKey = managedKey;
+      pinCode = '';
+      pendingGoogleMigration = null;
+      sessionStorage.removeItem(SESSION_PIN_KEY);
+      sessionStorage.removeItem(SESSION_AUTH_KEY);
+      await forgetTrustedDevice(accessEmail).catch(() => undefined);
+      finishVaultUnlock(
+        decryptedVault,
+        migratedVault,
+        migration.revision,
+        'Migration complete. Future Google sign-ins unlock automatically.'
+      );
+    } catch (error) {
+      vaultKey = null;
+      if (error.status === 409) {
+        pendingGoogleMigration = null;
+        authError = 'The vault changed during migration. Reload and try again.';
+      } else {
+        authError = error.status
+          ? error.message
+          : 'That old PIN could not decrypt this vault. No cloud data was changed.';
+      }
+    } finally {
+      authBusy = false;
+    }
+  }
+
   async function setupVault() {
+    if (accessEmail) {
+      await setupGoogleVault();
+      return;
+    }
     authError = '';
     const username = normalizedCloudUsername();
     if (!username) {
@@ -750,9 +938,6 @@
       localStorage.removeItem(LEGACY_STORAGE_KEY);
       sessionStorage.setItem(SESSION_PIN_KEY, pinCode);
       sessionStorage.setItem(SESSION_AUTH_KEY, authHash);
-      if (accessEmail && trustThisDevice) {
-        await rememberTrustedDevicePin(accessEmail, pinCode).catch(() => false);
-      }
       localStorage.setItem(USERNAME_KEY, username);
       cloudUsername = username;
       cloudAuthHash = authHash;
@@ -783,7 +968,11 @@
     }
   }
 
-  async function unlockVault(pinOverride = null, { trustedDevice = false } = {}) {
+  async function unlockVault(pinOverride = null) {
+    if (accessEmail) {
+      await openGoogleVault();
+      return;
+    }
     authError = '';
     authBusy = true;
     try {
@@ -854,9 +1043,6 @@
       localStorage.setItem(USERNAME_KEY, username);
       cloudUsername = username;
       cloudAuthHash = authHash;
-      if (accessEmail && (trustThisDevice || trustedDevice)) {
-        await rememberTrustedDevicePin(accessEmail, pinToUse).catch(() => false);
-      }
       loadBillingStatus();
       syncStatus = loadedFromCloud
         ? localNeedsCloudMerge
@@ -871,13 +1057,8 @@
       }
       pinCode = '';
     } catch (error) {
-      if (trustedDevice && accessEmail) {
-        await forgetTrustedDevice(accessEmail).catch(() => undefined);
-      }
       authError =
-        trustedDevice
-          ? 'Automatic unlock expired on this device. Enter your PIN once to trust it again.'
-          : error.status === 401
+        error.status === 401
           ? 'That PIN does not match this account. Check the username and try your original 4-digit PIN.'
           : error.status
             ? error.message
@@ -893,6 +1074,8 @@
     sessionStorage.removeItem(SESSION_AUTH_KEY);
     cloudAuthHash = '';
     cloudRevision = '';
+    googleVaultKeyPromise = null;
+    pendingGoogleMigration = null;
     vaultKey = null;
     accounts = [];
     profile = blankProfile();
@@ -1327,20 +1510,22 @@
     });
   }
 
-  async function encryptVault(nextVaultData, key, salt) {
+  async function encryptVault(nextVaultData, key, salt, keyMode = accessEmail ? 'google' : 'pin') {
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const encoded = new TextEncoder().encode(JSON.stringify(normalizeVaultPayload(nextVaultData)));
     const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, encoded);
-    return {
+    const encrypted = {
       version: 1,
-      kdf: 'PBKDF2-SHA256',
-      iterations: 250000,
+      keyMode,
+      kdf: keyMode === 'google' ? 'SERVER-MANAGED-RANDOM-KEY' : 'PBKDF2-SHA256',
       cipher: 'AES-GCM-256',
       salt: bytesToBase64(salt),
       iv: bytesToBase64(iv),
       ciphertext: bytesToBase64(new Uint8Array(ciphertext)),
       updatedAt: new Date().toISOString()
     };
+    if (keyMode === 'pin') encrypted.iterations = 250000;
+    return encrypted;
   }
 
   async function decryptVault(stored, key) {
@@ -1507,9 +1692,6 @@
       clearPendingCloudSync();
       sessionStorage.setItem(SESSION_PIN_KEY, newPinCode);
       sessionStorage.setItem(SESSION_AUTH_KEY, newAuthHash);
-      if (accessEmail && trustThisDevice) {
-        await rememberTrustedDevicePin(accessEmail, newPinCode).catch(() => false);
-      }
       pinChangeMessage = 'PIN changed and vault re-encrypted.';
       syncStatus = 'PIN updated.';
       currentPinCode = '';
@@ -1526,12 +1708,20 @@
     const username = normalizedCloudUsername();
     const authHash = cloudAuthHash || sessionStorage.getItem(SESSION_AUTH_KEY);
     const pin = currentSessionPin();
-    if (!username || !authHash || !pin || !latestVault) return false;
+    if (
+      !username ||
+      !latestVault ||
+      (accessEmail ? !vaultKey : (!authHash || !pin))
+    ) return false;
 
     try {
       syncStatus = 'Combining changes from another browser...';
-      const localKey = await deriveVaultKey(pin, base64ToBytes(localEncryptedVault.salt));
-      const latestKey = await deriveVaultKey(pin, base64ToBytes(latestVault.salt));
+      const localKey = accessEmail
+        ? vaultKey
+        : await deriveVaultKey(pin, base64ToBytes(localEncryptedVault.salt));
+      const latestKey = accessEmail
+        ? vaultKey
+        : await deriveVaultKey(pin, base64ToBytes(latestVault.salt));
       const localPayload = await decryptVault(localEncryptedVault, localKey);
       const latestPayload = await decryptVault(latestVault, latestKey);
       const mergedPayload = mergeVaultPayloads(latestPayload, localPayload);
@@ -1569,7 +1759,7 @@
   async function syncCloudVault(encryptedVault, accountCount = accounts.length) {
     const username = normalizedCloudUsername();
     const authHash = cloudAuthHash || sessionStorage.getItem(SESSION_AUTH_KEY);
-    if (!username || !authHash || !encryptedVault) return false;
+    if (!username || (!accessEmail && !authHash) || !encryptedVault) return false;
 
     markPendingCloudSync(encryptedVault);
     try {
@@ -1603,7 +1793,7 @@
         return resolveVaultConflict(encryptedVault, error.data.vault, error.data.revision);
       }
 
-      if ((error.status === 401 || error.status === 404) && !cloudRevision) {
+      if (!accessEmail && (error.status === 401 || error.status === 404) && !cloudRevision) {
         try {
           const registration = await vaultApi('register', {
             username,
@@ -1639,15 +1829,16 @@
     const username = normalizedCloudUsername();
     const authHash = cloudAuthHash || sessionStorage.getItem(SESSION_AUTH_KEY);
     const pin = currentSessionPin();
-    if (!username || !authHash || !pin) return;
+    if (!username || (accessEmail ? !vaultKey : (!authHash || !pin))) return;
 
     cloudRefreshBusy = true;
     try {
       const cloudVault = await vaultApi('login', { username, authHash });
       if (cloudVault.revision && cloudVault.revision === cloudRevision) return;
 
-      const cloudSalt = base64ToBytes(cloudVault.vault.salt);
-      const refreshedKey = await deriveVaultKey(pin, cloudSalt);
+      const refreshedKey = accessEmail
+        ? vaultKey
+        : await deriveVaultKey(pin, base64ToBytes(cloudVault.vault.salt));
       const refreshedVault = await decryptVault(cloudVault.vault, refreshedKey);
       vaultKey = refreshedKey;
       cloudRevision = cloudVault.revision ?? '';
@@ -2792,12 +2983,16 @@
       </header>
 
       <div class="auth-title-block">
-        <p class="eyebrow">{vaultMode === 'setup' ? 'Create your vault' : 'Secure sign in'}</p>
-        <h1>{vaultMode === 'setup' ? 'Start your account library' : 'Welcome back'}</h1>
+        <p class="eyebrow">{vaultMode === 'migrate' ? 'One-time migration' : vaultMode === 'setup' ? 'Create your vault' : 'Secure sign in'}</p>
+        <h1>{vaultMode === 'migrate' ? 'Move your Google vault' : vaultMode === 'setup' ? 'Start your account library' : 'Welcome back'}</h1>
         <p class="hero-copy">
-          {vaultMode === 'setup'
-            ? 'Choose how you want to identify your vault, then protect it with a 4-digit PIN.'
-            : 'Sign in to find your vault, then enter your PIN to unlock your private data.'}
+          {vaultMode === 'migrate'
+            ? 'Enter your old PIN once. Your vault will be decrypted locally and re-encrypted with your Google-managed key.'
+            : accessEmail
+              ? 'Google sign-in opens your vault without a PIN.'
+              : vaultMode === 'setup'
+                ? 'Choose a username, then protect your vault with a 4-digit PIN.'
+                : 'Enter your username and PIN to unlock your private data.'}
         </p>
       </div>
 
@@ -2837,63 +3032,94 @@
 
       <div class="auth-security-note">
         <span aria-hidden="true"><IconShieldLock size={19} stroke={1.9} /></span>
-        <p>Your sign-in finds your vault. Your PIN keeps it private.</p>
+        <p>{accessEmail
+          ? 'Convenience mode: Account Vault manages your encryption key, so Google vaults are not zero-knowledge.'
+          : 'Your username finds your vault. Your PIN encrypts it and never leaves this browser.'}</p>
       </div>
 
       {#if vaultMode === 'setup'}
         {#if hasLegacyData}
           <div class="auth-notice onboarding-notice">
             <strong>Your saved entries are ready to move</strong>
-            <span>They will be added to this account after you create your PIN.</span>
+            <span>They will be added after you create this vault.</span>
           </div>
         {/if}
 
-        <div class="auth-pin-grid">
-          <label class="auth-field">
-            4-digit PIN
-            <input
-              value={pinCode}
-              inputmode="numeric"
-              maxlength="4"
-              type="password"
-              autocomplete="new-password"
-              placeholder="1234"
-              on:input={(event) => (pinCode = cleanPin(event.currentTarget.value))}
-            />
-          </label>
+        {#if !accessEmail}
+          <div class="auth-pin-grid">
+            <label class="auth-field">
+              4-digit PIN
+              <input
+                value={pinCode}
+                inputmode="numeric"
+                maxlength="4"
+                type="password"
+                autocomplete="new-password"
+                placeholder="1234"
+                on:input={(event) => (pinCode = cleanPin(event.currentTarget.value))}
+              />
+            </label>
 
-          <label class="auth-field">
-            Confirm PIN
-            <input
-              value={confirmPinCode}
-              inputmode="numeric"
-              maxlength="4"
-              type="password"
-              autocomplete="new-password"
-              placeholder="Type it again"
-              on:input={(event) => (confirmPinCode = cleanPin(event.currentTarget.value))}
-            />
-          </label>
-        </div>
-
-        {#if accessEmail}
-          <TrustedDeviceToggle bind:checked={trustThisDevice} />
+            <label class="auth-field">
+              Confirm PIN
+              <input
+                value={confirmPinCode}
+                inputmode="numeric"
+                maxlength="4"
+                type="password"
+                autocomplete="new-password"
+                placeholder="Type it again"
+                on:input={(event) => (confirmPinCode = cleanPin(event.currentTarget.value))}
+              />
+            </label>
+          </div>
         {/if}
 
         <button class="primary" type="button" disabled={authBusy} on:click={setupVault}>
-          {authBusy ? 'Creating your account...' : 'Create my account library'}
+          {authBusy ? 'Creating your account...' : accessEmail ? 'Create my Google vault' : 'Create my account library'}
         </button>
 
-        <button
-          class="ghost auth-switch"
-          type="button"
-          on:click={() => {
-            vaultMode = 'unlock';
-            forceCloudUnlock = true;
-            authError = '';
-          }}
-        >
-          I already have an account
+        {#if !accessEmail}
+          <button
+            class="ghost auth-switch"
+            type="button"
+            on:click={() => {
+              vaultMode = 'unlock';
+              forceCloudUnlock = true;
+              authError = '';
+            }}
+          >
+            I already have an account
+          </button>
+        {/if}
+      {:else if accessEmail && vaultMode === 'migrate'}
+        <label class="auth-field">
+          Old 4-digit PIN
+          <input
+            value={pinCode}
+            inputmode="numeric"
+            maxlength="4"
+            type="password"
+            autocomplete="current-password"
+            placeholder="Used by the existing vault"
+            on:input={(event) => (pinCode = cleanPin(event.currentTarget.value))}
+            on:keydown={(event) => event.key === 'Enter' && migrateGoogleVault()}
+          />
+        </label>
+
+        <button class="primary" type="button" disabled={authBusy} on:click={migrateGoogleVault}>
+          {authBusy ? 'Migrating safely...' : 'Unlock once and migrate'}
+        </button>
+
+        <PinRecovery
+          email={accessEmail}
+          {vaultApi}
+          {getGoogleVaultKey}
+          {encryptVault}
+        />
+      {:else if accessEmail}
+        <button class="primary" type="button" disabled={authBusy} on:click={openGoogleVault}>
+          {authBusy ? 'Opening your Google vault...' : 'Open my Google vault'}
         </button>
       {:else}
         <label class="auth-field">
@@ -2910,23 +3136,9 @@
           />
         </label>
 
-        {#if accessEmail}
-          <TrustedDeviceToggle bind:checked={trustThisDevice} />
-        {/if}
-
         <button class="primary" type="button" disabled={authBusy} on:click={() => unlockVault()}>
           {authBusy ? 'Opening...' : 'Open my account library'}
         </button>
-
-        {#if accessEmail}
-          <PinRecovery
-            email={accessEmail}
-            {vaultApi}
-            {authHashFor}
-            {deriveVaultKey}
-            {encryptVault}
-          />
-        {/if}
 
         <button
           class="ghost auth-switch"
@@ -3381,68 +3593,77 @@
             <section class="settings-section" aria-labelledby="security-settings-title">
               <div class="settings-section-heading">
                 <div>
-                  <h3 id="security-settings-title">Security and PIN</h3>
-                  <p>Your PIN unlocks and decrypts this vault in the current browser session.</p>
+                  <h3 id="security-settings-title">{accessEmail ? 'Google vault security' : 'Security and PIN'}</h3>
+                  <p>{accessEmail
+                    ? 'Google sign-in authorizes access to the service-managed encryption key.'
+                    : 'Your PIN unlocks and decrypts this vault in the current browser session.'}</p>
                 </div>
               </div>
 
-              <div class="current-pin-panel">
-                <div>
-                  <span>Current PIN</span>
-                  <output aria-live="polite">{showCurrentPin ? currentSessionPin() : '••••'}</output>
-                  <small>{showCurrentPin ? 'Automatically hides after 10 seconds.' : 'Hidden for your privacy.'}</small>
+              {#if accessEmail}
+                <div class="auth-security-note">
+                  <span aria-hidden="true"><IconShieldLock size={19} stroke={1.9} /></span>
+                  <p>This convenience mode is not zero-knowledge: Account Vault stores the random key needed to decrypt your vault and releases it only to your authenticated Google session.</p>
                 </div>
-                <button class="ghost small" type="button" on:click={showCurrentPin ? hideCurrentPin : revealCurrentPin}>
-                  {showCurrentPin ? 'Hide PIN' : 'Show PIN'}
-                </button>
-              </div>
+              {:else}
+                <div class="current-pin-panel">
+                  <div>
+                    <span>Current PIN</span>
+                    <output aria-live="polite">{showCurrentPin ? currentSessionPin() : '••••'}</output>
+                    <small>{showCurrentPin ? 'Automatically hides after 10 seconds.' : 'Hidden for your privacy.'}</small>
+                  </div>
+                  <button class="ghost small" type="button" on:click={showCurrentPin ? hideCurrentPin : revealCurrentPin}>
+                    {showCurrentPin ? 'Hide PIN' : 'Show PIN'}
+                  </button>
+                </div>
 
-              <div class="pin-change-grid">
-                <label>
-                  Current PIN
-                  <input
-                    value={currentPinCode}
-                    inputmode="numeric"
-                    maxlength="4"
-                    type="password"
-                    autocomplete="current-password"
-                    placeholder="0000"
-                    on:input={(event) => (currentPinCode = cleanPin(event.currentTarget.value))}
-                  />
-                </label>
-                <label>
-                  New PIN
-                  <input
-                    value={newPinCode}
-                    inputmode="numeric"
-                    maxlength="4"
-                    type="password"
-                    autocomplete="new-password"
-                    placeholder="New 4-digit PIN"
-                    on:input={(event) => (newPinCode = cleanPin(event.currentTarget.value))}
-                  />
-                </label>
-                <label>
-                  Confirm new PIN
-                  <input
-                    value={confirmNewPinCode}
-                    inputmode="numeric"
-                    maxlength="4"
-                    type="password"
-                    autocomplete="new-password"
-                    placeholder="Type it again"
-                    on:input={(event) => (confirmNewPinCode = cleanPin(event.currentTarget.value))}
-                  />
-                </label>
-              </div>
+                <div class="pin-change-grid">
+                  <label>
+                    Current PIN
+                    <input
+                      value={currentPinCode}
+                      inputmode="numeric"
+                      maxlength="4"
+                      type="password"
+                      autocomplete="current-password"
+                      placeholder="0000"
+                      on:input={(event) => (currentPinCode = cleanPin(event.currentTarget.value))}
+                    />
+                  </label>
+                  <label>
+                    New PIN
+                    <input
+                      value={newPinCode}
+                      inputmode="numeric"
+                      maxlength="4"
+                      type="password"
+                      autocomplete="new-password"
+                      placeholder="New 4-digit PIN"
+                      on:input={(event) => (newPinCode = cleanPin(event.currentTarget.value))}
+                    />
+                  </label>
+                  <label>
+                    Confirm new PIN
+                    <input
+                      value={confirmNewPinCode}
+                      inputmode="numeric"
+                      maxlength="4"
+                      type="password"
+                      autocomplete="new-password"
+                      placeholder="Type it again"
+                      on:input={(event) => (confirmNewPinCode = cleanPin(event.currentTarget.value))}
+                    />
+                  </label>
+                </div>
 
-              <div class="settings-action-row">
-                <button class="primary small" type="button" disabled={pinChangeBusy} on:click={changePin}>
-                  {pinChangeBusy ? 'Changing...' : 'Change PIN'}
-                </button>
-              </div>
-              {#if pinChangeMessage}
-                <p class="settings-message" aria-live="polite">{pinChangeMessage}</p>
+                <div class="settings-action-row">
+                  <button class="primary small" type="button" disabled={pinChangeBusy} on:click={changePin}>
+                    {pinChangeBusy ? 'Changing...' : 'Change PIN'}
+                  </button>
+                </div>
+                {#if pinChangeMessage}
+                  <p class="settings-message" aria-live="polite">{pinChangeMessage}</p>
+                {/if}
               {/if}
             </section>
 

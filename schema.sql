@@ -6,6 +6,15 @@ CREATE TABLE IF NOT EXISTS vault_users (
   updated_at TEXT NOT NULL
 );
 
+-- Google-only vaults use a stable random per-user key managed by the service.
+-- This intentionally favors automatic unlock over zero-knowledge encryption.
+CREATE TABLE IF NOT EXISTS vault_google_keys (
+  user_id TEXT PRIMARY KEY,
+  key_b64 TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS vault_subscriptions (
   user_id TEXT PRIMARY KEY,
   stripe_customer_id TEXT UNIQUE,
