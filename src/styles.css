@@ -2271,7 +2271,7 @@ button:disabled {
 }
 
 .shell.vault-layout.side-panel-open {
-  width: min(100% - 24px, 1520px);
+  width: min(100% - 48px, 1760px);
   min-height: 0;
   margin-inline: auto;
   padding: 12px 0 18px;
@@ -3741,7 +3741,8 @@ input:-webkit-autofill:focus {
   display: flex;
   align-items: stretch;
   gap: 0;
-  width: min(100% - 24px, 1520px);
+  width: min(100% - 48px, 1760px);
+  margin-inline: auto;
   padding: 12px 0 18px;
   transition: none;
 }
@@ -3763,7 +3764,8 @@ input:-webkit-autofill:focus {
   min-width: 0;
   overflow: hidden;
   pointer-events: none;
-  transition: width 260ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: width 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: width;
 }
 
 .vault-panel-slot.open {
@@ -3777,6 +3779,40 @@ input:-webkit-autofill:focus {
   flex: 0 0 420px;
   height: calc(100dvh - 24px);
   max-height: calc(100dvh - 24px);
+  opacity: 0;
+  transform: translate3d(18px, 0, 0);
+  transition:
+    transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 240ms ease;
+  will-change: transform, opacity;
+}
+
+.vault-panel-slot.open .library-side-panel {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+@media (min-width: 1800px) {
+  .shell.vault-layout,
+  .shell.vault-layout.side-panel-open {
+    width: min(100% - 72px, 1880px);
+  }
+
+  .library-account-grid:not(.list-layout) {
+    grid-template-columns: repeat(auto-fill, minmax(280px, 320px));
+    gap: 14px;
+  }
+
+  .library-heading-row h2 {
+    letter-spacing: -0.02em;
+  }
+}
+
+@media (min-width: 2400px) {
+  .shell.vault-layout,
+  .shell.vault-layout.side-panel-open {
+    width: min(100% - 96px, 2040px);
+  }
 }
 
 @media (max-width: 1280px) {
@@ -4770,12 +4806,9 @@ input:-webkit-autofill:focus {
 .library-account-grid {
   order: 2;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(260px, 320px));
+  justify-content: start;
   gap: 12px;
-}
-
-.shell.vault-layout.side-panel-open .library-account-grid:not(.list-layout) {
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
 }
 
 .library-account-card {
@@ -4788,11 +4821,11 @@ input:-webkit-autofill:focus {
     linear-gradient(160deg, color-mix(in srgb, var(--accent) 5%, transparent), transparent 58%),
     var(--panel);
   box-shadow: 0 10px 28px color-mix(in srgb, var(--page) 78%, transparent);
+  contain: layout paint;
   transition:
-    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 180ms ease,
-    box-shadow 180ms ease,
-    background 180ms ease;
+    border-color 200ms ease,
+    box-shadow 200ms ease,
+    background 200ms ease;
 }
 
 .library-card-shell {
@@ -4803,13 +4836,19 @@ input:-webkit-autofill:focus {
   min-width: 0;
 }
 
-.library-account-card:hover,
-.library-account-card.selected {
-  border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
+.library-account-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 34%, var(--border));
   box-shadow:
-    0 16px 34px color-mix(in srgb, var(--accent) 10%, transparent),
+    0 14px 30px color-mix(in srgb, var(--accent) 8%, transparent),
     0 10px 28px color-mix(in srgb, var(--page) 78%, transparent);
-  transform: translateY(-1px);
+}
+
+.library-account-card.selected {
+  border-color: color-mix(in srgb, var(--accent) 58%, var(--border));
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--accent) 42%, transparent),
+    0 14px 30px color-mix(in srgb, var(--accent) 12%, transparent),
+    0 10px 28px color-mix(in srgb, var(--page) 78%, transparent);
 }
 
 .library-card-main {
@@ -5170,6 +5209,11 @@ input:-webkit-autofill:focus {
   min-height: 0;
   border-radius: 20px;
   animation: pageIn 220ms ease both;
+}
+
+.library-editor.library-side-panel,
+.library-add-panel.library-side-panel {
+  animation: none;
 }
 
 .library-add-panel {
@@ -5776,7 +5820,7 @@ input:-webkit-autofill:focus {
   }
 
   .library-account-grid:not(.list-layout) {
-    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(240px, 300px));
   }
 
   .add-card:not(.library-add-panel) {
@@ -6093,7 +6137,8 @@ input:-webkit-autofill:focus {
     border-radius: 24px;
     pointer-events: none;
     transform: translate3d(calc(100% + 28px), 0, 0);
-    transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1);
+    transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
   }
 
   .vault-panel-slot.open {
@@ -6109,6 +6154,10 @@ input:-webkit-autofill:focus {
     height: 100%;
     max-height: none;
     border-radius: 24px;
+    opacity: 1;
+    transform: none;
+    transition: none;
+    will-change: auto;
   }
 
   .mobile-sidebar-toggle,
@@ -6412,8 +6461,16 @@ input:-webkit-autofill:focus {
   .platform-option,
   .sort-trigger,
   .sort-chevron,
-  .sort-menu button {
+  .sort-menu button,
+  .library-account-card,
+  .vault-panel-slot,
+  .vault-panel-slot .library-side-panel {
     transition-duration: 0.01ms;
+  }
+
+  .vault-panel-slot,
+  .vault-panel-slot .library-side-panel {
+    will-change: auto;
   }
 
   .platform-menu,

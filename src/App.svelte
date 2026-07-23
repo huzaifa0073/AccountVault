@@ -208,7 +208,7 @@
   let mobileSidebarOpen = false;
   let sidePanelActive = false;
   let panelCloseTimer;
-  const PANEL_TRANSITION_MS = 260;
+  const PANEL_TRANSITION_MS = 320;
   let gamePickerOpen = false;
   let platformQuery = '';
   let platformSuggestIndex = 0;
@@ -1113,6 +1113,7 @@
   function beginPanelOpen() {
     clearTimeout(panelCloseTimer);
     if (sidePanelActive) return;
+    // Two frames so the closed width paints before we open (needed for CSS transition).
     sidePanelActive = false;
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
@@ -2116,7 +2117,7 @@
     window.location.hash = 'add-entry';
     beginPanelOpen();
     await tick();
-    addPanelElement?.querySelector('.platform-search-input')?.focus();
+    addPanelElement?.querySelector('.platform-search-input')?.focus({ preventScroll: true });
   }
 
   async function closeAddAccountPanel() {
