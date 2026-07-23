@@ -296,6 +296,50 @@
     return messages[code] ?? 'Google sign-in could not be completed. Please try again.';
   }
 
+  function summarizeCloudBackup(status = '') {
+    const value = String(status || '').toLowerCase();
+    if (!value || value === 'ready') {
+      return {
+        tone: 'ready',
+        label: 'Up to date',
+        detail: 'Your vault backs up to the cloud when you save.'
+      };
+    }
+    if (value.includes('saving') || value.includes('encrypting') || value.includes('combining')) {
+      return {
+        tone: 'busy',
+        label: 'Syncing…',
+        detail: 'Saving your latest changes to the cloud.'
+      };
+    }
+    if (value.includes('offline') || value.includes('retry')) {
+      return {
+        tone: 'offline',
+        label: 'Saved on this device',
+        detail: 'Cloud backup will catch up when you reconnect.'
+      };
+    }
+    if (value.includes('could not') || value.includes('error')) {
+      return {
+        tone: 'warning',
+        label: 'Needs a retry',
+        detail: 'Your entries are still safe here. Try saving again shortly.'
+      };
+    }
+    if (value.includes('up to date') || value.includes('saved') || value.includes('updated') || value.includes('created')) {
+      return {
+        tone: 'ready',
+        label: 'Up to date',
+        detail: 'Your vault is backed up and ready on this device.'
+      };
+    }
+    return {
+      tone: 'ready',
+      label: 'Up to date',
+      detail: 'Your vault backs up to the cloud when you save.'
+    };
+  }
+
   onMount(() => {
     theme =
       localStorage.getItem(THEME_KEY) ??
@@ -545,6 +589,7 @@
   $: currentProfileInitial = currentProfileName.trim().slice(0, 1).toUpperCase();
   $: currentProfileAvatar = profile.avatarUrl?.trim() || accessAvatarUrl;
   $: currentProfileIdentity = (accessEmail || cloudUsername).trim().toLowerCase();
+  $: cloudBackupSummary = summarizeCloudBackup(syncStatus);
 
   $: if (isUnlocked && normalizedCloudUsername()) {
     identifyVaultUser(normalizedCloudUsername(), {
@@ -3553,14 +3598,15 @@
                 <dt>Saved accounts</dt>
                 <dd>{accounts.length}</dd>
               </div>
-              <div class="settings-cloud-summary">
-                <dt>Cloud status</dt>
-                <dd>{syncStatus || 'Ready'}</dd>
-              </div>
               <div class="settings-plan-summary">
                 <dt>Current plan</dt>
                 <dd>{currentPlan.name}</dd>
                 <span>{accountAllowanceLabel} accounts</span>
+              </div>
+              <div class={`settings-cloud-summary tone-${cloudBackupSummary.tone}`} title={syncStatus || undefined}>
+                <dt>Cloud backup</dt>
+                <dd>{cloudBackupSummary.label}</dd>
+                <span>{cloudBackupSummary.detail}</span>
               </div>
             </dl>
           </aside>
@@ -3575,7 +3621,7 @@
               </div>
 
               <div class="settings-form-grid">
-                <label>
+                <label class="settings-display-name">
                   Display name
                   <input
                     value={profile.displayName}

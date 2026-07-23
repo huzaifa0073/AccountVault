@@ -2836,8 +2836,7 @@ input:-webkit-autofill:focus {
   font-weight: 850;
 }
 
-.settings-identity-summary dd,
-.settings-cloud-summary dd {
+.settings-identity-summary dd {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2852,12 +2851,54 @@ input:-webkit-autofill:focus {
 .settings-account-count dd {
   color: var(--accent);
   font-size: 1.5rem;
+  font-weight: 950;
   line-height: 1;
 }
 
+.settings-cloud-summary {
+  grid-column: 1 / -1;
+  border-color: color-mix(in srgb, var(--active) 28%, var(--border));
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--active) 10%, transparent), transparent 72%),
+    color-mix(in srgb, var(--panel-strong) 78%, transparent);
+}
+
 .settings-cloud-summary dd {
-  color: var(--active);
-  font-size: 0.76rem;
+  overflow: visible;
+  color: color-mix(in srgb, var(--active) 72%, var(--text));
+  font-size: 0.98rem;
+  white-space: normal;
+}
+
+.settings-cloud-summary span {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.settings-cloud-summary.tone-busy {
+  border-color: color-mix(in srgb, var(--accent) 34%, var(--border));
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--accent) 12%, transparent), transparent 72%),
+    color-mix(in srgb, var(--panel-strong) 78%, transparent);
+}
+
+.settings-cloud-summary.tone-busy dd {
+  color: var(--accent);
+}
+
+.settings-cloud-summary.tone-offline,
+.settings-cloud-summary.tone-warning {
+  border-color: color-mix(in srgb, var(--gold) 36%, var(--border));
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--gold) 12%, transparent), transparent 72%),
+    color-mix(in srgb, var(--panel-strong) 78%, transparent);
+}
+
+.settings-cloud-summary.tone-offline dd,
+.settings-cloud-summary.tone-warning dd {
+  color: color-mix(in srgb, var(--gold) 78%, var(--text));
 }
 
 .settings-content {
@@ -2909,12 +2950,24 @@ input:-webkit-autofill:focus {
 }
 
 .settings-form-grid {
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: auto auto;
+  justify-content: start;
   align-items: end;
 }
 
+.settings-display-name {
+  width: 13rem;
+  max-width: 100%;
+}
+
+.settings-display-name input {
+  width: 100%;
+  max-width: 13rem;
+}
+
 .pin-change-grid {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(5.5rem, 7.5rem));
+  justify-content: start;
 }
 
 .settings-full-row {
@@ -2988,17 +3041,18 @@ input:-webkit-autofill:focus {
 
 .theme-choice {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(2, minmax(9rem, 11.5rem));
+  justify-content: start;
+  gap: 10px;
 }
 
 .theme-choice button {
   display: grid;
-  gap: 4px;
-  min-height: 76px;
+  gap: 2px;
+  min-height: 0;
   border: 1px solid var(--border);
-  border-radius: 16px;
-  padding: 16px;
+  border-radius: 14px;
+  padding: 12px 14px;
   background: var(--panel-soft);
   color: var(--text);
   text-align: left;
@@ -3023,13 +3077,17 @@ input:-webkit-autofill:focus {
 
 .theme-choice button span {
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: 0.72rem;
 }
 
 .settings-data-actions .ghost,
 .settings-data-actions .settings-import-button {
-  flex: 1 1 220px;
-  min-height: 48px;
+  flex: 0 0 auto;
+  width: auto;
+  min-height: 42px;
+  padding-inline: 16px;
+  border-radius: 12px;
+  white-space: nowrap;
 }
 
 .session-row {
@@ -5836,7 +5894,7 @@ input:-webkit-autofill:focus {
   }
 
   .pin-change-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(5.5rem, 7.5rem);
   }
 }
 
@@ -6000,9 +6058,12 @@ input:-webkit-autofill:focus {
   .workspace,
   .field-grid,
   .settings-layout,
-  .settings-form-grid,
-  .theme-choice {
+  .settings-form-grid {
     grid-template-columns: 1fr;
+  }
+
+  .theme-choice {
+    grid-template-columns: repeat(2, minmax(0, 11.5rem));
   }
 
   .workspace.library-shell {
@@ -6499,7 +6560,6 @@ input:-webkit-autofill:focus {
 
 /* Billing and account capacity */
 .settings-summary-list > .settings-plan-summary {
-  grid-column: 1 / -1;
   border-color: color-mix(in srgb, var(--gold) 34%, var(--border));
   background: color-mix(in srgb, var(--gold) 8%, var(--panel-strong));
 }
