@@ -5264,7 +5264,9 @@ input:-webkit-autofill:focus {
 .library-empty {
   grid-column: 1 / -1;
   display: grid;
+  width: min(100%, 360px);
   min-height: 240px;
+  justify-self: center;
   place-content: center;
   justify-items: center;
   border: 1px dashed var(--border);
@@ -5272,6 +5274,18 @@ input:-webkit-autofill:focus {
   padding: 30px;
   background: color-mix(in srgb, var(--panel) 72%, transparent);
   text-align: center;
+  transform-origin: center center;
+  transition:
+    width 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 280ms ease,
+    border-color 240ms ease,
+    background-color 240ms ease;
+  will-change: transform, opacity;
+}
+
+.shell.vault-layout.side-panel-open .library-empty {
+  width: min(100%, 320px);
+  opacity: 0.94;
 }
 
 .library-empty h3,
@@ -5286,6 +5300,13 @@ input:-webkit-autofill:focus {
 
 .library-empty .primary {
   margin-top: 10px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .library-empty {
+    transition: none;
+    will-change: auto;
+  }
 }
 
 .library-editor {
@@ -5469,37 +5490,129 @@ input:-webkit-autofill:focus {
 }
 
 .details.library-editor.library-side-panel {
-  padding: 14px 12px;
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  contain: layout style;
 }
 
 .details.library-editor.library-side-panel .panel-header {
-  position: sticky;
-  top: -14px;
-  z-index: 3;
+  position: relative;
+  top: auto;
+  z-index: 2;
+  flex: 0 0 auto;
   flex-direction: column;
   align-items: stretch;
-  gap: 12px;
-  margin: 0 0 12px;
-  padding: 2px 4px 12px;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 12px 10px;
   border-bottom: 1px solid color-mix(in srgb, var(--border) 88%, transparent);
-  background: transparent;
+  background: #f3ebe0;
+  box-shadow: none;
 }
 
-.details.library-editor.library-side-panel .account-hero-icon {
-  width: 52px;
-  height: 52px;
-  border-radius: 16px;
-  font-size: 1.2rem;
+:root[data-theme="dark"] .details.library-editor.library-side-panel .panel-header {
+  background: #171512;
+  box-shadow: none;
 }
 
-.details.library-editor.library-side-panel .panel-actions {
-  justify-content: flex-start;
+.details.library-editor.library-side-panel .panel-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-behavior: smooth;
+  scrollbar-color: color-mix(in srgb, var(--accent) 38%, transparent) transparent;
+  scrollbar-width: thin;
 }
 
 .details.library-editor.library-side-panel .editor-core-grid {
+  position: relative;
+  z-index: 1;
+  display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
+  gap: 8px;
+  padding: 12px 12px 18px;
+  isolation: isolate;
+}
+
+.details.library-editor.library-side-panel .account-hero {
+  gap: 10px;
+}
+
+.details.library-editor.library-side-panel .account-hero-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  padding: 5px;
+  font-size: 1rem;
+  box-shadow: none;
+}
+
+.details.library-editor.library-side-panel .account-hero-copy .eyebrow {
+  margin: 0;
+  font-size: 0.6rem;
+}
+
+.details.library-editor.library-side-panel .account-hero-copy h2 {
+  margin: 2px 0 0;
+  font-size: 1.05rem;
+  line-height: 1.15;
+}
+
+.details.library-editor.library-side-panel .account-hero-copy .game-title {
+  margin: 2px 0 0;
+  font-size: 0.78rem;
+}
+
+.details.library-editor.library-side-panel .account-meta-row {
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 0.72rem;
+}
+
+.details.library-editor.library-side-panel .panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 6px;
+}
+
+.details.library-editor.library-side-panel .panel-actions button {
+  min-height: 32px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  font-size: 0.74rem;
+}
+
+.details.library-editor.library-side-panel .editor-core-grid > label {
+  gap: 4px;
+  font-size: 0.72rem;
+  font-weight: 750;
+}
+
+.details.library-editor.library-side-panel .editor-core-grid input,
+.details.library-editor.library-side-panel .editor-core-grid textarea,
+.details.library-editor.library-side-panel .editor-core-grid select {
+  min-height: 38px;
+  border-radius: 11px;
+  padding: 7px 10px;
+  font-size: 0.86rem;
+}
+
+.details.library-editor.library-side-panel .field-copy-button {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+}
+
+.details.library-editor.library-side-panel .editor-password-field .password-row .ghost {
+  min-height: 38px;
+  padding-inline: 10px;
+  border-radius: 11px;
+  font-size: 0.74rem;
 }
 
 .details.library-editor.library-side-panel .editor-password-field .password-row,
@@ -5509,15 +5622,149 @@ input:-webkit-autofill:focus {
 }
 
 .details.library-editor.library-side-panel .editor-password-field .password-row {
-  grid-template-columns: minmax(0, 1fr) 44px auto;
+  grid-template-columns: minmax(0, 1fr) 38px auto;
+  gap: 6px;
 }
 
 .details.library-editor.library-side-panel .copy-field-row {
-  grid-template-columns: minmax(0, 1fr) 44px;
+  grid-template-columns: minmax(0, 1fr) 38px;
+  gap: 6px;
 }
 
 .details.library-editor.library-side-panel .editor-status-field {
   max-width: none;
+}
+
+.details.library-editor.library-side-panel .account-info-section {
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 14px;
+}
+
+.details.library-editor.library-side-panel .account-section-header,
+.details.library-editor.library-side-panel .account-section-editor,
+.details.library-editor.library-side-panel .account-section-editor-heading,
+.details.library-editor.library-side-panel .linked-editor-row,
+.details.library-editor.library-side-panel .link-editor-row,
+.details.library-editor.library-side-panel .saved-account-summary,
+.details.library-editor.library-side-panel .saved-link-summary {
+  min-width: 0;
+}
+
+.details.library-editor.library-side-panel .account-section-description,
+.details.library-editor.library-side-panel .account-section-editor-heading span {
+  display: none;
+}
+
+.details.library-editor.library-side-panel .account-section-header {
+  align-items: center;
+  gap: 8px;
+}
+
+.details.library-editor.library-side-panel .account-section-header .eyebrow {
+  margin: 0 0 2px;
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+}
+
+.details.library-editor.library-side-panel .account-section-header h3 {
+  font-size: 0.86rem;
+  line-height: 1.2;
+}
+
+.details.library-editor.library-side-panel .account-section-count {
+  min-width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  font-size: 0.66rem;
+}
+
+.details.library-editor.library-side-panel .section-manage-button {
+  min-width: 0;
+  min-height: 30px;
+  padding: 5px 10px;
+  border-radius: 9px;
+  font-size: 0.72rem;
+}
+
+.details.library-editor.library-side-panel .account-section-editor {
+  gap: 8px;
+  padding-top: 10px;
+}
+
+.details.library-editor.library-side-panel .account-section-editor-heading {
+  gap: 8px;
+}
+
+.details.library-editor.library-side-panel .account-section-editor-heading strong {
+  font-size: 0.78rem;
+}
+
+.details.library-editor.library-side-panel .saved-account-summary,
+.details.library-editor.library-side-panel .saved-link-summary,
+.details.library-editor.library-side-panel .protected-summary {
+  padding: 8px 10px;
+  border-radius: 11px;
+}
+
+.details.library-editor.library-side-panel .saved-account-icon,
+.details.library-editor.library-side-panel .saved-link-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+
+.details.library-editor.library-side-panel .protected-summary {
+  gap: 1px;
+  padding: 8px 0 0;
+  border: 0;
+  background: transparent;
+}
+
+.details.library-editor.library-side-panel .protected-summary strong {
+  font-size: 0.76rem;
+}
+
+.details.library-editor.library-side-panel .protected-summary span {
+  font-size: 0.68rem;
+}
+
+.details.library-editor.library-side-panel .notes-section {
+  gap: 6px;
+  padding-top: 2px;
+}
+
+.details.library-editor.library-side-panel .notes-section h3 {
+  font-size: 0.86rem;
+}
+
+.details.library-editor.library-side-panel .notes-section textarea {
+  min-height: 64px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .details.library-editor.library-side-panel .panel-scroll {
+    scroll-behavior: auto;
+  }
+}
+
+.details.library-editor.library-side-panel .linked-editor-row,
+.details.library-editor.library-side-panel .link-editor-row {
+  grid-template-columns: 1fr;
+}
+
+.details.library-editor.library-side-panel .saved-account-grid {
+  grid-template-columns: 1fr;
+}
+
+.details.library-editor.library-side-panel .linked-remove-button,
+.details.library-editor.library-side-panel .link-editor-actions {
+  width: 100%;
+}
+
+.details.library-editor.library-side-panel .link-editor-actions > * {
+  flex: 1 1 auto;
 }
 
 .add-panel-body {

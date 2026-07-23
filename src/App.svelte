@@ -1,5 +1,7 @@
 <script>
   import { onMount, tick } from 'svelte';
+  import { fade, scale } from 'svelte/transition';
+  import { cubicOut } from 'svelte/easing';
   import AuthWaveBackground from './AuthWaveBackground.svelte';
   import ChoiceSelect from './ChoiceSelect.svelte';
   import Onboarding from './Onboarding.svelte';
@@ -2151,7 +2153,13 @@
     showAccountEditor = true;
     showAddPanel = false;
     mobileSidebarOpen = false;
+    collapseDetailSections();
     beginPanelOpen();
+    tick().then(() => {
+      document
+        .querySelector('.details.library-editor.library-side-panel .panel-scroll')
+        ?.scrollTo({ top: 0, behavior: 'smooth' });
+    });
   }
 
   async function openAddAccountPanel(event) {
@@ -2872,6 +2880,10 @@
 
   function toggleDetailSection(section) {
     detailSections = { ...detailSections, [section]: !detailSections[section] };
+  }
+
+  function collapseDetailSections() {
+    detailSections = { linked: false, links: false, recovery: false };
   }
 
   function manageLinkedAccounts(accountId, hasLinkedAccounts) {
@@ -4036,7 +4048,11 @@
               </div>
             </article>
           {:else}
-            <div class="library-empty">
+            <div
+              class="library-empty"
+              in:scale={{ duration: 340, start: 0.975, opacity: 0, easing: cubicOut }}
+              out:fade={{ duration: 180 }}
+            >
               <p class="eyebrow">Nothing here yet</p>
               <h3>{activeLibraryView === 'favorites' ? 'No favorite accounts' : accounts.length ? 'No matching accounts' : 'Your vault is empty'}</h3>
               <p>{activeLibraryView === 'favorites' ? 'Star an account to keep it one click away.' : accounts.length ? 'Try another search or filter.' : 'Add your first account to start building your library.'}</p>
@@ -4120,6 +4136,7 @@
             </div>
           </div>
 
+          <div class="panel-scroll">
           <div class="field-grid editor-core-grid">
             <label class="editor-platform-field">
               Game / platform
@@ -4271,7 +4288,7 @@
                   aria-expanded={detailSections.linked}
                   on:click={() => manageLinkedAccounts(selectedAccount.id, selectedAccount.linkedAccounts.length > 0)}
                 >
-                  {detailSections.linked ? 'Done' : selectedAccount.linkedAccounts.length ? 'Manage' : 'Add account'}
+                  {detailSections.linked ? 'Done' : selectedAccount.linkedAccounts.length ? 'Manage' : 'Add'}
                 </button>
               </div>
 
@@ -4356,15 +4373,6 @@
                     </article>
                   {/each}
                 </div>
-              {:else}
-                <button
-                  class="account-section-empty"
-                  type="button"
-                  on:click={() => manageLinkedAccounts(selectedAccount.id, false)}
-                >
-                  <strong>No linked accounts yet</strong>
-                  <span>Add Discord, Gmail, Xbox, Steam, or another related account.</span>
-                </button>
               {/if}
             </section>
 
@@ -4386,7 +4394,7 @@
                   aria-expanded={detailSections.links}
                   on:click={() => manageQuickLinks(selectedAccount.id, selectedAccount.links.length > 0)}
                 >
-                  {detailSections.links ? 'Done' : selectedAccount.links.length ? 'Manage' : 'Add link'}
+                  {detailSections.links ? 'Done' : selectedAccount.links.length ? 'Manage' : 'Add'}
                 </button>
               </div>
 
@@ -4466,15 +4474,6 @@
                     </article>
                   {/each}
                 </div>
-              {:else}
-                <button
-                  class="account-section-empty"
-                  type="button"
-                  on:click={() => manageQuickLinks(selectedAccount.id, false)}
-                >
-                  <strong>No quick links yet</strong>
-                  <span>Add a tracker, profile, or account page for one-click access.</span>
-                </button>
               {/if}
             </section>
 
@@ -4491,7 +4490,7 @@
                   aria-expanded={detailSections.recovery}
                   on:click={() => toggleDetailSection('recovery')}
                 >
-                  {detailSections.recovery ? 'Done' : selectedAccount.recovery ? 'Edit' : 'Add details'}
+                  {detailSections.recovery ? 'Done' : selectedAccount.recovery ? 'Edit' : 'Add'}
                 </button>
               </div>
 
@@ -4511,11 +4510,6 @@
                   <strong>Recovery information saved</strong>
                   <span>Select Edit to review or update it.</span>
                 </div>
-              {:else}
-                <button class="account-section-empty" type="button" on:click={() => toggleDetailSection('recovery')}>
-                  <strong>No recovery details saved</strong>
-                  <span>Add a reminder that can help you recover this account.</span>
-                </button>
               {/if}
             </section>
 
@@ -4535,6 +4529,7 @@
                 ></textarea>
               </label>
             </section>
+          </div>
           </div>
       </section>
       {/if}
