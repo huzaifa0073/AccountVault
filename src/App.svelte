@@ -765,10 +765,15 @@
   }
 
   function normalizeAccount(account) {
+    const gameName = account.gameName ?? account.service ?? '';
+    // Description is optional. Legacy accounts copied the platform name into service — treat that as blank.
+    const service =
+      account.service && account.service !== gameName ? account.service : '';
+
     return {
-      gameName: account.gameName ?? account.service ?? '',
-      iconUrl: normalizeIconUrl(account.iconUrl) || defaultGameIcon(account.gameName ?? account.service ?? ''),
-      service: account.service ?? account.gameName ?? '',
+      gameName,
+      iconUrl: normalizeIconUrl(account.iconUrl) || defaultGameIcon(gameName),
+      service,
       username: account.username ?? '',
       loginEmail: account.loginEmail ?? account.email ?? '',
       email: account.email ?? account.loginEmail ?? '',
@@ -1982,7 +1987,7 @@
       return;
     }
     const gameName = form.gameChoice === 'Other / Custom' ? form.customGameName.trim() : form.gameChoice.trim();
-    const service = form.service.trim() || gameName;
+    const service = form.service.trim();
     accountCredentialError = '';
     if (!gameName) {
       platformFieldError = 'Pick a game or platform first.';
@@ -1991,7 +1996,6 @@
       addPanelElement?.querySelector('.platform-search-input')?.focus();
       return;
     }
-    if (!service) return;
     if (!form.loginEmail.trim()) {
       accountCredentialError = 'Email is required.';
       await tick();
@@ -3086,7 +3090,7 @@
 
   function deleteAccount(id) {
     const account = accounts.find((item) => item.id === id);
-    if (account && !confirm(`Delete "${account.service}" from your vault? This cannot be undone.`)) return;
+    if (account && !confirm(`Delete "${account.service || account.gameName}" from your vault? This cannot be undone.`)) return;
     const nextAccounts = accounts.filter((account) => account.id !== id);
     saveAccounts(nextAccounts);
     selectedId = nextAccounts[0]?.id ?? null;
@@ -4132,7 +4136,7 @@
               <div class="account-hero-copy">
                 <p class="eyebrow">Category: {selectedAccount.category}</p>
                 <h2>{selectedAccount.service || selectedAccount.gameName}</h2>
-                {#if selectedAccount.service !== selectedAccount.gameName}
+                {#if selectedAccount.service && selectedAccount.service !== selectedAccount.gameName}
                   <p class="game-title">{selectedAccount.gameName}</p>
                 {/if}
                 <div class="account-meta-row">
@@ -4215,8 +4219,11 @@
               </div>
             </label>
 
-            <label class="editor-description-field">
-              Account description
+            <label class="editor-description-field optional-field">
+              <span class="field-label-row">
+                <span>Account description</span>
+                <small>(optional)</small>
+              </span>
               <input
                 value={selectedAccount.service}
                 placeholder="Main account, alt account, ranked account..."
@@ -4739,8 +4746,11 @@
           />
         </label>
 
-        <label class="description-field">
-          Label / description
+        <label class="description-field optional-field">
+          <span class="field-label-row">
+            <span>Label / description</span>
+            <small>(optional)</small>
+          </span>
           <input bind:value={form.service} placeholder="Main, alt, ranked..." />
         </label>
 
