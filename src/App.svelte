@@ -230,6 +230,7 @@
   let authBusy = false;
   let googleLoginBusy = false;
   let identityLoading = true;
+  let appBooting = true;
   let forceCloudUnlock = false;
   let isUnlocked = false;
   let hasLegacyData = false;
@@ -393,22 +394,27 @@
       );
     }
 
-    loadCloudIdentity().then(async () => {
-      if (normalizedCloudUsername()) loadBillingStatus();
-      if (accessEmail) {
-        sessionStorage.removeItem(SESSION_PIN_KEY);
-        sessionStorage.removeItem(SESSION_AUTH_KEY);
-        await forgetTrustedDevice(accessEmail).catch(() => undefined);
-        if (!isUnlocked) {
-          if (vaultMode === 'setup') await setupGoogleVault();
-          else await openGoogleVault();
+    void (async () => {
+      try {
+        await loadCloudIdentity();
+        if (normalizedCloudUsername()) loadBillingStatus();
+        if (accessEmail) {
+          sessionStorage.removeItem(SESSION_PIN_KEY);
+          sessionStorage.removeItem(SESSION_AUTH_KEY);
+          await forgetTrustedDevice(accessEmail).catch(() => undefined);
+          if (!isUnlocked) {
+            if (vaultMode === 'setup') await setupGoogleVault();
+            else await openGoogleVault();
+          }
+          return;
         }
-        return;
+        if (rememberedPin && vaultMode === 'unlock' && !isUnlocked) {
+          await unlockVault(rememberedPin);
+        }
+      } finally {
+        appBooting = false;
       }
-      if (rememberedPin && vaultMode === 'unlock' && !isUnlocked) {
-        unlockVault(rememberedPin);
-      }
-    });
+    })();
 
     const syncActivePage = () => {
       activePage = window.location.hash === '#settings' ? 'settings' : 'vault';
@@ -3065,7 +3071,11 @@
 
 <svelte:window on:keydown={handleAddPanelKeydown} />
 
-{#if onboardingRoute}
+{#if appBooting}
+  <main class="app-boot" aria-busy="true" aria-label="Restoring your account vault">
+    <span class="app-boot-mark" aria-hidden="true"><IconLock size={21} stroke={2.2} /></span>
+  </main>
+{:else if onboardingRoute}
   <Onboarding
     initialStep={onboardingStartStep}
     {isUnlocked}

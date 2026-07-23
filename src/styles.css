@@ -90,6 +90,33 @@ button {
   padding: 32px 0;
 }
 
+.app-boot {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  background: var(--page);
+}
+
+.app-boot-mark {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--accent) 42%, var(--border));
+  border-radius: 14px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--panel-strong) 88%, transparent);
+  box-shadow: 0 8px 28px color-mix(in srgb, var(--accent) 16%, transparent);
+  animation: app-boot-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes app-boot-pulse {
+  50% {
+    transform: scale(1.06);
+    opacity: 0.72;
+  }
+}
+
 .auth-shell {
   position: relative;
   display: grid;
