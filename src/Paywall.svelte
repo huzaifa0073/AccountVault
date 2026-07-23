@@ -34,13 +34,13 @@
 
 <section class:embedded class="paywall" aria-labelledby="paywall-title">
   <header class="paywall-topbar">
-    <a class="paywall-brand" href="/" aria-label="Account Vault home">
+    <div class="paywall-brand" aria-label="Account Vault Premium">
       <span class="paywall-brand-icon"><IconLock size={18} stroke={2.1} /></span>
       <span class="paywall-brand-copy">
         <strong>Account Vault</strong>
         <small>Premium</small>
       </span>
-    </a>
+    </div>
     {#if onClose}
       <button class="paywall-close" type="button" aria-label="Close upgrade" on:click={onClose}>
         <IconX size={19} stroke={2} />
@@ -148,7 +148,6 @@
     align-items: center;
     gap: 9px;
     color: var(--text);
-    text-decoration: none;
   }
 
   .paywall-brand-icon {
