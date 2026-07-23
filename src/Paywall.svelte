@@ -342,7 +342,7 @@
     min-height: 54px;
     align-items: center;
     justify-content: center;
-    gap: 7px;
+    padding-inline: 52px;
     border: 1px solid var(--accent);
     border-radius: 15px;
     background: var(--accent);
@@ -383,6 +383,11 @@
   }
 
   .paywall-continue :global(svg) {
+    position: absolute;
+    right: 21px;
+    width: 19px;
+    height: 19px;
+    pointer-events: none;
     transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 
