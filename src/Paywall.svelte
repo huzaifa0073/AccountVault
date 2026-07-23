@@ -91,11 +91,14 @@
     </button>
   </div>
 
-  <div class="paywall-features" aria-label="Plus plan features">
+  <ul class="paywall-features" aria-label="Plus plan features">
     {#each plan.features as feature}
-      <span><IconCheck size={17} stroke={2.5} /> {feature}</span>
+      <li>
+        <span class="feature-check" aria-hidden="true"><IconCheck size={15} stroke={2.6} /></span>
+        <span>{feature}</span>
+      </li>
     {/each}
-  </div>
+  </ul>
 
   <button
     class="paywall-continue"
@@ -296,23 +299,38 @@
 
   .paywall-features {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
-    margin: 15px 0;
+    margin: 16px 0 4px;
+    padding: 12px 14px;
+    border: 1px solid color-mix(in srgb, var(--border) 92%, transparent);
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--panel-soft) 88%, transparent);
+    list-style: none;
   }
 
-  .paywall-features span {
-    display: flex;
-    align-items: flex-start;
-    gap: 6px;
-    color: var(--muted);
-    font-size: 0.7rem;
+  .paywall-features li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+    color: var(--text);
+    font-size: 0.82rem;
+    font-weight: 650;
     line-height: 1.35;
   }
 
-  .paywall-features :global(svg) {
-    flex: 0 0 auto;
+  .feature-check {
+    display: grid;
+    width: 22px;
+    height: 22px;
+    place-items: center;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--active) 16%, transparent);
     color: var(--active);
+  }
+
+  .paywall-features :global(svg) {
+    display: block;
   }
 
   .paywall-continue {
@@ -413,11 +431,6 @@
     .paywall:not(.embedded) {
       border-radius: 22px 22px 0 0;
       padding: 18px 16px 22px;
-    }
-
-    .paywall-features {
-      grid-template-columns: 1fr;
-      gap: 7px;
     }
   }
 

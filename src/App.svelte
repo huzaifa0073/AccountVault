@@ -3769,7 +3769,7 @@
                       maxlength="4"
                       type="password"
                       autocomplete="new-password"
-                      placeholder="New 4-digit PIN"
+                      placeholder="0000"
                       on:input={(event) => (newPinCode = cleanPin(event.currentTarget.value))}
                     />
                   </label>
@@ -3781,7 +3781,7 @@
                       maxlength="4"
                       type="password"
                       autocomplete="new-password"
-                      placeholder="Type it again"
+                      placeholder="0000"
                       on:input={(event) => (confirmNewPinCode = cleanPin(event.currentTarget.value))}
                     />
                   </label>

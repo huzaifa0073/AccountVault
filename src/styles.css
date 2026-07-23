@@ -2966,7 +2966,7 @@ input:-webkit-autofill:focus {
 }
 
 .pin-change-grid {
-  grid-template-columns: repeat(3, minmax(5.5rem, 7.5rem));
+  grid-template-columns: repeat(3, minmax(6.5rem, 8rem));
   justify-content: start;
 }
 
@@ -5894,7 +5894,7 @@ input:-webkit-autofill:focus {
   }
 
   .pin-change-grid {
-    grid-template-columns: minmax(5.5rem, 7.5rem);
+    grid-template-columns: minmax(6.5rem, 8rem);
   }
 }
 
