@@ -316,6 +316,9 @@
   }
 
   .paywall-continue {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
     display: flex;
     width: 100%;
     min-height: 54px;
@@ -328,11 +331,45 @@
     color: #f8fbff;
     font-weight: 900;
     box-shadow: 0 12px 28px color-mix(in srgb, var(--accent) 23%, transparent);
-    transition: transform 180ms ease, filter 180ms ease;
+    transition:
+      transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      box-shadow 200ms ease,
+      filter 200ms ease;
+  }
+
+  .paywall-continue::before {
+    position: absolute;
+    inset: -1px;
+    z-index: -1;
+    content: '';
+    background: linear-gradient(
+      108deg,
+      transparent 28%,
+      rgb(255 255 255 / 0.18) 47%,
+      transparent 66%
+    );
+    opacity: 0;
+    transform: translateX(-46%);
+    transition: transform 360ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 180ms ease;
   }
 
   .paywall-continue:not(:disabled):hover {
     filter: brightness(1.06);
+    transform: translateY(-2px);
+    box-shadow: 0 17px 34px color-mix(in srgb, var(--accent) 34%, transparent);
+  }
+
+  .paywall-continue:not(:disabled):hover::before {
+    opacity: 1;
+    transform: translateX(46%);
+  }
+
+  .paywall-continue :global(svg) {
+    transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .paywall-continue:not(:disabled):hover :global(svg) {
+    transform: translateX(3px);
   }
 
   .paywall-continue:not(:disabled):active,
@@ -388,6 +425,11 @@
     .paywall-close,
     .billing-choices button,
     .paywall-continue {
+      transition-duration: 0.01ms;
+    }
+
+    .paywall-continue::before,
+    .paywall-continue :global(svg) {
       transition-duration: 0.01ms;
     }
   }
