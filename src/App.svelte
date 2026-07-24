@@ -4434,6 +4434,8 @@
                 options={editorPlatformOptions(selectedAccount)}
                 ariaLabel="Choose a game or platform"
                 compact={true}
+                searchable={true}
+                searchPlaceholder="Search games or platforms"
                 onChange={(gameName) => updateEditorPlatform(selectedAccount.id, gameName)}
               />
             </label>
@@ -4447,46 +4449,6 @@
                 ariaLabel="Choose an account category"
                 compact={true}
                 onChange={(category) => updateAccount(selectedAccount.id, 'category', category)}
-              />
-            </label>
-
-            <label class="editor-account-id-field optional-field">
-              <span class="field-label-row">
-                <span>Game ID</span>
-                <small>(optional)</small>
-              </span>
-              <div class="copy-field-row">
-                <input
-                  value={selectedAccount.username}
-                  placeholder="Gamertag or ID"
-                  on:input={(event) => updateAccount(selectedAccount.id, 'username', event.currentTarget.value)}
-                />
-                <button
-                  class:copied={copiedEditorField === 'account-id'}
-                  class="field-copy-button"
-                  type="button"
-                  aria-label={copiedEditorField === 'account-id' ? 'Game ID copied' : 'Copy game ID, username, or gamertag'}
-                  title={copiedEditorField === 'account-id' ? 'Copied' : 'Copy'}
-                  on:click={(event) => copyEditorValue(event, 'account-id', selectedAccount.username)}
-                >
-                  {#if copiedEditorField === 'account-id'}
-                    <IconCheck size={17} stroke={2.2} />
-                  {:else}
-                    <IconCopy size={17} stroke={1.9} />
-                  {/if}
-                </button>
-              </div>
-            </label>
-
-            <label class="editor-description-field optional-field">
-              <span class="field-label-row">
-                <span>Account description</span>
-                <small>(optional)</small>
-              </span>
-              <input
-                value={selectedAccount.service}
-                placeholder="Main account, alt account, ranked account..."
-                on:input={(event) => updateAccount(selectedAccount.id, 'service', event.currentTarget.value)}
               />
             </label>
 
@@ -4584,6 +4546,47 @@
                 </button>
               </div>
             </div>
+
+            <label class="editor-account-id-field optional-field">
+              <span class="field-label-row">
+                <span>Username / ID</span>
+                <small>(optional)</small>
+              </span>
+              <div class="copy-field-row">
+                <input
+                  value={selectedAccount.username}
+                  placeholder="Username or ID"
+                  on:input={(event) => updateAccount(selectedAccount.id, 'username', event.currentTarget.value)}
+                />
+                <button
+                  class:copied={copiedEditorField === 'account-id'}
+                  class="field-copy-button"
+                  type="button"
+                  aria-label={copiedEditorField === 'account-id' ? 'Username / ID copied' : 'Copy username or ID'}
+                  title={copiedEditorField === 'account-id' ? 'Copied' : 'Copy'}
+                  on:click={(event) => copyEditorValue(event, 'account-id', selectedAccount.username)}
+                >
+                  {#if copiedEditorField === 'account-id'}
+                    <IconCheck size={17} stroke={2.2} />
+                  {:else}
+                    <IconCopy size={17} stroke={1.9} />
+                  {/if}
+                </button>
+              </div>
+            </label>
+
+            <label class="editor-description-field optional-field">
+              <span class="field-label-row">
+                <span>Account description</span>
+                <small>(optional)</small>
+              </span>
+              <input
+                value={selectedAccount.service}
+                placeholder="Main account, alt account, ranked account..."
+                on:input={(event) => updateAccount(selectedAccount.id, 'service', event.currentTarget.value)}
+              />
+            </label>
+
             <label class="editor-status-field">
               Account status
               <ChoiceSelect
@@ -5035,10 +5038,10 @@
 
         <label class="account-id-field add-panel-field-half optional-field">
           <span class="field-label-row">
-            <span>Game ID</span>
+            <span>Username / ID</span>
             <small>(optional)</small>
           </span>
-          <input bind:value={form.username} placeholder="Gamertag or ID" />
+          <input bind:value={form.username} placeholder="Username or ID" />
         </label>
 
         <label class="email-field add-panel-field-half required-field">

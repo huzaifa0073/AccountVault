@@ -8,19 +8,42 @@
   export let ariaLabel = 'Choose an option';
   export let compact = false;
   export let narrow = false;
+  export let searchable = false;
+  export let searchPlaceholder = 'Search…';
   export let onChange = null;
 
   let open = false;
   let root;
   let trigger;
+  let searchInput;
   let optionButtons = [];
   let alignRight = false;
+  let query = '';
 
   function isSelected(optionValue, selectedValue = value) {
     return String(optionValue ?? '').trim().toLowerCase() === String(selectedValue ?? '').trim().toLowerCase();
   }
 
+  function normalizeSearchText(value) {
+    return String(value ?? '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, ' ');
+  }
+
+  function optionMatchesQuery(option, needle) {
+    if (!needle) return true;
+    const haystack = normalizeSearchText(
+      [option.label, option.value, option.description].filter(Boolean).join(' ')
+    );
+    return needle.split(/\s+/).filter(Boolean).every((token) => haystack.includes(token));
+  }
+
   $: selected = options.find((option) => isSelected(option.value, value)) ?? options[0] ?? null;
+  $: filteredOptions = searchable
+    ? options.filter((option) => optionMatchesQuery(option, normalizeSearchText(query)))
+    : options;
+  $: if (open) optionButtons = new Array(filteredOptions.length);
 
   function horizontalClipBounds() {
     let left = 12;
@@ -54,16 +77,24 @@
 
   async function openMenu(direction = 'selected') {
     updateMenuAlignment();
+    query = '';
     open = true;
     await tick();
 
-    const selectedIndex = Math.max(0, options.findIndex((option) => isSelected(option.value)));
-    const targetIndex = direction === 'last' ? options.length - 1 : selectedIndex;
+    if (searchable) {
+      searchInput?.focus();
+      searchInput?.select?.();
+      return;
+    }
+
+    const selectedIndex = Math.max(0, filteredOptions.findIndex((option) => isSelected(option.value)));
+    const targetIndex = direction === 'last' ? filteredOptions.length - 1 : selectedIndex;
     optionButtons[targetIndex]?.focus();
   }
 
   function closeMenu({ restoreFocus = true } = {}) {
     open = false;
+    query = '';
     if (restoreFocus) tick().then(() => trigger?.focus());
   }
 
@@ -71,6 +102,12 @@
     value = option.value;
     onChange?.(option.value);
     closeMenu();
+  }
+
+  function focusOption(index) {
+    if (!filteredOptions.length) return;
+    const nextIndex = ((index % filteredOptions.length) + filteredOptions.length) % filteredOptions.length;
+    optionButtons[nextIndex]?.focus();
   }
 
   function hideBrokenOptionIcon(event) {
@@ -97,7 +134,38 @@
     }
   }
 
+  function handleSearchKeydown(event) {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeMenu();
+      return;
+    }
+
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      focusOption(0);
+      return;
+    }
+
+    if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      focusOption(filteredOptions.length - 1);
+      return;
+    }
+
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      if (filteredOptions.length === 1) choose(filteredOptions[0]);
+      else if (filteredOptions.length > 0) {
+        const exact = filteredOptions.find((option) => isSelected(option.value, query.trim()));
+        choose(exact ?? filteredOptions[0]);
+      }
+    }
+  }
+
   function handleMenuKeydown(event) {
+    if (event.target === searchInput) return;
+
     const currentIndex = optionButtons.indexOf(document.activeElement);
 
     if (event.key === 'Escape') {
@@ -108,20 +176,29 @@
 
     if ((event.key === 'Enter' || event.key === ' ') && currentIndex >= 0) {
       event.preventDefault();
-      choose(options[currentIndex]);
+      choose(filteredOptions[currentIndex]);
       return;
     }
 
     if (event.key === 'Tab') {
       open = false;
+      query = '';
       return;
     }
 
+    if (!filteredOptions.length) return;
+
     let nextIndex = currentIndex;
-    if (event.key === 'ArrowDown') nextIndex = (currentIndex + 1) % options.length;
-    else if (event.key === 'ArrowUp') nextIndex = (currentIndex - 1 + options.length) % options.length;
-    else if (event.key === 'Home') nextIndex = 0;
-    else if (event.key === 'End') nextIndex = options.length - 1;
+    if (event.key === 'ArrowDown') nextIndex = (currentIndex + 1) % filteredOptions.length;
+    else if (event.key === 'ArrowUp') {
+      if (searchable && currentIndex <= 0) {
+        event.preventDefault();
+        searchInput?.focus();
+        return;
+      }
+      nextIndex = (currentIndex - 1 + filteredOptions.length) % filteredOptions.length;
+    } else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = filteredOptions.length - 1;
     else return;
 
     event.preventDefault();
@@ -187,12 +264,38 @@
     <div
       id={`${id}-menu`}
       class="choice-menu"
+      class:has-search={searchable}
       role="listbox"
       aria-label={ariaLabel}
       tabindex="-1"
       on:keydown={handleMenuKeydown}
     >
-      {#each options as option, index}
+      {#if searchable}
+        <div class="choice-search">
+          <input
+            id={`${id}-search`}
+            class="choice-search-input"
+            type="text"
+            inputmode="search"
+            autocomplete="off"
+            autocorrect="off"
+            spellcheck="false"
+            placeholder={searchPlaceholder}
+            aria-label={searchPlaceholder}
+            bind:this={searchInput}
+            bind:value={query}
+            on:keydown={handleSearchKeydown}
+            on:mousedown|stopPropagation
+            on:click|stopPropagation
+          />
+        </div>
+      {/if}
+
+      {#if filteredOptions.length === 0}
+        <p class="choice-empty">No matches</p>
+      {/if}
+
+      {#each filteredOptions as option, index}
         <button
           class:has-marker={Boolean(option.tone)}
           class:selected={isSelected(option.value)}
@@ -386,6 +489,60 @@
       0 22px 50px color-mix(in srgb, var(--page) 58%, transparent),
       inset 0 1px 0 color-mix(in srgb, white 14%, transparent);
     animation: choice-menu-enter 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .choice-menu.has-search {
+    max-height: 360px;
+    padding-top: 0;
+    gap: 4px;
+  }
+
+  .choice-search {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    margin: 0 -1px;
+    padding: 8px 1px 6px;
+    background: linear-gradient(
+      180deg,
+      var(--panel-strong) 72%,
+      color-mix(in srgb, var(--panel-strong) 70%, transparent)
+    );
+  }
+
+  .choice-search-input {
+    width: 100%;
+    min-width: 0;
+    height: 38px;
+    border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border));
+    border-radius: 12px;
+    padding: 0 12px;
+    background: var(--input-bg, color-mix(in srgb, var(--panel) 82%, var(--panel-strong)));
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text) 5%, transparent);
+    color: var(--text);
+    font: inherit;
+    font-size: 0.84rem;
+    font-weight: 700;
+  }
+
+  .choice-search-input::placeholder {
+    color: color-mix(in srgb, var(--muted) 82%, transparent);
+    font-weight: 600;
+  }
+
+  .choice-search-input:focus {
+    border-color: color-mix(in srgb, var(--accent) 62%, var(--border));
+    outline: 2px solid color-mix(in srgb, var(--accent) 36%, transparent);
+    outline-offset: 0;
+  }
+
+  .choice-empty {
+    margin: 0;
+    padding: 14px 10px 12px;
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-weight: 650;
+    text-align: center;
   }
 
   .compact .choice-menu {
