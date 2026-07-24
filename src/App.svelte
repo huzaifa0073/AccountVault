@@ -216,6 +216,8 @@
   let platformSuggestIndex = 0;
   let platformFieldError = '';
   let accountCredentialError = '';
+  let addAccountMode = 'simple';
+  let accountPanelEditing = false;
   let editorCredentialError = '';
   let linkedSectionError = '';
   let linksSectionError = '';
@@ -437,6 +439,7 @@
       if (window.location.hash === '#add-entry') {
         showAddPanel = true;
         showAccountEditor = false;
+        addAccountMode = 'simple';
         collapseFormSections();
         tick().then(() => beginPanelOpen());
       }
@@ -1203,6 +1206,7 @@
   }
 
   function closeAccountEditor() {
+    if (accountPanelEditing) setAccountPanelEditing(false);
     beginPanelClose(() => {
       showAccountEditor = false;
     });
@@ -1527,6 +1531,7 @@
       activePage = 'vault';
       showAddPanel = true;
       showAccountEditor = false;
+      addAccountMode = 'simple';
       collapseFormSections();
       tick().then(() => beginPanelOpen());
     }
@@ -1803,6 +1808,21 @@
       event.preventDefault();
       cancelCredentialEdit();
     }
+  }
+
+  function setAccountPanelEditing(editing) {
+    if (!editing) {
+      if (editingCredential) finishCredentialEdit();
+      flushPendingAccountEdits({ saveImmediately: true });
+      collapseDetailSections();
+      showSelectedPassword = false;
+    }
+    accountPanelEditing = editing;
+    tick().then(() => {
+      document
+        .querySelector('.details.library-editor.library-side-panel .panel-scroll')
+        ?.scrollTo({ top: 0, behavior: 'smooth' });
+    });
   }
 
   function saveAccounts(nextAccounts, { deferred = false } = {}) {
@@ -2290,6 +2310,7 @@
     showAccountEditor = true;
     showAddPanel = false;
     mobileSidebarOpen = false;
+    accountPanelEditing = false;
     collapseDetailSections();
     editorCredentialError = '';
     linkedSectionError = '';
@@ -2315,6 +2336,7 @@
     showAccountEditor = false;
     mobileSidebarOpen = false;
     gamePickerOpen = false;
+    addAccountMode = 'simple';
     collapseFormSections();
     window.location.hash = 'add-entry';
     beginPanelOpen();
@@ -3067,6 +3089,11 @@
 
   function toggleFormSection(section) {
     formSections = { ...formSections, [section]: !formSections[section] };
+  }
+
+  function setAddAccountMode(mode) {
+    addAccountMode = mode;
+    if (mode === 'simple') collapseFormSections();
   }
 
   function collapseFormSections() {
@@ -4419,13 +4446,23 @@
               >
                 {selectedAccount.favorite ? '★ Favorited' : '☆ Favorite'}
               </button>
+              <button
+                class="ghost edit-mode-action"
+                class:active={accountPanelEditing}
+                type="button"
+                aria-pressed={accountPanelEditing}
+                on:click={() => setAccountPanelEditing(!accountPanelEditing)}
+              >
+                {accountPanelEditing ? 'Done' : 'Edit'}
+              </button>
               <button class="ghost" type="button" on:click={closeAccountEditor}>Close</button>
               <button class="danger" type="button" on:click={() => deleteAccount(selectedAccount.id)}>Delete</button>
             </div>
           </div>
 
           <div class="panel-scroll">
-          <div class="field-grid editor-core-grid">
+          {#if accountPanelEditing}
+          <div class="field-grid editor-core-grid account-edit-view">
             <label class="editor-platform-field">
               Game / platform
               <ChoiceSelect
@@ -4847,6 +4884,242 @@
               </label>
             </section>
           </div>
+          {:else}
+          <div class="account-read-view">
+            <section class="account-read-section" aria-labelledby={`overview-${selectedAccount.id}`}>
+              <header class="account-read-section-heading">
+                <div>
+                  <p class="eyebrow">Overview</p>
+                  <h3 id={`overview-${selectedAccount.id}`}>Account details</h3>
+                </div>
+              </header>
+
+              <div class="account-read-rows">
+                <div class="account-read-row">
+                  <span class="account-read-label">Game / platform</span>
+                  <strong class="account-read-value">{selectedAccount.gameName || 'Not added'}</strong>
+                </div>
+                <div class="account-read-row">
+                  <span class="account-read-label">Category</span>
+                  <strong class="account-read-value">{selectedAccount.category}</strong>
+                </div>
+                <div class="account-read-row">
+                  <span class="account-read-label">Status</span>
+                  <span
+                    class="account-read-status"
+                    class:active-status={effectiveStatus(selectedAccount) === 'Active'}
+                    class:expired={effectiveStatus(selectedAccount) === 'Expired'}
+                    class:obsolete={effectiveStatus(selectedAccount) === 'Obsolete'}
+                  >
+                    {effectiveStatus(selectedAccount)}
+                  </span>
+                </div>
+                {#if selectedAccount.expiresAt}
+                  <div class="account-read-row">
+                    <span class="account-read-label">Expiry date</span>
+                    <strong class="account-read-value">{formatDate(`${selectedAccount.expiresAt}T12:00:00`)}</strong>
+                  </div>
+                {/if}
+                {#if selectedAccount.service}
+                  <div class="account-read-row">
+                    <span class="account-read-label">Description</span>
+                    <strong class="account-read-value">{selectedAccount.service}</strong>
+                  </div>
+                {/if}
+              </div>
+            </section>
+
+            <section class="account-read-section" aria-labelledby={`credentials-${selectedAccount.id}`}>
+              <header class="account-read-section-heading">
+                <div>
+                  <p class="eyebrow">Credentials</p>
+                  <h3 id={`credentials-${selectedAccount.id}`}>Login details</h3>
+                </div>
+              </header>
+
+              <div class="account-read-rows">
+                <div class="account-read-row copy-friendly-row">
+                  <span class="account-read-label">Username / ID</span>
+                  <strong class="account-read-value">{selectedAccount.username || 'Not added'}</strong>
+                  <button
+                    class="read-copy-button"
+                    class:copied={copiedEditorField === 'account-id'}
+                    type="button"
+                    disabled={!selectedAccount.username}
+                    aria-label={copiedEditorField === 'account-id' ? 'Username / ID copied' : 'Copy username or ID'}
+                    title={copiedEditorField === 'account-id' ? 'Copied' : 'Copy'}
+                    on:click={(event) => copyEditorValue(event, 'account-id', selectedAccount.username)}
+                  >
+                    {#if copiedEditorField === 'account-id'}<IconCheck size={16} stroke={2.2} />{:else}<IconCopy size={16} stroke={1.9} />{/if}
+                  </button>
+                </div>
+
+                <div class="account-read-row copy-friendly-row">
+                  <span class="account-read-label">Email</span>
+                  <strong class="account-read-value">{selectedAccount.loginEmail || 'Not added'}</strong>
+                  <button
+                    class="read-copy-button"
+                    class:copied={copiedEditorField === 'email'}
+                    type="button"
+                    disabled={!selectedAccount.loginEmail}
+                    aria-label={copiedEditorField === 'email' ? 'Email copied' : 'Copy email'}
+                    title={copiedEditorField === 'email' ? 'Copied' : 'Copy'}
+                    on:click={(event) => copyEditorValue(event, 'email', selectedAccount.loginEmail)}
+                  >
+                    {#if copiedEditorField === 'email'}<IconCheck size={16} stroke={2.2} />{:else}<IconCopy size={16} stroke={1.9} />{/if}
+                  </button>
+                </div>
+
+                <div class="account-read-row copy-friendly-row password-read-row">
+                  <span class="account-read-label">Password</span>
+                  <strong class="account-read-value password-read-value">
+                    {showSelectedPassword ? selectedAccount.password : '••••••••••••'}
+                  </strong>
+                  <div class="account-read-actions">
+                    <button
+                      class="read-text-button"
+                      type="button"
+                      disabled={!selectedAccount.password}
+                      aria-label={showSelectedPassword ? 'Hide password' : 'Show password'}
+                      on:click={() => (showSelectedPassword = !showSelectedPassword)}
+                    >
+                      {showSelectedPassword ? 'Hide' : 'Show'}
+                    </button>
+                    <button
+                      class="read-copy-button"
+                      class:copied={copiedEditorField === 'password'}
+                      type="button"
+                      disabled={!selectedAccount.password}
+                      aria-label={copiedEditorField === 'password' ? 'Password copied' : 'Copy password'}
+                      title={copiedEditorField === 'password' ? 'Copied' : 'Copy'}
+                      on:click={(event) => copyEditorValue(event, 'password', selectedAccount.password)}
+                    >
+                      {#if copiedEditorField === 'password'}<IconCheck size={16} stroke={2.2} />{:else}<IconCopy size={16} stroke={1.9} />{/if}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {#if filledLinkedAccounts(selectedAccount).length}
+              <section class="account-read-section" aria-labelledby={`linked-${selectedAccount.id}`}>
+                <header class="account-read-section-heading">
+                  <div>
+                    <p class="eyebrow">Linked accounts</p>
+                    <h3 id={`linked-${selectedAccount.id}`}>Connected identities</h3>
+                  </div>
+                  <span class="account-read-count">{filledLinkedAccounts(selectedAccount).length}</span>
+                </header>
+                <div class="account-read-rows">
+                  {#each filledLinkedAccounts(selectedAccount) as linked}
+                    <div class="account-read-row copy-friendly-row">
+                      <span class="account-read-label">{linked.label || linked.type}</span>
+                      <span class="account-read-value-with-meta">
+                        <strong class="account-read-value">{linked.value}</strong>
+                        {#if linked.label}<small>{linked.type}</small>{/if}
+                      </span>
+                      <button
+                        class="read-copy-button"
+                        class:copied={copiedEditorField === `linked-${linked.id}`}
+                        type="button"
+                        aria-label={copiedEditorField === `linked-${linked.id}` ? 'Linked account copied' : 'Copy linked account'}
+                        title={copiedEditorField === `linked-${linked.id}` ? 'Copied' : 'Copy'}
+                        on:click={(event) => copyEditorValue(event, `linked-${linked.id}`, linked.value)}
+                      >
+                        {#if copiedEditorField === `linked-${linked.id}`}<IconCheck size={16} stroke={2.2} />{:else}<IconCopy size={16} stroke={1.9} />{/if}
+                      </button>
+                    </div>
+                  {/each}
+                </div>
+              </section>
+            {/if}
+
+            {#if filledQuickLinks(selectedAccount).length}
+              <section class="account-read-section" aria-labelledby={`links-${selectedAccount.id}`}>
+                <header class="account-read-section-heading">
+                  <div>
+                    <p class="eyebrow">Quick links</p>
+                    <h3 id={`links-${selectedAccount.id}`}>Trackers and pages</h3>
+                  </div>
+                  <span class="account-read-count">{filledQuickLinks(selectedAccount).length}</span>
+                </header>
+                <div class="account-read-rows">
+                  {#each filledQuickLinks(selectedAccount) as link}
+                    <div class="account-read-row copy-friendly-row">
+                      <span class="account-read-label">{link.label || 'Website'}</span>
+                      <strong class="account-read-value account-read-link">{displayLinkHost(link.url) || link.url}</strong>
+                      <div class="account-read-actions">
+                        <button
+                          class="read-copy-button"
+                          class:copied={copiedEditorField === `link-${link.id}`}
+                          type="button"
+                          aria-label={copiedEditorField === `link-${link.id}` ? 'Link copied' : 'Copy link'}
+                          title={copiedEditorField === `link-${link.id}` ? 'Copied' : 'Copy'}
+                          on:click={(event) => copyEditorValue(event, `link-${link.id}`, link.url)}
+                        >
+                          {#if copiedEditorField === `link-${link.id}`}<IconCheck size={16} stroke={2.2} />{:else}<IconCopy size={16} stroke={1.9} />{/if}
+                        </button>
+                        <button
+                          class="read-copy-button"
+                          type="button"
+                          aria-label={`Open ${link.label || 'link'}`}
+                          title="Open link"
+                          on:click={() => openExternalLink(link.url)}
+                        >
+                          <IconExternalLink size={16} stroke={1.9} />
+                        </button>
+                      </div>
+                    </div>
+                  {/each}
+                </div>
+              </section>
+            {/if}
+
+            {#if selectedAccount.recovery}
+              <section class="account-read-section" aria-labelledby={`recovery-${selectedAccount.id}`}>
+                <header class="account-read-section-heading">
+                  <div>
+                    <p class="eyebrow">Recovery</p>
+                    <h3 id={`recovery-${selectedAccount.id}`}>Recovery details</h3>
+                  </div>
+                  <button
+                    class="read-copy-button"
+                    class:copied={copiedEditorField === 'recovery'}
+                    type="button"
+                    aria-label={copiedEditorField === 'recovery' ? 'Recovery details copied' : 'Copy recovery details'}
+                    title={copiedEditorField === 'recovery' ? 'Copied' : 'Copy'}
+                    on:click={(event) => copyEditorValue(event, 'recovery', selectedAccount.recovery)}
+                  >
+                    {#if copiedEditorField === 'recovery'}<IconCheck size={16} stroke={2.2} />{:else}<IconCopy size={16} stroke={1.9} />{/if}
+                  </button>
+                </header>
+                <p class="account-read-prose">{selectedAccount.recovery}</p>
+              </section>
+            {/if}
+
+            {#if selectedAccount.notes}
+              <section class="account-read-section" aria-labelledby={`notes-${selectedAccount.id}`}>
+                <header class="account-read-section-heading">
+                  <div>
+                    <p class="eyebrow">Notes</p>
+                    <h3 id={`notes-${selectedAccount.id}`}>Account notes</h3>
+                  </div>
+                  <button
+                    class="read-copy-button"
+                    class:copied={copiedEditorField === 'notes'}
+                    type="button"
+                    aria-label={copiedEditorField === 'notes' ? 'Notes copied' : 'Copy notes'}
+                    title={copiedEditorField === 'notes' ? 'Copied' : 'Copy'}
+                    on:click={(event) => copyEditorValue(event, 'notes', selectedAccount.notes)}
+                  >
+                    {#if copiedEditorField === 'notes'}<IconCheck size={16} stroke={2.2} />{:else}<IconCopy size={16} stroke={1.9} />{/if}
+                  </button>
+                </header>
+                <p class="account-read-prose">{selectedAccount.notes}</p>
+              </section>
+            {/if}
+          </div>
+          {/if}
           </div>
       </section>
       {/if}
@@ -4871,6 +5144,25 @@
 
         <div class="add-panel-body">
         <div class="add-panel-form">
+        <div class="add-account-mode-toggle" role="group" aria-label="Account form detail level">
+          <button
+            type="button"
+            class:active={addAccountMode === 'simple'}
+            aria-pressed={addAccountMode === 'simple'}
+            on:click={() => setAddAccountMode('simple')}
+          >
+            Simple
+          </button>
+          <button
+            type="button"
+            class:active={addAccountMode === 'advanced'}
+            aria-pressed={addAccountMode === 'advanced'}
+            on:click={() => setAddAccountMode('advanced')}
+          >
+            Advanced
+          </button>
+        </div>
+
         <div class="platform-field-group">
           <label class="platform-field">
             <span class="platform-field-heading">
@@ -5059,14 +5351,6 @@
           />
         </label>
 
-        <label class="description-field optional-field">
-          <span class="field-label-row">
-            <span>Label / description</span>
-            <small>(optional)</small>
-          </span>
-          <input bind:value={form.service} placeholder="Main, alt, ranked..." />
-        </label>
-
         <label class="compact-form-field password-field required-field">
           <span class="field-label-row">
             <span>Password</span>
@@ -5090,142 +5374,152 @@
           <p class="account-credential-error" role="alert">{accountCredentialError}</p>
         {/if}
 
-        {#if form.status === 'Expired'}
-          <label class="add-panel-field-half">
-            Expiry date
-            <input bind:value={form.expiresAt} type="date" />
+        {#if addAccountMode === 'advanced'}
+          <label class="description-field optional-field">
+            <span class="field-label-row">
+              <span>Label / description</span>
+              <small>(optional)</small>
+            </span>
+            <input bind:value={form.service} placeholder="Main, alt, ranked..." />
           </label>
-        {/if}
 
-        <section class="mini-linked add-panel-section">
-          <button class="section-toggle compact-toggle" type="button" on:click={() => toggleFormSection('linked')}>
-            <div>
-              <p class="eyebrow">Linked</p>
-              <h3>Discord, Xbox, Gmail…</h3>
-            </div>
-            <span>{formSectionActionLabel('linked')}</span>
-          </button>
-
-          {#if formSections.linked}
-            <div class="linked-list compact">
-              {#each form.linkedAccounts as linked}
-                <div class="linked-pill">
-                  <span>{linked.type}: {linked.label || linked.value}</span>
-                  <button type="button" on:click={() => removeLinkedFromForm(linked.id)}>×</button>
-                </div>
-              {/each}
-            </div>
-
-            <div class="linked-form linked-account-form">
-              <label class="linked-form-field linked-type-field">
-                <span>Account type</span>
-                <ChoiceSelect
-                  id="new-linked-account-type"
-                  value={form.newLinkedType}
-                  options={linkedAccountTypeOptions}
-                  ariaLabel="Choose linked account type"
-                  compact={true}
-                  narrow={true}
-                  onChange={(newLinkedType) => (form = { ...form, newLinkedType })}
-                />
-              </label>
-              <label class="linked-form-field">
-                <span>Label <small class="field-hint-optional">(optional)</small></span>
-                <input bind:value={form.newLinkedLabel} placeholder="Personal Gmail" />
-              </label>
-              <label class="linked-form-field required-field">
-                <span class="field-label-row">
-                  <span>Login or account ID</span>
-                  <small>(required)</small>
-                </span>
-                <input required bind:value={form.newLinkedValue} placeholder="Email, username, gamertag, or ID" />
-              </label>
-              <button class="ghost compact-submit-button" type="button" on:click={addLinkedToForm}>Add linked account</button>
-            </div>
+          {#if form.status === 'Expired'}
+            <label class="add-panel-field-half">
+              Expiry date
+              <input bind:value={form.expiresAt} type="date" />
+            </label>
           {/if}
-        </section>
 
-        <section class="mini-linked add-panel-section">
-          <button class="section-toggle compact-toggle" type="button" on:click={() => toggleFormSection('links')}>
-            <div>
-              <p class="eyebrow">Links</p>
-              <h3>Trackers & URLs</h3>
-            </div>
-            <span>{formSectionActionLabel('links')}</span>
-          </button>
+          <section class="mini-linked add-panel-section">
+            <button class="section-toggle compact-toggle" type="button" on:click={() => toggleFormSection('linked')}>
+              <div>
+                <p class="eyebrow">Linked</p>
+                <h3>Discord, Xbox, Gmail…</h3>
+              </div>
+              <span>{formSectionActionLabel('linked')}</span>
+            </button>
 
-          {#if formSections.links}
-            <div class="linked-list compact">
-              {#each form.links as link}
-                <div class="linked-pill">
-                  <span>{link.label}: {link.url}</span>
-                  <button type="button" on:click={() => removeLinkFromForm(link.id)}>×</button>
-                </div>
-              {/each}
-            </div>
+            {#if formSections.linked}
+              <div class="linked-list compact">
+                {#each form.linkedAccounts as linked}
+                  <div class="linked-pill">
+                    <span>{linked.type}: {linked.label || linked.value}</span>
+                    <button type="button" on:click={() => removeLinkedFromForm(linked.id)}>×</button>
+                  </div>
+                {/each}
+              </div>
 
-            <div
-              class="linked-form quick-link-form"
-              class:single-link-form={!isFortniteName(form.gameChoice === 'Other / Custom' ? form.customGameName : form.gameChoice)}
-            >
-              {#if isFortniteName(form.gameChoice === 'Other / Custom' ? form.customGameName : form.gameChoice)}
-                <label class="linked-form-field quick-link-type-field">
-                  <span>Link type</span>
+              <div class="linked-form linked-account-form">
+                <label class="linked-form-field linked-type-field">
+                  <span>Account type</span>
                   <ChoiceSelect
-                    id="new-quick-link-type"
-                    value={form.newLinkType}
-                    options={quickLinkTypeOptions}
-                    ariaLabel="Choose quick link type"
+                    id="new-linked-account-type"
+                    value={form.newLinkedType}
+                    options={linkedAccountTypeOptions}
+                    ariaLabel="Choose linked account type"
                     compact={true}
-                    onChange={(newLinkType) => (form = { ...form, newLinkType })}
+                    narrow={true}
+                    onChange={(newLinkedType) => (form = { ...form, newLinkedType })}
                   />
                 </label>
-              {/if}
-
-              {#if form.newLinkType === 'Fortnite Tracker' && isFortniteName(form.gameChoice === 'Other / Custom' ? form.customGameName : form.gameChoice)}
-                <p class="quick-link-helper">This will open the Fortnite Tracker page for this username.</p>
-              {:else}
                 <label class="linked-form-field">
-                  <span>Link name <small class="field-hint-optional">(optional)</small></span>
-                  <input bind:value={form.newLinkLabel} placeholder="Tracker or profile page" />
+                  <span>Label <small class="field-hint-optional">(optional)</small></span>
+                  <input bind:value={form.newLinkedLabel} placeholder="Personal Gmail" />
                 </label>
                 <label class="linked-form-field required-field">
                   <span class="field-label-row">
-                    <span>Website address</span>
+                    <span>Login or account ID</span>
                     <small>(required)</small>
                   </span>
-                  <input required bind:value={form.newLinkUrl} placeholder="https://example.com/account" />
+                  <input required bind:value={form.newLinkedValue} placeholder="Email, username, gamertag, or ID" />
                 </label>
-              {/if}
+                <button class="ghost compact-submit-button" type="button" on:click={addLinkedToForm}>Add linked account</button>
+              </div>
+            {/if}
+          </section>
 
-              <button class="ghost compact-submit-button" type="button" on:click={addLinkToForm}>Add link</button>
-            </div>
-          {/if}
-        </section>
+          <section class="mini-linked add-panel-section">
+            <button class="section-toggle compact-toggle" type="button" on:click={() => toggleFormSection('links')}>
+              <div>
+                <p class="eyebrow">Links</p>
+                <h3>Trackers & URLs</h3>
+              </div>
+              <span>{formSectionActionLabel('links')}</span>
+            </button>
 
-        <section class="mini-linked add-panel-section">
-          <button class="section-toggle compact-toggle" type="button" on:click={() => toggleFormSection('recovery')}>
-            <div>
-              <p class="eyebrow">Recovery</p>
-              <h3>2FA & backup reminders</h3>
-            </div>
-            <span>{formSectionActionLabel('recovery')}</span>
-          </button>
+            {#if formSections.links}
+              <div class="linked-list compact">
+                {#each form.links as link}
+                  <div class="linked-pill">
+                    <span>{link.label}: {link.url}</span>
+                    <button type="button" on:click={() => removeLinkFromForm(link.id)}>×</button>
+                  </div>
+                {/each}
+              </div>
 
-          {#if formSections.recovery}
+              <div
+                class="linked-form quick-link-form"
+                class:single-link-form={!isFortniteName(form.gameChoice === 'Other / Custom' ? form.customGameName : form.gameChoice)}
+              >
+                {#if isFortniteName(form.gameChoice === 'Other / Custom' ? form.customGameName : form.gameChoice)}
+                  <label class="linked-form-field quick-link-type-field">
+                    <span>Link type</span>
+                    <ChoiceSelect
+                      id="new-quick-link-type"
+                      value={form.newLinkType}
+                      options={quickLinkTypeOptions}
+                      ariaLabel="Choose quick link type"
+                      compact={true}
+                      onChange={(newLinkType) => (form = { ...form, newLinkType })}
+                    />
+                  </label>
+                {/if}
+
+                {#if form.newLinkType === 'Fortnite Tracker' && isFortniteName(form.gameChoice === 'Other / Custom' ? form.customGameName : form.gameChoice)}
+                  <p class="quick-link-helper">This will open the Fortnite Tracker page for this username.</p>
+                {:else}
+                  <label class="linked-form-field">
+                    <span>Link name <small class="field-hint-optional">(optional)</small></span>
+                    <input bind:value={form.newLinkLabel} placeholder="Tracker or profile page" />
+                  </label>
+                  <label class="linked-form-field required-field">
+                    <span class="field-label-row">
+                      <span>Website address</span>
+                      <small>(required)</small>
+                    </span>
+                    <input required bind:value={form.newLinkUrl} placeholder="https://example.com/account" />
+                  </label>
+                {/if}
+
+                <button class="ghost compact-submit-button" type="button" on:click={addLinkToForm}>Add link</button>
+              </div>
+            {/if}
+          </section>
+
+          <section class="mini-linked add-panel-section">
+            <button class="section-toggle compact-toggle" type="button" on:click={() => toggleFormSection('recovery')}>
+              <div>
+                <p class="eyebrow">Recovery</p>
+                <h3>2FA & backup reminders</h3>
+              </div>
+              <span>{formSectionActionLabel('recovery')}</span>
+            </button>
+
+            {#if formSections.recovery}
+              <label>
+                Recovery info
+                <input bind:value={form.recovery} placeholder="2FA app, backup codes, recovery email..." />
+              </label>
+            {/if}
+          </section>
+
+          <section class="mini-linked add-panel-section notes-card">
             <label>
-              Recovery info
-              <input bind:value={form.recovery} placeholder="2FA app, backup codes, recovery email..." />
+              Notes
+              <textarea bind:value={form.notes} rows="3" placeholder="Anything else to remember"></textarea>
             </label>
-          {/if}
-        </section>
-
-        <section class="mini-linked add-panel-section notes-card">
-          <label>
-            Notes
-            <textarea bind:value={form.notes} rows="3" placeholder="Anything else to remember"></textarea>
-          </label>
-        </section>
+          </section>
+        {/if}
         </div>
         </div>
 
