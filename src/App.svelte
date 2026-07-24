@@ -3640,7 +3640,7 @@
 
         <nav class="vault-sidebar-nav" aria-label="Account views">
           <button
-            class:active={activeLibraryView === 'all' && activeCategory === 'All' && activePlatform === 'All'}
+            class:active={activePage === 'vault' && activeLibraryView === 'all' && activeCategory === 'All' && activePlatform === 'All'}
             class="vault-nav-button"
             type="button"
             title="All accounts"
@@ -3655,7 +3655,7 @@
             <strong>{accounts.length}</strong>
           </button>
           <button
-            class:active={activeLibraryView === 'favorites'}
+            class:active={activePage === 'vault' && activeLibraryView === 'favorites'}
             class="vault-nav-button"
             type="button"
             title="Favorites"
@@ -3688,7 +3688,7 @@
           <p><IconCategory size={14} stroke={1.8} aria-hidden="true" /> <span>Categories</span></p>
           {#each categories.filter((category) => category !== 'All') as category}
             <button
-              class:active={activeLibraryView === 'all' && activeCategory === category}
+              class:active={activePage === 'vault' && activeLibraryView === 'all' && activeCategory === category}
               class="vault-nav-button"
               type="button"
               title={category}
@@ -3710,7 +3710,7 @@
           <p><IconDeviceGamepad2 size={14} stroke={1.8} aria-hidden="true" /> <span>Platforms</span></p>
           {#each platforms.filter((platform) => platform !== 'All') as platform}
             <button
-              class:active={activeLibraryView === 'all' && activePlatform === platform}
+              class:active={activePage === 'vault' && activeLibraryView === 'all' && activePlatform === platform}
               class="vault-nav-button"
               type="button"
               title={platform}
