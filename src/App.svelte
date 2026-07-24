@@ -217,6 +217,8 @@
   let platformFieldError = '';
   let accountCredentialError = '';
   let editorCredentialError = '';
+  let linkedSectionError = '';
+  let linksSectionError = '';
   let showSelectedPassword = false;
   let showFormPassword = false;
   let copiedEditorField = '';
@@ -2238,7 +2240,11 @@
     mobileSidebarOpen = false;
     collapseDetailSections();
     editorCredentialError = '';
+    linkedSectionError = '';
+    linksSectionError = '';
     resetCredentialEdit();
+    pruneIncompleteLinkedAccounts(id);
+    pruneIncompleteQuickLinks(id);
     beginPanelOpen();
     tick().then(() => {
       document
@@ -2344,6 +2350,9 @@
   }
 
   function updateLinkedAccount(accountId, linkedId, key, value) {
+    if (key === 'value' && String(value ?? '').trim()) {
+      linkedSectionError = '';
+    }
     saveAccounts(
       accounts.map((account) =>
         account.id === accountId
@@ -2361,23 +2370,31 @@
   }
 
   function addLinkedAccount(accountId) {
+    const account = accounts.find((item) => item.id === accountId);
+    if (!account) return;
+    if (account.linkedAccounts.some((linked) => !linkedAccountIsComplete(linked))) {
+      linkedSectionError = 'Enter an email, username, or ID before adding another linked account.';
+      return;
+    }
+    linkedSectionError = '';
     saveAccounts(
-      accounts.map((account) =>
-        account.id === accountId
+      accounts.map((item) =>
+        item.id === accountId
           ? {
-              ...account,
+              ...item,
               linkedAccounts: [
-                ...account.linkedAccounts,
+                ...item.linkedAccounts,
                 { id: crypto.randomUUID(), type: 'Discord', label: '', value: '' }
               ],
               updatedAt: new Date().toISOString()
             }
-          : account
+          : item
       )
     );
   }
 
   function removeLinkedAccount(accountId, linkedId) {
+    linkedSectionError = '';
     saveAccounts(
       accounts.map((account) =>
         account.id === accountId
@@ -2392,7 +2409,10 @@
   }
 
   function addLinkedToForm() {
-    if (!form.newLinkedLabel.trim() && !form.newLinkedValue.trim()) return;
+    if (!form.newLinkedValue.trim()) {
+      accountCredentialError = 'Linked account email, username, or ID is required.';
+      return;
+    }
 
     form = {
       ...form,
@@ -2409,6 +2429,7 @@
       newLinkedLabel: '',
       newLinkedValue: ''
     };
+    accountCredentialError = '';
   }
 
   function normalizeUrl(url) {
@@ -2957,8 +2978,8 @@
 
   function formSectionActionLabel(section) {
     if (formSections[section]) return 'Done';
-    if (section === 'linked' && form.linkedAccounts?.length) return 'Show';
-    if (section === 'links' && form.links?.length) return 'Show';
+    if (section === 'linked' && form.linkedAccounts?.some(linkedAccountIsComplete)) return 'Show';
+    if (section === 'links' && form.links?.some(quickLinkIsComplete)) return 'Show';
     if (section === 'recovery' && form.recovery?.trim()) return 'Show';
     return 'Add';
   }
@@ -2971,22 +2992,82 @@
     detailSections = { linked: false, links: false, recovery: false };
   }
 
+  function linkedAccountIsComplete(linked) {
+    return Boolean(String(linked?.value ?? '').trim());
+  }
+
+  function quickLinkIsComplete(link) {
+    return Boolean(String(link?.url ?? '').trim());
+  }
+
+  function filledLinkedAccounts(account) {
+    return (account?.linkedAccounts ?? []).filter(linkedAccountIsComplete);
+  }
+
+  function filledQuickLinks(account) {
+    return (account?.links ?? []).filter(quickLinkIsComplete);
+  }
+
+  function pruneIncompleteLinkedAccounts(accountId) {
+    const account = accounts.find((item) => item.id === accountId);
+    if (!account) return;
+    const nextLinked = account.linkedAccounts.filter(linkedAccountIsComplete);
+    if (nextLinked.length === account.linkedAccounts.length) return;
+    saveAccounts(
+      accounts.map((item) =>
+        item.id === accountId
+          ? { ...item, linkedAccounts: nextLinked, updatedAt: new Date().toISOString() }
+          : item
+      )
+    );
+  }
+
+  function pruneIncompleteQuickLinks(accountId) {
+    const account = accounts.find((item) => item.id === accountId);
+    if (!account) return;
+    const nextLinks = account.links.filter(quickLinkIsComplete);
+    if (nextLinks.length === account.links.length) return;
+    saveAccounts(
+      accounts.map((item) =>
+        item.id === accountId
+          ? { ...item, links: nextLinks, updatedAt: new Date().toISOString() }
+          : item
+      )
+    );
+  }
+
   function manageLinkedAccounts(accountId, hasLinkedAccounts) {
     if (detailSections.linked) {
+      const account = accounts.find((item) => item.id === accountId);
+      const incomplete = (account?.linkedAccounts ?? []).some((linked) => !linkedAccountIsComplete(linked));
+      if (incomplete) {
+        linkedSectionError = 'Enter an email, username, or ID for each linked account, or remove the empty ones.';
+        return;
+      }
+      linkedSectionError = '';
       detailSections = { ...detailSections, linked: false };
       return;
     }
 
+    linkedSectionError = '';
     detailSections = { ...detailSections, linked: true };
     if (!hasLinkedAccounts) addLinkedAccount(accountId);
   }
 
   function manageQuickLinks(accountId, hasLinks) {
     if (detailSections.links) {
+      const account = accounts.find((item) => item.id === accountId);
+      const incomplete = (account?.links ?? []).some((link) => !quickLinkIsComplete(link));
+      if (incomplete) {
+        linksSectionError = 'Add a website address for each quick link, or remove the empty ones.';
+        return;
+      }
+      linksSectionError = '';
       detailSections = { ...detailSections, links: false };
       return;
     }
 
+    linksSectionError = '';
     detailSections = { ...detailSections, links: true };
     if (!hasLinks) addAccountLink(accountId);
   }
@@ -3045,6 +3126,9 @@
   }
 
   function updateAccountLink(accountId, linkId, key, value) {
+    if (key === 'url' && String(value ?? '').trim()) {
+      linksSectionError = '';
+    }
     saveAccounts(
       accounts.map((account) =>
         account.id === accountId
@@ -3060,18 +3144,25 @@
   }
 
   function addAccountLink(accountId, link = null) {
+    const account = accounts.find((item) => item.id === accountId);
+    if (!account) return;
+    if (!link && account.links.some((item) => !quickLinkIsComplete(item))) {
+      linksSectionError = 'Add a website address before adding another quick link.';
+      return;
+    }
+    linksSectionError = '';
     saveAccounts(
-      accounts.map((account) =>
-        account.id === accountId
+      accounts.map((item) =>
+        item.id === accountId
           ? {
-              ...account,
+              ...item,
               links: [
-                ...account.links,
+                ...item.links,
                 link ?? { id: crypto.randomUUID(), label: '', url: '' }
               ],
               updatedAt: new Date().toISOString()
             }
-          : account
+          : item
       )
     );
   }
@@ -3089,6 +3180,7 @@
   }
 
   function removeAccountLink(accountId, linkId) {
+    linksSectionError = '';
     saveAccounts(
       accounts.map((account) =>
         account.id === accountId
@@ -3106,7 +3198,10 @@
     const selectedFormGameName =
       form.gameChoice === 'Other / Custom' ? form.customGameName : form.gameChoice;
     const isTracker = form.newLinkType === 'Fortnite Tracker' && isFortniteName(selectedFormGameName);
-    if (!isTracker && !form.newLinkLabel.trim() && !form.newLinkUrl.trim()) return;
+    if (!isTracker && !form.newLinkUrl.trim()) {
+      accountCredentialError = 'Quick link website address is required.';
+      return;
+    }
 
     form = {
       ...form,
@@ -3124,6 +3219,7 @@
       newLinkLabel: '',
       newLinkUrl: ''
     };
+    accountCredentialError = '';
   }
 
   function removeLinkFromForm(id) {
@@ -4409,8 +4505,8 @@
                   <p class="eyebrow">Linked accounts</p>
                   <div class="account-section-title-row">
                     <h3>Connected accounts</h3>
-                    {#if selectedAccount.linkedAccounts.length}
-                      <span class="account-section-count">{selectedAccount.linkedAccounts.length}</span>
+                    {#if filledLinkedAccounts(selectedAccount).length}
+                      <span class="account-section-count">{filledLinkedAccounts(selectedAccount).length}</span>
                     {/if}
                   </div>
                   <p class="account-section-description">Other accounts used with this login, such as Discord, Gmail, Xbox, or Steam.</p>
@@ -4419,9 +4515,14 @@
                   class="section-manage-button"
                   type="button"
                   aria-expanded={detailSections.linked}
-                  on:click={() => manageLinkedAccounts(selectedAccount.id, selectedAccount.linkedAccounts.length > 0)}
+                  on:click={() =>
+                    manageLinkedAccounts(selectedAccount.id, filledLinkedAccounts(selectedAccount).length > 0)}
                 >
-                  {detailSections.linked ? 'Done' : selectedAccount.linkedAccounts.length ? 'Manage' : 'Add'}
+                  {detailSections.linked
+                    ? 'Done'
+                    : filledLinkedAccounts(selectedAccount).length
+                      ? 'Manage'
+                      : 'Add'}
                 </button>
               </div>
 
@@ -4439,7 +4540,7 @@
 
                   <div class="linked-list account-editor-list">
                     {#each selectedAccount.linkedAccounts as linked}
-                      <div class="linked-editor-row">
+                      <div class="linked-editor-row" class:incomplete-entry={!linkedAccountIsComplete(linked)}>
                         <label>
                           Account type
                           <ChoiceSelect
@@ -4454,6 +4555,7 @@
                         </label>
                         <label>
                           Account label
+                          <span class="field-hint-optional">(optional)</span>
                           <input
                             value={linked.label}
                             placeholder="Personal Gmail or Main Discord"
@@ -4461,9 +4563,13 @@
                               updateLinkedAccount(selectedAccount.id, linked.id, 'label', event.currentTarget.value)}
                           />
                         </label>
-                        <label>
-                          Email, username, or ID
+                        <label class="required-field">
+                          <span class="field-label-row">
+                            <span>Email, username, or ID</span>
+                            <small>(required)</small>
+                          </span>
                           <input
+                            required
                             value={linked.value}
                             placeholder="name@example.com or username"
                             on:input={(event) =>
@@ -4481,6 +4587,9 @@
                       </button>
                     {/each}
                   </div>
+                  {#if linkedSectionError}
+                    <p class="editor-credential-error" role="alert">{linkedSectionError}</p>
+                  {/if}
                 </div>
               {/if}
             </section>
@@ -4491,8 +4600,8 @@
                   <p class="eyebrow">Quick links</p>
                   <div class="account-section-title-row">
                     <h3>Trackers and account pages</h3>
-                    {#if selectedAccount.links.length}
-                      <span class="account-section-count">{selectedAccount.links.length}</span>
+                    {#if filledQuickLinks(selectedAccount).length}
+                      <span class="account-section-count">{filledQuickLinks(selectedAccount).length}</span>
                     {/if}
                   </div>
                   <p class="account-section-description">Open saved websites for this account without searching for them again.</p>
@@ -4501,9 +4610,13 @@
                   class="section-manage-button"
                   type="button"
                   aria-expanded={detailSections.links}
-                  on:click={() => manageQuickLinks(selectedAccount.id, selectedAccount.links.length > 0)}
+                  on:click={() => manageQuickLinks(selectedAccount.id, filledQuickLinks(selectedAccount).length > 0)}
                 >
-                  {detailSections.links ? 'Done' : selectedAccount.links.length ? 'Manage' : 'Add'}
+                  {detailSections.links
+                    ? 'Done'
+                    : filledQuickLinks(selectedAccount).length
+                      ? 'Manage'
+                      : 'Add'}
                 </button>
               </div>
 
@@ -4528,9 +4641,10 @@
 
                   <div class="linked-list account-editor-list">
                     {#each selectedAccount.links as link}
-                      <div class="link-editor-row">
+                      <div class="link-editor-row" class:incomplete-entry={!quickLinkIsComplete(link)}>
                         <label>
                           Link name
+                          <span class="field-hint-optional">(optional)</span>
                           <input
                             value={link.label}
                             placeholder="Tracker or profile page"
@@ -4538,9 +4652,13 @@
                               updateAccountLink(selectedAccount.id, link.id, 'label', event.currentTarget.value)}
                           />
                         </label>
-                        <label>
-                          Website address
+                        <label class="required-field">
+                          <span class="field-label-row">
+                            <span>Website address</span>
+                            <small>(required)</small>
+                          </span>
                           <input
+                            required
                             value={link.url}
                             placeholder="https://example.com/account"
                             on:input={(event) =>
@@ -4563,6 +4681,9 @@
                       </button>
                     {/each}
                   </div>
+                  {#if linksSectionError}
+                    <p class="editor-credential-error" role="alert">{linksSectionError}</p>
+                  {/if}
                 </div>
               {/if}
             </section>
@@ -4898,12 +5019,15 @@
                 />
               </label>
               <label class="linked-form-field">
-                <span>Label</span>
+                <span>Label <small class="field-hint-optional">(optional)</small></span>
                 <input bind:value={form.newLinkedLabel} placeholder="Personal Gmail" />
               </label>
-              <label class="linked-form-field">
-                <span>Login or account ID</span>
-                <input bind:value={form.newLinkedValue} placeholder="Email, username, gamertag, or ID" />
+              <label class="linked-form-field required-field">
+                <span class="field-label-row">
+                  <span>Login or account ID</span>
+                  <small>(required)</small>
+                </span>
+                <input required bind:value={form.newLinkedValue} placeholder="Email, username, gamertag, or ID" />
               </label>
               <button class="ghost compact-submit-button" type="button" on:click={addLinkedToForm}>Add linked account</button>
             </div>
@@ -4951,12 +5075,15 @@
                 <p class="quick-link-helper">This will open the Fortnite Tracker page for this username.</p>
               {:else}
                 <label class="linked-form-field">
-                  <span>Link name</span>
+                  <span>Link name <small class="field-hint-optional">(optional)</small></span>
                   <input bind:value={form.newLinkLabel} placeholder="Tracker or profile page" />
                 </label>
-                <label class="linked-form-field">
-                  <span>Website address</span>
-                  <input bind:value={form.newLinkUrl} placeholder="https://example.com/account" />
+                <label class="linked-form-field required-field">
+                  <span class="field-label-row">
+                    <span>Website address</span>
+                    <small>(required)</small>
+                  </span>
+                  <input required bind:value={form.newLinkUrl} placeholder="https://example.com/account" />
                 </label>
               {/if}
 

@@ -5868,12 +5868,16 @@ input:-webkit-autofill:focus {
   font-weight: 600;
 }
 
-.account-credential-error,
-.editor-credential-error {
-  margin: 0;
-  color: color-mix(in srgb, #dc2626 78%, var(--text));
-  font-size: 0.76rem;
-  font-weight: 750;
+.field-hint-optional {
+  margin-left: 4px;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.linked-editor-row.incomplete-entry input:required:placeholder-shown,
+.link-editor-row.incomplete-entry input:required:placeholder-shown {
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
 }
 
 .library-add-panel .account-credential-error {
