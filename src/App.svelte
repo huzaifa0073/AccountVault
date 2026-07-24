@@ -4342,6 +4342,9 @@
       <aside class="vault-panel-slot" class:open={sidePanelActive} aria-hidden={!sidePanelActive}>
       {#if showAccountEditor && selectedAccount}
       {@const selectedIcon = accountIconFor(selectedAccount)}
+      {@const selectedTitle = (selectedAccount.service || selectedAccount.gameName || 'Account').trim()}
+      {@const selectedPlatform = (selectedAccount.gameName || '').trim()}
+      {@const showSelectedPlatform = selectedPlatform && selectedPlatform.toLocaleLowerCase() !== selectedTitle.toLocaleLowerCase()}
       <section
         class="details library-editor library-side-panel"
         aria-label="Account details"
@@ -4366,11 +4369,13 @@
               </div>
 
               <div class="account-hero-copy">
-                <div class="account-title-line">
-                  <h2>{selectedAccount.service || selectedAccount.gameName}</h2>
+                <div class="account-context-row">
                   <span class="account-category-chip">{selectedAccount.category}</span>
+                  {#if showSelectedPlatform}
+                    <span class="account-platform-label">{selectedPlatform}</span>
+                  {/if}
                 </div>
-                <p class="game-title">{selectedAccount.gameName}</p>
+                <h2>{selectedTitle}</h2>
                 <div class="account-meta-row">
                   <span
                     class:active-status={effectiveStatus(selectedAccount) === 'Active'}

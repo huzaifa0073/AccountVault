@@ -5505,7 +5505,7 @@ input:-webkit-autofill:focus {
   flex: 0 0 auto;
   flex-direction: column;
   align-items: stretch;
-  gap: 9px;
+  gap: 10px;
   margin: 0;
   padding: 12px 12px 10px;
   border-bottom: 1px solid color-mix(in srgb, var(--border) 88%, transparent);
@@ -5541,6 +5541,7 @@ input:-webkit-autofill:focus {
 
 .details.library-editor.library-side-panel .account-hero {
   gap: 10px;
+  align-items: flex-start;
 }
 
 .details.library-editor.library-side-panel .account-hero-icon {
@@ -5557,55 +5558,62 @@ input:-webkit-autofill:focus {
   font-size: 0.6rem;
 }
 
-.details.library-editor.library-side-panel .account-title-line {
+.details.library-editor.library-side-panel .account-context-row {
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: 7px;
-}
-
-.details.library-editor.library-side-panel .account-title-line h2 {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  gap: 6px;
+  margin-bottom: 5px;
 }
 
 .details.library-editor.library-side-panel .account-category-chip {
   flex: 0 0 auto;
-  border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--border));
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--border));
   border-radius: 999px;
-  padding: 3px 7px;
-  background: var(--accent-soft);
+  padding: 2px 7px;
+  background: color-mix(in srgb, var(--accent-soft) 72%, transparent);
   color: var(--accent);
   font-size: 0.58rem;
   font-weight: 850;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.055em;
   text-transform: uppercase;
 }
 
-.details.library-editor.library-side-panel .account-hero-copy h2 {
-  margin: 2px 0 0;
-  font-size: 1.05rem;
-  line-height: 1.15;
+.details.library-editor.library-side-panel .account-platform-label {
+  min-width: 0;
+  overflow: hidden;
+  padding-left: 7px;
+  border-left: 1px solid color-mix(in srgb, var(--muted) 32%, transparent);
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 750;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.details.library-editor.library-side-panel .account-hero-copy .game-title {
-  margin: 2px 0 0;
-  font-size: 0.78rem;
+.details.library-editor.library-side-panel .account-hero-copy h2 {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 1.08rem;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .details.library-editor.library-side-panel .account-meta-row {
   gap: 6px;
-  margin-top: 6px;
-  font-size: 0.72rem;
+  margin-top: 7px;
+  font-size: 0.68rem;
 }
 
 .details.library-editor.library-side-panel .panel-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-start;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
   gap: 6px;
+  padding-top: 9px;
+  border-top: 1px solid color-mix(in srgb, var(--border) 74%, transparent);
 }
 
 .details.library-editor.library-side-panel .panel-actions button {
@@ -5693,6 +5701,10 @@ input:-webkit-autofill:focus {
 
 .details.library-editor.library-side-panel .editor-category-field {
   max-width: 220px;
+}
+
+.details.library-editor.library-side-panel .panel-actions button:first-child {
+  justify-self: start;
 }
 
 .details.library-editor.library-side-panel .editor-platform-field {
