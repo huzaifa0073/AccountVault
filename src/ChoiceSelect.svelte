@@ -16,11 +16,11 @@
   let optionButtons = [];
   let alignRight = false;
 
-  function isSelected(optionValue) {
-    return String(optionValue ?? '').trim().toLowerCase() === String(value ?? '').trim().toLowerCase();
+  function isSelected(optionValue, selectedValue = value) {
+    return String(optionValue ?? '').trim().toLowerCase() === String(selectedValue ?? '').trim().toLowerCase();
   }
 
-  $: selected = options.find((option) => isSelected(option.value)) ?? options[0] ?? null;
+  $: selected = options.find((option) => isSelected(option.value, value)) ?? options[0] ?? null;
 
   function horizontalClipBounds() {
     let left = 12;
