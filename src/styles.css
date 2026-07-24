@@ -5621,12 +5621,30 @@ input:-webkit-autofill:focus {
   width: 100%;
 }
 
-.details.library-editor.library-side-panel .editor-password-field .password-row {
+.details.library-editor.library-side-panel .field-action-button {
+  height: 38px;
+  min-width: 48px;
+  padding: 0 10px;
+  border-radius: 11px;
+  font-size: 0.74rem;
+}
+
+.details.library-editor.library-side-panel .editor-email-field .credential-action-row {
+  grid-template-columns: minmax(0, 1fr) auto 38px;
+  gap: 6px;
+}
+
+.details.library-editor.library-side-panel .editor-password-field .credential-action-row {
+  grid-template-columns: minmax(0, 1fr) auto 38px auto;
+  gap: 6px;
+}
+
+.details.library-editor.library-side-panel .editor-password-field .password-row:not(.credential-action-row) {
   grid-template-columns: minmax(0, 1fr) 38px auto;
   gap: 6px;
 }
 
-.details.library-editor.library-side-panel .copy-field-row {
+.details.library-editor.library-side-panel .copy-field-row:not(.credential-action-row) {
   grid-template-columns: minmax(0, 1fr) 38px;
   gap: 6px;
 }
@@ -5764,46 +5782,61 @@ input:-webkit-autofill:focus {
   gap: 5px;
 }
 
-.field-label-row-action {
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-}
-
-.field-label-text {
+.field-action-button {
   display: inline-flex;
-  align-items: baseline;
-  gap: 5px;
-  min-width: 0;
-}
-
-.field-edit-button {
-  flex: 0 0 auto;
-  min-height: 24px;
-  padding: 2px 8px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: transparent;
+  align-items: center;
+  justify-content: center;
+  min-width: 52px;
+  height: 46px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: var(--panel-strong);
   color: var(--accent);
-  font-size: 0.72rem;
-  font-weight: 700;
+  font-size: 0.78rem;
+  font-weight: 750;
   letter-spacing: 0.01em;
   cursor: pointer;
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease,
+    color 150ms ease,
+    transform 150ms ease;
 }
 
-.field-edit-button:hover {
-  border-color: color-mix(in srgb, var(--accent) 34%, var(--border));
+.field-action-button:hover {
+  border-color: color-mix(in srgb, var(--accent) 46%, var(--border));
   background: var(--accent-soft);
 }
 
-.field-edit-button:focus-visible {
+.field-action-button:active {
+  transform: translateY(1px);
+}
+
+.field-action-button:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
   outline-offset: 1px;
 }
 
+.field-action-button.primary-action {
+  border-color: color-mix(in srgb, var(--accent) 52%, var(--border));
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.library-editor .editor-email-field .credential-action-row {
+  max-width: none;
+  grid-template-columns: minmax(0, 1fr) auto 44px;
+}
+
+.library-editor .editor-password-field .credential-action-row {
+  max-width: none;
+  grid-template-columns: minmax(0, 1fr) auto 44px auto;
+}
+
 .editor-email-field:not(.credential-editing) input[readonly],
 .editor-password-field:not(.credential-editing) input[readonly] {
-  cursor: default;
+  cursor: pointer;
   color: color-mix(in srgb, var(--text) 88%, var(--muted));
   background: color-mix(in srgb, var(--panel-strong) 82%, transparent);
 }

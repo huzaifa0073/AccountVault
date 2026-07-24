@@ -1728,6 +1728,7 @@
   }
 
   function startCredentialEdit(field) {
+    if (editingCredential === field) return;
     if (editingCredential && editingCredential !== field) {
       flushPendingAccountEdits({ saveImmediately: true });
       showSelectedPassword = false;
@@ -1735,11 +1736,15 @@
     editingCredential = field;
     editorCredentialError = '';
     tick().then(() => {
-      const selector =
+      const input = document.getElementById(
         field === 'email'
-          ? '.editor-email-field input'
-          : '.editor-password-field input';
-      document.querySelector(`.details.library-editor ${selector}`)?.focus();
+          ? `account-email-${selectedId}`
+          : `account-password-${selectedId}`
+      );
+      input?.focus();
+      if (input && typeof input.select === 'function' && input.value) {
+        input.select();
+      }
     });
   }
 
@@ -4283,28 +4288,32 @@
               />
             </label>
 
-            <label class="editor-email-field required-field" class:credential-editing={editingCredential === 'email'}>
-              <span class="field-label-row field-label-row-action">
-                <span class="field-label-text">
-                  <span>Email</span>
-                  <small>(required)</small>
-                </span>
-                {#if editingCredential === 'email'}
-                  <button class="field-edit-button" type="button" on:click={finishCredentialEdit}>Done</button>
-                {:else}
-                  <button class="field-edit-button" type="button" on:click={() => startCredentialEdit('email')}>Edit</button>
-                {/if}
+            <div class="editor-email-field required-field" class:credential-editing={editingCredential === 'email'}>
+              <span class="field-label-row">
+                <span>Email</span>
+                <small>(required)</small>
               </span>
-              <div class="copy-field-row">
+              <div class="copy-field-row credential-action-row">
                 <input
+                  id={`account-email-${selectedAccount.id}`}
                   type="email"
                   required
                   readonly={editingCredential !== 'email'}
                   autocomplete="username"
                   value={selectedAccount.loginEmail}
                   placeholder="account@gmail.com"
+                  on:click={() => editingCredential !== 'email' && startCredentialEdit('email')}
                   on:input={(event) => updateAccount(selectedAccount.id, 'loginEmail', event.currentTarget.value)}
                 />
+                {#if editingCredential === 'email'}
+                  <button class="field-action-button primary-action" type="button" on:click={finishCredentialEdit}>
+                    Done
+                  </button>
+                {:else}
+                  <button class="field-action-button" type="button" on:click={() => startCredentialEdit('email')}>
+                    Edit
+                  </button>
+                {/if}
                 <button
                   class:copied={copiedEditorField === 'email'}
                   class="field-copy-button"
@@ -4320,30 +4329,34 @@
                   {/if}
                 </button>
               </div>
-            </label>
+            </div>
 
-            <label class="editor-password-field required-field" class:credential-editing={editingCredential === 'password'}>
-              <span class="field-label-row field-label-row-action">
-                <span class="field-label-text">
-                  <span>Password</span>
-                  <small>(required)</small>
-                </span>
-                {#if editingCredential === 'password'}
-                  <button class="field-edit-button" type="button" on:click={finishCredentialEdit}>Done</button>
-                {:else}
-                  <button class="field-edit-button" type="button" on:click={() => startCredentialEdit('password')}>Edit</button>
-                {/if}
+            <div class="editor-password-field required-field" class:credential-editing={editingCredential === 'password'}>
+              <span class="field-label-row">
+                <span>Password</span>
+                <small>(required)</small>
               </span>
-              <div class="password-row">
+              <div class="password-row credential-action-row">
                 <input
+                  id={`account-password-${selectedAccount.id}`}
                   type={showSelectedPassword ? 'text' : 'password'}
                   required
                   readonly={editingCredential !== 'password'}
                   autocomplete="current-password"
                   value={selectedAccount.password}
                   placeholder="Saved password"
+                  on:click={() => editingCredential !== 'password' && startCredentialEdit('password')}
                   on:input={(event) => updateAccount(selectedAccount.id, 'password', event.currentTarget.value)}
                 />
+                {#if editingCredential === 'password'}
+                  <button class="field-action-button primary-action" type="button" on:click={finishCredentialEdit}>
+                    Done
+                  </button>
+                {:else}
+                  <button class="field-action-button" type="button" on:click={() => startCredentialEdit('password')}>
+                    Edit
+                  </button>
+                {/if}
                 <button
                   class:copied={copiedEditorField === 'password'}
                   class="field-copy-button"
@@ -4362,7 +4375,7 @@
                   {showSelectedPassword ? 'Hide' : 'Show'}
                 </button>
               </div>
-            </label>
+            </div>
             {#if editorCredentialError}
               <p class="editor-credential-error" role="alert">{editorCredentialError}</p>
             {/if}
