@@ -16,7 +16,11 @@
   let optionButtons = [];
   let alignRight = false;
 
-  $: selected = options.find((option) => option.value === value) ?? options[0] ?? null;
+  function isSelected(optionValue) {
+    return String(optionValue ?? '').trim().toLowerCase() === String(value ?? '').trim().toLowerCase();
+  }
+
+  $: selected = options.find((option) => isSelected(option.value)) ?? options[0] ?? null;
 
   function horizontalClipBounds() {
     let left = 12;
@@ -53,7 +57,7 @@
     open = true;
     await tick();
 
-    const selectedIndex = Math.max(0, options.findIndex((option) => option.value === value));
+    const selectedIndex = Math.max(0, options.findIndex((option) => isSelected(option.value)));
     const targetIndex = direction === 'last' ? options.length - 1 : selectedIndex;
     optionButtons[targetIndex]?.focus();
   }
@@ -176,11 +180,11 @@
       {#each options as option, index}
         <button
           class:has-marker={Boolean(option.tone)}
-          class:selected={option.value === value}
+          class:selected={isSelected(option.value)}
           class="choice-option"
           type="button"
           role="option"
-          aria-selected={option.value === value}
+          aria-selected={isSelected(option.value)}
           bind:this={optionButtons[index]}
           on:click={() => choose(option)}
         >

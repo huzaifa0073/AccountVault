@@ -3006,7 +3006,7 @@
 
   function updateEditorPlatform(id, gameName) {
     const option = editorPlatformOptions(accounts.find((account) => account.id === id))
-      .find((item) => item.value === gameName);
+      .find((item) => item.value.toLowerCase() === String(gameName).toLowerCase());
     const edits = pendingAccountEdits.get(id) ?? {};
     pendingAccountEdits.set(id, {
       ...edits,
