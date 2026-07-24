@@ -2561,6 +2561,15 @@
     return gameLogoForText(value)?.logoUrl ?? '';
   }
 
+  function simpleIconDataUrl(icon, preferredColor = '') {
+    if (!icon?.path) return '';
+
+    const explicitColor = /^#[0-9a-f]{6}$/i.test(preferredColor) ? preferredColor : '';
+    const fill = explicitColor || (icon.hex ? `#${icon.hex}` : '#111827');
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="${fill}" d="${icon.path}"/></svg>`;
+    return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+  }
+
   function formatGameSuggestionName(value) {
     const text = String(value ?? '').trim();
     if (!text) return '';
@@ -2633,7 +2642,11 @@
     }
 
     for (const rule of automaticLogoRules) {
-      addSuggestion(rule.label, rule.aliases, '');
+      addSuggestion(
+        rule.label,
+        rule.aliases,
+        rule.icon ? simpleIconDataUrl(rule.icon, rule.color) : ''
+      );
     }
 
     for (const rule of GAME_LOGO_RULES) {

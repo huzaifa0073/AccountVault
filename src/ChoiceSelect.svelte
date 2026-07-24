@@ -74,7 +74,17 @@
   }
 
   function hideBrokenOptionIcon(event) {
-    event.currentTarget.hidden = true;
+    const image = event.currentTarget;
+    image.hidden = true;
+    const fallback = image.previousElementSibling;
+    if (fallback) fallback.hidden = false;
+  }
+
+  function showLoadedOptionIcon(event) {
+    const image = event.currentTarget;
+    image.hidden = false;
+    const fallback = image.previousElementSibling;
+    if (fallback) fallback.hidden = true;
   }
 
   function handleTriggerKeydown(event) {
@@ -144,7 +154,12 @@
     {#if selected?.iconUrl}
       <span class="choice-brand-icon" aria-hidden="true">
         <span>{selected.label?.trim().slice(0, 1).toUpperCase() || '?'}</span>
-        <img src={selected.iconUrl} alt="" on:error={hideBrokenOptionIcon} />
+        <img
+          src={selected.iconUrl}
+          alt=""
+          on:load={showLoadedOptionIcon}
+          on:error={hideBrokenOptionIcon}
+        />
       </span>
     {/if}
     {#if selected?.tone}
@@ -191,7 +206,12 @@
           {#if option.iconUrl}
             <span class="choice-brand-icon" aria-hidden="true">
               <span>{option.label?.trim().slice(0, 1).toUpperCase() || '?'}</span>
-              <img src={option.iconUrl} alt="" on:error={hideBrokenOptionIcon} />
+              <img
+                src={option.iconUrl}
+                alt=""
+                on:load={showLoadedOptionIcon}
+                on:error={hideBrokenOptionIcon}
+              />
             </span>
           {/if}
           {#if option.tone}
@@ -277,6 +297,7 @@
     height: 100%;
     padding: 3px;
     object-fit: contain;
+    background: var(--brand-icon-surface);
     filter:
       drop-shadow(0 1px 1px rgba(255, 255, 255, 0.76))
       drop-shadow(0 0 1.2px rgba(9, 20, 38, 0.7));
