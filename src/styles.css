@@ -5805,10 +5805,16 @@ input:-webkit-autofill:focus {
 }
 
 .details.library-editor.library-side-panel .editor-password-field .password-row .ghost {
-  min-height: 38px;
-  padding-inline: 10px;
-  border-radius: 11px;
-  font-size: 0.74rem;
+  align-self: center;
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+  height: 34px;
+  padding: 0 9px;
+  border-radius: 10px;
+  font-size: 0.7rem;
+  font-weight: 750;
+  line-height: 1;
 }
 
 .details.library-editor.library-side-panel .editor-password-field .password-row,
