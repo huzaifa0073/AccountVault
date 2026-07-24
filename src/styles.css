@@ -5416,7 +5416,8 @@ input:-webkit-autofill:focus {
 }
 
 .library-editor .notebook-notes {
-  line-height: 1.75;
+  --notebook-line: 26px;
+  line-height: var(--notebook-line);
   transition:
     border-color 160ms ease,
     background-color 180ms ease,
@@ -5428,12 +5429,12 @@ input:-webkit-autofill:focus {
   background-image: repeating-linear-gradient(
     to bottom,
     transparent 0,
-    transparent 29px,
-    color-mix(in srgb, var(--accent) 16%, transparent) 29px,
-    color-mix(in srgb, var(--accent) 16%, transparent) 30px
+    transparent calc(var(--notebook-line) - 1px),
+    color-mix(in srgb, var(--accent) 16%, transparent) calc(var(--notebook-line) - 1px),
+    color-mix(in srgb, var(--accent) 16%, transparent) var(--notebook-line)
   );
-  background-position: 0 12px;
-  background-size: 100% 30px;
+  background-position: 0 7px;
+  background-size: 100% var(--notebook-line);
 }
 
 .library-editor .notebook-notes:not(:placeholder-shown) {
@@ -5504,7 +5505,7 @@ input:-webkit-autofill:focus {
   flex: 0 0 auto;
   flex-direction: column;
   align-items: stretch;
-  gap: 10px;
+  gap: 9px;
   margin: 0;
   padding: 12px 12px 10px;
   border-bottom: 1px solid color-mix(in srgb, var(--border) 88%, transparent);
@@ -5554,6 +5555,33 @@ input:-webkit-autofill:focus {
 .details.library-editor.library-side-panel .account-hero-copy .eyebrow {
   margin: 0;
   font-size: 0.6rem;
+}
+
+.details.library-editor.library-side-panel .account-title-line {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 7px;
+}
+
+.details.library-editor.library-side-panel .account-title-line h2 {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.details.library-editor.library-side-panel .account-category-chip {
+  flex: 0 0 auto;
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--border));
+  border-radius: 999px;
+  padding: 3px 7px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.58rem;
+  font-weight: 850;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .details.library-editor.library-side-panel .account-hero-copy h2 {
@@ -5667,7 +5695,20 @@ input:-webkit-autofill:focus {
   max-width: 220px;
 }
 
-.details.library-editor.library-side-panel .editor-category-field :global(.choice-trigger) {
+.details.library-editor.library-side-panel .editor-platform-field {
+  max-width: 260px;
+}
+
+.details.library-editor.library-side-panel .editor-platform-field .choice-trigger,
+.details.library-editor.library-side-panel .editor-status-field .choice-trigger {
+  min-height: 38px;
+  border-radius: 11px;
+  padding: 0 10px;
+  font-size: 0.82rem;
+  box-shadow: none;
+}
+
+.details.library-editor.library-side-panel .editor-category-field .choice-trigger {
   min-height: 34px;
   gap: 8px;
   border-radius: 10px;
@@ -5677,13 +5718,13 @@ input:-webkit-autofill:focus {
   box-shadow: none;
 }
 
-.details.library-editor.library-side-panel .editor-category-field :global(.choice-trigger:focus-visible),
-.details.library-editor.library-side-panel .editor-category-field :global(.choice-select.open .choice-trigger) {
+.details.library-editor.library-side-panel .editor-category-field .choice-trigger:focus-visible,
+.details.library-editor.library-side-panel .editor-category-field .choice-select.open .choice-trigger {
   transform: none;
   outline-width: 1px;
 }
 
-.details.library-editor.library-side-panel .editor-category-field :global(.choice-chevron) {
+.details.library-editor.library-side-panel .editor-category-field .choice-chevron {
   width: 16px;
   height: 16px;
 }
@@ -5740,6 +5781,14 @@ input:-webkit-autofill:focus {
   gap: 6px;
 }
 
+.details.library-editor.library-side-panel .editor-email-field.credential-editing .credential-action-row {
+  grid-template-columns: minmax(0, 1fr) auto auto 38px;
+}
+
+.details.library-editor.library-side-panel .editor-password-field.credential-editing .credential-action-row {
+  grid-template-columns: minmax(0, 1fr) auto auto 38px auto;
+}
+
 .details.library-editor.library-side-panel .editor-password-field .password-row:not(.credential-action-row) {
   grid-template-columns: minmax(0, 1fr) 38px auto;
   gap: 6px;
@@ -5751,7 +5800,26 @@ input:-webkit-autofill:focus {
 }
 
 .details.library-editor.library-side-panel .editor-status-field {
-  max-width: none;
+  width: min(100%, 220px);
+  max-width: 220px;
+}
+
+.details.library-editor.library-side-panel .credential-editing {
+  animation: credential-edit-enter 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.details.library-editor.library-side-panel .credential-editing input {
+  border-color: color-mix(in srgb, var(--accent) 58%, var(--border));
+  background: color-mix(in srgb, var(--accent-soft) 46%, var(--panel-strong));
+}
+
+.field-action-button.cancel-action {
+  color: var(--muted);
+}
+
+@keyframes credential-edit-enter {
+  from { opacity: 0.78; transform: translateY(2px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .details.library-editor.library-side-panel .account-info-section {
@@ -6442,7 +6510,8 @@ input:-webkit-autofill:focus {
   }
 
   .library-editor .editor-status-field {
-    max-width: none;
+    width: min(100%, 220px);
+    max-width: 220px;
   }
 }
 

@@ -225,6 +225,7 @@
   let copyFeedbackTimer = null;
   let editingCredential = '';
   let credentialEmailDraft = '';
+  let credentialPasswordDraft = '';
   let editorSaveStatus = '';
   let editorSaveStatusTimer = null;
   let currentPinCode = '';
@@ -1745,6 +1746,8 @@
     editorCredentialError = '';
     if (field === 'email') {
       credentialEmailDraft = selectedAccount?.loginEmail ?? '';
+    } else if (field === 'password') {
+      credentialPasswordDraft = selectedAccount?.password ?? '';
     }
     tick().then(() => {
       const input = document.getElementById(
@@ -1762,15 +1765,13 @@
   function commitCredentialEdit() {
     if (editingCredential === 'email') {
       const trimmed = credentialEmailDraft.trim();
-      if (!trimmed) {
-        editorCredentialError = 'Email is required.';
-        return false;
-      }
-      if (!isValidEmail(trimmed)) {
-        editorCredentialError = 'Enter a valid email address.';
-        return false;
-      }
-      updateAccount(selectedId, 'loginEmail', trimmed);
+      const safeEmail = trimmed && isValidEmail(trimmed) ? trimmed : '';
+      credentialEmailDraft = safeEmail;
+      updateAccount(selectedId, 'loginEmail', safeEmail);
+    } else if (editingCredential === 'password') {
+      const safePassword = credentialPasswordDraft || selectedAccount?.password || '';
+      credentialPasswordDraft = safePassword;
+      updateAccount(selectedId, 'password', safePassword);
     }
     flushPendingAccountEdits({ saveImmediately: true });
     return true;
@@ -1785,7 +1786,23 @@
   function resetCredentialEdit() {
     editingCredential = '';
     credentialEmailDraft = '';
+    credentialPasswordDraft = '';
+    editorCredentialError = '';
     showSelectedPassword = false;
+  }
+
+  function cancelCredentialEdit() {
+    resetCredentialEdit();
+  }
+
+  function handleCredentialKeydown(event) {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      finishCredentialEdit();
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      cancelCredentialEdit();
+    }
   }
 
   function saveAccounts(nextAccounts, { deferred = false } = {}) {
@@ -2142,18 +2159,7 @@
   function updateAccount(id, key, value) {
     if (key === 'loginEmail') {
       const trimmed = String(value ?? '').trim();
-      if (!trimmed) {
-        editorCredentialError = 'Email is required.';
-        return;
-      }
-      if (!isValidEmail(trimmed)) {
-        editorCredentialError = 'Enter a valid email address.';
-        return;
-      }
-      value = trimmed;
-    } else if (key === 'password' && !String(value ?? '').trim()) {
-      editorCredentialError = 'Password is required.';
-      return;
+      value = trimmed && isValidEmail(trimmed) ? trimmed : '';
     }
     editorCredentialError = '';
 
@@ -2271,6 +2277,14 @@
     if (showAccountEditor && selectedId === id) {
       closeAccountEditor();
       return;
+    }
+    const account = accounts.find((item) => item.id === id);
+    if (account?.loginEmail && !isValidEmail(account.loginEmail)) {
+      saveAccounts(
+        accounts.map((item) =>
+          item.id === id ? { ...item, loginEmail: '', email: '', updatedAt: new Date().toISOString() } : item
+        )
+      );
     }
     selectedId = id;
     showAccountEditor = true;
@@ -2969,6 +2983,38 @@
     platformQuery = platform.name === 'Other / Custom' ? form.customGameName || '' : platform.name;
     platformFieldError = '';
     closePlatformPicker();
+  }
+
+  function editorPlatformOptions(account) {
+    const choices = customGameCatalog
+      .filter((item) => item.name && item.name !== 'Other / Custom')
+      .map((item) => ({
+        value: item.name,
+        label: item.name,
+        iconUrl: item.logoUrl || defaultGameIcon(item.name)
+      }));
+    const currentName = account?.gameName?.trim();
+    if (currentName && !choices.some((item) => item.value.toLowerCase() === currentName.toLowerCase())) {
+      choices.unshift({
+        value: currentName,
+        label: currentName,
+        iconUrl: normalizeIconUrl(account?.iconUrl) || defaultGameIcon(currentName)
+      });
+    }
+    return choices;
+  }
+
+  function updateEditorPlatform(id, gameName) {
+    const option = editorPlatformOptions(accounts.find((account) => account.id === id))
+      .find((item) => item.value === gameName);
+    const edits = pendingAccountEdits.get(id) ?? {};
+    pendingAccountEdits.set(id, {
+      ...edits,
+      gameName,
+      iconUrl: option?.iconUrl || defaultGameIcon(gameName)
+    });
+    markEditorSaveStatus('saving');
+    flushPendingAccountEdits({ saveImmediately: true });
   }
 
   function platformInitial(value) {
@@ -4320,11 +4366,11 @@
               </div>
 
               <div class="account-hero-copy">
-                <p class="eyebrow">Category: {selectedAccount.category}</p>
-                <h2>{selectedAccount.service || selectedAccount.gameName}</h2>
-                {#if selectedAccount.service && selectedAccount.service !== selectedAccount.gameName}
-                  <p class="game-title">{selectedAccount.gameName}</p>
-                {/if}
+                <div class="account-title-line">
+                  <h2>{selectedAccount.service || selectedAccount.gameName}</h2>
+                  <span class="account-category-chip">{selectedAccount.category}</span>
+                </div>
+                <p class="game-title">{selectedAccount.gameName}</p>
                 <div class="account-meta-row">
                   <span
                     class:active-status={effectiveStatus(selectedAccount) === 'Active'}
@@ -4364,9 +4410,13 @@
           <div class="field-grid editor-core-grid">
             <label class="editor-platform-field">
               Game / platform
-              <input
+              <ChoiceSelect
+                id={`account-platform-${selectedAccount.id}`}
                 value={selectedAccount.gameName}
-                on:input={(event) => updateAccount(selectedAccount.id, 'gameName', event.currentTarget.value)}
+                options={editorPlatformOptions(selectedAccount)}
+                ariaLabel="Choose a game or platform"
+                compact={true}
+                onChange={(gameName) => updateEditorPlatform(selectedAccount.id, gameName)}
               />
             </label>
 
@@ -4436,15 +4486,15 @@
                   autocomplete="username"
                   value={editingCredential === 'email' ? credentialEmailDraft : selectedAccount.loginEmail}
                   placeholder="account@gmail.com"
-                  on:click={() => editingCredential !== 'email' && startCredentialEdit('email')}
-                  on:input={(event) => {
-                    credentialEmailDraft = event.currentTarget.value;
-                    updateAccount(selectedAccount.id, 'loginEmail', credentialEmailDraft);
-                  }}
+                  on:input={(event) => (credentialEmailDraft = event.currentTarget.value)}
+                  on:keydown={handleCredentialKeydown}
                 />
                 {#if editingCredential === 'email'}
                   <button class="field-action-button primary-action" type="button" on:click={finishCredentialEdit}>
-                    Done
+                    Save
+                  </button>
+                  <button class="field-action-button cancel-action" type="button" on:click={cancelCredentialEdit}>
+                    Cancel
                   </button>
                 {:else}
                   <button class="field-action-button" type="button" on:click={() => startCredentialEdit('email')}>
@@ -4480,14 +4530,17 @@
                   required
                   readonly={editingCredential !== 'password'}
                   autocomplete="current-password"
-                  value={selectedAccount.password}
+                  value={editingCredential === 'password' ? credentialPasswordDraft : selectedAccount.password}
                   placeholder="Saved password"
-                  on:click={() => editingCredential !== 'password' && startCredentialEdit('password')}
-                  on:input={(event) => updateAccount(selectedAccount.id, 'password', event.currentTarget.value)}
+                  on:input={(event) => (credentialPasswordDraft = event.currentTarget.value)}
+                  on:keydown={handleCredentialKeydown}
                 />
                 {#if editingCredential === 'password'}
                   <button class="field-action-button primary-action" type="button" on:click={finishCredentialEdit}>
-                    Done
+                    Save
+                  </button>
+                  <button class="field-action-button cancel-action" type="button" on:click={cancelCredentialEdit}>
+                    Cancel
                   </button>
                 {:else}
                   <button class="field-action-button" type="button" on:click={() => startCredentialEdit('password')}>
@@ -4513,14 +4566,6 @@
                 </button>
               </div>
             </div>
-            {#if editorCredentialError}
-              <p class="editor-credential-error" role="alert">{editorCredentialError}</p>
-            {:else if selectedAccount.loginEmail && !isValidEmail(selectedAccount.loginEmail)}
-              <p class="editor-credential-error" role="alert">
-                Update this email to a valid address (name@example.com).
-              </p>
-            {/if}
-
             <label class="editor-status-field">
               Account status
               <ChoiceSelect

@@ -69,6 +69,10 @@
     closeMenu();
   }
 
+  function hideBrokenOptionIcon(event) {
+    event.currentTarget.hidden = true;
+  }
+
   function handleTriggerKeydown(event) {
     if (event.key === 'ArrowDown' || event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
@@ -133,6 +137,12 @@
     on:click={() => (open ? closeMenu({ restoreFocus: false }) : openMenu())}
     on:keydown={handleTriggerKeydown}
   >
+    {#if selected?.iconUrl}
+      <span class="choice-brand-icon" aria-hidden="true">
+        <span>{selected.label?.trim().slice(0, 1).toUpperCase() || '?'}</span>
+        <img src={selected.iconUrl} alt="" on:error={hideBrokenOptionIcon} />
+      </span>
+    {/if}
     {#if selected?.tone}
       <span class={`choice-status-icon ${selected.tone}`} aria-hidden="true">
         {#if selected.tone === 'active'}
@@ -174,6 +184,12 @@
           bind:this={optionButtons[index]}
           on:click={() => choose(option)}
         >
+          {#if option.iconUrl}
+            <span class="choice-brand-icon" aria-hidden="true">
+              <span>{option.label?.trim().slice(0, 1).toUpperCase() || '?'}</span>
+              <img src={option.iconUrl} alt="" on:error={hideBrokenOptionIcon} />
+            </span>
+          {/if}
           {#if option.tone}
             <span class={`choice-status-icon ${option.tone}`} aria-hidden="true">
               {#if option.tone === 'active'}
@@ -224,8 +240,37 @@
   }
 
   .choice-trigger.has-marker,
-  .choice-option.has-marker {
+  .choice-option.has-marker,
+  .choice-trigger:has(.choice-brand-icon),
+  .choice-option:has(.choice-brand-icon) {
     grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .choice-brand-icon {
+    position: relative;
+    display: grid;
+    width: 28px;
+    height: 28px;
+    place-items: center;
+    overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--border));
+    border-radius: 9px;
+    background: color-mix(in srgb, var(--accent-soft) 72%, var(--panel-strong));
+    color: var(--accent);
+    font-size: 0.72rem;
+    font-weight: 900;
+  }
+
+  .choice-brand-icon > * {
+    grid-area: 1 / 1;
+  }
+
+  .choice-brand-icon img {
+    width: 100%;
+    height: 100%;
+    padding: 3px;
+    object-fit: contain;
+    background: var(--panel-strong);
   }
 
   .choice-trigger {
