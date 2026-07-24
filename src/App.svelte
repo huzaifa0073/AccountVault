@@ -3877,9 +3877,9 @@
 
             <dl class="settings-summary-list">
               <div class="settings-identity-summary">
-                <dt>Signed in as</dt>
-                <dd title={currentProfileIdentity}>{currentProfileIdentity || 'Local account'}</dd>
-                <span>{accessEmail ? 'Google account' : 'Username account'}</span>
+                <dt>Sign-in method</dt>
+                <dd>{accessEmail ? 'Google account' : 'Username + PIN'}</dd>
+                <span>{accessEmail ? 'Connected to Google' : 'Private vault access'}</span>
               </div>
               <div class="settings-account-count">
                 <dt>Saved accounts</dt>
@@ -4110,7 +4110,7 @@
                   <h3 id="data-settings-title">Vault data</h3>
                   <p>Download an encrypted backup or restore one you created earlier.</p>
                 </div>
-                <span class="encrypted-label">AES-GCM encrypted</span>
+                <span class="encrypted-label">Encrypted</span>
               </div>
               <div class="settings-data-actions">
                 <button class="ghost" type="button" on:click={exportEncryptedBackup}>Export encrypted backup</button>

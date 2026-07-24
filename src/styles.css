@@ -2839,10 +2839,10 @@ input:-webkit-autofill:focus {
 
 .settings-summary-list > .settings-identity-summary {
   grid-column: 1 / -1;
-  border-color: color-mix(in srgb, var(--accent) 24%, var(--border));
+  border-color: color-mix(in srgb, var(--accent) 16%, var(--border));
   background:
-    linear-gradient(135deg, color-mix(in srgb, var(--accent) 9%, transparent), transparent 70%),
-    color-mix(in srgb, var(--panel-strong) 78%, transparent);
+    linear-gradient(135deg, color-mix(in srgb, var(--accent) 5%, transparent), transparent 72%),
+    color-mix(in srgb, var(--panel-strong) 82%, transparent);
 }
 
 .settings-summary-list > .settings-account-count {
