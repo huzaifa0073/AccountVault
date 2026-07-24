@@ -5440,7 +5440,7 @@ input:-webkit-autofill:focus {
 }
 
 .library-editor .editor-status-field {
-  max-width: 260px;
+  max-width: 160px;
 }
 
 .library-editor .editor-core-grid > .full {
@@ -5860,8 +5860,8 @@ input:-webkit-autofill:focus {
 }
 
 .details.library-editor.library-side-panel .editor-status-field {
-  width: min(100%, 220px);
-  max-width: 220px;
+  width: min(100%, 148px);
+  max-width: 148px;
 }
 
 .details.library-editor.library-side-panel .credential-editing {
@@ -6570,8 +6570,8 @@ input:-webkit-autofill:focus {
   }
 
   .library-editor .editor-status-field {
-    width: min(100%, 220px);
-    max-width: 220px;
+    width: min(100%, 148px);
+    max-width: 148px;
   }
 }
 
