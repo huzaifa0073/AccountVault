@@ -6068,6 +6068,20 @@ input:-webkit-autofill:focus {
   font-weight: 750;
 }
 
+.details.library-editor.library-side-panel .editor-email-field,
+.details.library-editor.library-side-panel .editor-password-field {
+  display: grid;
+  align-content: start;
+  gap: 7px;
+  min-width: 0;
+}
+
+.details.library-editor.library-side-panel .editor-email-field .field-label-row,
+.details.library-editor.library-side-panel .editor-password-field .field-label-row {
+  min-height: 16px;
+  line-height: 1.25;
+}
+
 .details.library-editor.library-side-panel .editor-core-grid input,
 .details.library-editor.library-side-panel .editor-core-grid select {
   box-sizing: border-box;
@@ -6096,8 +6110,8 @@ input:-webkit-autofill:focus {
   align-self: center;
   width: auto;
   min-width: 0;
-  min-height: 40px;
-  height: 40px;
+  min-height: 42px;
+  height: 42px;
   padding: 0 9px;
   border-radius: 10px;
   font-size: 0.7rem;
@@ -6112,11 +6126,19 @@ input:-webkit-autofill:focus {
 }
 
 .details.library-editor.library-side-panel .field-action-button {
-  height: 40px;
+  height: 42px;
   min-width: 48px;
   padding: 0 10px;
   border-radius: 11px;
   font-size: 0.74rem;
+}
+
+.details.library-editor.library-side-panel .editor-email-field input,
+.details.library-editor.library-side-panel .editor-password-field input,
+.details.library-editor.library-side-panel .editor-email-field .field-copy-button,
+.details.library-editor.library-side-panel .editor-password-field .field-copy-button {
+  height: 42px;
+  min-height: 42px;
 }
 
 .details.library-editor.library-side-panel .editor-email-field .credential-action-row {
