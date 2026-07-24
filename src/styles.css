@@ -5585,6 +5585,107 @@ input:-webkit-autofill:focus {
   padding: 6px 10px;
   border-radius: 10px;
   font-size: 0.74rem;
+  border: 1px solid transparent;
+  transition:
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease,
+    box-shadow 180ms ease,
+    filter 180ms ease;
+  will-change: transform;
+}
+
+.details.library-editor.library-side-panel .panel-actions button:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+  box-shadow: 0 6px 14px color-mix(in srgb, var(--page) 28%, transparent);
+}
+
+.details.library-editor.library-side-panel .panel-actions button:active {
+  transform: translateY(0) scale(0.97);
+  filter: brightness(0.98);
+  box-shadow: none;
+  transition-duration: 90ms;
+}
+
+.details.library-editor.library-side-panel .panel-actions button:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  outline-offset: 2px;
+}
+
+.details.library-editor.library-side-panel .panel-actions .ghost {
+  border-color: color-mix(in srgb, var(--accent) 28%, var(--border));
+  background: color-mix(in srgb, var(--accent-soft) 88%, var(--panel-strong));
+}
+
+.details.library-editor.library-side-panel .panel-actions .ghost:hover {
+  border-color: color-mix(in srgb, var(--accent) 52%, var(--border));
+  background: var(--accent-soft);
+}
+
+.details.library-editor.library-side-panel .panel-actions .danger {
+  border-color: color-mix(in srgb, #ef4444 34%, var(--border));
+  background: color-mix(in srgb, #fee2e2 82%, var(--panel-strong));
+}
+
+:root[data-theme="dark"] .details.library-editor.library-side-panel .panel-actions .danger {
+  background: color-mix(in srgb, #7f1d1d 42%, var(--panel-strong));
+  color: #fecaca;
+  border-color: color-mix(in srgb, #ef4444 40%, var(--border));
+}
+
+.details.library-editor.library-side-panel .panel-actions .danger:hover {
+  border-color: color-mix(in srgb, #ef4444 58%, var(--border));
+  background: color-mix(in srgb, #fecaca 70%, var(--panel-strong));
+}
+
+:root[data-theme="dark"] .details.library-editor.library-side-panel .panel-actions .danger:hover {
+  background: color-mix(in srgb, #991b1b 55%, var(--panel-strong));
+}
+
+.details.library-editor.library-side-panel .panel-actions .favorite:hover {
+  border-color: color-mix(in srgb, var(--gold) 48%, var(--border));
+  box-shadow: 0 6px 14px color-mix(in srgb, var(--gold) 18%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .details.library-editor.library-side-panel .panel-actions button {
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+    will-change: auto;
+  }
+
+  .details.library-editor.library-side-panel .panel-actions button:hover,
+  .details.library-editor.library-side-panel .panel-actions button:active {
+    transform: none;
+    filter: none;
+    box-shadow: none;
+  }
+}
+
+.details.library-editor.library-side-panel .editor-category-field {
+  max-width: 220px;
+}
+
+.details.library-editor.library-side-panel .editor-category-field :global(.choice-trigger) {
+  min-height: 34px;
+  gap: 8px;
+  border-radius: 10px;
+  padding: 0 10px;
+  font-size: 0.82rem;
+  font-weight: 750;
+  box-shadow: none;
+}
+
+.details.library-editor.library-side-panel .editor-category-field :global(.choice-trigger:focus-visible),
+.details.library-editor.library-side-panel .editor-category-field :global(.choice-select.open .choice-trigger) {
+  transform: none;
+  outline-width: 1px;
+}
+
+.details.library-editor.library-side-panel .editor-category-field :global(.choice-chevron) {
+  width: 16px;
+  height: 16px;
 }
 
 .details.library-editor.library-side-panel .editor-core-grid > label {

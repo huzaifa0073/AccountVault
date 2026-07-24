@@ -224,6 +224,7 @@
   let copiedEditorField = '';
   let copyFeedbackTimer = null;
   let editingCredential = '';
+  let credentialEmailDraft = '';
   let editorSaveStatus = '';
   let editorSaveStatusTimer = null;
   let currentPinCode = '';
@@ -293,6 +294,11 @@
   const typingGlyphNodes = new Set();
   const ACCOUNT_EDIT_DELAY = 280;
   const ACCOUNT_SAVE_DELAY = 720;
+  const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  function isValidEmail(value) {
+    return EMAIL_PATTERN.test(String(value ?? '').trim());
+  }
 
   function googleAuthErrorMessage(code) {
     const messages = {
@@ -1732,11 +1738,14 @@
   function startCredentialEdit(field) {
     if (editingCredential === field) return;
     if (editingCredential && editingCredential !== field) {
-      flushPendingAccountEdits({ saveImmediately: true });
+      if (!commitCredentialEdit()) return;
       showSelectedPassword = false;
     }
     editingCredential = field;
     editorCredentialError = '';
+    if (field === 'email') {
+      credentialEmailDraft = selectedAccount?.loginEmail ?? '';
+    }
     tick().then(() => {
       const input = document.getElementById(
         field === 'email'
@@ -1750,14 +1759,32 @@
     });
   }
 
-  function finishCredentialEdit() {
+  function commitCredentialEdit() {
+    if (editingCredential === 'email') {
+      const trimmed = credentialEmailDraft.trim();
+      if (!trimmed) {
+        editorCredentialError = 'Email is required.';
+        return false;
+      }
+      if (!isValidEmail(trimmed)) {
+        editorCredentialError = 'Enter a valid email address.';
+        return false;
+      }
+      updateAccount(selectedId, 'loginEmail', trimmed);
+    }
     flushPendingAccountEdits({ saveImmediately: true });
+    return true;
+  }
+
+  function finishCredentialEdit() {
+    if (!commitCredentialEdit()) return;
     editingCredential = '';
     showSelectedPassword = false;
   }
 
   function resetCredentialEdit() {
     editingCredential = '';
+    credentialEmailDraft = '';
     showSelectedPassword = false;
   }
 
@@ -2054,7 +2081,7 @@
       addPanelElement?.querySelector('.email-field input')?.focus();
       return;
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.loginEmail.trim())) {
+    if (!isValidEmail(form.loginEmail)) {
       accountCredentialError = 'Enter a valid email address.';
       await tick();
       addPanelElement?.querySelector('.email-field input')?.focus();
@@ -2113,8 +2140,19 @@
   }
 
   function updateAccount(id, key, value) {
-    if ((key === 'loginEmail' || key === 'password') && !String(value ?? '').trim()) {
-      editorCredentialError = key === 'loginEmail' ? 'Email is required.' : 'Password is required.';
+    if (key === 'loginEmail') {
+      const trimmed = String(value ?? '').trim();
+      if (!trimmed) {
+        editorCredentialError = 'Email is required.';
+        return;
+      }
+      if (!isValidEmail(trimmed)) {
+        editorCredentialError = 'Enter a valid email address.';
+        return;
+      }
+      value = trimmed;
+    } else if (key === 'password' && !String(value ?? '').trim()) {
+      editorCredentialError = 'Password is required.';
       return;
     }
     editorCredentialError = '';
@@ -4396,10 +4434,13 @@
                   required
                   readonly={editingCredential !== 'email'}
                   autocomplete="username"
-                  value={selectedAccount.loginEmail}
+                  value={editingCredential === 'email' ? credentialEmailDraft : selectedAccount.loginEmail}
                   placeholder="account@gmail.com"
                   on:click={() => editingCredential !== 'email' && startCredentialEdit('email')}
-                  on:input={(event) => updateAccount(selectedAccount.id, 'loginEmail', event.currentTarget.value)}
+                  on:input={(event) => {
+                    credentialEmailDraft = event.currentTarget.value;
+                    updateAccount(selectedAccount.id, 'loginEmail', credentialEmailDraft);
+                  }}
                 />
                 {#if editingCredential === 'email'}
                   <button class="field-action-button primary-action" type="button" on:click={finishCredentialEdit}>
@@ -4474,6 +4515,10 @@
             </div>
             {#if editorCredentialError}
               <p class="editor-credential-error" role="alert">{editorCredentialError}</p>
+            {:else if selectedAccount.loginEmail && !isValidEmail(selectedAccount.loginEmail)}
+              <p class="editor-credential-error" role="alert">
+                Update this email to a valid address (name@example.com).
+              </p>
             {/if}
 
             <label class="editor-status-field">
