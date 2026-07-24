@@ -257,12 +257,15 @@
     height: 28px;
     place-items: center;
     overflow: hidden;
-    border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--border));
+    border: 1px solid var(--brand-icon-edge);
     border-radius: 9px;
-    background: color-mix(in srgb, var(--accent-soft) 72%, var(--panel-strong));
+    background: var(--brand-icon-surface);
     color: var(--accent);
     font-size: 0.72rem;
     font-weight: 900;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.74),
+      0 4px 10px var(--brand-icon-shadow);
   }
 
   .choice-brand-icon > * {
@@ -274,7 +277,9 @@
     height: 100%;
     padding: 3px;
     object-fit: contain;
-    background: var(--panel-strong);
+    filter:
+      drop-shadow(0 1px 1px rgba(255, 255, 255, 0.76))
+      drop-shadow(0 0 1.2px rgba(9, 20, 38, 0.7));
   }
 
   .choice-trigger {
@@ -354,8 +359,11 @@
     border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border));
     border-radius: 16px;
     padding: 7px;
-    background: var(--panel-strong);
-    box-shadow: 0 18px 42px color-mix(in srgb, var(--page) 46%, transparent);
+    background:
+      linear-gradient(155deg, color-mix(in srgb, var(--brand-icon-surface) 12%, var(--panel-strong)), var(--panel-strong));
+    box-shadow:
+      0 22px 50px color-mix(in srgb, var(--page) 58%, transparent),
+      inset 0 1px 0 color-mix(in srgb, white 14%, transparent);
     animation: choice-menu-enter 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
