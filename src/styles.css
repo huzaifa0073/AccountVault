@@ -5616,12 +5616,105 @@ input:-webkit-autofill:focus {
   flex: 0 0 auto;
   flex-direction: column;
   align-items: stretch;
-  gap: 10px;
+  gap: 0;
   margin: 0;
   padding: 12px 12px 10px;
   border-bottom: 1px solid color-mix(in srgb, var(--border) 88%, transparent);
   background: #f3ebe0;
   box-shadow: none;
+}
+
+.details.library-editor.library-side-panel .panel-header-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.details.library-editor.library-side-panel .panel-header-top .account-hero {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.details.library-editor.library-side-panel .panel-header-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+.details.library-editor.library-side-panel .panel-header-menu {
+  position: relative;
+}
+
+.details.library-editor.library-side-panel .panel-header-menu.open {
+  z-index: 31;
+}
+
+.details.library-editor.library-side-panel .panel-menu-trigger.open {
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.details.library-editor.library-side-panel .panel-header-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  display: grid;
+  min-width: 172px;
+  gap: 2px;
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--border));
+  border-radius: 12px;
+  padding: 6px;
+  background: color-mix(in srgb, var(--panel-strong) 96%, transparent);
+  box-shadow: 0 18px 48px color-mix(in srgb, var(--page) 58%, transparent);
+  transform-origin: top right;
+  animation: sortMenuEnter 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.details.library-editor.library-side-panel .panel-header-dropdown button {
+  display: block;
+  width: 100%;
+  min-height: 36px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.76rem;
+  font-weight: 680;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
+}
+
+.details.library-editor.library-side-panel .panel-header-dropdown button:hover {
+  border-color: var(--border);
+  background: var(--panel-soft);
+}
+
+.details.library-editor.library-side-panel .panel-header-dropdown button.favorite {
+  color: color-mix(in srgb, var(--accent) 82%, var(--text));
+}
+
+.details.library-editor.library-side-panel .panel-header-dropdown button.danger {
+  color: #dc2626;
+}
+
+.details.library-editor.library-side-panel .panel-header-dropdown button.danger:hover {
+  border-color: color-mix(in srgb, #ef4444 34%, var(--border));
+  background: color-mix(in srgb, #fee2e2 82%, var(--panel-soft));
+}
+
+:root[data-theme="dark"] .details.library-editor.library-side-panel .panel-header-dropdown button.danger:hover {
+  background: color-mix(in srgb, #7f1d1d 42%, var(--panel-soft));
+  color: #fecaca;
 }
 
 :root[data-theme="dark"] .details.library-editor.library-side-panel .panel-header {
@@ -5719,9 +5812,9 @@ input:-webkit-autofill:focus {
   display: grid;
   min-width: 0;
   min-height: 48px;
-  grid-template-columns: minmax(96px, 0.72fr) minmax(0, 1.28fr) auto;
+  grid-template-columns: 108px minmax(0, 1fr) 80px;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   padding: 8px 10px 8px 12px;
 }
 
@@ -5785,7 +5878,19 @@ input:-webkit-autofill:focus {
 .account-read-actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 4px;
+  width: 80px;
+  min-width: 80px;
+  max-width: 80px;
+  flex-shrink: 0;
+}
+
+.account-read-actions-spacer {
+  width: 80px;
+  min-width: 80px;
+  max-width: 80px;
+  flex-shrink: 0;
 }
 
 .read-copy-button,
@@ -5851,19 +5956,35 @@ input:-webkit-autofill:focus {
 }
 
 .details.library-editor.library-side-panel .account-hero {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: stretch;
   gap: 10px;
-  align-items: flex-start;
+  min-width: 0;
 }
 
 .details.library-editor.library-side-panel .account-hero-icon {
-  width: 48px;
-  height: 48px;
+  width: auto;
+  height: 100%;
+  min-height: 52px;
+  max-height: 72px;
+  aspect-ratio: 1;
   border-radius: 14px;
   padding: 6px;
   font-size: 1.08rem;
   box-shadow:
     0 7px 18px color-mix(in srgb, var(--page) 34%, transparent),
     inset 0 0 0 1px color-mix(in srgb, white 8%, transparent);
+}
+
+.details.library-editor.library-side-panel .account-hero-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 4px;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .details.library-editor.library-side-panel .account-hero-copy .eyebrow {
@@ -5876,7 +5997,8 @@ input:-webkit-autofill:focus {
   min-width: 0;
   align-items: center;
   gap: 6px;
-  margin-bottom: 5px;
+  margin: 0;
+  line-height: 1;
 }
 
 .details.library-editor.library-side-panel .account-category-chip {
@@ -5909,118 +6031,33 @@ input:-webkit-autofill:focus {
   margin: 0;
   overflow: hidden;
   font-size: 1.08rem;
-  line-height: 1.2;
+  line-height: 1.15;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .details.library-editor.library-side-panel .account-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
-  margin-top: 7px;
+  margin: 0;
+  line-height: 1.2;
   font-size: 0.68rem;
 }
 
-.details.library-editor.library-side-panel .panel-actions {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto auto;
-  align-items: center;
-  gap: 6px;
-  padding-top: 9px;
-  border-top: 1px solid color-mix(in srgb, var(--border) 74%, transparent);
+.details.library-editor.library-side-panel .account-meta-row .active-status,
+.details.library-editor.library-side-panel .account-meta-row .expired,
+.details.library-editor.library-side-panel .account-meta-row .obsolete {
+  padding: 2px 7px;
+  font-size: 0.62rem;
+  line-height: 1.2;
 }
 
-.details.library-editor.library-side-panel .panel-actions button {
-  min-height: 32px;
-  padding: 6px 10px;
-  border-radius: 10px;
-  font-size: 0.74rem;
-  border: 1px solid transparent;
-  transition:
-    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
-    background-color 180ms ease,
-    border-color 180ms ease,
-    color 180ms ease,
-    box-shadow 180ms ease,
-    filter 180ms ease;
-  will-change: transform;
-}
-
-.details.library-editor.library-side-panel .panel-actions button:hover {
-  transform: translateY(-1px);
-  filter: brightness(1.06);
-  box-shadow: 0 6px 14px color-mix(in srgb, var(--page) 28%, transparent);
-}
-
-.details.library-editor.library-side-panel .panel-actions button:active {
-  transform: translateY(0) scale(0.97);
-  filter: brightness(0.98);
-  box-shadow: none;
-  transition-duration: 90ms;
-}
-
-.details.library-editor.library-side-panel .panel-actions button:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
-  outline-offset: 2px;
-}
-
-.details.library-editor.library-side-panel .panel-actions .ghost {
-  border-color: color-mix(in srgb, var(--accent) 28%, var(--border));
-  background: color-mix(in srgb, var(--accent-soft) 88%, var(--panel-strong));
-}
-
-.details.library-editor.library-side-panel .panel-actions .ghost:hover {
-  border-color: color-mix(in srgb, var(--accent) 52%, var(--border));
-  background: var(--accent-soft);
-}
-
-.details.library-editor.library-side-panel .panel-actions .edit-mode-action {
-  border-color: color-mix(in srgb, var(--accent) 38%, var(--border));
-  color: color-mix(in srgb, var(--accent) 82%, var(--text));
-}
-
-.details.library-editor.library-side-panel .panel-actions .edit-mode-action.active {
+.details.library-editor.library-side-panel .panel-header-dropdown button.edit-mode-action.active {
   border-color: color-mix(in srgb, var(--active) 48%, var(--border));
   background: color-mix(in srgb, var(--active) 11%, var(--panel-strong));
   color: color-mix(in srgb, var(--active) 70%, var(--text));
-}
-
-.details.library-editor.library-side-panel .panel-actions .danger {
-  border-color: color-mix(in srgb, #ef4444 34%, var(--border));
-  background: color-mix(in srgb, #fee2e2 82%, var(--panel-strong));
-}
-
-:root[data-theme="dark"] .details.library-editor.library-side-panel .panel-actions .danger {
-  background: color-mix(in srgb, #7f1d1d 42%, var(--panel-strong));
-  color: #fecaca;
-  border-color: color-mix(in srgb, #ef4444 40%, var(--border));
-}
-
-.details.library-editor.library-side-panel .panel-actions .danger:hover {
-  border-color: color-mix(in srgb, #ef4444 58%, var(--border));
-  background: color-mix(in srgb, #fecaca 70%, var(--panel-strong));
-}
-
-:root[data-theme="dark"] .details.library-editor.library-side-panel .panel-actions .danger:hover {
-  background: color-mix(in srgb, #991b1b 55%, var(--panel-strong));
-}
-
-.details.library-editor.library-side-panel .panel-actions .favorite:hover {
-  border-color: color-mix(in srgb, var(--gold) 72%, var(--border));
-  box-shadow: 0 6px 14px color-mix(in srgb, var(--gold) 22%, transparent);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .details.library-editor.library-side-panel .panel-actions button {
-    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
-    will-change: auto;
-  }
-
-  .details.library-editor.library-side-panel .panel-actions button:hover,
-  .details.library-editor.library-side-panel .panel-actions button:active {
-    transform: none;
-    filter: none;
-    box-shadow: none;
-  }
 }
 
 .details.library-editor.library-side-panel .editor-category-field {

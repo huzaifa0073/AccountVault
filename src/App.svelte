@@ -23,6 +23,7 @@
     IconArchive,
     IconCategory,
     IconDeviceGamepad2,
+    IconDotsVertical,
     IconDownload,
     IconExternalLink,
     IconLayoutSidebar,
@@ -192,6 +193,8 @@
   let sortMode = 'recent';
   let sortMenuOpen = false;
   let sortPicker;
+  let accountPanelMenuOpen = false;
+  let accountPanelMenu;
   let selectedId = null;
   let showAccountEditor = false;
   let showAddPanel = false;
@@ -455,6 +458,7 @@
     window.addEventListener('popstate', syncPath);
     const closeSortMenuOutside = (event) => {
       if (sortMenuOpen && sortPicker && !sortPicker.contains(event.target)) sortMenuOpen = false;
+      if (accountPanelMenuOpen && accountPanelMenu && !accountPanelMenu.contains(event.target)) accountPanelMenuOpen = false;
     };
     const flushEditedAccount = (event) => {
       if (pendingAccountEdits.size && event.target.closest('.library-editor')) {
@@ -1206,6 +1210,7 @@
   }
 
   function closeAccountEditor() {
+    accountPanelMenuOpen = false;
     if (accountPanelEditing) setAccountPanelEditing(false);
     beginPanelClose(() => {
       showAccountEditor = false;
@@ -4390,73 +4395,140 @@
         aria-label="Account details"
       >
           <div class="panel-header">
-            <div class="account-hero">
-              <div class="account-hero-icon" aria-hidden="true">
-                {#if selectedIcon.type === 'image'}
-                  <img class="brand-icon-image" src={selectedIcon.src} alt="" on:error={hideBrokenCardIcon} />
-                  <span class="library-card-icon-fallback" hidden>
-                    {(selectedAccount.gameName || selectedAccount.service || 'A').trim().slice(0, 1).toUpperCase()}
-                  </span>
-                {:else if selectedIcon.type === 'brand'}
-                  <SimpleBrandIcon icon={selectedIcon.icon} color={selectedIcon.color} />
-                {:else if selectedIcon.type === 'openai'}
-                  <IconBrandOpenai class="automatic-brand-icon" stroke={1.8} style={`color: ${selectedIcon.color}`} />
-                {:else if selectedIcon.type === 'battlefield'}
-                  <span class="automatic-battlefield-icon"></span>
-                {:else}
-                  {selectedIcon.text}
-                {/if}
-              </div>
-
-              <div class="account-hero-copy">
-                <div class="account-context-row">
-                  <span class="account-category-chip">{selectedAccount.category}</span>
-                  {#if showSelectedPlatform}
-                    <span class="account-platform-label">{selectedPlatform}</span>
-                  {/if}
-                </div>
-                <h2>{selectedTitle}</h2>
-                <div class="account-meta-row">
-                  <span
-                    class:active-status={effectiveStatus(selectedAccount) === 'Active'}
-                    class:expired={effectiveStatus(selectedAccount) === 'Expired'}
-                    class:obsolete={effectiveStatus(selectedAccount) === 'Obsolete'}
-                  >
-                    {effectiveStatus(selectedAccount)}
-                  </span>
-                  {#if selectedAccount.expiresAt && effectiveStatus(selectedAccount) === 'Expired'}
-                    <span>Expired {selectedAccount.expiresAt}</span>
-                  {/if}
-                  <span>Updated {formatDate(selectedAccount.updatedAt)}</span>
-                  {#if editorSaveStatus}
-                    <span class="editor-save-status" class:saving={editorSaveStatus === 'saving'} aria-live="polite">
-                      {editorSaveStatus === 'saving' ? 'Saving…' : 'Auto-saved'}
+            <div class="panel-header-top">
+              <div class="account-hero">
+                <div class="account-hero-icon" aria-hidden="true">
+                  {#if selectedIcon.type === 'image'}
+                    <img class="brand-icon-image" src={selectedIcon.src} alt="" on:error={hideBrokenCardIcon} />
+                    <span class="library-card-icon-fallback" hidden>
+                      {(selectedAccount.gameName || selectedAccount.service || 'A').trim().slice(0, 1).toUpperCase()}
                     </span>
+                  {:else if selectedIcon.type === 'brand'}
+                    <SimpleBrandIcon icon={selectedIcon.icon} color={selectedIcon.color} />
+                  {:else if selectedIcon.type === 'openai'}
+                    <IconBrandOpenai class="automatic-brand-icon" stroke={1.8} style={`color: ${selectedIcon.color}`} />
+                  {:else if selectedIcon.type === 'battlefield'}
+                    <span class="automatic-battlefield-icon"></span>
+                  {:else}
+                    {selectedIcon.text}
                   {/if}
                 </div>
-              </div>
-            </div>
 
-            <div class="panel-actions">
-              <button
-                class:favorite={selectedAccount.favorite}
-                class="ghost"
-                type="button"
-                on:click={(event) => toggleFavorite(selectedAccount.id, event)}
-              >
-                {selectedAccount.favorite ? '★ Favorited' : '☆ Favorite'}
-              </button>
-              <button
-                class="ghost edit-mode-action"
-                class:active={accountPanelEditing}
-                type="button"
-                aria-pressed={accountPanelEditing}
-                on:click={() => setAccountPanelEditing(!accountPanelEditing)}
-              >
-                {accountPanelEditing ? 'Done' : 'Edit'}
-              </button>
-              <button class="ghost" type="button" on:click={closeAccountEditor}>Close</button>
-              <button class="danger" type="button" on:click={() => deleteAccount(selectedAccount.id)}>Delete</button>
+                <div class="account-hero-copy">
+                  <div class="account-context-row">
+                    <span class="account-category-chip">{selectedAccount.category}</span>
+                    {#if showSelectedPlatform}
+                      <span class="account-platform-label">{selectedPlatform}</span>
+                    {/if}
+                  </div>
+                  <h2>{selectedTitle}</h2>
+                  <div class="account-meta-row">
+                    <span
+                      class:active-status={effectiveStatus(selectedAccount) === 'Active'}
+                      class:expired={effectiveStatus(selectedAccount) === 'Expired'}
+                      class:obsolete={effectiveStatus(selectedAccount) === 'Obsolete'}
+                    >
+                      {effectiveStatus(selectedAccount)}
+                    </span>
+                    {#if selectedAccount.expiresAt && effectiveStatus(selectedAccount) === 'Expired'}
+                      <span>Expired {selectedAccount.expiresAt}</span>
+                    {/if}
+                    <span>Updated {formatDate(selectedAccount.updatedAt)}</span>
+                    {#if editorSaveStatus}
+                      <span class="editor-save-status" class:saving={editorSaveStatus === 'saving'} aria-live="polite">
+                        {editorSaveStatus === 'saving' ? 'Saving…' : 'Auto-saved'}
+                      </span>
+                    {/if}
+                  </div>
+                </div>
+              </div>
+
+              <div class="panel-header-controls">
+                <div
+                  class:open={accountPanelMenuOpen}
+                  class="panel-header-menu"
+                  bind:this={accountPanelMenu}
+                >
+                  <button
+                    class:open={accountPanelMenuOpen}
+                    class="panel-menu-trigger drawer-close"
+                    type="button"
+                    aria-haspopup="menu"
+                    aria-expanded={accountPanelMenuOpen}
+                    aria-controls="account-panel-menu"
+                    aria-label="Account actions"
+                    on:click={() => (accountPanelMenuOpen = !accountPanelMenuOpen)}
+                  >
+                    <IconDotsVertical size={18} stroke={2} aria-hidden="true" />
+                  </button>
+
+                  {#if accountPanelMenuOpen}
+                    <div
+                      id="account-panel-menu"
+                      class="panel-header-dropdown"
+                      role="menu"
+                      aria-label="Account actions"
+                      tabindex="-1"
+                      on:focusout={(event) => {
+                        if (!event.currentTarget.contains(event.relatedTarget)) accountPanelMenuOpen = false;
+                      }}
+                    >
+                      <button
+                        class:favorite={selectedAccount.favorite}
+                        type="button"
+                        role="menuitem"
+                        on:click={(event) => {
+                          toggleFavorite(selectedAccount.id, event);
+                          accountPanelMenuOpen = false;
+                        }}
+                      >
+                        {selectedAccount.favorite ? '★ Remove favorite' : '☆ Add favorite'}
+                      </button>
+                      <button
+                        class="edit-mode-action"
+                        class:active={accountPanelEditing}
+                        type="button"
+                        role="menuitem"
+                        on:click={() => {
+                          setAccountPanelEditing(!accountPanelEditing);
+                          accountPanelMenuOpen = false;
+                        }}
+                      >
+                        {accountPanelEditing ? 'Done editing' : 'Edit account'}
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        on:click={() => {
+                          closeAccountEditor();
+                        }}
+                      >
+                        Close panel
+                      </button>
+                      <button
+                        class="danger"
+                        type="button"
+                        role="menuitem"
+                        on:click={() => {
+                          accountPanelMenuOpen = false;
+                          deleteAccount(selectedAccount.id);
+                        }}
+                      >
+                        Delete account
+                      </button>
+                    </div>
+                  {/if}
+                </div>
+
+                <button
+                  class="drawer-close panel-header-close"
+                  type="button"
+                  aria-label="Close account details"
+                  on:click={closeAccountEditor}
+                >
+                  <IconX size={18} stroke={2} aria-hidden="true" />
+                </button>
+              </div>
             </div>
           </div>
 
@@ -4898,10 +4970,12 @@
                 <div class="account-read-row">
                   <span class="account-read-label">Game / platform</span>
                   <strong class="account-read-value">{selectedAccount.gameName || 'Not added'}</strong>
+                  <span class="account-read-actions-spacer" aria-hidden="true"></span>
                 </div>
                 <div class="account-read-row">
                   <span class="account-read-label">Category</span>
                   <strong class="account-read-value">{selectedAccount.category}</strong>
+                  <span class="account-read-actions-spacer" aria-hidden="true"></span>
                 </div>
                 <div class="account-read-row">
                   <span class="account-read-label">Status</span>
@@ -4913,17 +4987,20 @@
                   >
                     {effectiveStatus(selectedAccount)}
                   </span>
+                  <span class="account-read-actions-spacer" aria-hidden="true"></span>
                 </div>
                 {#if selectedAccount.expiresAt}
                   <div class="account-read-row">
                     <span class="account-read-label">Expiry date</span>
                     <strong class="account-read-value">{formatDate(`${selectedAccount.expiresAt}T12:00:00`)}</strong>
+                    <span class="account-read-actions-spacer" aria-hidden="true"></span>
                   </div>
                 {/if}
                 {#if selectedAccount.service}
                   <div class="account-read-row">
                     <span class="account-read-label">Description</span>
                     <strong class="account-read-value">{selectedAccount.service}</strong>
+                    <span class="account-read-actions-spacer" aria-hidden="true"></span>
                   </div>
                 {/if}
               </div>
@@ -4941,33 +5018,37 @@
                 <div class="account-read-row copy-friendly-row">
                   <span class="account-read-label">Username / ID</span>
                   <strong class="account-read-value">{selectedAccount.username || 'Not added'}</strong>
-                  <button
-                    class="read-copy-button"
-                    class:copied={copiedEditorField === 'account-id'}
-                    type="button"
-                    disabled={!selectedAccount.username}
-                    aria-label={copiedEditorField === 'account-id' ? 'Username / ID copied' : 'Copy username or ID'}
-                    title={copiedEditorField === 'account-id' ? 'Copied' : 'Copy'}
-                    on:click={(event) => copyEditorValue(event, 'account-id', selectedAccount.username)}
-                  >
-                    {#if copiedEditorField === 'account-id'}<IconCheck size={16} stroke={2.2} />{:else}<IconCopy size={16} stroke={1.9} />{/if}
-                  </button>
+                  <div class="account-read-actions">
+                    <button
+                      class="read-copy-button"
+                      class:copied={copiedEditorField === 'account-id'}
+                      type="button"
+                      disabled={!selectedAccount.username}
+                      aria-label={copiedEditorField === 'account-id' ? 'Username / ID copied' : 'Copy username or ID'}
+                      title={copiedEditorField === 'account-id' ? 'Copied' : 'Copy'}
+                      on:click={(event) => copyEditorValue(event, 'account-id', selectedAccount.username)}
+                    >
+                      {#if copiedEditorField === 'account-id'}<IconCheck size={16} stroke={2.2} />{:else}<IconCopy size={16} stroke={1.9} />{/if}
+                    </button>
+                  </div>
                 </div>
 
                 <div class="account-read-row copy-friendly-row">
                   <span class="account-read-label">Email</span>
                   <strong class="account-read-value">{selectedAccount.loginEmail || 'Not added'}</strong>
-                  <button
-                    class="read-copy-button"
-                    class:copied={copiedEditorField === 'email'}
-                    type="button"
-                    disabled={!selectedAccount.loginEmail}
-                    aria-label={copiedEditorField === 'email' ? 'Email copied' : 'Copy email'}
-                    title={copiedEditorField === 'email' ? 'Copied' : 'Copy'}
-                    on:click={(event) => copyEditorValue(event, 'email', selectedAccount.loginEmail)}
-                  >
-                    {#if copiedEditorField === 'email'}<IconCheck size={16} stroke={2.2} />{:else}<IconCopy size={16} stroke={1.9} />{/if}
-                  </button>
+                  <div class="account-read-actions">
+                    <button
+                      class="read-copy-button"
+                      class:copied={copiedEditorField === 'email'}
+                      type="button"
+                      disabled={!selectedAccount.loginEmail}
+                      aria-label={copiedEditorField === 'email' ? 'Email copied' : 'Copy email'}
+                      title={copiedEditorField === 'email' ? 'Copied' : 'Copy'}
+                      on:click={(event) => copyEditorValue(event, 'email', selectedAccount.loginEmail)}
+                    >
+                      {#if copiedEditorField === 'email'}<IconCheck size={16} stroke={2.2} />{:else}<IconCopy size={16} stroke={1.9} />{/if}
+                    </button>
+                  </div>
                 </div>
 
                 <div class="account-read-row copy-friendly-row password-read-row">
@@ -5018,16 +5099,18 @@
                         <strong class="account-read-value">{linked.value}</strong>
                         {#if linked.label}<small>{linked.type}</small>{/if}
                       </span>
-                      <button
-                        class="read-copy-button"
-                        class:copied={copiedEditorField === `linked-${linked.id}`}
-                        type="button"
-                        aria-label={copiedEditorField === `linked-${linked.id}` ? 'Linked account copied' : 'Copy linked account'}
-                        title={copiedEditorField === `linked-${linked.id}` ? 'Copied' : 'Copy'}
-                        on:click={(event) => copyEditorValue(event, `linked-${linked.id}`, linked.value)}
-                      >
-                        {#if copiedEditorField === `linked-${linked.id}`}<IconCheck size={16} stroke={2.2} />{:else}<IconCopy size={16} stroke={1.9} />{/if}
-                      </button>
+                      <div class="account-read-actions">
+                        <button
+                          class="read-copy-button"
+                          class:copied={copiedEditorField === `linked-${linked.id}`}
+                          type="button"
+                          aria-label={copiedEditorField === `linked-${linked.id}` ? 'Linked account copied' : 'Copy linked account'}
+                          title={copiedEditorField === `linked-${linked.id}` ? 'Copied' : 'Copy'}
+                          on:click={(event) => copyEditorValue(event, `linked-${linked.id}`, linked.value)}
+                        >
+                          {#if copiedEditorField === `linked-${linked.id}`}<IconCheck size={16} stroke={2.2} />{:else}<IconCopy size={16} stroke={1.9} />{/if}
+                        </button>
+                      </div>
                     </div>
                   {/each}
                 </div>
