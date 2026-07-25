@@ -1,0 +1,1089 @@
+import { writable, get } from 'svelte/store';
+import {
+  STORAGE_KEY,
+  LEGACY_STORAGE_KEY,
+  SESSION_PIN_KEY,
+  SESSION_AUTH_KEY,
+  USERNAME_KEY,
+  PENDING_SYNC_KEY,
+  ACCOUNT_SAVE_DELAY
+} from '../constants.js';
+import { base64ToBytes, authHashFor, deriveVaultKey, encryptVault, decryptVault } from '../crypto.js';
+import {
+  blankProfile,
+  normalizeProfile,
+  normalizeAccount,
+  normalizeVaultPayload,
+  mergeVaultPayloads
+} from '../accounts.js';
+import {
+  vaultApi,
+  readStoredVault,
+  hasPendingCloudSync,
+  markPendingCloudSync,
+  clearPendingCloudSync,
+  getLegacyAccounts
+} from '../vault-service.ts';
+import {
+  displayNameFromIdentity,
+  loadCachedProfile,
+  saveCachedProfile,
+  removeCachedProfilePicture,
+  mergeCachedProfile
+} from '../profile-cache.js';
+import {
+  encryptedBackupFilename,
+  readEncryptedBackupText,
+  parseEncryptedBackupText,
+  mergeConflictingVaults
+} from '../sync.js';
+import { identifyVaultUser, resetLogRocketSession } from '../../lib/logrocket.js';
+import { forgetTrustedDevice } from '../../lib/trustedDevice.js';
+
+function createInitialSession() {
+  return {
+    vaultKey: null,
+    vaultMode: 'setup',
+    pinCode: '',
+    confirmPinCode: '',
+    authError: '',
+    authBusy: false,
+    googleLoginBusy: false,
+    identityLoading: true,
+    appBooting: true,
+    forceCloudUnlock: false,
+    isUnlocked: false,
+    hasLegacyData: false,
+    cloudUsername: '',
+    accessEmail: '',
+    accessProfileName: '',
+    accessAvatarUrl: '',
+    cloudAuthHash: '',
+    cloudRevision: '',
+    pendingGoogleMigration: null,
+    googleVaultKeyPromise: null,
+    cloudRefreshBusy: false,
+    syncStatus: '',
+    profileMessage: '',
+    profileSaving: false,
+    vaultWriteBusy: false
+  };
+}
+
+/** Nested bindable store over a field on an object writable. */
+export function bindableField(store, key) {
+  return {
+    subscribe(run) {
+      return store.subscribe((value) => run(value[key]));
+    },
+    set(value) {
+      store.update((current) => ({ ...current, [key]: value }));
+    },
+    update(fn) {
+      store.update((current) => ({ ...current, [key]: fn(current[key]) }));
+    }
+  };
+}
+
+/**
+ * Vault auth/sync orchestration.
+ * @param {{ onUnlocked?: () => void, onResumeOnboarding?: () => void, onLocked?: () => void, hasPendingEdits?: () => boolean }} hooks
+ */
+export function createVaultSession(hooks = {}) {
+  const accounts = writable([]);
+  const profile = writable(blankProfile());
+  const selectedId = writable(null);
+  const session = writable(createInitialSession());
+
+  let vaultWriteQueue = Promise.resolve();
+  let pendingAccountSnapshot = null;
+  let accountSaveTimer = null;
+
+  function patch(partial) {
+    session.update((current) => ({ ...current, ...partial }));
+  }
+
+  function snapshot() {
+    return get(session);
+  }
+
+  function normalizedCloudUsername() {
+    const { accessEmail, cloudUsername } = snapshot();
+    return (accessEmail || cloudUsername).trim().toLowerCase();
+  }
+
+  function cachedProfileKey() {
+    return normalizedCloudUsername() || snapshot().cloudUsername || 'local';
+  }
+
+  function cacheProfile(nextProfile) {
+    saveCachedProfile(cachedProfileKey(), nextProfile);
+  }
+
+  function mergeProfileWithCache(nextProfile) {
+    const key = cachedProfileKey();
+    return mergeCachedProfile(nextProfile, {
+      accessProfileName: snapshot().accessProfileName,
+      usernameForDisplay: normalizedCloudUsername(),
+      cachedProfile: loadCachedProfile(key)
+    });
+  }
+
+  async function getGoogleVaultKey() {
+    const { accessEmail, googleVaultKeyPromise } = snapshot();
+    if (!accessEmail) throw new Error('Sign in with Google to open this vault.');
+    if (!googleVaultKeyPromise) {
+      const promise = vaultApi('googleKey')
+        .then(({ key }) =>
+          crypto.subtle.importKey('raw', base64ToBytes(key), { name: 'AES-GCM' }, false, [
+            'encrypt',
+            'decrypt'
+          ])
+        )
+        .catch((error) => {
+          patch({ googleVaultKeyPromise: null });
+          throw error;
+        });
+      patch({ googleVaultKeyPromise: promise });
+      return promise;
+    }
+    return googleVaultKeyPromise;
+  }
+
+  function finishVaultUnlock(decryptedVault, stored, revision, status) {
+    const nextAccounts = decryptedVault.accounts.map(normalizeAccount);
+    let nextProfile = mergeProfileWithCache(decryptedVault.profile);
+    accounts.set(nextAccounts);
+    profile.set(nextProfile);
+    if (nextProfile.avatarUrl || nextProfile.displayName) cacheProfile(nextProfile);
+    selectedId.set(nextAccounts[0]?.id ?? null);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
+    localStorage.setItem(USERNAME_KEY, normalizedCloudUsername());
+    clearPendingCloudSync();
+    patch({
+      cloudUsername: normalizedCloudUsername(),
+      cloudRevision: revision ?? '',
+      cloudAuthHash: '',
+      isUnlocked: true,
+      vaultMode: 'unlock',
+      forceCloudUnlock: false,
+      syncStatus: status
+    });
+    hooks.onUnlocked?.();
+  }
+
+  function currentVaultPayload(nextAccounts = get(accounts), nextProfile = get(profile)) {
+    return normalizeVaultPayload({
+      accounts: nextAccounts,
+      profile: nextProfile
+    });
+  }
+
+  function currentSessionPin() {
+    return sessionStorage.getItem(SESSION_PIN_KEY) ?? '';
+  }
+
+  async function setupGoogleVault() {
+    patch({ authError: '', authBusy: true });
+    try {
+      const username = normalizedCloudUsername();
+      const { accessEmail, accessProfileName } = snapshot();
+      if (!username || !accessEmail) throw new Error('Sign in with Google first.');
+      const vaultKey = await getGoogleVaultKey();
+      patch({ vaultKey });
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const initialAccounts = getLegacyAccounts(normalizeAccount) ?? [];
+      const initialProfile = normalizeProfile({
+        displayName: accessProfileName || displayNameFromIdentity(username)
+      });
+      const encryptedVault = await encryptVault(
+        currentVaultPayload(initialAccounts, initialProfile),
+        vaultKey,
+        salt,
+        'google'
+      );
+      const registration = await vaultApi('register', {
+        vault: encryptedVault,
+        accountCount: initialAccounts.length
+      });
+      profile.set(initialProfile);
+      cacheProfile(initialProfile);
+      localStorage.removeItem(LEGACY_STORAGE_KEY);
+      finishVaultUnlock(
+        currentVaultPayload(initialAccounts, initialProfile),
+        encryptedVault,
+        registration.revision,
+        'Google vault created.'
+      );
+      hooks.onResumeOnboarding?.();
+    } catch (error) {
+      patch({ vaultKey: null });
+      if (error.status === 409) {
+        patch({ vaultMode: 'unlock', authBusy: false });
+        await openGoogleVault();
+      } else {
+        patch({
+          authError: error.status
+            ? error.message
+            : 'Your Google vault was not created. Check your connection and try again.'
+        });
+      }
+    } finally {
+      patch({ authBusy: false });
+    }
+  }
+
+  async function openGoogleVault() {
+    const { accessEmail, authBusy } = snapshot();
+    if (!accessEmail || authBusy) return;
+    patch({ authError: '', authBusy: true });
+    try {
+      const cloudVault = await vaultApi('login');
+      patch({ cloudRevision: cloudVault.revision ?? '' });
+      if (cloudVault.vault?.keyMode !== 'google') {
+        patch({
+          pendingGoogleMigration: cloudVault,
+          vaultMode: 'migrate',
+          authError: ''
+        });
+        return;
+      }
+
+      const vaultKey = await getGoogleVaultKey();
+      patch({ vaultKey });
+      const decryptedVault = await decryptVault(cloudVault.vault, vaultKey);
+      patch({ pendingGoogleMigration: null });
+      finishVaultUnlock(decryptedVault, cloudVault.vault, cloudVault.revision, 'Up to date with cloud.');
+    } catch (error) {
+      patch({ vaultKey: null });
+      if (error.status === 404) {
+        patch({ vaultMode: 'setup', authBusy: false });
+        await setupGoogleVault();
+        return;
+      }
+      patch({
+        authError: error.status
+          ? error.message
+          : 'Could not open your Google vault. Nothing was created or reset.'
+      });
+    } finally {
+      patch({ authBusy: false });
+    }
+  }
+
+  async function migrateGoogleVault() {
+    const { pendingGoogleMigration, pinCode, accessEmail } = snapshot();
+    patch({ authError: '' });
+    if (!pendingGoogleMigration?.vault || !/^\d{4}$/.test(pinCode)) {
+      patch({ authError: 'Enter the old 4-digit PIN once to migrate this vault.' });
+      return;
+    }
+
+    patch({ authBusy: true });
+    try {
+      const oldVault = pendingGoogleMigration.vault;
+      const oldKey = await deriveVaultKey(pinCode, base64ToBytes(oldVault.salt));
+      const decryptedVault = await decryptVault(oldVault, oldKey);
+      const managedKey = await getGoogleVaultKey();
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const migratedVault = await encryptVault(decryptedVault, managedKey, salt, 'google');
+      const migration = await vaultApi('migrateGoogle', {
+        vault: migratedVault,
+        accountCount: decryptedVault.accounts.length,
+        expectedRevision: pendingGoogleMigration.revision
+      });
+
+      patch({
+        vaultKey: managedKey,
+        pinCode: '',
+        pendingGoogleMigration: null
+      });
+      sessionStorage.removeItem(SESSION_PIN_KEY);
+      sessionStorage.removeItem(SESSION_AUTH_KEY);
+      await forgetTrustedDevice(accessEmail).catch(() => undefined);
+      finishVaultUnlock(
+        decryptedVault,
+        migratedVault,
+        migration.revision,
+        'Migration complete. Future Google sign-ins unlock automatically.'
+      );
+    } catch (error) {
+      patch({ vaultKey: null });
+      if (error.status === 409) {
+        patch({
+          pendingGoogleMigration: null,
+          authError: 'The vault changed during migration. Reload and try again.'
+        });
+      } else {
+        patch({
+          authError: error.status
+            ? error.message
+            : 'That old PIN could not decrypt this vault. No cloud data was changed.'
+        });
+      }
+    } finally {
+      patch({ authBusy: false });
+    }
+  }
+
+  async function setupVault() {
+    if (snapshot().accessEmail) {
+      await setupGoogleVault();
+      return;
+    }
+    patch({ authError: '' });
+    const username = normalizedCloudUsername();
+    const { pinCode, confirmPinCode, accessProfileName } = snapshot();
+    if (!username) {
+      patch({ authError: 'Enter a username or sign in with Google first.' });
+      return;
+    }
+    if (!/^\d{4}$/.test(pinCode)) {
+      patch({ authError: 'Enter a 4-digit PIN.' });
+      return;
+    }
+    if (pinCode !== confirmPinCode) {
+      patch({ authError: 'The two PIN codes do not match.' });
+      return;
+    }
+
+    patch({ authBusy: true });
+    try {
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const vaultKey = await deriveVaultKey(pinCode, salt);
+      patch({ vaultKey });
+      const initialAccounts = getLegacyAccounts(normalizeAccount) ?? [];
+      const initialProfile = normalizeProfile({
+        displayName: accessProfileName || displayNameFromIdentity(username)
+      });
+      const encryptedVault = await encryptVault(
+        currentVaultPayload(initialAccounts, initialProfile),
+        vaultKey,
+        salt
+      );
+      const authHash = await authHashFor(username, pinCode);
+      const registration = await vaultApi('register', {
+        username,
+        authHash,
+        vault: encryptedVault,
+        accountCount: initialAccounts.length
+      });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(encryptedVault));
+      clearPendingCloudSync();
+      profile.set(initialProfile);
+      cacheProfile(initialProfile);
+      localStorage.removeItem(LEGACY_STORAGE_KEY);
+      sessionStorage.setItem(SESSION_PIN_KEY, pinCode);
+      sessionStorage.setItem(SESSION_AUTH_KEY, authHash);
+      localStorage.setItem(USERNAME_KEY, username);
+      accounts.set(initialAccounts);
+      selectedId.set(initialAccounts[0]?.id ?? null);
+      patch({
+        cloudUsername: username,
+        cloudAuthHash: authHash,
+        cloudRevision: registration.revision ?? '',
+        syncStatus: 'Cloud vault created.',
+        isUnlocked: true,
+        vaultMode: 'unlock',
+        pinCode: '',
+        confirmPinCode: ''
+      });
+      hooks.onUnlocked?.();
+      hooks.onResumeOnboarding?.();
+    } catch (error) {
+      patch({ vaultKey: null });
+      if (error.status === 409) {
+        patch({
+          forceCloudUnlock: true,
+          vaultMode: 'unlock',
+          authError:
+            'That username already has an account. Enter the 4-digit PIN you used when you created it.'
+        });
+      } else if (error.status === 500) {
+        patch({
+          authError:
+            'Cloud storage is temporarily unavailable. Your account was not created. Please try again shortly.'
+        });
+      } else {
+        patch({
+          authError: error.status
+            ? error.message
+            : 'We could not connect to cloud storage. Your account was not created. Check your connection and try again.'
+        });
+      }
+    } finally {
+      patch({ authBusy: false });
+    }
+  }
+
+  async function unlockVault(pinOverride = null) {
+    if (snapshot().accessEmail) {
+      await openGoogleVault();
+      return;
+    }
+    patch({ authError: '', authBusy: true });
+    try {
+      const pinToUse = typeof pinOverride === 'string' ? pinOverride : snapshot().pinCode;
+      const username = normalizedCloudUsername();
+      if (!username) {
+        patch({ authError: 'Enter your username or sign in with Google first.' });
+        return;
+      }
+      const authHash = await authHashFor(username, pinToUse);
+      const localStored = readStoredVault();
+      const pendingLocalSave = hasPendingCloudSync(username) ? localStored : null;
+      let stored = null;
+      let decryptedVault = null;
+      let loadedFromCloud = false;
+      let localNeedsCloudMerge = false;
+      let cloudLoginError = null;
+      let vaultKey = null;
+      let cloudRevision = '';
+
+      try {
+        const cloudVault = await vaultApi('login', { username, authHash });
+        cloudRevision = cloudVault.revision ?? '';
+        stored = cloudVault.vault;
+        const cloudSalt = base64ToBytes(stored.salt);
+        vaultKey = await deriveVaultKey(pinToUse, cloudSalt);
+        decryptedVault = await decryptVault(stored, vaultKey);
+        loadedFromCloud = true;
+
+        const localUpdatedAt = new Date(localStored?.updatedAt ?? 0).getTime();
+        const cloudUpdatedAt = new Date(stored.updatedAt ?? 0).getTime();
+        localNeedsCloudMerge = Boolean(
+          localStored && (pendingLocalSave || (Number.isFinite(localUpdatedAt) && localUpdatedAt > cloudUpdatedAt))
+        );
+
+        if (localNeedsCloudMerge) {
+          const localKey = await deriveVaultKey(pinToUse, base64ToBytes(localStored.salt));
+          const localVault = await decryptVault(localStored, localKey);
+          decryptedVault = mergeVaultPayloads(decryptedVault, localVault);
+          stored = await encryptVault(decryptedVault, vaultKey, cloudSalt);
+        }
+
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
+      } catch (error) {
+        cloudLoginError = error;
+      }
+
+      if (!decryptedVault) {
+        if (!localStored) throw cloudLoginError ?? new Error('No saved vault was found.');
+        stored = localStored;
+        const localSalt = base64ToBytes(stored.salt);
+        try {
+          vaultKey = await deriveVaultKey(pinToUse, localSalt);
+          decryptedVault = await decryptVault(stored, vaultKey);
+        } catch (localError) {
+          throw cloudLoginError?.status === 401 ? cloudLoginError : localError;
+        }
+        cloudRevision = '';
+      }
+
+      const nextAccounts = decryptedVault.accounts.map(normalizeAccount);
+      let nextProfile = mergeProfileWithCache(decryptedVault.profile);
+      accounts.set(nextAccounts);
+      profile.set(nextProfile);
+      if (nextProfile.avatarUrl || nextProfile.displayName) {
+        cacheProfile(nextProfile);
+      }
+      selectedId.set(nextAccounts[0]?.id ?? null);
+      sessionStorage.setItem(SESSION_PIN_KEY, pinToUse);
+      sessionStorage.setItem(SESSION_AUTH_KEY, authHash);
+      localStorage.setItem(USERNAME_KEY, username);
+      patch({
+        vaultKey,
+        cloudUsername: username,
+        cloudAuthHash: authHash,
+        cloudRevision,
+        isUnlocked: true,
+        syncStatus: loadedFromCloud
+          ? localNeedsCloudMerge
+            ? 'Restoring unsynced changes...'
+            : 'Up to date with cloud.'
+          : cloudLoginError?.status === 401
+            ? 'Local copy opened. Cloud sign-in needs attention.'
+            : 'Offline copy opened. Changes will sync when you reconnect.',
+        forceCloudUnlock: false,
+        pinCode: ''
+      });
+      hooks.onUnlocked?.();
+      if (loadedFromCloud && localNeedsCloudMerge) {
+        await syncCloudVault(stored, nextAccounts.length);
+      }
+    } catch (error) {
+      patch({
+        authError:
+          error.status === 401
+            ? 'That PIN does not match this account. Check the username and try your original 4-digit PIN.'
+            : error.status
+              ? error.message
+              : 'Could not open your account library. Check your 4-digit PIN and internet connection, then try again.',
+        vaultKey: null
+      });
+    } finally {
+      patch({ authBusy: false });
+    }
+  }
+
+  function lockVault() {
+    sessionStorage.removeItem(SESSION_PIN_KEY);
+    sessionStorage.removeItem(SESSION_AUTH_KEY);
+    accounts.set([]);
+    profile.set(blankProfile());
+    selectedId.set(null);
+    patch({
+      cloudAuthHash: '',
+      cloudRevision: '',
+      googleVaultKeyPromise: null,
+      pendingGoogleMigration: null,
+      vaultKey: null,
+      isUnlocked: false
+    });
+    hooks.onLocked?.();
+  }
+
+  function exportEncryptedBackup() {
+    const stored = readEncryptedBackupText();
+    if (!stored) return;
+
+    const blob = new Blob([stored], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = encryptedBackupFilename();
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function importEncryptedBackup(event) {
+    const file = event.currentTarget.files?.[0];
+    if (!file) return;
+
+    try {
+      const result = parseEncryptedBackupText(await file.text());
+      if (!result.ok) {
+        patch({ authError: result.error });
+        return;
+      }
+
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(result.vault));
+      markPendingCloudSync(result.vault, normalizedCloudUsername());
+      lockVault();
+      patch({
+        vaultMode: 'unlock',
+        authError: 'Backup imported. Enter the PIN used for that backup to unlock it.'
+      });
+    } catch {
+      patch({ authError: 'Could not import that backup file.' });
+    } finally {
+      event.currentTarget.value = '';
+    }
+  }
+
+  async function loadCloudIdentity() {
+    patch({ identityLoading: true });
+    try {
+      const response = await fetch('/api/auth/session');
+      if (!response.ok) return;
+      const identity = await response.json();
+      if (identity.authenticated && identity.email) {
+        const normalizedEmail = identity.email.trim().toLowerCase();
+        const previousIdentity = (localStorage.getItem(USERNAME_KEY) ?? '').trim().toLowerCase();
+
+        if (previousIdentity && previousIdentity !== normalizedEmail) {
+          localStorage.removeItem(STORAGE_KEY);
+          localStorage.removeItem(PENDING_SYNC_KEY);
+          sessionStorage.removeItem(SESSION_PIN_KEY);
+          sessionStorage.removeItem(SESSION_AUTH_KEY);
+          patch({ cloudAuthHash: '', cloudRevision: '' });
+        }
+
+        const accessProfileName = String(identity.name ?? '').trim();
+        const accessAvatarUrl = String(identity.picture ?? '').trim();
+        patch({
+          accessEmail: identity.email,
+          accessProfileName,
+          accessAvatarUrl,
+          cloudUsername: identity.email
+        });
+        localStorage.setItem(USERNAME_KEY, identity.email);
+        identifyVaultUser(identity.email, {
+          name: accessProfileName || displayNameFromIdentity(identity.email),
+          email: identity.email,
+          accountType: 'google',
+          stage: 'auth'
+        });
+
+        if (typeof identity.hasVault === 'boolean') {
+          patch({
+            vaultMode: identity.hasVault ? 'unlock' : 'setup',
+            forceCloudUnlock: identity.hasVault
+          });
+        }
+      }
+    } catch {
+      // Local development without Pages Functions is allowed.
+    } finally {
+      patch({ identityLoading: false });
+    }
+  }
+
+  function signInWithGoogle() {
+    patch({ authError: '', googleLoginBusy: true });
+    window.location.assign('/api/auth/google/start');
+  }
+
+  async function signOutGoogle() {
+    const signedOutEmail = snapshot().accessEmail;
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' });
+    } catch {
+      // The local lock still protects the vault if the sign-out request fails.
+    }
+    patch({
+      accessEmail: '',
+      accessProfileName: '',
+      accessAvatarUrl: ''
+    });
+    if (snapshot().cloudUsername.trim().toLowerCase() === signedOutEmail.trim().toLowerCase()) {
+      patch({ cloudUsername: '' });
+      localStorage.removeItem(USERNAME_KEY);
+    }
+    resetLogRocketSession();
+    lockVault();
+  }
+
+  async function writeEncryptedVault(
+    nextAccounts = get(accounts),
+    saltOverride = null,
+    syncCloud = true,
+    nextProfile = get(profile)
+  ) {
+    const { vaultKey, accessEmail } = snapshot();
+    if (!vaultKey) return;
+    const existing = localStorage.getItem(STORAGE_KEY);
+    const salt = saltOverride ?? base64ToBytes(JSON.parse(existing).salt);
+    const encrypted = await encryptVault(
+      currentVaultPayload(nextAccounts, nextProfile),
+      vaultKey,
+      salt,
+      accessEmail ? 'google' : 'pin'
+    );
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(encrypted));
+    if (syncCloud) {
+      return syncCloudVault(encrypted, nextAccounts.length);
+    }
+    return true;
+  }
+
+  function queueVaultWrite(nextAccounts = get(accounts), nextProfile = get(profile)) {
+    const accountSnapshot = nextAccounts.map(normalizeAccount);
+    const profileSnapshot = normalizeProfile(nextProfile);
+    vaultWriteQueue = vaultWriteQueue
+      .catch(() => {})
+      .then(async () => {
+        patch({ vaultWriteBusy: true });
+        try {
+          return await writeEncryptedVault(accountSnapshot, null, true, profileSnapshot);
+        } finally {
+          patch({ vaultWriteBusy: false });
+        }
+      });
+    return vaultWriteQueue;
+  }
+
+  function flushPendingAccountSave() {
+    if (accountSaveTimer) {
+      window.clearTimeout(accountSaveTimer);
+      accountSaveTimer = null;
+    }
+    if (!pendingAccountSnapshot) return vaultWriteQueue;
+    const snapshotAccounts = pendingAccountSnapshot;
+    pendingAccountSnapshot = null;
+    return queueVaultWrite(snapshotAccounts, get(profile));
+  }
+
+  function saveAccounts(nextAccounts, { deferred = false } = {}) {
+    const normalized = nextAccounts.map(normalizeAccount);
+    accounts.set(normalized);
+    pendingAccountSnapshot = normalized;
+
+    if (!deferred) {
+      return flushPendingAccountSave();
+    }
+
+    if (accountSaveTimer) window.clearTimeout(accountSaveTimer);
+    accountSaveTimer = window.setTimeout(flushPendingAccountSave, ACCOUNT_SAVE_DELAY);
+    return Promise.resolve(true);
+  }
+
+  async function saveProfile(nextProfile, successMessage = 'Profile saved.') {
+    const normalized = normalizeProfile(nextProfile);
+    profile.set(normalized);
+    cacheProfile(normalized);
+    patch({ profileSaving: true, profileMessage: 'Saving profile...' });
+
+    try {
+      const synced = await queueVaultWrite(get(accounts), normalized);
+      patch({
+        profileMessage: synced
+          ? successMessage
+          : 'Profile saved here. Cloud sync will retry automatically.'
+      });
+    } catch {
+      patch({ profileMessage: 'Could not save profile. Try again.' });
+    } finally {
+      patch({ profileSaving: false });
+    }
+  }
+
+  function clearProfilePicture() {
+    removeCachedProfilePicture(cachedProfileKey());
+    return saveProfile({ ...get(profile), avatarUrl: '' }, 'Profile picture removed.');
+  }
+
+  /**
+   * @param {{ currentPinCode: string, newPinCode: string, confirmNewPinCode: string }} pins
+   * @returns {Promise<{ message: string, ok: boolean }>}
+   */
+  async function changePin({ currentPinCode, newPinCode, confirmNewPinCode }) {
+    const username = normalizedCloudUsername();
+
+    if (!username) {
+      return { ok: false, message: 'Sign in or enter your username before changing the PIN.' };
+    }
+
+    if (!/^\d{4}$/.test(currentPinCode) || !/^\d{4}$/.test(newPinCode)) {
+      return { ok: false, message: 'Enter your current PIN and a new 4-digit PIN.' };
+    }
+
+    if (newPinCode !== confirmNewPinCode) {
+      return { ok: false, message: 'The new PIN codes do not match.' };
+    }
+
+    if (currentPinCode === newPinCode) {
+      return { ok: false, message: 'Choose a different new PIN.' };
+    }
+
+    try {
+      const stored = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      const oldSalt = base64ToBytes(stored.salt);
+      const oldKey = await deriveVaultKey(currentPinCode, oldSalt);
+      await decryptVault(stored, oldKey);
+
+      const newSalt = crypto.getRandomValues(new Uint8Array(16));
+      const nextVaultKey = await deriveVaultKey(newPinCode, newSalt);
+      const encrypted = await encryptVault(currentVaultPayload(), nextVaultKey, newSalt);
+      const { cloudAuthHash } = snapshot();
+      const oldAuthHash =
+        cloudAuthHash ||
+        sessionStorage.getItem(SESSION_AUTH_KEY) ||
+        (await authHashFor(username, currentPinCode));
+      const newAuthHash = await authHashFor(username, newPinCode);
+
+      const pinChange = await vaultApi('changePin', {
+        username,
+        authHash: oldAuthHash,
+        newAuthHash,
+        vault: encrypted
+      });
+
+      patch({
+        vaultKey: nextVaultKey,
+        cloudAuthHash: newAuthHash,
+        cloudRevision: pinChange.revision ?? '',
+        syncStatus: 'PIN updated.'
+      });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(encrypted));
+      clearPendingCloudSync();
+      sessionStorage.setItem(SESSION_PIN_KEY, newPinCode);
+      sessionStorage.setItem(SESSION_AUTH_KEY, newAuthHash);
+      return { ok: true, message: 'PIN changed and vault re-encrypted.' };
+    } catch {
+      return { ok: false, message: 'Could not change the PIN. Check your current PIN and try again.' };
+    }
+  }
+
+  async function resolveVaultConflict(localEncryptedVault, latestVault, latestRevision) {
+    const username = normalizedCloudUsername();
+    const { accessEmail, vaultKey, cloudAuthHash } = snapshot();
+    const authHash = cloudAuthHash || sessionStorage.getItem(SESSION_AUTH_KEY);
+    const pin = currentSessionPin();
+    if (!username || !latestVault || (accessEmail ? !vaultKey : !authHash || !pin)) return false;
+
+    try {
+      patch({ syncStatus: 'Combining changes from another browser...' });
+      const localKey = accessEmail
+        ? vaultKey
+        : await deriveVaultKey(pin, base64ToBytes(localEncryptedVault.salt));
+      const latestKey = accessEmail
+        ? vaultKey
+        : await deriveVaultKey(pin, base64ToBytes(latestVault.salt));
+      const { mergedPayload, mergedEncrypted } = await mergeConflictingVaults({
+        localEncryptedVault,
+        latestVault,
+        localKey,
+        latestKey,
+        scheme: accessEmail ? 'google' : 'pin'
+      });
+
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(mergedEncrypted));
+      markPendingCloudSync(mergedEncrypted, username);
+      const nextAccounts = mergedPayload.accounts.map(normalizeAccount);
+      const nextProfile = mergeProfileWithCache(mergedPayload.profile);
+      const currentSelected = get(selectedId);
+      accounts.set(nextAccounts);
+      profile.set(nextProfile);
+      selectedId.set(
+        nextAccounts.some((account) => account.id === currentSelected)
+          ? currentSelected
+          : (nextAccounts[0]?.id ?? null)
+      );
+      patch({
+        vaultKey: latestKey,
+        cloudRevision: latestRevision ?? ''
+      });
+
+      const result = await vaultApi('save', {
+        username,
+        authHash,
+        vault: mergedEncrypted,
+        accountCount: nextAccounts.length,
+        baseRevision: snapshot().cloudRevision
+      });
+      patch({
+        cloudRevision: result.revision ?? snapshot().cloudRevision,
+        syncStatus: 'Saved and synced across browsers.'
+      });
+      clearPendingCloudSync();
+      return true;
+    } catch {
+      patch({ syncStatus: 'Changes are safe on this device. Cloud sync will retry.' });
+      return false;
+    }
+  }
+
+  async function syncCloudVault(encryptedVault, accountCount = get(accounts).length) {
+    const username = normalizedCloudUsername();
+    const { accessEmail, cloudAuthHash, cloudRevision } = snapshot();
+    const authHash = cloudAuthHash || sessionStorage.getItem(SESSION_AUTH_KEY);
+    if (!username || (!accessEmail && !authHash) || !encryptedVault) return false;
+
+    markPendingCloudSync(encryptedVault, username);
+    try {
+      patch({ syncStatus: 'Saving to cloud...' });
+      if (!cloudRevision) {
+        try {
+          const existingCloudVault = await vaultApi('login', { username, authHash });
+          return resolveVaultConflict(
+            encryptedVault,
+            existingCloudVault.vault,
+            existingCloudVault.revision
+          );
+        } catch (loginError) {
+          if (loginError.status !== 401 && loginError.status !== 404) throw loginError;
+        }
+      }
+
+      const result = await vaultApi('save', {
+        username,
+        authHash,
+        vault: encryptedVault,
+        accountCount,
+        baseRevision: snapshot().cloudRevision
+      });
+      patch({
+        cloudRevision: result.revision ?? snapshot().cloudRevision,
+        syncStatus: 'Saved to cloud.'
+      });
+      clearPendingCloudSync();
+      return true;
+    } catch (error) {
+      if (error.status === 409 && error.code === 'vault_conflict' && error.data?.vault) {
+        return resolveVaultConflict(encryptedVault, error.data.vault, error.data.revision);
+      }
+
+      if (!accessEmail && (error.status === 401 || error.status === 404) && !snapshot().cloudRevision) {
+        try {
+          const registration = await vaultApi('register', {
+            username,
+            authHash,
+            vault: encryptedVault,
+            accountCount
+          });
+          patch({
+            cloudRevision: registration.revision ?? '',
+            syncStatus: 'Cloud vault created.'
+          });
+          clearPendingCloudSync();
+          return true;
+        } catch {
+          // Keep the pending marker so this exact encrypted copy can be retried later.
+        }
+      }
+      patch({ syncStatus: 'Changes are safe on this device. Cloud sync will retry.' });
+      return false;
+    }
+  }
+
+  async function refreshVaultFromCloud() {
+    const username = normalizedCloudUsername();
+    const {
+      isUnlocked,
+      cloudRefreshBusy,
+      vaultWriteBusy,
+      accessEmail,
+      vaultKey,
+      cloudAuthHash,
+      cloudRevision
+    } = snapshot();
+
+    if (
+      !isUnlocked ||
+      cloudRefreshBusy ||
+      vaultWriteBusy ||
+      pendingAccountSnapshot ||
+      hooks.hasPendingEdits?.() ||
+      hasPendingCloudSync(username)
+    ) {
+      return;
+    }
+
+    const authHash = cloudAuthHash || sessionStorage.getItem(SESSION_AUTH_KEY);
+    const pin = currentSessionPin();
+    if (!username || (accessEmail ? !vaultKey : !authHash || !pin)) return;
+
+    patch({ cloudRefreshBusy: true });
+    try {
+      const cloudVault = await vaultApi('login', { username, authHash });
+      if (cloudVault.revision && cloudVault.revision === cloudRevision) return;
+
+      const refreshedKey = accessEmail
+        ? vaultKey
+        : await deriveVaultKey(pin, base64ToBytes(cloudVault.vault.salt));
+      const refreshedVault = await decryptVault(cloudVault.vault, refreshedKey);
+      const nextAccounts = refreshedVault.accounts.map(normalizeAccount);
+      const nextProfile = mergeProfileWithCache(refreshedVault.profile);
+      const currentSelected = get(selectedId);
+      accounts.set(nextAccounts);
+      profile.set(nextProfile);
+      cacheProfile(nextProfile);
+      selectedId.set(
+        nextAccounts.some((account) => account.id === currentSelected)
+          ? currentSelected
+          : (nextAccounts[0]?.id ?? null)
+      );
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(cloudVault.vault));
+      patch({
+        vaultKey: refreshedKey,
+        cloudRevision: cloudVault.revision ?? '',
+        syncStatus: 'Updated from cloud.'
+      });
+    } catch (error) {
+      if (!error.status) patch({ syncStatus: 'Offline. Your saved copy is still available.' });
+    } finally {
+      patch({ cloudRefreshBusy: false });
+    }
+  }
+
+  function syncAuthLogRocketUser() {
+    const username = snapshot().cloudUsername.trim().toLowerCase();
+    if (username.length >= 3) {
+      identifyVaultUser(username, {
+        name: displayNameFromIdentity(username),
+        stage: 'auth'
+      });
+    }
+  }
+
+  function initFromStorage() {
+    patch({
+      cloudUsername: localStorage.getItem(USERNAME_KEY) ?? '',
+      cloudAuthHash: sessionStorage.getItem(SESSION_AUTH_KEY) ?? '',
+      vaultMode: localStorage.getItem(STORAGE_KEY) ? 'unlock' : 'setup',
+      hasLegacyData: Boolean(localStorage.getItem(LEGACY_STORAGE_KEY))
+    });
+  }
+
+  function setAppBooting(value) {
+    patch({ appBooting: value });
+  }
+
+  function setAuthError(value) {
+    patch({ authError: value });
+  }
+
+  function setSyncStatus(value) {
+    patch({ syncStatus: value });
+  }
+
+  function setVaultMode(value) {
+    patch({ vaultMode: value });
+  }
+
+  function setForceCloudUnlock(value) {
+    patch({ forceCloudUnlock: value });
+  }
+
+  function setCloudUsername(value) {
+    patch({ cloudUsername: value });
+  }
+
+  function setProfileMessage(value) {
+    patch({ profileMessage: value });
+  }
+
+  return {
+    accounts,
+    profile,
+    selectedId,
+    session,
+    // Bindable fields for AuthScreen two-way binds
+    vaultMode: bindableField(session, 'vaultMode'),
+    pinCode: bindableField(session, 'pinCode'),
+    confirmPinCode: bindableField(session, 'confirmPinCode'),
+    authError: bindableField(session, 'authError'),
+    cloudUsername: bindableField(session, 'cloudUsername'),
+
+    normalizedCloudUsername,
+    getGoogleVaultKey,
+    finishVaultUnlock,
+    setupGoogleVault,
+    openGoogleVault,
+    migrateGoogleVault,
+    setupVault,
+    unlockVault,
+    lockVault,
+    loadCloudIdentity,
+    signInWithGoogle,
+    signOutGoogle,
+    currentSessionPin,
+    currentVaultPayload,
+    writeEncryptedVault,
+    queueVaultWrite,
+    flushPendingAccountSave,
+    saveAccounts,
+    saveProfile,
+    clearProfilePicture,
+    changePin,
+    resolveVaultConflict,
+    syncCloudVault,
+    refreshVaultFromCloud,
+    exportEncryptedBackup,
+    importEncryptedBackup,
+    cacheProfile,
+    mergeProfileWithCache,
+    cachedProfileKey,
+    syncAuthLogRocketUser,
+    initFromStorage,
+    setAppBooting,
+    setAuthError,
+    setSyncStatus,
+    setVaultMode,
+    setForceCloudUnlock,
+    setCloudUsername,
+    setProfileMessage,
+    patchSession: patch
+  };
+}

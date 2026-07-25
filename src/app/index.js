@@ -54,6 +54,48 @@ export {
 
 export { createBillingClient } from './billing-service.js';
 
+export {
+  createBillingController,
+  billingCredentialsFromSession
+} from './session/billing.js';
+
+export {
+  openOnboarding,
+  createVaultFromOnboarding,
+  finishOnboarding,
+  resumeOnboardingIfNeeded,
+  readOnboardingLocation
+} from './onboarding-route.js';
+
+export {
+  createPanelShell,
+  readSidebarOpen,
+  writeSidebarOpen,
+  toggleSidebarOpen,
+  applyTheme,
+  persistTheme,
+  readInitialTheme,
+  openExternalLink,
+  hideBrokenCardIcon,
+  hideBrokenPlatformLogo
+} from './ui/panel-shell.js';
+
+export { createAccountEditorController } from './ui/account-editor.js';
+
+export { createAddAccountFormController } from './ui/add-account-form.js';
+
+export { profileImageFileToDataUrl } from './ui/profile-image.js';
+
+export { createTypingFeedback } from './typing-feedback.js';
+
+export { animateFavoriteButton } from './favorite-animation.js';
+
+export {
+  prepareAppLaunch,
+  bootVaultIdentity,
+  attachAppRuntimeListeners
+} from './boot.js';
+
 export { googleAuthErrorMessage, summarizeCloudBackup } from './auth-messages.js';
 
 export {
@@ -102,3 +144,34 @@ export {
   effectiveStatus,
   formatDate
 } from './catalog.js';
+
+export {
+  filterAccounts,
+  libraryTitleFor,
+  accountCountForCategory,
+  accountCountForPlatform
+} from './library.js';
+
+export {
+  platformSuggestionDescription,
+  applyPlatformSelection,
+  applyPlatformSuggestion,
+  commitPlatformQuery,
+  clearPlatformSelectionForm,
+  editorPlatformOptions,
+  platformInitial,
+  buildEditorPlatformPatch
+} from './platform-form.js';
+
+export { createVaultSession, bindableField } from './session/vault-session.js';
+
+export {
+  createAccountsManager,
+  linkedAccountIsComplete,
+  quickLinkIsComplete,
+  filledLinkedAccounts,
+  filledQuickLinks,
+  patchAccount,
+  applyPendingEdits,
+  buildNewAccountFromForm
+} from './session/accounts-manager.js';

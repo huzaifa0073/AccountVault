@@ -1,0 +1,115 @@
+import { writable, get } from 'svelte/store';
+import { PLAN_DETAILS, SESSION_AUTH_KEY } from '../constants.js';
+import { createBillingClient } from '../billing-service.js';
+
+function initialBilling() {
+  return {
+    plan: 'free',
+    status: 'inactive',
+    limit: 5,
+    usage: 0,
+    currentPeriodEnd: null,
+    cancelAtPeriodEnd: false,
+    hasBillingAccount: false
+  };
+}
+
+/**
+ * Billing status, checkout, and portal orchestration.
+ * @param {{ getCredentials: () => { username: string, authHash: string }, getReturnTo?: () => string }} options
+ */
+export function createBillingController({ getCredentials, getReturnTo = () => 'settings' }) {
+  const billing = writable(initialBilling());
+  const billingLoading = writable(false);
+  const billingBusy = writable('');
+  const billingMessage = writable('');
+  const upgradeOpen = writable(false);
+  const billingInterval = writable('yearly');
+
+  const billingApi = createBillingClient({ getCredentials });
+
+  async function loadBillingStatus() {
+    billingLoading.set(true);
+    try {
+      const next = await billingApi('status');
+      billing.set(next);
+      const message = get(billingMessage);
+      if (message.includes('Payment received') && next.plan !== 'free') {
+        billingMessage.set(`${PLAN_DETAILS[next.plan]?.name || 'Paid'} is active.`);
+      }
+    } catch (error) {
+      billingMessage.set(
+        error.status === 503
+          ? 'Billing setup is not finished yet. Your vault remains on the Free plan.'
+          : 'Could not refresh your plan. Try again shortly.'
+      );
+    } finally {
+      billingLoading.set(false);
+    }
+  }
+
+  function openUpgrade() {
+    upgradeOpen.set(true);
+    billingMessage.set('');
+  }
+
+  function closeUpgrade() {
+    if (!get(billingBusy)) upgradeOpen.set(false);
+  }
+
+  async function beginCheckout(plan, interval = get(billingInterval)) {
+    billingInterval.set(interval);
+    billingBusy.set(plan);
+    billingMessage.set('');
+    try {
+      const checkout = await billingApi('checkout', {
+        plan,
+        interval,
+        returnTo: getReturnTo()
+      });
+      window.location.assign(checkout.url);
+    } catch (error) {
+      billingMessage.set(error.message);
+      billingBusy.set('');
+    }
+  }
+
+  async function openBillingPortal() {
+    billingBusy.set('portal');
+    billingMessage.set('');
+    try {
+      const portal = await billingApi('portal');
+      window.location.assign(portal.url);
+    } catch (error) {
+      billingMessage.set(error.message);
+      billingBusy.set('');
+    }
+  }
+
+  function setBillingMessage(value) {
+    billingMessage.set(value);
+  }
+
+  return {
+    billing,
+    billingLoading,
+    billingBusy,
+    billingMessage,
+    upgradeOpen,
+    billingInterval,
+    loadBillingStatus,
+    openUpgrade,
+    closeUpgrade,
+    beginCheckout,
+    openBillingPortal,
+    setBillingMessage
+  };
+}
+
+/** Build billing API credentials from vault session fields. */
+export function billingCredentialsFromSession({ username, cloudAuthHash }) {
+  return {
+    username,
+    authHash: cloudAuthHash || sessionStorage.getItem(SESSION_AUTH_KEY) || ''
+  };
+}
