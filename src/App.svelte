@@ -26,6 +26,8 @@
     IconDotsVertical,
     IconDownload,
     IconExternalLink,
+    IconEye,
+    IconEyeOff,
     IconLayoutSidebar,
     IconLock,
     IconLogout,
@@ -221,6 +223,7 @@
   let accountCredentialError = '';
   let addAccountMode = 'simple';
   let accountPanelEditing = false;
+  let accountEditBaseline = null;
   let editorCredentialError = '';
   let linkedSectionError = '';
   let linksSectionError = '';
@@ -228,9 +231,6 @@
   let showFormPassword = false;
   let copiedEditorField = '';
   let copyFeedbackTimer = null;
-  let editingCredential = '';
-  let credentialEmailDraft = '';
-  let credentialPasswordDraft = '';
   let editorSaveStatus = '';
   let editorSaveStatusTimer = null;
   let currentPinCode = '';
@@ -653,6 +653,11 @@
           ? activeCategory
           : 'All accounts';
   $: selectedAccount = accounts.find((account) => account.id === selectedId) ?? filteredAccounts[0] ?? null;
+  $: accountEditDirty =
+    accountPanelEditing &&
+    selectedAccount &&
+    accountEditBaseline &&
+    accountEditableSnapshot(selectedAccount) !== accountEditableSnapshot(accountEditBaseline);
   $: selectedPlatformOption =
     form.gameChoice === 'Other / Custom'
       ? {
@@ -1713,6 +1718,59 @@
     return queueVaultWrite(snapshot, profile);
   }
 
+  function accountEditableSnapshot(account) {
+    if (!account) return '';
+    const normalized = normalizeAccount(account);
+    return JSON.stringify({
+      gameName: normalized.gameName,
+      category: normalized.category,
+      status: normalized.status,
+      expiresAt: normalized.expiresAt || '',
+      service: normalized.service || '',
+      username: normalized.username || '',
+      loginEmail: normalized.loginEmail || '',
+      password: normalized.password || '',
+      recovery: normalized.recovery || '',
+      notes: normalized.notes || '',
+      iconUrl: normalized.iconUrl || ''
+    });
+  }
+
+  function saveAccountPanelEdits() {
+    if (!selectedAccount) return;
+    const email = String(selectedAccount.loginEmail ?? '').trim();
+    if (!email) {
+      editorCredentialError = 'Email is required.';
+      return;
+    }
+    if (!isValidEmail(email)) {
+      editorCredentialError = 'Enter a valid email address.';
+      return;
+    }
+    if (!selectedAccount.password) {
+      editorCredentialError = 'Password is required.';
+      return;
+    }
+    editorCredentialError = '';
+    flushPendingAccountEdits({ saveImmediately: true });
+    setAccountPanelEditing(false, { saveChanges: true });
+  }
+
+  function cancelAccountPanelEdits() {
+    setAccountPanelEditing(false, { saveChanges: false });
+  }
+
+  function handleCredentialKeydown(event) {
+    if (!accountPanelEditing) return;
+    if (event.key === 'Enter' && accountEditDirty) {
+      event.preventDefault();
+      saveAccountPanelEdits();
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      cancelAccountPanelEdits();
+    }
+  }
+
   function flushPendingAccountEdits({ saveImmediately = false } = {}) {
     if (accountEditTimer) {
       window.clearTimeout(accountEditTimer);
@@ -1746,83 +1804,39 @@
     }
   }
 
-  function startCredentialEdit(field) {
-    if (editingCredential === field) return;
-    if (editingCredential && editingCredential !== field) {
-      if (!commitCredentialEdit()) return;
-      showSelectedPassword = false;
-    }
-    editingCredential = field;
-    editorCredentialError = '';
-    if (field === 'email') {
-      credentialEmailDraft = selectedAccount?.loginEmail ?? '';
-    } else if (field === 'password') {
-      credentialPasswordDraft = selectedAccount?.password ?? '';
-    }
-    tick().then(() => {
-      const input = document.getElementById(
-        field === 'email'
-          ? `account-email-${selectedId}`
-          : `account-password-${selectedId}`
-      );
-      input?.focus();
-      if (input && typeof input.select === 'function' && input.value) {
-        input.select();
-      }
-    });
-  }
-
-  function commitCredentialEdit() {
-    if (editingCredential === 'email') {
-      const trimmed = credentialEmailDraft.trim();
-      const safeEmail = trimmed && isValidEmail(trimmed) ? trimmed : '';
-      credentialEmailDraft = safeEmail;
-      updateAccount(selectedId, 'loginEmail', safeEmail);
-    } else if (editingCredential === 'password') {
-      const safePassword = credentialPasswordDraft || selectedAccount?.password || '';
-      credentialPasswordDraft = safePassword;
-      updateAccount(selectedId, 'password', safePassword);
-    }
-    flushPendingAccountEdits({ saveImmediately: true });
-    return true;
-  }
-
-  function finishCredentialEdit() {
-    if (!commitCredentialEdit()) return;
-    editingCredential = '';
-    showSelectedPassword = false;
-  }
-
-  function resetCredentialEdit() {
-    editingCredential = '';
-    credentialEmailDraft = '';
-    credentialPasswordDraft = '';
-    editorCredentialError = '';
-    showSelectedPassword = false;
-  }
-
-  function cancelCredentialEdit() {
-    resetCredentialEdit();
-  }
-
-  function handleCredentialKeydown(event) {
-    if (event.key === 'Enter') {
-      event.preventDefault();
-      finishCredentialEdit();
-    } else if (event.key === 'Escape') {
-      event.preventDefault();
-      cancelCredentialEdit();
-    }
-  }
-
-  function setAccountPanelEditing(editing) {
+  function setAccountPanelEditing(editing, { saveChanges = true } = {}) {
     if (!editing) {
-      if (editingCredential) finishCredentialEdit();
-      flushPendingAccountEdits({ saveImmediately: true });
+      if (accountEditTimer) {
+        window.clearTimeout(accountEditTimer);
+        accountEditTimer = null;
+      }
+      if (saveChanges) {
+        flushPendingAccountEdits({ saveImmediately: true });
+      } else if (accountEditBaseline && selectedId) {
+        const restored = normalizeAccount({ ...accountEditBaseline });
+        accounts = accounts.map((account) => (account.id === selectedId ? restored : account));
+        pendingAccountEdits.delete(selectedId);
+      } else if (selectedId) {
+        pendingAccountEdits.delete(selectedId);
+      }
+      accountEditBaseline = null;
+      editorCredentialError = '';
       collapseDetailSections();
       showSelectedPassword = false;
+      accountPanelEditing = false;
+      tick().then(() => {
+        document
+          .querySelector('.details.library-editor.library-side-panel .panel-scroll')
+          ?.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+      return;
     }
-    accountPanelEditing = editing;
+
+    if (!selectedAccount) return;
+    flushPendingAccountEdits({ saveImmediately: true });
+    accountEditBaseline = normalizeAccount({ ...selectedAccount });
+    editorCredentialError = '';
+    accountPanelEditing = true;
     tick().then(() => {
       document
         .querySelector('.details.library-editor.library-side-panel .panel-scroll')
@@ -2184,16 +2198,24 @@
   function updateAccount(id, key, value) {
     if (key === 'loginEmail') {
       const trimmed = String(value ?? '').trim();
-      value = trimmed && isValidEmail(trimmed) ? trimmed : '';
+      value = accountPanelEditing ? trimmed : trimmed && isValidEmail(trimmed) ? trimmed : '';
     }
     editorCredentialError = '';
 
-    const edits = pendingAccountEdits.get(id) ?? {};
-    pendingAccountEdits.set(id, {
-      ...edits,
+    const patch = {
       [key]: value,
       ...(key === 'loginEmail' ? { email: value } : {})
-    });
+    };
+
+    if (accountPanelEditing && selectedId === id) {
+      const edits = pendingAccountEdits.get(id) ?? {};
+      pendingAccountEdits.set(id, { ...edits, ...patch });
+      accounts = accounts.map((account) => (account.id === id ? { ...account, ...patch } : account));
+      return;
+    }
+
+    const edits = pendingAccountEdits.get(id) ?? {};
+    pendingAccountEdits.set(id, { ...edits, ...patch });
 
     markEditorSaveStatus('saving');
     if (accountEditTimer) window.clearTimeout(accountEditTimer);
@@ -2316,11 +2338,11 @@
     showAddPanel = false;
     mobileSidebarOpen = false;
     accountPanelEditing = false;
+    accountEditBaseline = null;
     collapseDetailSections();
     editorCredentialError = '';
     linkedSectionError = '';
     linksSectionError = '';
-    resetCredentialEdit();
     pruneIncompleteLinkedAccounts(id);
     pruneIncompleteQuickLinks(id);
     beginPanelOpen();
@@ -2413,6 +2435,19 @@
   }
 
   function updateAccountStatus(id, value) {
+    const account = accounts.find((item) => item.id === id);
+    const patch = {
+      status: value,
+      expiresAt: value === 'Expired' ? account?.expiresAt || '' : ''
+    };
+
+    if (accountPanelEditing && selectedId === id) {
+      const edits = pendingAccountEdits.get(id) ?? {};
+      pendingAccountEdits.set(id, { ...edits, ...patch });
+      accounts = accounts.map((item) => (item.id === id ? { ...item, ...patch } : item));
+      return;
+    }
+
     flushPendingAccountEdits();
     saveAccounts(
       accounts.map((account) =>
@@ -3047,12 +3082,20 @@
   function updateEditorPlatform(id, gameName) {
     const option = editorPlatformOptions(accounts.find((account) => account.id === id))
       .find((item) => item.value.toLowerCase() === String(gameName).toLowerCase());
-    const edits = pendingAccountEdits.get(id) ?? {};
-    pendingAccountEdits.set(id, {
-      ...edits,
+    const patch = {
       gameName,
       iconUrl: option?.iconUrl || defaultGameIcon(gameName)
-    });
+    };
+
+    if (accountPanelEditing && selectedId === id) {
+      const edits = pendingAccountEdits.get(id) ?? {};
+      pendingAccountEdits.set(id, { ...edits, ...patch });
+      accounts = accounts.map((account) => (account.id === id ? { ...account, ...patch } : account));
+      return;
+    }
+
+    const edits = pendingAccountEdits.get(id) ?? {};
+    pendingAccountEdits.set(id, { ...edits, ...patch });
     markEditorSaveStatus('saving');
     flushPendingAccountEdits({ saveImmediately: true });
   }
@@ -4434,7 +4477,9 @@
                       <span>Expired {selectedAccount.expiresAt}</span>
                     {/if}
                     <span>Updated {formatDate(selectedAccount.updatedAt)}</span>
-                    {#if editorSaveStatus}
+                    {#if accountPanelEditing && accountEditDirty}
+                      <span class="editor-save-status unsaved" aria-live="polite">Unsaved changes</span>
+                    {:else if editorSaveStatus}
                       <span class="editor-save-status" class:saving={editorSaveStatus === 'saving'} aria-live="polite">
                         {editorSaveStatus === 'saving' ? 'Saving…' : 'Auto-saved'}
                       </span>
@@ -4484,18 +4529,18 @@
                       >
                         {selectedAccount.favorite ? '★ Remove favorite' : '☆ Add favorite'}
                       </button>
-                      <button
-                        class="edit-mode-action"
-                        class:active={accountPanelEditing}
-                        type="button"
-                        role="menuitem"
-                        on:click={() => {
-                          setAccountPanelEditing(!accountPanelEditing);
-                          accountPanelMenuOpen = false;
-                        }}
-                      >
-                        {accountPanelEditing ? 'Done editing' : 'Edit account'}
-                      </button>
+                      {#if !accountPanelEditing}
+                        <button
+                          type="button"
+                          role="menuitem"
+                          on:click={() => {
+                            setAccountPanelEditing(true);
+                            accountPanelMenuOpen = false;
+                          }}
+                        >
+                          Edit account
+                        </button>
+                      {/if}
                       <button
                         type="button"
                         role="menuitem"
@@ -4530,196 +4575,252 @@
                 </button>
               </div>
             </div>
+
+            {#if accountPanelEditing}
+              <div class="panel-header-edit-actions">
+                <button
+                  class="panel-edit-cancel"
+                  type="button"
+                  disabled={!accountEditDirty}
+                  on:click={cancelAccountPanelEdits}
+                >
+                  Cancel
+                </button>
+                <button
+                  class="panel-edit-save"
+                  type="button"
+                  disabled={!accountEditDirty}
+                  on:click={saveAccountPanelEdits}
+                >
+                  Save changes
+                </button>
+              </div>
+            {/if}
           </div>
 
           <div class="panel-scroll">
           {#if accountPanelEditing}
-          <div class="field-grid editor-core-grid account-edit-view">
-            <label class="editor-platform-field">
-              Game / platform
-              <ChoiceSelect
-                id={`account-platform-${selectedAccount.id}`}
-                value={selectedAccount.gameName}
-                options={editorPlatformOptions(selectedAccount)}
-                ariaLabel="Choose a game or platform"
-                compact={true}
-                searchable={true}
-                searchPlaceholder="Search games or platforms"
-                onChange={(gameName) => updateEditorPlatform(selectedAccount.id, gameName)}
-              />
-            </label>
+          <div class="account-edit-view">
+            <section class="account-read-section account-edit-section" aria-labelledby={`edit-overview-${selectedAccount.id}`}>
+              <header class="account-read-section-heading">
+                <div>
+                  <p class="eyebrow">Overview</p>
+                  <h3 id={`edit-overview-${selectedAccount.id}`}>Account details</h3>
+                </div>
+              </header>
 
-            <label class="editor-category-field">
-              Category
-              <ChoiceSelect
-                id={`account-category-${selectedAccount.id}`}
-                value={selectedAccount.category}
-                options={categoryOptions}
-                ariaLabel="Choose an account category"
-                compact={true}
-                onChange={(category) => updateAccount(selectedAccount.id, 'category', category)}
-              />
-            </label>
+              <div class="account-edit-rows">
+                <div class="account-edit-row editor-platform-field">
+                  <span class="account-edit-label">Game / platform</span>
+                  <div class="account-edit-control">
+                    <ChoiceSelect
+                      id={`account-platform-${selectedAccount.id}`}
+                      value={selectedAccount.gameName}
+                      options={editorPlatformOptions(selectedAccount)}
+                      ariaLabel="Choose a game or platform"
+                      compact={true}
+                      searchable={true}
+                      searchPlaceholder="Search games or platforms"
+                      onChange={(gameName) => updateEditorPlatform(selectedAccount.id, gameName)}
+                    />
+                  </div>
+                </div>
 
-            <div class="editor-email-field required-field" class:credential-editing={editingCredential === 'email'}>
-              <span class="field-label-row">
-                <span>Email</span>
-                <small>(required)</small>
-              </span>
-              <div class="copy-field-row credential-action-row">
-                <input
-                  id={`account-email-${selectedAccount.id}`}
-                  type="email"
-                  required
-                  readonly={editingCredential !== 'email'}
-                  autocomplete="username"
-                  value={editingCredential === 'email' ? credentialEmailDraft : selectedAccount.loginEmail}
-                  placeholder="account@gmail.com"
-                  on:input={(event) => (credentialEmailDraft = event.currentTarget.value)}
-                  on:keydown={handleCredentialKeydown}
-                />
-                {#if editingCredential === 'email'}
-                  <button class="field-action-button primary-action" type="button" on:click={finishCredentialEdit}>
-                    Save
-                  </button>
-                  <button class="field-action-button cancel-action" type="button" on:click={cancelCredentialEdit}>
-                    Cancel
-                  </button>
-                {:else}
-                  <button class="field-action-button" type="button" on:click={() => startCredentialEdit('email')}>
-                    Edit
-                  </button>
+                <div class="account-edit-row editor-category-field">
+                  <span class="account-edit-label">Category</span>
+                  <div class="account-edit-control">
+                    <ChoiceSelect
+                      id={`account-category-${selectedAccount.id}`}
+                      value={selectedAccount.category}
+                      options={categoryOptions}
+                      ariaLabel="Choose an account category"
+                      compact={true}
+                      onChange={(category) => updateAccount(selectedAccount.id, 'category', category)}
+                    />
+                  </div>
+                </div>
+
+                <div class="account-edit-row editor-status-field">
+                  <span class="account-edit-label">Status</span>
+                  <div class="account-edit-control">
+                    <ChoiceSelect
+                      id={`account-status-${selectedAccount.id}`}
+                      value={selectedAccount.status}
+                      options={statusOptions}
+                      ariaLabel="Choose account status"
+                      compact={true}
+                      onChange={(status) => updateAccountStatus(selectedAccount.id, status)}
+                    />
+                  </div>
+                </div>
+
+                {#if selectedAccount.status === 'Expired'}
+                  <label class="account-edit-row">
+                    <span class="account-edit-label">Expiry date</span>
+                    <div class="account-edit-control">
+                      <input
+                        type="date"
+                        value={selectedAccount.expiresAt}
+                        on:input={(event) => updateAccount(selectedAccount.id, 'expiresAt', event.currentTarget.value)}
+                      />
+                    </div>
+                  </label>
                 {/if}
-                <button
-                  class:copied={copiedEditorField === 'email'}
-                  class="field-copy-button"
-                  type="button"
-                  aria-label={copiedEditorField === 'email' ? 'Email copied' : 'Copy email'}
-                  title={copiedEditorField === 'email' ? 'Copied' : 'Copy'}
-                  on:click={(event) => copyEditorValue(event, 'email', selectedAccount.loginEmail)}
-                >
-                  {#if copiedEditorField === 'email'}
-                    <IconCheck size={17} stroke={2.2} />
-                  {:else}
-                    <IconCopy size={17} stroke={1.9} />
-                  {/if}
-                </button>
+
+                <label class="account-edit-row editor-description-field optional-field">
+                  <span class="account-edit-label">
+                    Description
+                    <small>(optional)</small>
+                  </span>
+                  <div class="account-edit-control">
+                    <input
+                      value={selectedAccount.service}
+                      placeholder="Main account, alt account, ranked account..."
+                      on:input={(event) => updateAccount(selectedAccount.id, 'service', event.currentTarget.value)}
+                    />
+                  </div>
+                </label>
               </div>
-            </div>
+            </section>
 
-            <div class="editor-password-field required-field" class:credential-editing={editingCredential === 'password'}>
-              <span class="field-label-row">
-                <span>Password</span>
-                <small>(required)</small>
-              </span>
-              <div class="password-row credential-action-row">
-                <input
-                  id={`account-password-${selectedAccount.id}`}
-                  type={showSelectedPassword ? 'text' : 'password'}
-                  required
-                  readonly={editingCredential !== 'password'}
-                  autocomplete="current-password"
-                  value={editingCredential === 'password' ? credentialPasswordDraft : selectedAccount.password}
-                  placeholder="Saved password"
-                  on:input={(event) => (credentialPasswordDraft = event.currentTarget.value)}
-                  on:keydown={handleCredentialKeydown}
-                />
-                {#if editingCredential === 'password'}
-                  <button class="field-action-button primary-action" type="button" on:click={finishCredentialEdit}>
-                    Save
-                  </button>
-                  <button class="field-action-button cancel-action" type="button" on:click={cancelCredentialEdit}>
-                    Cancel
-                  </button>
-                {:else}
-                  <button class="field-action-button" type="button" on:click={() => startCredentialEdit('password')}>
-                    Edit
-                  </button>
-                {/if}
-                <button
-                  class:copied={copiedEditorField === 'password'}
-                  class="field-copy-button"
-                  type="button"
-                  aria-label={copiedEditorField === 'password' ? 'Password copied' : 'Copy password'}
-                  title={copiedEditorField === 'password' ? 'Copied' : 'Copy'}
-                  on:click={(event) => copyEditorValue(event, 'password', selectedAccount.password)}
-                >
-                  {#if copiedEditorField === 'password'}
-                    <IconCheck size={17} stroke={2.2} />
-                  {:else}
-                    <IconCopy size={17} stroke={1.9} />
-                  {/if}
-                </button>
-                <button class="ghost" type="button" on:click={() => (showSelectedPassword = !showSelectedPassword)}>
-                  {showSelectedPassword ? 'Hide' : 'Show'}
-                </button>
+            <section class="account-read-section account-edit-section" aria-labelledby={`edit-credentials-${selectedAccount.id}`}>
+              <header class="account-read-section-heading">
+                <div>
+                  <p class="eyebrow">Credentials</p>
+                  <h3 id={`edit-credentials-${selectedAccount.id}`}>Login details</h3>
+                </div>
+              </header>
+
+              <div class="account-edit-rows">
+                <div class="account-edit-row credential-row editor-email-field">
+                  <label class="account-edit-label" for={`account-email-${selectedAccount.id}`}>
+                    Email
+                    <small>(required)</small>
+                  </label>
+                  <div class="account-edit-control-row">
+                    <div class="account-edit-control">
+                      <input
+                        id={`account-email-${selectedAccount.id}`}
+                        type="email"
+                        required
+                        autocomplete="username"
+                        value={selectedAccount.loginEmail}
+                        placeholder="account@gmail.com"
+                        on:input={(event) => updateAccount(selectedAccount.id, 'loginEmail', event.currentTarget.value)}
+                        on:keydown={handleCredentialKeydown}
+                      />
+                    </div>
+                    <div class="account-edit-actions">
+                    <button
+                      class:copied={copiedEditorField === 'email'}
+                      class="read-copy-button field-copy-button"
+                      type="button"
+                      disabled={!selectedAccount.loginEmail}
+                      aria-label={copiedEditorField === 'email' ? 'Email copied' : 'Copy email'}
+                      title={copiedEditorField === 'email' ? 'Copied' : 'Copy'}
+                      on:click={(event) => copyEditorValue(event, 'email', selectedAccount.loginEmail)}
+                    >
+                      {#if copiedEditorField === 'email'}
+                        <IconCheck size={16} stroke={2.2} />
+                      {:else}
+                        <IconCopy size={16} stroke={1.9} />
+                      {/if}
+                    </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="account-edit-row credential-row editor-password-field">
+                  <label class="account-edit-label" for={`account-password-${selectedAccount.id}`}>
+                    Password
+                    <small>(required)</small>
+                  </label>
+                  <div class="account-edit-control-row">
+                    <div class="account-edit-control account-edit-input-wrap">
+                      <input
+                        id={`account-password-${selectedAccount.id}`}
+                        type={showSelectedPassword ? 'text' : 'password'}
+                        required
+                        autocomplete="current-password"
+                        value={selectedAccount.password}
+                        placeholder="Saved password"
+                        on:input={(event) => updateAccount(selectedAccount.id, 'password', event.currentTarget.value)}
+                        on:keydown={handleCredentialKeydown}
+                      />
+                      <button
+                        class="password-toggle-button"
+                        type="button"
+                        disabled={!selectedAccount.password}
+                        aria-label={showSelectedPassword ? 'Hide password' : 'Show password'}
+                        title={showSelectedPassword ? 'Hide password' : 'Show password'}
+                        on:click={() => (showSelectedPassword = !showSelectedPassword)}
+                      >
+                        {#if showSelectedPassword}
+                          <IconEyeOff size={17} stroke={1.9} aria-hidden="true" />
+                        {:else}
+                          <IconEye size={17} stroke={1.9} aria-hidden="true" />
+                        {/if}
+                      </button>
+                    </div>
+                    <div class="account-edit-actions">
+                    <button
+                      class:copied={copiedEditorField === 'password'}
+                      class="read-copy-button field-copy-button"
+                      type="button"
+                      disabled={!selectedAccount.password}
+                      aria-label={copiedEditorField === 'password' ? 'Password copied' : 'Copy password'}
+                      title={copiedEditorField === 'password' ? 'Copied' : 'Copy'}
+                      on:click={(event) => copyEditorValue(event, 'password', selectedAccount.password)}
+                    >
+                      {#if copiedEditorField === 'password'}
+                        <IconCheck size={16} stroke={2.2} />
+                      {:else}
+                        <IconCopy size={16} stroke={1.9} />
+                      {/if}
+                    </button>
+                    </div>
+                  </div>
+                </div>
+
+                <label class="account-edit-row editor-account-id-field optional-field">
+                  <span class="account-edit-label">
+                    Username / ID
+                    <small>(optional)</small>
+                  </span>
+                  <div class="account-edit-control-row">
+                    <div class="account-edit-control">
+                      <input
+                        value={selectedAccount.username}
+                        placeholder="Username or ID"
+                        on:input={(event) => updateAccount(selectedAccount.id, 'username', event.currentTarget.value)}
+                      />
+                    </div>
+                    <div class="account-edit-actions">
+                    <button
+                      class:copied={copiedEditorField === 'account-id'}
+                      class="read-copy-button field-copy-button"
+                      type="button"
+                      disabled={!selectedAccount.username}
+                      aria-label={copiedEditorField === 'account-id' ? 'Username / ID copied' : 'Copy username or ID'}
+                      title={copiedEditorField === 'account-id' ? 'Copied' : 'Copy'}
+                      on:click={(event) => copyEditorValue(event, 'account-id', selectedAccount.username)}
+                    >
+                      {#if copiedEditorField === 'account-id'}
+                        <IconCheck size={16} stroke={2.2} />
+                      {:else}
+                        <IconCopy size={16} stroke={1.9} />
+                      {/if}
+                    </button>
+                    </div>
+                  </div>
+                </label>
               </div>
-            </div>
+              {#if editorCredentialError}
+                <p class="editor-credential-error account-edit-error" role="alert">{editorCredentialError}</p>
+              {/if}
+            </section>
 
-            <label class="editor-account-id-field optional-field">
-              <span class="field-label-row">
-                <span>Username / ID</span>
-                <small>(optional)</small>
-              </span>
-              <div class="copy-field-row">
-                <input
-                  value={selectedAccount.username}
-                  placeholder="Username or ID"
-                  on:input={(event) => updateAccount(selectedAccount.id, 'username', event.currentTarget.value)}
-                />
-                <button
-                  class:copied={copiedEditorField === 'account-id'}
-                  class="field-copy-button"
-                  type="button"
-                  aria-label={copiedEditorField === 'account-id' ? 'Username / ID copied' : 'Copy username or ID'}
-                  title={copiedEditorField === 'account-id' ? 'Copied' : 'Copy'}
-                  on:click={(event) => copyEditorValue(event, 'account-id', selectedAccount.username)}
-                >
-                  {#if copiedEditorField === 'account-id'}
-                    <IconCheck size={17} stroke={2.2} />
-                  {:else}
-                    <IconCopy size={17} stroke={1.9} />
-                  {/if}
-                </button>
-              </div>
-            </label>
-
-            <label class="editor-description-field optional-field">
-              <span class="field-label-row">
-                <span>Account description</span>
-                <small>(optional)</small>
-              </span>
-              <input
-                value={selectedAccount.service}
-                placeholder="Main account, alt account, ranked account..."
-                on:input={(event) => updateAccount(selectedAccount.id, 'service', event.currentTarget.value)}
-              />
-            </label>
-
-            <label class="editor-status-field">
-              Account status
-              <ChoiceSelect
-                id={`account-status-${selectedAccount.id}`}
-                value={selectedAccount.status}
-                options={statusOptions}
-                ariaLabel="Choose account status"
-                compact={true}
-                onChange={(status) => updateAccountStatus(selectedAccount.id, status)}
-              />
-            </label>
-
-            {#if selectedAccount.status === 'Expired'}
-              <label>
-                Expiry date
-                <input
-                  type="date"
-                  value={selectedAccount.expiresAt}
-                  on:input={(event) => updateAccount(selectedAccount.id, 'expiresAt', event.currentTarget.value)}
-                />
-              </label>
-            {/if}
-
-            <section class="linked-section account-info-section full">
+            <section class="linked-section account-info-section account-read-section account-edit-section full">
               <div class="account-section-header">
                 <div>
                   <p class="eyebrow">Linked accounts</p>
@@ -4814,7 +4915,7 @@
               {/if}
             </section>
 
-            <section class="quick-links-section account-info-section full">
+            <section class="quick-links-section account-info-section account-read-section account-edit-section full">
               <div class="account-section-header">
                 <div>
                   <p class="eyebrow">Quick links</p>
@@ -4908,7 +5009,7 @@
               {/if}
             </section>
 
-            <section class="quick-links-section account-info-section recovery-info-section full">
+            <section class="quick-links-section account-info-section account-read-section account-edit-section recovery-info-section full">
               <div class="account-section-header">
                 <div>
                   <p class="eyebrow">Recovery</p>
@@ -4939,12 +5040,14 @@
               {/if}
             </section>
 
-            <section class="notes-section full">
-              <div>
-                <p class="eyebrow">Notes</p>
-                <h3>Account notes</h3>
-              </div>
-              <label>
+            <section class="notes-section account-read-section account-edit-section full">
+              <header class="account-read-section-heading">
+                <div>
+                  <p class="eyebrow">Notes</p>
+                  <h3>Account notes</h3>
+                </div>
+              </header>
+              <label class="account-edit-notes-field">
                 <span class="sr-only">Account notes</span>
                 <textarea
                   class="notebook-notes"

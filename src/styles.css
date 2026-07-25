@@ -5717,6 +5717,63 @@ input:-webkit-autofill:focus {
   color: #fecaca;
 }
 
+.details.library-editor.library-side-panel .panel-header-edit-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0 12px 10px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 88%, transparent);
+}
+
+.details.library-editor.library-side-panel .panel-edit-cancel,
+.details.library-editor.library-side-panel .panel-edit-save {
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: 0.76rem;
+  font-weight: 750;
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease,
+    color 150ms ease,
+    opacity 150ms ease;
+}
+
+.details.library-editor.library-side-panel .panel-edit-cancel {
+  border: 1px solid color-mix(in srgb, var(--border) 88%, transparent);
+  background: color-mix(in srgb, var(--panel-strong) 88%, transparent);
+  color: var(--muted);
+}
+
+.details.library-editor.library-side-panel .panel-edit-cancel:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--accent) 32%, var(--border));
+  background: var(--panel-soft);
+  color: var(--text);
+}
+
+.details.library-editor.library-side-panel .panel-edit-save {
+  border: 1px solid color-mix(in srgb, var(--accent) 48%, var(--border));
+  background: color-mix(in srgb, var(--accent-soft) 88%, var(--panel-strong));
+  color: color-mix(in srgb, var(--accent) 88%, var(--text));
+}
+
+.details.library-editor.library-side-panel .panel-edit-save:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--accent) 62%, var(--border));
+  background: var(--accent-soft);
+}
+
+.details.library-editor.library-side-panel .panel-edit-cancel:disabled,
+.details.library-editor.library-side-panel .panel-edit-save:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.editor-save-status.unsaved {
+  color: color-mix(in srgb, var(--accent) 78%, var(--text));
+  font-weight: 700;
+}
+
 :root[data-theme="dark"] .details.library-editor.library-side-panel .panel-header {
   background: #171512;
   box-shadow: none;
@@ -5944,6 +6001,216 @@ input:-webkit-autofill:focus {
   color: color-mix(in srgb, var(--active) 72%, var(--text));
 }
 
+.account-edit-view {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 12px 12px 18px;
+}
+
+.account-edit-rows {
+  display: grid;
+}
+
+.account-edit-row {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+  gap: 7px;
+  padding: 12px 14px;
+}
+
+.account-edit-row + .account-edit-row {
+  border-top: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
+}
+
+.account-edit-label {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.account-edit-label small {
+  color: color-mix(in srgb, var(--accent) 72%, var(--muted));
+  font-size: 0.62rem;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.optional-field .account-edit-label small {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.account-edit-control-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.account-edit-control-row .account-edit-control {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.account-edit-control-row .account-edit-actions {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+}
+
+.account-edit-control {
+  min-width: 0;
+  width: 100%;
+}
+
+.account-edit-control .choice-select {
+  width: 100%;
+}
+
+.account-edit-control input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.account-edit-input-wrap {
+  position: relative;
+  display: block;
+}
+
+.account-edit-input-wrap input {
+  padding-right: 40px;
+}
+
+.password-toggle-button {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  padding: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition:
+    background-color 150ms ease,
+    color 150ms ease,
+    transform 150ms ease;
+}
+
+.password-toggle-button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 10%, var(--panel-soft));
+  color: color-mix(in srgb, var(--accent) 82%, var(--text));
+}
+
+.password-toggle-button:active:not(:disabled) {
+  transform: translateY(-50%) scale(0.96);
+}
+
+.password-toggle-button:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  outline-offset: 1px;
+}
+
+.password-toggle-button:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.account-edit-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.account-edit-error {
+  margin: 0;
+  padding: 8px 12px 10px;
+  color: #b91c1c;
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+
+.account-edit-notes-field {
+  display: block;
+  padding: 0 12px 12px;
+}
+
+.account-edit-view .account-info-section.account-read-section {
+  gap: 0;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--border) 92%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--panel-strong) 90%, transparent);
+}
+
+.account-edit-view .account-info-section .account-section-header {
+  display: flex;
+  min-height: 50px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
+}
+
+.account-edit-view .account-info-section .account-section-header > div {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.account-edit-view .account-info-section .account-section-header .eyebrow {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.account-edit-view .account-info-section .account-section-header h3 {
+  margin: 0;
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.account-edit-view .account-info-section .account-section-editor {
+  padding: 10px 12px 12px;
+}
+
+.account-edit-view .notes-section.account-read-section {
+  gap: 0;
+  padding: 0;
+}
+
+.account-edit-view .notes-section .account-edit-notes-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 96px;
+  border: 0;
+  border-radius: 0 0 14px 14px;
+  background: transparent;
+}
+
 .account-read-prose {
   margin: 0;
   padding: 11px 12px 13px;
@@ -6061,7 +6328,7 @@ input:-webkit-autofill:focus {
 }
 
 .details.library-editor.library-side-panel .editor-category-field {
-  max-width: 220px;
+  max-width: none;
 }
 
 .details.library-editor.library-side-panel .panel-actions button:first-child {
@@ -6069,16 +6336,89 @@ input:-webkit-autofill:focus {
 }
 
 .details.library-editor.library-side-panel .editor-platform-field {
-  max-width: 260px;
+  max-width: none;
+}
+
+.details.library-editor.library-side-panel .account-edit-view {
+  display: grid;
+  gap: 10px;
+  padding: 12px 12px 18px;
+}
+
+.details.library-editor.library-side-panel .account-edit-control .choice-trigger {
+  width: 100%;
+  height: 42px;
+  min-height: 42px;
+  border-radius: 11px;
+  padding: 0 12px;
+  font-size: 0.82rem;
+  font-weight: 720;
+  box-shadow: none;
+}
+
+.details.library-editor.library-side-panel .account-edit-control .choice-brand-icon {
+  width: 26px;
+  height: 26px;
+}
+
+.details.library-editor.library-side-panel .account-edit-control .choice-trigger:focus-visible,
+.details.library-editor.library-side-panel .account-edit-control .choice-select.open .choice-trigger {
+  transform: none;
+  outline-width: 1px;
+}
+
+.details.library-editor.library-side-panel .account-edit-row input {
+  height: 42px;
+  min-height: 42px;
+  border-radius: 11px;
+  padding: 0 12px;
+  font-size: 0.82rem;
+  font-weight: 720;
+}
+
+.details.library-editor.library-side-panel .account-edit-actions .field-copy-button {
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  min-height: 34px;
+  border-radius: 9px;
+}
+
+.details.library-editor.library-side-panel .account-edit-actions .read-text-button {
+  min-width: 38px;
+  height: 34px;
+  padding-inline: 8px;
+  font-size: 0.66rem;
+}
+
+.details.library-editor.library-side-panel .account-edit-actions .read-text-button.primary-action {
+  color: color-mix(in srgb, var(--accent) 88%, var(--text));
+  font-weight: 800;
+}
+
+.details.library-editor.library-side-panel .credential-row.credential-editing {
+  animation: credential-edit-enter 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.details.library-editor.library-side-panel .credential-row.credential-editing input {
+  border-color: color-mix(in srgb, var(--accent) 58%, var(--border));
+  background: color-mix(in srgb, var(--accent-soft) 46%, var(--panel-strong));
+}
+
+.details.library-editor.library-side-panel .editor-email-field:not(.credential-editing) input[readonly],
+.details.library-editor.library-side-panel .editor-password-field:not(.credential-editing) input[readonly] {
+  cursor: pointer;
+  color: color-mix(in srgb, var(--text) 88%, var(--muted));
+  background: color-mix(in srgb, var(--panel-soft) 72%, var(--panel-strong));
 }
 
 .details.library-editor.library-side-panel .editor-platform-field .choice-trigger,
 .details.library-editor.library-side-panel .editor-category-field .choice-trigger,
 .details.library-editor.library-side-panel .editor-status-field .choice-trigger {
-  height: 40px;
-  min-height: 40px;
+  height: 42px;
+  min-height: 42px;
   border-radius: 11px;
-  padding: 0 10px;
+  padding: 0 12px;
   font-size: 0.82rem;
   box-shadow: none;
 }
@@ -6099,6 +6439,40 @@ input:-webkit-autofill:focus {
   height: 16px;
 }
 
+.details.library-editor.library-side-panel .account-edit-row.editor-email-field,
+.details.library-editor.library-side-panel .account-edit-row.editor-password-field,
+.details.library-editor.library-side-panel .account-edit-row.editor-account-id-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+  gap: 7px;
+  min-width: 0;
+}
+
+.details.library-editor.library-side-panel .account-edit-view .account-section-editor input,
+.details.library-editor.library-side-panel .account-edit-view .account-section-editor textarea,
+.details.library-editor.library-side-panel .account-edit-view .account-section-editor .choice-trigger {
+  box-sizing: border-box;
+  height: 36px;
+  min-height: 36px;
+  border-radius: 10px;
+  padding: 0 10px;
+  font-size: 0.78rem;
+}
+
+.details.library-editor.library-side-panel .account-edit-view .account-section-editor textarea {
+  min-height: 72px;
+  padding: 8px 10px;
+}
+
+.details.library-editor.library-side-panel .account-edit-view .account-section-editor .choice-select {
+  width: 100%;
+}
+
+.details.library-editor.library-side-panel .account-edit-view .account-section-editor .choice-trigger {
+  width: 100%;
+}
+
 .details.library-editor.library-side-panel .editor-core-grid > label {
   gap: 4px;
   font-size: 0.72rem;
@@ -6107,9 +6481,6 @@ input:-webkit-autofill:focus {
 
 .details.library-editor.library-side-panel .editor-email-field,
 .details.library-editor.library-side-panel .editor-password-field {
-  display: grid;
-  align-content: start;
-  gap: 7px;
   min-width: 0;
 }
 
@@ -6119,6 +6490,7 @@ input:-webkit-autofill:focus {
   line-height: 1.25;
 }
 
+/* legacy editor-core-grid rules retained for non-panel editors */
 .details.library-editor.library-side-panel .editor-core-grid input,
 .details.library-editor.library-side-panel .editor-core-grid select {
   box-sizing: border-box;
@@ -6137,87 +6509,13 @@ input:-webkit-autofill:focus {
   font-size: 0.86rem;
 }
 
-.details.library-editor.library-side-panel .field-copy-button {
-  width: 40px;
-  height: 40px;
-  border-radius: 11px;
-}
-
-.details.library-editor.library-side-panel .editor-password-field .password-row .ghost {
-  align-self: center;
-  width: auto;
-  min-width: 0;
-  min-height: 42px;
-  height: 42px;
-  padding: 0 9px;
-  border-radius: 10px;
-  font-size: 0.7rem;
-  font-weight: 750;
-  line-height: 1;
-}
-
-.details.library-editor.library-side-panel .editor-password-field .password-row,
-.details.library-editor.library-side-panel .copy-field-row {
-  max-width: none;
-  width: 100%;
-}
-
-.details.library-editor.library-side-panel .field-action-button {
-  height: 42px;
-  min-width: 48px;
-  padding: 0 10px;
-  border-radius: 11px;
-  font-size: 0.74rem;
-}
-
-.details.library-editor.library-side-panel .editor-email-field input,
-.details.library-editor.library-side-panel .editor-password-field input,
-.details.library-editor.library-side-panel .editor-email-field .field-copy-button,
-.details.library-editor.library-side-panel .editor-password-field .field-copy-button {
-  height: 42px;
-  min-height: 42px;
-}
-
-.details.library-editor.library-side-panel .editor-email-field .credential-action-row {
-  grid-template-columns: minmax(0, 1fr) auto 40px;
-  gap: 6px;
-}
-
-.details.library-editor.library-side-panel .editor-password-field .credential-action-row {
-  grid-template-columns: minmax(0, 1fr) auto 40px auto;
-  gap: 6px;
-}
-
-.details.library-editor.library-side-panel .editor-email-field.credential-editing .credential-action-row {
-  grid-template-columns: minmax(0, 1fr) auto auto 40px;
-}
-
-.details.library-editor.library-side-panel .editor-password-field.credential-editing .credential-action-row {
-  grid-template-columns: minmax(0, 1fr) auto auto 40px auto;
-}
-
-.details.library-editor.library-side-panel .editor-password-field .password-row:not(.credential-action-row) {
-  grid-template-columns: minmax(0, 1fr) 40px auto;
-  gap: 6px;
-}
-
-.details.library-editor.library-side-panel .copy-field-row:not(.credential-action-row) {
-  grid-template-columns: minmax(0, 1fr) 40px;
-  gap: 6px;
-}
-
 .details.library-editor.library-side-panel .editor-status-field {
-  width: min(100%, 148px);
-  max-width: 148px;
+  width: auto;
+  max-width: none;
 }
 
-.details.library-editor.library-side-panel .credential-editing {
-  animation: credential-edit-enter 180ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.details.library-editor.library-side-panel .credential-editing input {
-  border-color: color-mix(in srgb, var(--accent) 58%, var(--border));
-  background: color-mix(in srgb, var(--accent-soft) 46%, var(--panel-strong));
+.details.library-editor.library-side-panel .editor-account-id-field {
+  max-width: none;
 }
 
 .field-action-button.cancel-action {
@@ -6230,9 +6528,9 @@ input:-webkit-autofill:focus {
 }
 
 .details.library-editor.library-side-panel .account-info-section {
-  gap: 8px;
+  gap: 0;
   min-width: 0;
-  padding: 10px 12px;
+  padding: 0;
   border-radius: 14px;
 }
 
@@ -6325,30 +6623,12 @@ input:-webkit-autofill:focus {
 }
 
 .details.library-editor.library-side-panel .notes-section {
-  gap: 6px;
-  padding-top: 2px;
+  gap: 0;
+  padding: 0;
 }
 
 .details.library-editor.library-side-panel .notes-section h3 {
-  font-size: 0.86rem;
-}
-
-.details.library-editor.library-side-panel .editor-account-id-field {
-  max-width: 13.5rem;
-}
-
-.details.library-editor.library-side-panel .editor-account-id-field input,
-.details.library-editor.library-side-panel .editor-account-id-field .field-copy-button {
-  min-height: 34px;
-  height: 34px;
-}
-
-.details.library-editor.library-side-panel .editor-account-id-field .field-copy-button {
-  width: 34px;
-}
-
-.details.library-editor.library-side-panel .editor-account-id-field .copy-field-row {
-  grid-template-columns: minmax(0, 1fr) 34px;
+  font-size: 0.82rem;
 }
 
 .field-label-row {
