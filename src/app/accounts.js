@@ -1,0 +1,128 @@
+import { EMAIL_PATTERN } from './constants.js';
+import { defaultGameIcon, normalizeIconUrl } from './catalog.js';
+
+export function blankForm() {
+  return {
+    gameChoice: '',
+    customGameName: '',
+    iconUrl: '',
+    service: '',
+    username: '',
+    loginEmail: '',
+    password: '',
+    category: 'Gaming',
+    linkedAccounts: [],
+    links: [],
+    status: 'Active',
+    expiresAt: '',
+    newLinkType: 'Custom link',
+    newLinkLabel: '',
+    newLinkUrl: '',
+    newLinkedType: 'Discord',
+    newLinkedLabel: '',
+    newLinkedValue: '',
+    recovery: '',
+    notes: ''
+  };
+}
+
+export function blankProfile() {
+  return {
+    displayName: '',
+    avatarUrl: ''
+  };
+}
+
+export function normalizeProfile(nextProfile = {}) {
+  return {
+    displayName: nextProfile.displayName ?? '',
+    avatarUrl: nextProfile.avatarUrl ?? ''
+  };
+}
+
+export function normalizeAccount(account) {
+  const gameName = account.gameName ?? account.service ?? '';
+  // Description is optional. Legacy accounts copied the platform name into service — treat that as blank.
+  const service =
+    account.service && account.service !== gameName ? account.service : '';
+
+  return {
+    gameName,
+    iconUrl: normalizeIconUrl(account.iconUrl) || defaultGameIcon(gameName),
+    service,
+    username: account.username ?? '',
+    loginEmail: account.loginEmail ?? account.email ?? '',
+    email: account.email ?? account.loginEmail ?? '',
+    password: account.password ?? '',
+    category: account.category === 'Games' ? 'Gaming' : account.category ?? 'Gaming',
+    linkedAccounts: Array.isArray(account.linkedAccounts) ? account.linkedAccounts : [],
+    links: Array.isArray(account.links) ? account.links : [],
+    status: account.status ?? (account.expiresAt && new Date(account.expiresAt) < new Date() ? 'Expired' : 'Active'),
+    expiresAt: account.expiresAt ?? '',
+    recovery: account.recovery ?? '',
+    notes: account.notes ?? '',
+    favorite: Boolean(account.favorite),
+    updatedAt: account.updatedAt ?? new Date().toISOString(),
+    id: account.id ?? crypto.randomUUID()
+  };
+}
+
+export function normalizeVaultPayload(value) {
+  if (Array.isArray(value)) {
+    return {
+      accounts: value.map(normalizeAccount),
+      profile: blankProfile()
+    };
+  }
+
+  return {
+    accounts: Array.isArray(value?.accounts) ? value.accounts.map(normalizeAccount) : [],
+    profile: normalizeProfile(value?.profile)
+  };
+}
+
+export function mergeVaultPayloads(cloudVault, localVault) {
+  const mergedAccounts = new Map(cloudVault.accounts.map((account) => [account.id, normalizeAccount(account)]));
+
+  for (const account of localVault.accounts) {
+    const normalized = normalizeAccount(account);
+    const current = mergedAccounts.get(normalized.id);
+    if (!current || new Date(normalized.updatedAt).getTime() >= new Date(current.updatedAt).getTime()) {
+      mergedAccounts.set(normalized.id, normalized);
+    }
+  }
+
+  return normalizeVaultPayload({
+    accounts: [...mergedAccounts.values()],
+    profile: {
+      ...normalizeProfile(cloudVault.profile),
+      ...normalizeProfile(localVault.profile)
+    }
+  });
+}
+
+export function accountEditableSnapshot(account) {
+  if (!account) return '';
+  const normalized = normalizeAccount(account);
+  return JSON.stringify({
+    gameName: normalized.gameName,
+    category: normalized.category,
+    status: normalized.status,
+    expiresAt: normalized.expiresAt || '',
+    service: normalized.service || '',
+    username: normalized.username || '',
+    loginEmail: normalized.loginEmail || '',
+    password: normalized.password || '',
+    recovery: normalized.recovery || '',
+    notes: normalized.notes || '',
+    iconUrl: normalized.iconUrl || ''
+  });
+}
+
+export function isValidEmail(value) {
+  return EMAIL_PATTERN.test(String(value ?? '').trim());
+}
+
+export function cleanPin(value) {
+  return value.replace(/\D/g, '').slice(0, 4);
+}
