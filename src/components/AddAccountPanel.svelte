@@ -266,40 +266,42 @@
     <input bind:value={form.username} placeholder="Username or ID" />
   </label>
 
-  <label class="email-field add-panel-field-half required-field">
-    <span class="field-label-row">
-      <span>Email</span>
-      <small>(required)</small>
-    </span>
-    <input
-      bind:value={form.loginEmail}
-      type="email"
-      required
-      autocomplete="username"
-      placeholder="account@gmail.com"
-      on:input={() => (accountCredentialError = '')}
-    />
-  </label>
-
-  <label class="compact-form-field password-field add-panel-field-half required-field">
-    <span class="field-label-row">
-      <span>Password</span>
-      <small>(required)</small>
-    </span>
-    <div class="password-row">
+  <div class="add-panel-credentials-row">
+    <label class="email-field required-field">
+      <span class="field-label-row">
+        <span>Email</span>
+        <small>(required)</small>
+      </span>
       <input
-        bind:value={form.password}
-        type={showFormPassword ? 'text' : 'password'}
+        bind:value={form.loginEmail}
+        type="email"
         required
-        autocomplete="current-password"
-        placeholder="Password for this account"
+        autocomplete="username"
+        placeholder="account@gmail.com"
         on:input={() => (accountCredentialError = '')}
       />
-      <button class="ghost" type="button" on:click={() => (showFormPassword = !showFormPassword)}>
-        {showFormPassword ? 'Hide' : 'Show'}
-      </button>
-    </div>
-  </label>
+    </label>
+
+    <label class="compact-form-field password-field required-field">
+      <span class="field-label-row">
+        <span>Password</span>
+        <small>(required)</small>
+      </span>
+      <div class="password-row">
+        <input
+          bind:value={form.password}
+          type={showFormPassword ? 'text' : 'password'}
+          required
+          autocomplete="current-password"
+          placeholder="Password for this account"
+          on:input={() => (accountCredentialError = '')}
+        />
+        <button class="ghost" type="button" on:click={() => (showFormPassword = !showFormPassword)}>
+          {showFormPassword ? 'Hide' : 'Show'}
+        </button>
+      </div>
+    </label>
+  </div>
   {#if accountCredentialError}
     <p class="account-credential-error" role="alert">{accountCredentialError}</p>
   {/if}

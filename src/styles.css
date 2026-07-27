@@ -6757,6 +6757,20 @@ input:-webkit-autofill:focus {
   padding: 7px 10px;
 }
 
+.library-add-panel .account-id-field {
+  width: min(58%, 176px);
+}
+
+.add-panel-credentials-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.add-panel-credentials-row > label {
+  min-width: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .details.library-editor.library-side-panel .panel-scroll {
     scroll-behavior: auto;
@@ -6802,6 +6816,7 @@ input:-webkit-autofill:focus {
 .add-panel-form > .platform-field-group,
 .add-panel-form > .add-account-mode-toggle,
 .add-panel-form > .account-id-field,
+.add-panel-form > .add-panel-credentials-row,
 .add-panel-form > .description-field,
 .add-panel-form > .add-panel-section,
 .add-panel-form > .notes-card {
@@ -7293,6 +7308,14 @@ input:-webkit-autofill:focus {
 
   .add-panel-field-half {
     grid-column: 1 / -1;
+  }
+
+  .library-add-panel .account-id-field {
+    width: 100%;
+  }
+
+  .add-panel-credentials-row {
+    grid-template-columns: 1fr;
   }
 
   .auth-shell .auth-card {
