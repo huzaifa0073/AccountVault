@@ -293,7 +293,7 @@
           type={showFormPassword ? 'text' : 'password'}
           required
           autocomplete="current-password"
-          placeholder="Password for this account"
+          placeholder="Password"
           on:input={() => (accountCredentialError = '')}
         />
         <button class="ghost" type="button" on:click={() => (showFormPassword = !showFormPassword)}>
