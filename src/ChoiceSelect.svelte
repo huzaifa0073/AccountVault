@@ -8,6 +8,7 @@
   export let ariaLabel = 'Choose an option';
   export let compact = false;
   export let narrow = false;
+  export let variant = 'default';
   export let searchable = false;
   export let searchPlaceholder = 'Search…';
   export let onChange = null;
@@ -67,7 +68,7 @@
     if (!root) return;
 
     const rect = root.getBoundingClientRect();
-    const preferredWidth = compact ? 320 : narrow ? 220 : rect.width;
+    const preferredWidth = variant === 'category' ? 280 : compact ? 320 : narrow ? 220 : rect.width;
     const bounds = horizontalClipBounds();
     const fitsRight = rect.left + preferredWidth <= bounds.right;
     const fitsLeft = rect.right - preferredWidth >= bounds.left;
@@ -215,7 +216,15 @@
   on:resize={() => open && updateMenuAlignment()}
 />
 
-<div class:compact class:narrow class:open class:align-right={alignRight} class="choice-select" bind:this={root}>
+<div
+  class:compact
+  class:narrow
+  class:category-picker={variant === 'category'}
+  class:open
+  class:align-right={alignRight}
+  class="choice-select"
+  bind:this={root}
+>
   <button
     class:has-marker={Boolean(selected?.tone)}
     class="choice-trigger"
@@ -550,6 +559,47 @@
     width: min(320px, calc(100vw - 32px));
   }
 
+  .category-picker .choice-menu {
+    right: auto;
+    width: min(280px, calc(100vw - 32px));
+    max-height: min(390px, calc(100vh - 190px));
+    gap: 3px;
+    border-color: color-mix(in srgb, var(--accent) 26%, var(--border));
+    border-radius: 14px;
+    padding: 6px;
+    background: color-mix(in srgb, var(--panel-strong) 96%, var(--accent) 4%);
+    box-shadow:
+      0 18px 38px color-mix(in srgb, var(--page) 58%, transparent),
+      0 0 0 1px color-mix(in srgb, var(--text) 4%, transparent),
+      inset 0 1px 0 color-mix(in srgb, white 10%, transparent);
+  }
+
+  .category-picker .choice-option {
+    min-height: 58px;
+    gap: 10px;
+    border-radius: 10px;
+    padding: 8px 10px;
+  }
+
+  .category-picker .choice-option:hover,
+  .category-picker .choice-option:focus-visible {
+    transform: none;
+  }
+
+  .category-picker .choice-option-copy {
+    gap: 3px;
+  }
+
+  .category-picker .choice-option-copy strong {
+    font-size: 0.82rem;
+  }
+
+  .category-picker .choice-option-copy small {
+    max-width: 22rem;
+    font-size: 0.68rem;
+    line-height: 1.28;
+  }
+
   .choice-select.align-right .choice-menu {
     right: 0;
     left: auto;
@@ -708,7 +758,8 @@
 
   @media (max-width: 760px) {
     .compact .choice-menu,
-    .choice-select.narrow .choice-menu {
+    .choice-select.narrow .choice-menu,
+    .category-picker .choice-menu {
       right: 0;
       width: 100%;
     }

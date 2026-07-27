@@ -241,6 +241,7 @@
       value={form.category}
       options={categoryOptions}
       ariaLabel="Choose an account category"
+      variant="category"
       onChange={(category) => (form = { ...form, category })}
     />
   </label>
@@ -280,7 +281,7 @@
     />
   </label>
 
-  <label class="compact-form-field password-field required-field">
+  <label class="compact-form-field password-field add-panel-field-half required-field">
     <span class="field-label-row">
       <span>Password</span>
       <small>(required)</small>

@@ -6801,8 +6801,8 @@ input:-webkit-autofill:focus {
 
 .add-panel-form > .platform-field-group,
 .add-panel-form > .add-account-mode-toggle,
+.add-panel-form > .account-id-field,
 .add-panel-form > .description-field,
-.add-panel-form > .password-field,
 .add-panel-form > .add-panel-section,
 .add-panel-form > .notes-card {
   grid-column: 1 / -1;
@@ -6923,11 +6923,13 @@ input:-webkit-autofill:focus {
 
 .library-add-panel .password-field .password-row {
   grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px;
 }
 
 .library-add-panel .password-field .password-row .ghost {
-  min-width: 62px;
-  padding-inline: 10px;
+  min-width: 48px;
+  padding-inline: 7px;
+  font-size: 0.72rem;
 }
 
 .library-add-panel .status-field {
