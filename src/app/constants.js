@@ -21,7 +21,7 @@ export const LEGACY_BROKEN_ICON_URLS = new Set([
   'https://upload.wikimedia.org/wikipedia/commons/3/3e/Apex_Legends_logo.svg',
   '/brands/apex-legends.svg'
 ]);
-export const PANEL_TRANSITION_MS = 320;
+export const PANEL_TRANSITION_MS = 240;
 export const ACCOUNT_EDIT_DELAY = 280;
 export const ACCOUNT_SAVE_DELAY = 720;
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

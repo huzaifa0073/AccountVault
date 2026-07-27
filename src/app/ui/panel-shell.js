@@ -63,7 +63,7 @@ export function hideBrokenPlatformLogo(event) {
 }
 
 /**
- * Side-panel open/close transition helpers (double-rAF open, timed close).
+ * Side-panel open/close transition helpers (next-frame open, timed close).
  * @param {{ transitionMs?: number }} [options]
  */
 export function createPanelShell({ transitionMs = PANEL_TRANSITION_MS } = {}) {
@@ -75,9 +75,7 @@ export function createPanelShell({ transitionMs = PANEL_TRANSITION_MS } = {}) {
     if (get(sidePanelActive)) return;
     sidePanelActive.set(false);
     requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        sidePanelActive.set(true);
-      });
+      sidePanelActive.set(true);
     });
   }
 
