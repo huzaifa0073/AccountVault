@@ -62,6 +62,7 @@
     bootVaultIdentity,
     attachAppRuntimeListeners
   } from './app/index.js';
+  import { generateStrongPassword } from './app/credentials.js';
 
   let search = '';
   let activeCategory = 'All';
@@ -325,6 +326,9 @@
     onOpenAddPanel: () => {
       showAddPanel = true;
       showAccountEditor = false;
+      if (!form.password) {
+        form = { ...form, password: generateStrongPassword() };
+      }
     },
     onCloseAddPanel: () => {
       showAddPanel = false;
@@ -410,6 +414,7 @@
         showAddPanel = true;
         showAccountEditor = false;
         addAccountMode = 'simple';
+        if (!form.password) form = { ...form, password: generateStrongPassword() };
         collapseFormSections();
         tick().then(() => beginPanelOpen());
       }
@@ -1019,6 +1024,7 @@
             {openExternalLink}
             {removeAccountLink}
             {toggleDetailSection}
+            vaultUsername={accessEmail || cloudUsername}
           />
         {/if}
 
@@ -1038,6 +1044,7 @@
             {platformMatches}
             {platformMenuCaption}
             {accountCreateBusy}
+            vaultUsername={accessEmail || cloudUsername}
             {closeAddAccountPanel}
             {setAddAccountMode}
             {platformInitial}

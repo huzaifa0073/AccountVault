@@ -1,5 +1,6 @@
 <script>
-  import { IconEye, IconEyeOff } from '@tabler/icons-svelte';
+  import { IconEye, IconEyeOff, IconRefresh } from '@tabler/icons-svelte';
+  import { generateStrongPassword } from '../../app/credentials.js';
 
   export let id = '';
   export let value = '';
@@ -9,11 +10,22 @@
   export let autocomplete = 'current-password';
   export let disabled = false;
   export let toggleDisabled = false;
+  export let enableGenerate = false;
+  export let onGenerate = null;
 
   let visible = false;
+
+  function handleGenerate(event) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (disabled || readonly) return;
+    const password = generateStrongPassword();
+    visible = true;
+    onGenerate?.(password);
+  }
 </script>
 
-<div class="account-edit-control account-edit-input-wrap">
+<div class="account-edit-input-wrap" class:has-generate={enableGenerate}>
   <input
     {id}
     type={visible ? 'text' : 'password'}
@@ -26,6 +38,18 @@
     on:input
     on:keydown
   />
+  {#if enableGenerate}
+    <button
+      class="password-generate-button"
+      type="button"
+      disabled={disabled || readonly}
+      aria-label="Generate strong password"
+      title="Generate strong password"
+      on:click={handleGenerate}
+    >
+      <IconRefresh size={16} stroke={1.9} aria-hidden="true" />
+    </button>
+  {/if}
   <button
     class="password-toggle-button"
     type="button"

@@ -6100,10 +6100,14 @@ input:-webkit-autofill:focus {
   padding-right: 40px;
 }
 
-.password-toggle-button {
+.account-edit-input-wrap.has-generate input {
+  padding-right: 68px;
+}
+
+.password-toggle-button,
+.password-generate-button {
   position: absolute;
   top: 50%;
-  right: 6px;
   display: grid;
   width: 30px;
   height: 30px;
@@ -6121,18 +6125,35 @@ input:-webkit-autofill:focus {
     transform 150ms ease;
 }
 
-.password-toggle-button:hover:not(:disabled) {
+.password-toggle-button {
+  right: 6px;
+}
+
+.password-generate-button {
+  right: 34px;
+}
+
+.password-toggle-button:hover:not(:disabled),
+.password-generate-button:hover:not(:disabled) {
   background: color-mix(in srgb, var(--accent) 10%, var(--panel-soft));
   color: color-mix(in srgb, var(--accent) 82%, var(--text));
 }
 
-.password-toggle-button:active:not(:disabled) {
+.password-toggle-button:active:not(:disabled),
+.password-generate-button:active:not(:disabled) {
   transform: translateY(-50%) scale(0.96);
 }
 
-.password-toggle-button:focus-visible {
+.password-toggle-button:focus-visible,
+.password-generate-button:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
   outline-offset: 1px;
+}
+
+.password-toggle-button:disabled,
+.password-generate-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .password-toggle-button:disabled {
@@ -6936,9 +6957,50 @@ input:-webkit-autofill:focus {
   max-width: none;
 }
 
-.library-add-panel .password-field .password-row {
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 5px;
+.library-add-panel .password-field .password-row,
+.library-add-panel .add-password-row {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+
+.library-add-panel .add-credential-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 34px;
+  gap: 6px;
+  align-items: center;
+}
+
+.library-add-panel .field-generate-button {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0;
+  background: var(--panel-strong);
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+.library-add-panel .field-generate-button:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--accent) 46%, var(--border));
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.library-add-panel .field-generate-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.library-add-panel .password-field .account-edit-input-wrap input {
+  min-height: 38px;
+  border-radius: 11px;
 }
 
 .library-add-panel .password-field .password-row .ghost {

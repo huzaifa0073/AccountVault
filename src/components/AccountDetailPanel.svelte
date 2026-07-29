@@ -1,5 +1,6 @@
 <script>
   import {
+    IconAt,
     IconBrandOpenai,
     IconCheck,
     IconCopy,
@@ -22,6 +23,7 @@
     linkedAccountTypeOptions,
     statusOptions
   } from '../app/catalog.js';
+  import { generateVaultEmail } from '../app/credentials.js';
 
   export let selectedAccount;
   export let accountPanelMenuOpen = false;
@@ -35,6 +37,7 @@
   export let linkedSectionError = '';
   export let linksSectionError = '';
   export let detailSections = { linked: false, links: false, recovery: false };
+  export let vaultUsername = '';
 
   export let hideBrokenCardIcon = () => {};
   export let toggleFavorite = () => {};
@@ -108,6 +111,7 @@
 {@const showSelectedPlatform = selectedPlatform && selectedPlatform.toLocaleLowerCase() !== selectedTitle.toLocaleLowerCase()}
 <section
   class="details library-editor library-side-panel"
+  class:advanced-panel-editing={accountPanelEditing}
   aria-label="Account details"
 >
     <div class="panel-header">
@@ -365,6 +369,18 @@
                 />
               </div>
               <div class="account-edit-actions">
+                <button
+                  class="read-copy-button field-copy-button field-generate-button"
+                  type="button"
+                  disabled={!vaultUsername}
+                  aria-label="Generate email from vault username"
+                  title="Generate email from vault username"
+                  on:click={() =>
+                    updateAccount(selectedAccount.id, 'loginEmail', generateVaultEmail(vaultUsername))
+                  }
+                >
+                  <IconAt size={16} stroke={1.9} aria-hidden="true" />
+                </button>
                 <FieldCopyButton
                   copied={copiedEditorField === 'email'}
                   disabled={!selectedAccount.loginEmail}
@@ -388,7 +404,9 @@
                 required
                 autocomplete="current-password"
                 placeholder="Saved password"
+                enableGenerate={true}
                 toggleDisabled={!selectedAccount.password}
+                onGenerate={(password) => updateAccount(selectedAccount.id, 'password', password)}
                 on:input={(event) => updateAccount(selectedAccount.id, 'password', event.currentTarget.value)}
                 on:keydown={handleCredentialKeydown}
               />

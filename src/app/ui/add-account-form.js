@@ -1,4 +1,5 @@
 import { blankForm, isValidEmail } from '../accounts.js';
+import { generateStrongPassword } from '../credentials.js';
 import { defaultGameIcon, fortniteTrackerUrl, isFortniteName, normalizeUrl } from '../catalog.js';
 import {
   buildNewAccountFromForm,
@@ -364,6 +365,10 @@ export function createAddAccountFormController(deps) {
       return;
     }
     if (event?.currentTarget instanceof HTMLElement) deps.setAddPanelTrigger(event.currentTarget);
+    const form = deps.getForm();
+    if (!form.password) {
+      deps.setForm({ ...form, password: generateStrongPassword() });
+    }
     deps.onOpenAddPanel?.();
     deps.setMobileSidebarOpen(false);
     deps.setGamePickerOpen(false);

@@ -1,5 +1,6 @@
 <script>
   import {
+    IconAt,
     IconCheck,
     IconChevronDown,
     IconSearch,
@@ -7,6 +8,7 @@
     IconX
   } from '@tabler/icons-svelte';
   import ChoiceSelect from '../ChoiceSelect.svelte';
+  import PasswordInput from './ui/PasswordInput.svelte';
   import {
     categoryOptions,
     defaultGameIcon,
@@ -17,6 +19,7 @@
     quickLinkTypeOptions,
     statusOptions
   } from '../app/catalog.js';
+  import { generateVaultEmail } from '../app/credentials.js';
 
   export let addPanelElement = undefined;
   export let addAccountMode = 'simple';
@@ -32,6 +35,7 @@
   export let accountCredentialError = '';
   export let formSections = { linked: false, links: false, recovery: false };
   export let accountCreateBusy = false;
+  export let vaultUsername = '';
 
   export let closeAddAccountPanel = () => {};
   export let setAddAccountMode = () => {};
@@ -272,14 +276,29 @@
         <span>Email</span>
         <small>(required)</small>
       </span>
-      <input
-        bind:value={form.loginEmail}
-        type="email"
-        required
-        autocomplete="username"
-        placeholder="account@gmail.com"
-        on:input={() => (accountCredentialError = '')}
-      />
+      <div class="add-credential-row">
+        <input
+          bind:value={form.loginEmail}
+          type="email"
+          required
+          autocomplete="username"
+          placeholder="account@gmail.com"
+          on:input={() => (accountCredentialError = '')}
+        />
+        <button
+          class="field-generate-button"
+          type="button"
+          aria-label="Generate email from vault username"
+          title="Generate email from vault username"
+          disabled={!vaultUsername}
+          on:click={() => {
+            form = { ...form, loginEmail: generateVaultEmail(vaultUsername) };
+            accountCredentialError = '';
+          }}
+        >
+          <IconAt size={16} stroke={1.9} aria-hidden="true" />
+        </button>
+      </div>
     </label>
 
     <label class="compact-form-field password-field required-field">
@@ -287,18 +306,24 @@
         <span>Password</span>
         <small>(required)</small>
       </span>
-      <div class="password-row">
-        <input
-          bind:value={form.password}
-          type={showFormPassword ? 'text' : 'password'}
+      <div class="password-row add-password-row">
+        <PasswordInput
+          value={form.password}
           required
-          autocomplete="current-password"
+          autocomplete="new-password"
           placeholder="Password"
-          on:input={() => (accountCredentialError = '')}
+          enableGenerate={true}
+          toggleDisabled={!form.password}
+          onGenerate={(password) => {
+            form = { ...form, password };
+            showFormPassword = true;
+            accountCredentialError = '';
+          }}
+          on:input={(event) => {
+            form = { ...form, password: event.currentTarget.value };
+            accountCredentialError = '';
+          }}
         />
-        <button class="ghost" type="button" on:click={() => (showFormPassword = !showFormPassword)}>
-          {showFormPassword ? 'Hide' : 'Show'}
-        </button>
       </div>
     </label>
   </div>
