@@ -5,6 +5,7 @@
     IconCopy,
     IconDotsVertical,
     IconExternalLink,
+    IconUpload,
     IconX
   } from '@tabler/icons-svelte';
   import ChoiceSelect from '../ChoiceSelect.svelte';
@@ -63,6 +64,41 @@
   export let openExternalLink = () => {};
   export let removeAccountLink = () => {};
   export let toggleDetailSection = () => {};
+
+  let logoUploadInput;
+  let logoUploadError = '';
+
+  function openLogoUpload() {
+    logoUploadError = '';
+    logoUploadInput?.click();
+  }
+
+  function handleLogoUpload(event) {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    input.value = '';
+
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      logoUploadError = 'Choose a PNG, JPG, WEBP, or SVG image.';
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      logoUploadError = 'Use an image smaller than 2 MB.';
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result !== 'string' || !selectedAccount?.id) return;
+      updateAccount(selectedAccount.id, 'logoUrl', reader.result);
+      logoUploadError = '';
+    };
+    reader.onerror = () => {
+      logoUploadError = 'That image could not be loaded. Try another file.';
+    };
+    reader.readAsDataURL(file);
+  }
 </script>
 
 {#if selectedAccount}
@@ -77,7 +113,7 @@
     <div class="panel-header">
       <div class="panel-header-top">
         <div class="account-hero">
-          <div class="account-hero-icon" aria-hidden="true">
+          <div class:editable-logo={accountPanelEditing} class="account-hero-icon">
             {#if selectedIcon.type === 'image'}
               <img class="brand-icon-image" src={selectedIcon.src} alt="" on:error={hideBrokenCardIcon} />
               <span class="library-card-icon-fallback" hidden>
@@ -91,6 +127,24 @@
               <span class="automatic-battlefield-icon"></span>
             {:else}
               {selectedIcon.text}
+            {/if}
+            {#if accountPanelEditing}
+              <button
+                type="button"
+                class="account-logo-upload-trigger"
+                aria-label="Upload a custom account image"
+                title="Upload custom image"
+                on:click={openLogoUpload}
+              >
+                <IconUpload size={15} stroke={2.1} />
+              </button>
+              <input
+                class="account-logo-file-input"
+                bind:this={logoUploadInput}
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                on:change={handleLogoUpload}
+              />
             {/if}
           </div>
 
@@ -124,6 +178,9 @@
             </div>
           </div>
         </div>
+        {#if logoUploadError}
+          <p class="account-logo-upload-error" role="alert">{logoUploadError}</p>
+        {/if}
 
         <div class="panel-header-controls">
           <div
@@ -277,46 +334,6 @@
             </div>
           </div>
 
-          <div class="account-edit-row editor-status-field">
-            <span class="account-edit-label">Status</span>
-            <div class="account-edit-control">
-              <ChoiceSelect
-                id={`account-status-${selectedAccount.id}`}
-                value={selectedAccount.status}
-                options={statusOptions}
-                ariaLabel="Choose account status"
-                compact={true}
-                onChange={(status) => updateAccountStatus(selectedAccount.id, status)}
-              />
-            </div>
-          </div>
-
-          {#if selectedAccount.status === 'Expired'}
-            <label class="account-edit-row">
-              <span class="account-edit-label">Expiry date</span>
-              <div class="account-edit-control">
-                <input
-                  type="date"
-                  value={selectedAccount.expiresAt}
-                  on:input={(event) => updateAccount(selectedAccount.id, 'expiresAt', event.currentTarget.value)}
-                />
-              </div>
-            </label>
-          {/if}
-
-          <label class="account-edit-row editor-description-field optional-field">
-            <span class="account-edit-label">
-              Description
-              <small>(optional)</small>
-            </span>
-            <div class="account-edit-control">
-              <input
-                value={selectedAccount.service}
-                placeholder="Main account, alt account, ranked account..."
-                on:input={(event) => updateAccount(selectedAccount.id, 'service', event.currentTarget.value)}
-              />
-            </div>
-          </label>
         </div>
       </section>
 
@@ -415,6 +432,72 @@
         {#if editorCredentialError}
           <p class="editor-credential-error account-edit-error" role="alert">{editorCredentialError}</p>
         {/if}
+      </section>
+
+      <section
+        class="account-read-section account-edit-section account-description-section"
+        aria-labelledby={`edit-description-${selectedAccount.id}`}
+      >
+        <header class="account-read-section-heading">
+          <div>
+            <p class="eyebrow">Description</p>
+            <h3 id={`edit-description-${selectedAccount.id}`}>Account description</h3>
+          </div>
+        </header>
+        <label class="account-edit-row editor-description-field optional-field">
+          <span class="account-edit-label">
+            Details
+            <small>(optional)</small>
+          </span>
+          <div class="account-edit-control">
+            <textarea
+              rows="3"
+              value={selectedAccount.service}
+              placeholder="Main account, alt account, ranked account..."
+              on:input={(event) => updateAccount(selectedAccount.id, 'service', event.currentTarget.value)}
+            ></textarea>
+          </div>
+        </label>
+      </section>
+
+      <section
+        class="account-read-section account-edit-section account-status-section"
+        aria-labelledby={`edit-status-${selectedAccount.id}`}
+      >
+        <header class="account-read-section-heading">
+          <div>
+            <p class="eyebrow">Account status</p>
+            <h3 id={`edit-status-${selectedAccount.id}`}>Availability</h3>
+          </div>
+        </header>
+        <div class="account-edit-rows">
+          <div class="account-edit-row editor-status-field">
+            <span class="account-edit-label">Status</span>
+            <div class="account-edit-control">
+              <ChoiceSelect
+                id={`account-status-${selectedAccount.id}`}
+                value={selectedAccount.status}
+                options={statusOptions}
+                ariaLabel="Choose account status"
+                compact={true}
+                onChange={(status) => updateAccountStatus(selectedAccount.id, status)}
+              />
+            </div>
+          </div>
+
+          {#if selectedAccount.status === 'Expired'}
+            <label class="account-edit-row">
+              <span class="account-edit-label">Expiry date</span>
+              <div class="account-edit-control">
+                <input
+                  type="date"
+                  value={selectedAccount.expiresAt}
+                  on:input={(event) => updateAccount(selectedAccount.id, 'expiresAt', event.currentTarget.value)}
+                />
+              </div>
+            </label>
+          {/if}
+        </div>
       </section>
 
       <section class="linked-section account-info-section account-read-section account-edit-section full">

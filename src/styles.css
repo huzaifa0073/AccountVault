@@ -8525,3 +8525,255 @@ textarea:not(:placeholder-shown) {
     display: none;
   }
 }
+
+/* Advanced account panel
+   A compact, card-led layout that keeps the editor readable in the side drawer. */
+.details.library-editor.library-side-panel {
+  --editor-card: color-mix(in srgb, var(--panel-strong) 88%, var(--accent) 12%);
+  --editor-card-border: color-mix(in srgb, var(--border) 78%, var(--accent) 22%);
+  --editor-muted: color-mix(in srgb, var(--muted) 90%, var(--text) 10%);
+  background:
+    radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 34%),
+    var(--panel-strong);
+}
+
+.details.library-editor.library-side-panel > .panel-header {
+  padding: 18px 18px 15px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 84%, transparent);
+  background:
+    linear-gradient(145deg, color-mix(in srgb, var(--panel-strong) 96%, white 4%), var(--panel-strong));
+}
+
+.details.library-editor.library-side-panel .panel-header-top {
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.details.library-editor.library-side-panel .account-hero {
+  grid-template-columns: 68px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+}
+
+.details.library-editor.library-side-panel .account-hero-icon {
+  width: 68px;
+  height: 68px;
+  min-height: 68px;
+  padding: 9px;
+  border: 1px solid color-mix(in srgb, var(--border) 65%, var(--accent) 35%);
+  border-radius: 18px;
+  background:
+    linear-gradient(145deg, color-mix(in srgb, var(--brand-icon-surface) 84%, white 16%), var(--brand-icon-surface));
+  box-shadow:
+    0 12px 26px color-mix(in srgb, var(--page) 46%, transparent),
+    inset 0 1px 0 color-mix(in srgb, white 18%, transparent);
+}
+
+.details.library-editor.library-side-panel .account-hero-icon img,
+.details.library-editor.library-side-panel .account-hero-icon .brand-icon-image {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.details.library-editor.library-side-panel .account-hero-copy {
+  gap: 6px;
+  min-width: 0;
+}
+
+.details.library-editor.library-side-panel .account-context-row {
+  gap: 7px;
+}
+
+.details.library-editor.library-side-panel .account-category-chip,
+.details.library-editor.library-side-panel .account-platform-label {
+  min-height: 22px;
+  padding: 3px 8px;
+  border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--border));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: color-mix(in srgb, var(--accent) 80%, var(--text));
+  font-size: 0.66rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.details.library-editor.library-side-panel .account-hero-copy h2 {
+  margin: 0;
+  font-size: clamp(1.25rem, 2.2vw, 1.55rem);
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+}
+
+.details.library-editor.library-side-panel .account-meta-row {
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.details.library-editor.library-side-panel .panel-header-controls {
+  flex: 0 0 auto;
+}
+
+.details.library-editor.library-side-panel .panel-scroll {
+  padding: 14px 16px 28px;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--accent) 45%, var(--border)) transparent;
+}
+
+.details.library-editor.library-side-panel .account-edit-view {
+  display: grid;
+  gap: 12px;
+}
+
+.details.library-editor.library-side-panel .account-edit-view > .account-edit-section {
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--editor-card-border);
+  border-radius: 16px;
+  background:
+    linear-gradient(145deg, color-mix(in srgb, var(--editor-card) 97%, white 3%), var(--editor-card));
+  box-shadow:
+    0 10px 26px color-mix(in srgb, var(--page) 22%, transparent),
+    inset 0 1px 0 color-mix(in srgb, white 7%, transparent);
+}
+
+.details.library-editor.library-side-panel .account-read-section-heading,
+.details.library-editor.library-side-panel .account-section-header {
+  margin-bottom: 12px;
+}
+
+.details.library-editor.library-side-panel .account-read-section-heading .eyebrow,
+.details.library-editor.library-side-panel .account-section-header .eyebrow {
+  color: color-mix(in srgb, var(--accent) 82%, var(--text));
+  font-size: 0.67rem;
+  letter-spacing: 0.13em;
+}
+
+.details.library-editor.library-side-panel .account-read-section-heading h3,
+.details.library-editor.library-side-panel .account-section-header h3 {
+  margin-top: 3px;
+  font-size: 1rem;
+  line-height: 1.2;
+}
+
+.details.library-editor.library-side-panel .account-edit-rows {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+.details.library-editor.library-side-panel .account-edit-row {
+  min-width: 0;
+  gap: 7px;
+}
+
+.details.library-editor.library-side-panel .account-edit-label {
+  color: var(--editor-muted);
+  font-size: 0.74rem;
+  font-weight: 750;
+  letter-spacing: 0.01em;
+}
+
+.details.library-editor.library-side-panel .account-edit-label small {
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 600;
+}
+
+.details.library-editor.library-side-panel .account-edit-control input,
+.details.library-editor.library-side-panel .account-edit-control textarea,
+.details.library-editor.library-side-panel .account-edit-control-row input {
+  min-height: 44px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--input-bg) 90%, var(--panel) 10%);
+}
+
+.details.library-editor.library-side-panel .account-edit-control textarea {
+  min-height: 92px;
+  padding: 12px 13px;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.details.library-editor.library-side-panel .account-edit-control-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.details.library-editor.library-side-panel .account-edit-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.details.library-editor.library-side-panel .account-edit-actions button,
+.details.library-editor.library-side-panel .field-copy-button {
+  width: 42px;
+  min-width: 42px;
+  height: 42px;
+  padding: 0;
+  border-radius: 12px;
+}
+
+.details.library-editor.library-side-panel .account-description-section,
+.details.library-editor.library-side-panel .account-status-section {
+  position: relative;
+  overflow: visible;
+}
+
+.details.library-editor.library-side-panel .account-status-section .account-edit-control {
+  max-width: 245px;
+}
+
+.details.library-editor.library-side-panel .account-info-section {
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    transform 160ms ease;
+}
+
+.details.library-editor.library-side-panel .account-info-section:hover {
+  border-color: color-mix(in srgb, var(--accent) 38%, var(--border));
+}
+
+.details.library-editor.library-side-panel .section-manage-button {
+  min-height: 38px;
+  padding-inline: 13px;
+  border-radius: 11px;
+}
+
+.details.library-editor.library-side-panel .notes-section textarea {
+  min-height: 132px;
+  border-radius: 13px;
+}
+
+@media (max-width: 520px) {
+  .details.library-editor.library-side-panel > .panel-header {
+    padding: 15px 14px 13px;
+  }
+
+  .details.library-editor.library-side-panel .account-hero {
+    grid-template-columns: 58px minmax(0, 1fr);
+    gap: 11px;
+  }
+
+  .details.library-editor.library-side-panel .account-hero-icon {
+    width: 58px;
+    height: 58px;
+    min-height: 58px;
+    border-radius: 15px;
+  }
+
+  .details.library-editor.library-side-panel .panel-scroll {
+    padding: 12px 12px 24px;
+  }
+
+  .details.library-editor.library-side-panel .account-edit-view > .account-edit-section {
+    padding: 12px;
+    border-radius: 14px;
+  }
+}
