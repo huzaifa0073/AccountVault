@@ -33,8 +33,14 @@ export function generateStrongPassword(length = 20) {
 
 /** Local-part derived from the vault username / Google identity. */
 export function vaultEmailLocalPart(vaultIdentity = '') {
-  const raw = String(vaultIdentity ?? '').trim().toLowerCase();
-  if (!raw) return 'account';
+  const raw = String(
+    typeof vaultIdentity === 'string' || typeof vaultIdentity === 'number'
+      ? vaultIdentity
+      : vaultIdentity?.email || vaultIdentity?.username || vaultIdentity?.name || ''
+  )
+    .trim()
+    .toLowerCase();
+  if (!raw || raw === '[object object]') return 'account';
   const beforeAt = raw.includes('@') ? raw.split('@')[0] : raw;
   const cleaned = beforeAt
     .replace(/[^a-z0-9._+-]+/g, '')

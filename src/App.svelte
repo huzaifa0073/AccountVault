@@ -939,7 +939,7 @@
         {pinChangeBusy}
         {pinChangeMessage}
         {theme}
-        displayNamePlaceholder={displayNameFromIdentity(accessEmail || cloudUsername)}
+        displayNamePlaceholder={displayNameFromIdentity(accessEmail || $cloudUsername)}
         sessionIdentity={normalizedCloudUsername()}
         {signOutAccount}
         {uploadProfilePicture}
@@ -1024,7 +1024,7 @@
             {openExternalLink}
             {removeAccountLink}
             {toggleDetailSection}
-            vaultUsername={accessEmail || cloudUsername}
+            vaultUsername={accessEmail || $cloudUsername}
           />
         {/if}
 
@@ -1044,7 +1044,7 @@
             {platformMatches}
             {platformMenuCaption}
             {accountCreateBusy}
-            vaultUsername={accessEmail || cloudUsername}
+            vaultUsername={accessEmail || $cloudUsername}
             {closeAddAccountPanel}
             {setAddAccountMode}
             {platformInitial}
