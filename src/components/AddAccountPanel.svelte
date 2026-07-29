@@ -276,7 +276,7 @@
         <span>Email</span>
         <small>(required)</small>
       </span>
-      <div class="add-credential-row">
+      <div class="add-email-wrap">
         <input
           bind:value={form.loginEmail}
           type="email"
