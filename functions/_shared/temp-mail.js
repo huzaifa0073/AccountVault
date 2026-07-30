@@ -293,20 +293,46 @@ export function extractReadableEmailBody(raw, { code = null, maxLength = 4000 } 
   return cleaned.slice(0, maxLength);
 }
 
+function stripQuotedReplyNoise(value) {
+  return String(value || '')
+    .replace(/^On .+wrote:\s*[\s\S]*$/gim, '')
+    .replace(/^From:\s.+$/gim, '')
+    .replace(/^Sent:\s.+$/gim, '')
+    .replace(/^Date:\s.+$/gim, '')
+    .replace(/^To:\s.+$/gim, '')
+    .replace(/^Subject:\s.+$/gim, '')
+    .replace(/^>.*$/gm, '')
+    .trim();
+}
+
+function isPlausibleVerificationCode(value, { allowYearLike = false } = {}) {
+  const code = String(value || '');
+  if (!/^[0-9]{4,8}$/.test(code)) return false;
+  // Years from reply timestamps like "Jul 30, 2026"
+  if (!allowYearLike && /^(19|20)\d{2}$/.test(code)) return false;
+  // Common non-code numbers
+  if (/^(0000|1234|123456|111111|000000)$/.test(code)) return false;
+  return true;
+}
+
 export function extractVerificationCode(subject = '', body = '') {
-  const haystack = `${subject}\n${body}`;
+  const haystack = `${subject}\n${stripQuotedReplyNoise(body)}`;
+
   const labeled =
     haystack.match(
-      /(?:verification|verify|security|login|one[-\s]?time|otp|pass\s*code|auth(?:entication)?)\s*(?:code|pin)?\s*(?:is|:)?\s*([0-9]{4,8})\b/i
+      /(?:verification|verify|security|login|one[-\s]?time|otp|pass\s*code|auth(?:entication)?|two[-\s]?factor|2fa)\s*(?:code|pin)?\s*(?:is|:)?\s*([0-9]{4,8})\b/i
     ) ||
     haystack.match(/\b(?:code|pin)\s*(?:is|:)?\s*([0-9]{4,8})\b/i);
-  if (labeled?.[1]) return labeled[1];
+  if (labeled?.[1] && isPlausibleVerificationCode(labeled[1], { allowYearLike: true })) {
+    return labeled[1];
+  }
 
-  const standalone = haystack.match(/(?:^|\s)([0-9]{6})(?:\s|$)/);
-  if (standalone?.[1]) return standalone[1];
+  // Unlabeled: only accept 6-8 digit codes. Bare 4-digit matches are too noisy (years, etc.).
+  for (const match of haystack.matchAll(/(?:^|[\s:])([0-9]{6,8})(?:[\s.:]|$)/g)) {
+    if (isPlausibleVerificationCode(match[1])) return match[1];
+  }
 
-  const fourToEight = haystack.match(/(?:^|\s)([0-9]{4,8})(?:\s|$)/);
-  return fourToEight?.[1] || null;
+  return null;
 }
 
 export function mailboxPublicView(row, messages = []) {
@@ -316,14 +342,15 @@ export function mailboxPublicView(row, messages = []) {
 
   function publicMessage(message) {
     const body = extractReadableEmailBody(message.body_text, {
-      code: message.code,
       maxLength: 4000
     });
+    // Recompute on read so older false positives (like years in reply quotes) clear up.
+    const code = extractVerificationCode(message.subject, body);
     return {
       id: message.id,
       from: message.from_addr,
       subject: message.subject,
-      code: message.code,
+      code,
       receivedAt: message.received_at,
       preview: body.slice(0, 220),
       body
