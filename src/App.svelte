@@ -7,6 +7,7 @@
     AuthScreen,
     VaultSidebar,
     SettingsPage,
+    TempMailPage,
     LibraryView,
     AccountDetailPanel,
     AddAccountPanel
@@ -81,6 +82,7 @@
   let form = blankForm();
   let showProfileLink = false;
   let activePage = 'vault';
+  let tempMailPreferredAddress = '';
   let showCurrentPin = false;
   let pinRevealTimer = null;
   let sidebarOpen = true;
@@ -427,7 +429,8 @@
     showFormPassword = false;
     hideCurrentPin();
     activePage = 'vault';
-    if (window.location.hash === '#settings') {
+    tempMailPreferredAddress = '';
+    if (window.location.hash === '#settings' || window.location.hash === '#temp-mail') {
       window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
     }
   }
@@ -438,7 +441,9 @@
 
   onMount(() => {
     const syncActivePage = () => {
-      activePage = window.location.hash === '#settings' ? 'settings' : 'vault';
+      if (window.location.hash === '#settings') activePage = 'settings';
+      else if (window.location.hash === '#temp-mail') activePage = 'temp-mail';
+      else activePage = 'vault';
       if (window.location.hash === '#add-entry') {
         showAddPanel = true;
         showAccountEditor = false;
@@ -627,12 +632,12 @@
 
   function openVault() {
     activePage = 'vault';
+    tempMailPreferredAddress = '';
     hideCurrentPin();
     window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
   }
 
-  function openSettings() {
-    activePage = 'settings';
+  function closeSidePanelsForPage() {
     closeMobileSidebar();
     if (isSidePanelActive()) {
       beginPanelClose(() => {
@@ -640,6 +645,18 @@
         showAccountEditor = false;
       });
     }
+  }
+
+  function openTempMail(preferredAddress = '') {
+    tempMailPreferredAddress = String(preferredAddress || '').trim().toLowerCase();
+    activePage = 'temp-mail';
+    closeSidePanelsForPage();
+    window.location.hash = 'temp-mail';
+  }
+
+  function openSettings() {
+    activePage = 'settings';
+    closeSidePanelsForPage();
     window.location.hash = 'settings';
   }
 
@@ -917,9 +934,11 @@
           showFavoriteAccounts();
           closeMobileSidebar();
         }}
+        onOpenTempMail={() => {
+          openTempMail();
+        }}
         onOpenSettings={() => {
           openSettings();
-          closeMobileSidebar();
         }}
         onSelectCategory={(category) => {
           openVault();
@@ -989,6 +1008,10 @@
         {importEncryptedBackup}
         {lockVault}
       />
+    {:else if activePage === 'temp-mail'}
+      {#key tempMailPreferredAddress}
+        <TempMailPage credentials={mailCredentials} preferredAddress={tempMailPreferredAddress} />
+      {/key}
     {:else}
       <LibraryView
         {filteredAccounts}
@@ -1058,7 +1081,7 @@
             {removeAccountLink}
             {toggleDetailSection}
             vaultUsername={accessEmail || $cloudUsername}
-            {mailCredentials}
+            onOpenTempMail={openTempMail}
           />
         {/if}
 
@@ -1080,6 +1103,7 @@
             {accountCreateBusy}
             vaultUsername={accessEmail || $cloudUsername}
             {mailCredentials}
+            onOpenTempMail={openTempMail}
             {closeAddAccountPanel}
             {setAddAccountMode}
             {platformInitial}

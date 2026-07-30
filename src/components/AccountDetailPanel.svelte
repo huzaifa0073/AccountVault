@@ -13,7 +13,6 @@
   import SimpleBrandIcon from '../SimpleBrandIcon.svelte';
   import FieldCopyButton from './ui/FieldCopyButton.svelte';
   import PasswordInput from './ui/PasswordInput.svelte';
-  import TempMailHelper from './TempMailHelper.svelte';
   import {
     accountIconFor,
     categoryOptions,
@@ -39,9 +38,8 @@
   export let linksSectionError = '';
   export let detailSections = { linked: false, links: false, recovery: false };
   export let vaultUsername = '';
-  export let mailCredentials = { username: '', authHash: '' };
+  export let onOpenTempMail = (_address = '') => {};
 
-  let accountTempInboxOpen = false;
   $: accountUsesTempMail = /@privatesolution\.org$/i.test(String(selectedAccount?.loginEmail || ''));
 
   export let hideBrokenCardIcon = () => {};
@@ -404,20 +402,11 @@
                 <button
                   class="ghost"
                   type="button"
-                  on:click={() => (accountTempInboxOpen = !accountTempInboxOpen)}
+                  on:click={() => onOpenTempMail(selectedAccount.loginEmail)}
                 >
-                  {accountTempInboxOpen ? 'Hide inbox' : 'Open temp inbox'}
+                  Open mailbox
                 </button>
               </div>
-              <TempMailHelper
-                mode="inbox"
-                open={accountTempInboxOpen}
-                credentials={mailCredentials}
-                preferredAddress={selectedAccount.loginEmail}
-                onClose={() => {
-                  accountTempInboxOpen = false;
-                }}
-              />
             </div>
           {/if}
 

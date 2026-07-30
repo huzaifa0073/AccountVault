@@ -40,9 +40,9 @@
   export let mailCredentials = { username: '', authHash: '' };
 
   let tempMailOpen = false;
-  let tempInboxOpen = false;
 
   export let closeAddAccountPanel = () => {};
+  export let onOpenTempMail = (_address = '') => {};
   export let setAddAccountMode = () => {};
   export let platformInitial = () => '';
   export let hideBrokenPlatformLogo = () => {};
@@ -363,33 +363,20 @@
 
   {#if addAccountMode === 'advanced'}
     <section class="add-panel-section temp-mail-advanced-section">
-      <button
-        class="section-toggle compact-toggle"
-        type="button"
-        on:click={() => {
-          tempInboxOpen = !tempInboxOpen;
-          if (tempInboxOpen) tempMailOpen = false;
-        }}
-      >
+      <div class="temp-mail-page-launch">
         <div>
           <p class="eyebrow">Temp mail</p>
           <h3>Full inbox & saved addresses</h3>
+          <p>Open the dedicated mailbox to browse all addresses and verification emails.</p>
         </div>
-        <span>{tempInboxOpen ? 'Hide' : 'Open'}</span>
-      </button>
-      <TempMailHelper
-        mode="inbox"
-        open={tempInboxOpen}
-        credentials={mailCredentials}
-        preferredAddress={form.loginEmail}
-        onAddress={(address) => {
-          form = { ...form, loginEmail: address };
-          accountCredentialError = '';
-        }}
-        onClose={() => {
-          tempInboxOpen = false;
-        }}
-      />
+        <button
+          class="ghost"
+          type="button"
+          on:click={() => onOpenTempMail(form.loginEmail)}
+        >
+          Open mailbox
+        </button>
+      </div>
     </section>
 
     <label class="description-field optional-field">

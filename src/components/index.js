@@ -1,6 +1,7 @@
 export { default as AuthScreen } from './AuthScreen.svelte';
 export { default as VaultSidebar } from './VaultSidebar.svelte';
 export { default as SettingsPage } from './SettingsPage.svelte';
+export { default as TempMailPage } from './TempMailPage.svelte';
 export { default as LibraryView } from './LibraryView.svelte';
 export { default as AccountDetailPanel } from './AccountDetailPanel.svelte';
 export { default as AddAccountPanel } from './AddAccountPanel.svelte';

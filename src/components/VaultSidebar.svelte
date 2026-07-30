@@ -8,6 +8,7 @@
     IconLayoutSidebar,
     IconLock,
     IconLogout,
+    IconMail,
     IconSettings,
     IconStar,
     IconUpload,
@@ -42,6 +43,7 @@
   export let onOpenHome = () => {};
   export let onShowAllAccounts = () => {};
   export let onShowFavorites = () => {};
+  export let onOpenTempMail = () => {};
   export let onOpenSettings = () => {};
   export let onSelectCategory = (_category) => {};
   export let onSelectPlatform = (_platform) => {};
@@ -125,6 +127,16 @@
       <span class="vault-nav-icon" aria-hidden="true"><IconStar size={18} stroke={1.8} /></span>
       <span class="vault-nav-label">Favorites</span>
       <strong>{favoriteCount}</strong>
+    </button>
+    <button
+      class:active={activePage === 'temp-mail'}
+      class="vault-nav-button"
+      type="button"
+      title="Temp mail"
+      on:click={onOpenTempMail}
+    >
+      <span class="vault-nav-icon" aria-hidden="true"><IconMail size={18} stroke={1.8} /></span>
+      <span class="vault-nav-label">Temp mail</span>
     </button>
     <button
       class:active={activePage === 'settings'}

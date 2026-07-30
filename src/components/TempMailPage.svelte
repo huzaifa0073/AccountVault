@@ -1,0 +1,352 @@
+<script>
+  import { onDestroy, onMount } from 'svelte';
+  import {
+    IconCheck,
+    IconCopy,
+    IconMail,
+    IconPlus,
+    IconRefresh
+  } from '@tabler/icons-svelte';
+
+  export let credentials = { username: '', authHash: '' };
+  export let preferredAddress = '';
+
+  let busy = false;
+  let error = '';
+  let mailbox = null;
+  let mailboxes = [];
+  let selectedMessageId = '';
+  let claimAddress = '';
+  let copiedField = '';
+  let pollTimer = null;
+  let copiedTimer = null;
+
+  $: selectedMessage =
+    mailbox?.messages?.find((message) => message.id === selectedMessageId) ||
+    mailbox?.messages?.[0] ||
+    null;
+
+  onMount(() => {
+    startSession();
+    pollTimer = window.setInterval(() => refreshInbox({ silent: true }), 4000);
+    return () => stopPolling();
+  });
+
+  onDestroy(() => {
+    stopPolling();
+    if (copiedTimer) window.clearTimeout(copiedTimer);
+  });
+
+  function stopPolling() {
+    if (pollTimer) {
+      window.clearInterval(pollTimer);
+      pollTimer = null;
+    }
+  }
+
+  async function tempMailApi(action, payload = {}) {
+    const response = await fetch('/api/mail/temp', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action, ...credentials, ...payload })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const nextError = new Error(data.error || 'Temporary mail is unavailable.');
+      nextError.status = response.status;
+      throw nextError;
+    }
+    return data;
+  }
+
+  function applyPayload(data) {
+    mailbox = data.mailbox || null;
+    if (Array.isArray(data.mailboxes)) mailboxes = data.mailboxes;
+    if (mailbox?.messages?.length) {
+      if (!mailbox.messages.some((message) => message.id === selectedMessageId)) {
+        selectedMessageId = mailbox.messages[0].id;
+      }
+    } else {
+      selectedMessageId = '';
+    }
+  }
+
+  async function startSession() {
+    busy = true;
+    error = '';
+    try {
+      if (preferredAddress) {
+        try {
+          applyPayload(await tempMailApi('claim', { address: preferredAddress }));
+          return;
+        } catch {
+          // Fall through.
+        }
+      }
+      applyPayload(await tempMailApi('inbox', { address: preferredAddress || undefined }));
+    } catch (err) {
+      error = err.message || 'Could not load temp mail.';
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function refreshInbox({ silent = false } = {}) {
+    if (!silent) {
+      busy = true;
+      error = '';
+    }
+    try {
+      applyPayload(
+        await tempMailApi('inbox', {
+          address: mailbox?.address || preferredAddress || undefined
+        })
+      );
+    } catch (err) {
+      if (!silent) error = err.message || 'Could not refresh inbox.';
+    } finally {
+      if (!silent) busy = false;
+    }
+  }
+
+  async function createAddress() {
+    busy = true;
+    error = '';
+    try {
+      applyPayload(await tempMailApi('create'));
+    } catch (err) {
+      error = err.message || 'Could not create address.';
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function selectMailbox(address) {
+    if (!address || busy) return;
+    busy = true;
+    error = '';
+    try {
+      applyPayload(await tempMailApi('select', { address }));
+    } catch (err) {
+      error = err.message || 'Could not open inbox.';
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function reopenAddress() {
+    const address = claimAddress.trim().toLowerCase();
+    if (!address) return;
+    busy = true;
+    error = '';
+    try {
+      applyPayload(await tempMailApi('claim', { address }));
+      claimAddress = '';
+    } catch (err) {
+      error = err.message || 'Could not reopen that address.';
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function keepCurrent() {
+    if (!mailbox?.address) return;
+    busy = true;
+    error = '';
+    try {
+      await tempMailApi('keep', { address: mailbox.address, label: 'Saved inbox' });
+      await refreshInbox({ silent: true });
+    } catch (err) {
+      error = err.message || 'Could not keep inbox.';
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function copyValue(field, value) {
+    if (!value) return;
+    try {
+      await navigator.clipboard.writeText(value);
+      copiedField = field;
+      if (copiedTimer) window.clearTimeout(copiedTimer);
+      copiedTimer = window.setTimeout(() => {
+        copiedField = '';
+        copiedTimer = null;
+      }, 1400);
+    } catch {
+      error = 'Could not copy to clipboard.';
+    }
+  }
+</script>
+
+<section class="temp-mail-page" aria-labelledby="temp-mail-title">
+  <header class="temp-mail-page-header">
+    <div>
+      <p class="eyebrow">Inbox</p>
+      <h2 id="temp-mail-title">Temp mail</h2>
+      <p>Open saved addresses, read verification emails, and copy codes without leaving Account Vault.</p>
+    </div>
+    <div class="temp-mail-page-actions">
+      <button class="ghost" type="button" disabled={busy} on:click={() => refreshInbox()}>
+        <IconRefresh size={16} stroke={1.9} aria-hidden="true" />
+        Refresh
+      </button>
+      <button class="primary" type="button" disabled={busy} on:click={createAddress}>
+        <IconPlus size={16} stroke={2} aria-hidden="true" />
+        New address
+      </button>
+    </div>
+  </header>
+
+  {#if error}
+    <p class="temp-mail-page-error" role="alert">{error}</p>
+  {/if}
+
+  <div class="temp-mail-page-layout">
+    <aside class="temp-mail-page-sidebar">
+      <div class="temp-mail-page-sidebar-head">
+        <strong>Addresses</strong>
+        <small>{mailboxes.length}</small>
+      </div>
+
+      <div class="temp-mail-page-box-list">
+        {#if mailboxes.length}
+          {#each mailboxes as box}
+            <button
+              class="temp-mail-page-box"
+              class:active={box.address === mailbox?.address}
+              type="button"
+              disabled={busy}
+              on:click={() => selectMailbox(box.address)}
+            >
+              <span class="temp-mail-page-box-icon" aria-hidden="true"><IconMail size={15} stroke={1.9} /></span>
+              <span class="temp-mail-page-box-copy">
+                <strong>{box.address}</strong>
+                <small>
+                  {#if box.kept}Kept · {/if}
+                  {box.latestCode ? `Code ${box.latestCode}` : box.latestMessage?.subject || 'Empty inbox'}
+                </small>
+              </span>
+            </button>
+          {/each}
+        {:else}
+          <p class="temp-mail-page-empty">No temp addresses yet. Create one to start receiving codes.</p>
+        {/if}
+      </div>
+
+      <div class="temp-mail-page-claim">
+        <label>
+          Reopen address
+          <input bind:value={claimAddress} placeholder="namexxxxxx@privatesolution.org" autocomplete="off" />
+        </label>
+        <button class="ghost" type="button" disabled={busy || !claimAddress.trim()} on:click={reopenAddress}>
+          Reopen
+        </button>
+      </div>
+    </aside>
+
+    <div class="temp-mail-page-main">
+      {#if mailbox?.address}
+        <header class="temp-mail-page-main-head">
+          <div>
+            <span class="temp-mail-page-label">Selected inbox</span>
+            <code>{mailbox.address}</code>
+          </div>
+          <div class="temp-mail-page-main-actions">
+            <button
+              class="ghost"
+              type="button"
+              class:copied={copiedField === 'address'}
+              on:click={() => copyValue('address', mailbox.address)}
+            >
+              {#if copiedField === 'address'}
+                <IconCheck size={16} stroke={2.2} aria-hidden="true" />
+                Copied
+              {:else}
+                <IconCopy size={16} stroke={1.9} aria-hidden="true" />
+                Copy address
+              {/if}
+            </button>
+            <button class="ghost" type="button" disabled={busy || mailbox.kept} on:click={keepCurrent}>
+              {mailbox.kept ? 'Kept' : 'Keep for accounts'}
+            </button>
+          </div>
+        </header>
+
+        {#if mailbox.latestCode}
+          <div class="temp-mail-page-code-banner">
+            <div>
+              <span>Latest code</span>
+              <strong>{mailbox.latestCode}</strong>
+            </div>
+            <button
+              class="primary"
+              type="button"
+              class:copied={copiedField === 'code'}
+              on:click={() => copyValue('code', mailbox.latestCode)}
+            >
+              {copiedField === 'code' ? 'Copied' : 'Copy code'}
+            </button>
+          </div>
+        {/if}
+
+        <div class="temp-mail-page-split">
+          <div class="temp-mail-page-messages">
+            <div class="temp-mail-page-sidebar-head">
+              <strong>Messages</strong>
+              <small>{mailbox.messages?.length || 0}</small>
+            </div>
+            {#if mailbox.messages?.length}
+              {#each mailbox.messages as message}
+                <button
+                  class="temp-mail-page-message"
+                  class:active={selectedMessage?.id === message.id}
+                  type="button"
+                  on:click={() => (selectedMessageId = message.id)}
+                >
+                  <strong>{message.subject || '(no subject)'}</strong>
+                  <small>{message.from}</small>
+                  <span>{message.code ? `Code ${message.code}` : 'No code detected'}</span>
+                </button>
+              {/each}
+            {:else}
+              <p class="temp-mail-page-empty">{busy ? 'Loading…' : 'No messages yet. Waiting for email…'}</p>
+            {/if}
+          </div>
+
+          <article class="temp-mail-page-reader">
+            {#if selectedMessage}
+              <header>
+                <strong>{selectedMessage.subject || '(no subject)'}</strong>
+                <small>{selectedMessage.from}</small>
+              </header>
+              {#if selectedMessage.code}
+                <div class="temp-mail-page-inline-code">
+                  <span>Code</span>
+                  <strong>{selectedMessage.code}</strong>
+                  <button
+                    class="ghost"
+                    type="button"
+                    on:click={() => copyValue(`msg-${selectedMessage.id}`, selectedMessage.code)}
+                  >
+                    {copiedField === `msg-${selectedMessage.id}` ? 'Copied' : 'Copy'}
+                  </button>
+                </div>
+              {/if}
+              <pre>{selectedMessage.body || selectedMessage.preview || 'No message text.'}</pre>
+            {:else}
+              <p class="temp-mail-page-empty">Select a message to read it here.</p>
+            {/if}
+          </article>
+        </div>
+      {:else}
+        <div class="temp-mail-page-blank">
+          <IconMail size={28} stroke={1.7} aria-hidden="true" />
+          <h3>{busy ? 'Loading inboxes…' : 'No inbox selected'}</h3>
+          <p>Create a new temp address or reopen one you used for an account.</p>
+          <button class="primary" type="button" disabled={busy} on:click={createAddress}>New address</button>
+        </div>
+      {/if}
+    </div>
+  </div>
+</section>
