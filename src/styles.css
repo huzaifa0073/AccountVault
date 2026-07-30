@@ -7487,8 +7487,7 @@ input:-webkit-autofill:focus {
   gap: 8px;
 }
 
-.temp-mail-page-box,
-.temp-mail-page-message {
+.temp-mail-page-box {
   display: grid;
   grid-template-columns: auto 1fr;
   gap: 10px;
@@ -7503,9 +7502,29 @@ input:-webkit-autofill:focus {
 }
 
 .temp-mail-page-message {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 6px;
+  width: 100%;
+  padding: 8px 8px 8px 12px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--panel-strong) 82%, transparent);
+  color: inherit;
+}
+
+.temp-mail-page-message-main {
   display: flex;
   flex-direction: column;
   gap: 3px;
+  min-width: 0;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
 .temp-mail-page-box:hover,
@@ -7519,6 +7538,37 @@ input:-webkit-autofill:focus {
   background: var(--accent-soft);
 }
 
+.temp-mail-page-delete {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: color-mix(in srgb, var(--text) 55%, transparent);
+  cursor: pointer;
+}
+
+.temp-mail-page-delete:hover:not(:disabled) {
+  border-color: color-mix(in srgb, #f87171 40%, var(--border));
+  background: color-mix(in srgb, #f87171 12%, transparent);
+  color: #f87171;
+}
+
+.temp-mail-page-delete:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.temp-mail-page-reader-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
 .temp-mail-page-box-icon {
   display: grid;
   place-items: center;
@@ -7530,12 +7580,12 @@ input:-webkit-autofill:focus {
 }
 
 .temp-mail-page-box-copy,
-.temp-mail-page-message {
+.temp-mail-page-message-main {
   min-width: 0;
 }
 
 .temp-mail-page-box-copy strong,
-.temp-mail-page-message strong {
+.temp-mail-page-message-main strong {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -7544,8 +7594,8 @@ input:-webkit-autofill:focus {
 }
 
 .temp-mail-page-box-copy small,
-.temp-mail-page-message small,
-.temp-mail-page-message span {
+.temp-mail-page-message-main small,
+.temp-mail-page-message-main span {
   color: color-mix(in srgb, var(--text) 62%, transparent);
   font-size: 0.72rem;
 }

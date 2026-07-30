@@ -6,6 +6,7 @@
     IconMail,
     IconPlus,
     IconRefresh,
+    IconTrash,
     IconX
   } from '@tabler/icons-svelte';
 
@@ -76,6 +77,22 @@
 
   function openMessage(messageId) {
     selectedMessageId = selectedMessageId === messageId ? '' : messageId;
+  }
+
+  async function deleteMessage(messageId, event) {
+    event?.stopPropagation?.();
+    event?.preventDefault?.();
+    if (!messageId || busy) return;
+    busy = true;
+    error = '';
+    try {
+      if (selectedMessageId === messageId) selectedMessageId = '';
+      applyPayload(await tempMailApi('delete-message', { messageId }));
+    } catch (err) {
+      error = err.message || 'Could not delete message.';
+    } finally {
+      busy = false;
+    }
   }
 
   async function startSession() {
@@ -319,16 +336,30 @@
             </div>
             {#if mailbox.messages?.length}
               {#each mailbox.messages as message}
-                <button
+                <div
                   class="temp-mail-page-message"
                   class:active={selectedMessage?.id === message.id}
-                  type="button"
-                  on:click={() => openMessage(message.id)}
                 >
-                  <strong>{message.subject || '(no subject)'}</strong>
-                  <small>{message.from}</small>
-                  <span>{message.code ? `Code ${message.code}` : 'No code detected'}</span>
-                </button>
+                  <button
+                    class="temp-mail-page-message-main"
+                    type="button"
+                    on:click={() => openMessage(message.id)}
+                  >
+                    <strong>{message.subject || '(no subject)'}</strong>
+                    <small>{message.from}</small>
+                    <span>{message.code ? `Code ${message.code}` : 'No code detected'}</span>
+                  </button>
+                  <button
+                    class="temp-mail-page-delete"
+                    type="button"
+                    aria-label={`Delete message ${message.subject || ''}`}
+                    title="Delete message"
+                    disabled={busy}
+                    on:click={(event) => deleteMessage(message.id, event)}
+                  >
+                    <IconTrash size={15} stroke={1.9} aria-hidden="true" />
+                  </button>
+                </div>
               {/each}
               {#if !readerOpen}
                 <p class="temp-mail-page-hint">Open a message to read it. Use × to close the preview.</p>
@@ -345,15 +376,27 @@
                   <strong>{selectedMessage.subject || '(no subject)'}</strong>
                   <small>{selectedMessage.from}</small>
                 </div>
-                <button
-                  class="temp-mail-page-close"
-                  type="button"
-                  aria-label="Close message"
-                  title="Close message"
-                  on:click={closeMessage}
-                >
-                  <IconX size={16} stroke={2} aria-hidden="true" />
-                </button>
+                <div class="temp-mail-page-reader-actions">
+                  <button
+                    class="temp-mail-page-delete"
+                    type="button"
+                    aria-label="Delete message"
+                    title="Delete message"
+                    disabled={busy}
+                    on:click={(event) => deleteMessage(selectedMessage.id, event)}
+                  >
+                    <IconTrash size={15} stroke={1.9} aria-hidden="true" />
+                  </button>
+                  <button
+                    class="temp-mail-page-close"
+                    type="button"
+                    aria-label="Close message"
+                    title="Close message"
+                    on:click={closeMessage}
+                  >
+                    <IconX size={16} stroke={2} aria-hidden="true" />
+                  </button>
+                </div>
               </header>
               {#if selectedMessage.code}
                 <div class="temp-mail-page-inline-code">

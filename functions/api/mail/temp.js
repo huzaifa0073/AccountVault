@@ -264,6 +264,33 @@ export async function onRequestPost({ request, env }) {
     return json({ ready: true, mailbox: null });
   }
 
+  if (action === 'delete-message') {
+    const messageId = String(body.messageId || body.id || '').trim();
+    if (!messageId) return json({ error: 'Message id is required.' }, 400);
+
+    const existing = await env.DB.prepare(
+      `SELECT id, address FROM temp_mail_messages WHERE id = ? AND user_id = ?`
+    )
+      .bind(messageId, user.userId)
+      .first();
+    if (!existing) return json({ error: 'Message not found.' }, 404);
+
+    await env.DB.prepare('DELETE FROM temp_mail_messages WHERE id = ? AND user_id = ?')
+      .bind(messageId, user.userId)
+      .run();
+
+    const address = existing.address;
+    const mailbox = await mailboxByAddress(env, address, user.userId);
+    const messages = mailbox ? await messagesForAddress(env, address, user.userId) : [];
+    const mailboxes = await listMailboxesForUser(env, user.userId);
+    return json({
+      ready: true,
+      domain: tempMailDomain(env),
+      mailbox: mailbox ? mailboxPublicView(mailbox, messages) : null,
+      mailboxes: mailboxes.map((row) => mailboxPublicView(row, []))
+    });
+  }
+
   if (action === 'delete') {
     const target = requestedAddress || (await activeMailboxForUser(env, user.userId))?.address;
     if (!target) return json({ ready: true, mailbox: null, mailboxes: [] });
