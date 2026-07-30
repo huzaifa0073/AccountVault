@@ -7439,6 +7439,81 @@ input:-webkit-autofill:focus {
   min-height: 40px;
   padding: 0 14px;
   white-space: nowrap;
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease,
+    border-color 180ms ease,
+    background-color 180ms ease,
+    filter 180ms ease;
+  will-change: transform;
+}
+
+.temp-mail-page-action svg {
+  transition: transform 220ms ease;
+}
+
+.temp-mail-page-action.ghost:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
+  background: color-mix(in srgb, var(--accent-soft) 70%, var(--panel-strong));
+  box-shadow: 0 8px 18px color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.temp-mail-page-action.ghost:hover:not(:disabled) svg {
+  animation: temp-mail-refresh-spin 700ms ease;
+}
+
+.temp-mail-page-action.primary:hover:not(:disabled) {
+  transform: translateY(-2px) scale(1.02);
+  filter: brightness(1.06);
+  box-shadow:
+    0 10px 22px color-mix(in srgb, var(--accent) 34%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+.temp-mail-page-action.primary:hover:not(:disabled) svg {
+  transform: rotate(90deg) scale(1.08);
+}
+
+.temp-mail-page-action:active:not(:disabled) {
+  transform: translateY(0) scale(0.98);
+  filter: none;
+  box-shadow: none;
+}
+
+.temp-mail-page-action:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@keyframes temp-mail-refresh-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .temp-mail-page-action,
+  .temp-mail-page-action svg {
+    transition: none;
+  }
+
+  .temp-mail-page-action.ghost:hover:not(:disabled),
+  .temp-mail-page-action.primary:hover:not(:disabled),
+  .temp-mail-page-action:active:not(:disabled) {
+    transform: none;
+  }
+
+  .temp-mail-page-action.ghost:hover:not(:disabled) svg {
+    animation: none;
+  }
+
+  .temp-mail-page-action.primary:hover:not(:disabled) svg {
+    transform: none;
+  }
 }
 
 .temp-mail-page-error {
