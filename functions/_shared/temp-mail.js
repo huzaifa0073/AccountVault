@@ -140,58 +140,151 @@ export function stripHtml(value) {
     .trim();
 }
 
-const HEADER_LINE_RE =
-  /^(Received|Return-Path|ARC-|DKIM-|Authentication-|MIME-Version|Content-(Type|Transfer-Encoding|Disposition)|X-[\w-]+|From|To|Cc|Bcc|Reply-To|Subject|Date|Message-ID|Delivered-To|Feedback-ID|List-|Sender|Thread-):/i;
+function normalizeNewlines(value) {
+  return String(value || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+}
 
-function looksLikeRawEmail(value) {
-  const head = String(value || '').slice(0, 500);
-  return /^(Received|Return-Path|ARC-|DKIM-|Authentication-|MIME-Version|Content-Type):/im.test(head);
+function isMimeBoundaryLine(line) {
+  return /^--[A-Za-z0-9'+=\-._]+(?:--)?$/.test(String(line || '').trim());
+}
+
+function decodeQuotedPrintable(value) {
+  return normalizeNewlines(value)
+    .replace(/=\n/g, '')
+    .replace(/=([0-9A-Fa-f]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+}
+
+function decodeBase64Text(value) {
+  try {
+    const compact = String(value || '').replace(/\s+/g, '');
+    if (!compact || typeof atob !== 'function') return String(value || '');
+    const binary = atob(compact);
+    if (typeof TextDecoder === 'function') {
+      const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+      return new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+    }
+    return binary;
+  } catch {
+    return String(value || '');
+  }
+}
+
+function decodeTransferEncoding(value, encoding = '') {
+  const kind = String(encoding || '').trim().toLowerCase();
+  if (kind === 'base64') return decodeBase64Text(value);
+  if (kind === 'quoted-printable') return decodeQuotedPrintable(value);
+  return normalizeNewlines(value);
+}
+
+function splitHeadersAndBody(part) {
+  const normalized = normalizeNewlines(part);
+  const separator = normalized.indexOf('\n\n');
+  if (separator < 0) {
+    return { headers: normalized, body: '' };
+  }
+  return {
+    headers: normalized.slice(0, separator),
+    body: normalized.slice(separator + 2)
+  };
+}
+
+function headerField(headers, name) {
+  const match = normalizeNewlines(headers).match(new RegExp(`^${name}:\\s*([^\\n]+)`, 'im'));
+  return match?.[1]?.trim() || '';
+}
+
+function collectMimeParts(raw) {
+  const text = normalizeNewlines(raw);
+  const parts = [];
+  const boundaryMatch = text.match(/boundary\s*=\s*"?([^";\n]+)"?/i);
+
+  if (boundaryMatch?.[1]) {
+    const boundary = boundaryMatch[1].trim();
+    const chunks = text.split(`--${boundary}`);
+    for (const chunk of chunks) {
+      const trimmed = chunk.trim();
+      if (!trimmed || trimmed === '--') continue;
+      const { headers, body } = splitHeadersAndBody(trimmed.replace(/--\s*$/, ''));
+      if (!headers && !body) continue;
+      const contentType = headerField(headers, 'Content-Type') || 'text/plain';
+      if (/multipart\//i.test(contentType)) {
+        // Nested multiparts only — skip preamble stubs that just declare a boundary.
+        if (/\n--[A-Za-z0-9'+=\-._]+/.test(`\n${trimmed}`)) {
+          parts.push(...collectMimeParts(trimmed));
+        }
+        continue;
+      }
+      parts.push({
+        contentType,
+        encoding: headerField(headers, 'Content-Transfer-Encoding'),
+        body
+      });
+    }
+    return parts;
+  }
+
+  const { headers, body } = splitHeadersAndBody(text);
+  const hasHeaders = /^(Content-Type|MIME-Version|From|Subject|Date|Received|Delivered-To):/im.test(headers);
+  if (hasHeaders) {
+    parts.push({
+      contentType: headerField(headers, 'Content-Type') || 'text/plain',
+      encoding: headerField(headers, 'Content-Transfer-Encoding'),
+      body
+    });
+  } else {
+    parts.push({ contentType: 'text/plain', encoding: '', body: text });
+  }
+  return parts;
+}
+
+function cleanupReadableText(value) {
+  return normalizeNewlines(value)
+    .split('\n')
+    .filter((line) => !isMimeBoundaryLine(line))
+    .join('\n')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim();
 }
 
 /**
  * Pull readable text from raw MIME / stored message bodies.
- * Strips SMTP headers and multipart noise so the inbox UI stays clean.
+ * Prefers text/plain parts and falls back to stripped HTML.
  */
 export function extractReadableEmailBody(raw, { code = null, maxLength = 4000 } = {}) {
-  let value = String(raw || '').replace(/\r\n/g, '\n');
-  if (!value.trim()) {
+  const input = normalizeNewlines(raw).trim();
+  if (!input) {
     return code ? `Your verification code is ${code}.` : '';
   }
 
-  if (looksLikeRawEmail(value)) {
-    const plainPart = value.match(
-      /Content-Type:\s*text\/plain[^\n]*(?:\n(?![^\n]*Content-Type:)[^\n]*)*\n\n([\s\S]*?)(?=\n--|\nContent-Type:|$)/i
-    );
-    if (plainPart?.[1]) {
-      value = plainPart[1];
-    } else {
-      const htmlPart = value.match(
-        /Content-Type:\s*text\/html[^\n]*(?:\n(?![^\n]*Content-Type:)[^\n]*)*\n\n([\s\S]*?)(?=\n--|\nContent-Type:|$)/i
-      );
-      if (htmlPart?.[1]) {
-        value = htmlPart[1];
-      } else {
-        const headerEnd = value.search(/\n\n/);
-        if (headerEnd >= 0) value = value.slice(headerEnd + 2);
-      }
-    }
+  if (isMimeBoundaryLine(input)) {
+    return code ? `Your verification code is ${code}.` : '';
   }
 
-  value = value
-    .split('\n')
-    .filter((line) => {
-      const trimmed = line.trim();
-      if (!trimmed) return true;
-      if (/^--[-=_\w./]+--?$/.test(trimmed)) return false;
-      if (HEADER_LINE_RE.test(trimmed)) return false;
-      if (/^[A-Za-z0-9+/=]{48,}$/.test(trimmed)) return false;
-      return true;
-    })
-    .join('\n');
+  const parts = collectMimeParts(input);
+  const plain = [];
+  const html = [];
 
-  const cleaned = stripHtml(value)
-    .replace(/\s+/g, ' ')
-    .trim();
+  for (const part of parts) {
+    const decoded = decodeTransferEncoding(part.body, part.encoding).trim();
+    if (!decoded || isMimeBoundaryLine(decoded)) continue;
+    if (/text\/plain/i.test(part.contentType)) plain.push(decoded);
+    else if (/text\/html/i.test(part.contentType)) html.push(decoded);
+  }
+
+  let cleaned = '';
+  if (plain.length) {
+    cleaned = cleanupReadableText(plain.join('\n\n'));
+  } else if (html.length) {
+    const htmlText = html
+      .join('\n')
+      .replace(/<\/(p|div|h[1-6]|li|tr)>/gi, '\n')
+      .replace(/<br\s*\/?>/gi, '\n');
+    cleaned = cleanupReadableText(stripHtml(htmlText));
+  } else if (!/Content-Type:|MIME-Version:|boundary=/i.test(input)) {
+    cleaned = cleanupReadableText(stripHtml(input));
+  }
 
   if (!cleaned) {
     return code ? `Your verification code is ${code}.` : '';

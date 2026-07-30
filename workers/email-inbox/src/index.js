@@ -76,9 +76,9 @@ export default {
     const subject = headerValue(message, 'subject') || '(no subject)';
     const fromAddr =
       normalizeRecipientAddress(headerValue(message, 'from') || message.from || '') || 'unknown';
-    const draftBody = extractReadableEmailBody(raw, { maxLength: 8000 }) || stripHtml(subject);
-    const code = extractVerificationCode(subject, draftBody);
-    const bodyText = extractReadableEmailBody(draftBody, { code, maxLength: 8000 });
+    const bodyText =
+      extractReadableEmailBody(raw, { maxLength: 8000 }) || stripHtml(subject) || '(empty message)';
+    const code = extractVerificationCode(subject, bodyText);
     const receivedAt = new Date().toISOString();
 
     await env.DB.prepare(
