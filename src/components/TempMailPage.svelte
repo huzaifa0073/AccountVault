@@ -1,6 +1,7 @@
 <script>
   import { onDestroy, onMount } from 'svelte';
   import {
+    IconBookmark,
     IconCheck,
     IconCopy,
     IconMail,
@@ -301,7 +302,7 @@
               <span class="temp-mail-page-box-copy">
                 <strong>{box.address}</strong>
                 <small>
-                  {#if box.kept}Kept · {/if}
+                  {#if box.kept}Saved · {/if}
                   {box.latestCode ? `Code ${box.latestCode}` : box.latestMessage?.subject || 'Empty inbox'}
                 </small>
               </span>
@@ -332,9 +333,10 @@
           </div>
           <div class="temp-mail-page-main-actions">
             <button
-              class="ghost"
+              class="temp-mail-page-action ghost"
               type="button"
               class:copied={copiedField === 'address'}
+              title="Copy this temp email address"
               on:click={() => copyValue('address', mailbox.address)}
             >
               {#if copiedField === 'address'}
@@ -345,9 +347,26 @@
                 Copy address
               {/if}
             </button>
-            <button class="ghost" type="button" disabled={busy || mailbox.kept} on:click={keepCurrent}>
-              {mailbox.kept ? 'Kept' : 'Keep for accounts'}
-            </button>
+            {#if mailbox.kept}
+              <span
+                class="temp-mail-kept-badge"
+                title="This inbox is saved so it won’t expire quickly. Use it for account verification codes."
+              >
+                <IconBookmark size={15} stroke={1.9} aria-hidden="true" />
+                Saved for accounts
+              </span>
+            {:else}
+              <button
+                class="temp-mail-page-action ghost"
+                type="button"
+                disabled={busy}
+                title="Save this inbox longer so you can reuse it for account codes"
+                on:click={keepCurrent}
+              >
+                <IconBookmark size={15} stroke={1.9} aria-hidden="true" />
+                Save for accounts
+              </button>
+            {/if}
           </div>
         </header>
 
