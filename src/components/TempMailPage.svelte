@@ -5,7 +5,8 @@
     IconCopy,
     IconMail,
     IconPlus,
-    IconRefresh
+    IconRefresh,
+    IconX
   } from '@tabler/icons-svelte';
 
   export let credentials = { username: '', authHash: '' };
@@ -22,9 +23,8 @@
   let copiedTimer = null;
 
   $: selectedMessage =
-    mailbox?.messages?.find((message) => message.id === selectedMessageId) ||
-    mailbox?.messages?.[0] ||
-    null;
+    mailbox?.messages?.find((message) => message.id === selectedMessageId) || null;
+  $: readerOpen = Boolean(selectedMessage);
 
   onMount(() => {
     startSession();
@@ -62,13 +62,20 @@
   function applyPayload(data) {
     mailbox = data.mailbox || null;
     if (Array.isArray(data.mailboxes)) mailboxes = data.mailboxes;
-    if (mailbox?.messages?.length) {
-      if (!mailbox.messages.some((message) => message.id === selectedMessageId)) {
-        selectedMessageId = mailbox.messages[0].id;
-      }
-    } else {
+    if (
+      selectedMessageId &&
+      !mailbox?.messages?.some((message) => message.id === selectedMessageId)
+    ) {
       selectedMessageId = '';
     }
+  }
+
+  function closeMessage() {
+    selectedMessageId = '';
+  }
+
+  function openMessage(messageId) {
+    selectedMessageId = selectedMessageId === messageId ? '' : messageId;
   }
 
   async function startSession() {
@@ -112,6 +119,7 @@
   async function createAddress() {
     busy = true;
     error = '';
+    closeMessage();
     try {
       applyPayload(await tempMailApi('create'));
     } catch (err) {
@@ -125,6 +133,7 @@
     if (!address || busy) return;
     busy = true;
     error = '';
+    closeMessage();
     try {
       applyPayload(await tempMailApi('select', { address }));
     } catch (err) {
@@ -139,6 +148,7 @@
     if (!address) return;
     busy = true;
     error = '';
+    closeMessage();
     try {
       applyPayload(await tempMailApi('claim', { address }));
       claimAddress = '';
@@ -181,17 +191,28 @@
 
 <section class="temp-mail-page" aria-labelledby="temp-mail-title">
   <header class="temp-mail-page-header">
-    <div>
-      <p class="eyebrow">Inbox</p>
+    <div class="temp-mail-page-header-copy">
+      <div class="temp-mail-page-badge">
+        <IconMail size={14} stroke={2} aria-hidden="true" />
+        <span>Private inbox</span>
+      </div>
       <h2 id="temp-mail-title">Temp mail</h2>
-      <p>Open saved addresses, read verification emails, and copy codes without leaving Account Vault.</p>
+      <p>
+        Disposable addresses for sign-ups and verification codes. Keep an address when you save it to an
+        account.
+      </p>
     </div>
     <div class="temp-mail-page-actions">
-      <button class="ghost" type="button" disabled={busy} on:click={() => refreshInbox()}>
+      <button
+        class="temp-mail-page-action ghost"
+        type="button"
+        disabled={busy}
+        on:click={() => refreshInbox()}
+      >
         <IconRefresh size={16} stroke={1.9} aria-hidden="true" />
         Refresh
       </button>
-      <button class="primary" type="button" disabled={busy} on:click={createAddress}>
+      <button class="temp-mail-page-action primary" type="button" disabled={busy} on:click={createAddress}>
         <IconPlus size={16} stroke={2} aria-hidden="true" />
         New address
       </button>
@@ -245,7 +266,7 @@
       </div>
     </aside>
 
-    <div class="temp-mail-page-main">
+    <div class="temp-mail-page-main" class:reader-open={readerOpen}>
       {#if mailbox?.address}
         <header class="temp-mail-page-main-head">
           <div>
@@ -290,7 +311,7 @@
           </div>
         {/if}
 
-        <div class="temp-mail-page-split">
+        <div class="temp-mail-page-split" class:has-reader={readerOpen}>
           <div class="temp-mail-page-messages">
             <div class="temp-mail-page-sidebar-head">
               <strong>Messages</strong>
@@ -302,23 +323,37 @@
                   class="temp-mail-page-message"
                   class:active={selectedMessage?.id === message.id}
                   type="button"
-                  on:click={() => (selectedMessageId = message.id)}
+                  on:click={() => openMessage(message.id)}
                 >
                   <strong>{message.subject || '(no subject)'}</strong>
                   <small>{message.from}</small>
                   <span>{message.code ? `Code ${message.code}` : 'No code detected'}</span>
                 </button>
               {/each}
+              {#if !readerOpen}
+                <p class="temp-mail-page-hint">Open a message to read it. Use × to close the preview.</p>
+              {/if}
             {:else}
               <p class="temp-mail-page-empty">{busy ? 'Loading…' : 'No messages yet. Waiting for email…'}</p>
             {/if}
           </div>
 
-          <article class="temp-mail-page-reader">
-            {#if selectedMessage}
-              <header>
-                <strong>{selectedMessage.subject || '(no subject)'}</strong>
-                <small>{selectedMessage.from}</small>
+          {#if readerOpen && selectedMessage}
+            <article class="temp-mail-page-reader" aria-label="Message details">
+              <header class="temp-mail-page-reader-head">
+                <div>
+                  <strong>{selectedMessage.subject || '(no subject)'}</strong>
+                  <small>{selectedMessage.from}</small>
+                </div>
+                <button
+                  class="temp-mail-page-close"
+                  type="button"
+                  aria-label="Close message"
+                  title="Close message"
+                  on:click={closeMessage}
+                >
+                  <IconX size={16} stroke={2} aria-hidden="true" />
+                </button>
               </header>
               {#if selectedMessage.code}
                 <div class="temp-mail-page-inline-code">
@@ -333,11 +368,11 @@
                   </button>
                 </div>
               {/if}
-              <pre>{selectedMessage.body || selectedMessage.preview || 'No message text.'}</pre>
-            {:else}
-              <p class="temp-mail-page-empty">Select a message to read it here.</p>
-            {/if}
-          </article>
+              <p class="temp-mail-page-body">
+                {selectedMessage.body || selectedMessage.preview || 'No message text.'}
+              </p>
+            </article>
+          {/if}
         </div>
       {:else}
         <div class="temp-mail-page-blank">

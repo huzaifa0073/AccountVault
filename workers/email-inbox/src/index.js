@@ -4,6 +4,7 @@
  */
 import {
   ensureTempMailTables,
+  extractReadableEmailBody,
   extractVerificationCode,
   normalizeRecipientAddress,
   purgeExpiredTempMail,
@@ -27,12 +28,6 @@ function headerValue(message, name) {
   } catch {
     return '';
   }
-}
-
-function extractBodyText(raw) {
-  if (!raw) return '';
-  const stripped = stripHtml(raw);
-  return stripped.slice(0, 8000);
 }
 
 export default {
@@ -81,8 +76,9 @@ export default {
     const subject = headerValue(message, 'subject') || '(no subject)';
     const fromAddr =
       normalizeRecipientAddress(headerValue(message, 'from') || message.from || '') || 'unknown';
-    const bodyText = extractBodyText(raw) || stripHtml(subject);
-    const code = extractVerificationCode(subject, bodyText);
+    const draftBody = extractReadableEmailBody(raw, { maxLength: 8000 }) || stripHtml(subject);
+    const code = extractVerificationCode(subject, draftBody);
+    const bodyText = extractReadableEmailBody(draftBody, { code, maxLength: 8000 });
     const receivedAt = new Date().toISOString();
 
     await env.DB.prepare(

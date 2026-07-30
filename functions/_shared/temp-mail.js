@@ -140,6 +140,66 @@ export function stripHtml(value) {
     .trim();
 }
 
+const HEADER_LINE_RE =
+  /^(Received|Return-Path|ARC-|DKIM-|Authentication-|MIME-Version|Content-(Type|Transfer-Encoding|Disposition)|X-[\w-]+|From|To|Cc|Bcc|Reply-To|Subject|Date|Message-ID|Delivered-To|Feedback-ID|List-|Sender|Thread-):/i;
+
+function looksLikeRawEmail(value) {
+  const head = String(value || '').slice(0, 500);
+  return /^(Received|Return-Path|ARC-|DKIM-|Authentication-|MIME-Version|Content-Type):/im.test(head);
+}
+
+/**
+ * Pull readable text from raw MIME / stored message bodies.
+ * Strips SMTP headers and multipart noise so the inbox UI stays clean.
+ */
+export function extractReadableEmailBody(raw, { code = null, maxLength = 4000 } = {}) {
+  let value = String(raw || '').replace(/\r\n/g, '\n');
+  if (!value.trim()) {
+    return code ? `Your verification code is ${code}.` : '';
+  }
+
+  if (looksLikeRawEmail(value)) {
+    const plainPart = value.match(
+      /Content-Type:\s*text\/plain[^\n]*(?:\n(?![^\n]*Content-Type:)[^\n]*)*\n\n([\s\S]*?)(?=\n--|\nContent-Type:|$)/i
+    );
+    if (plainPart?.[1]) {
+      value = plainPart[1];
+    } else {
+      const htmlPart = value.match(
+        /Content-Type:\s*text\/html[^\n]*(?:\n(?![^\n]*Content-Type:)[^\n]*)*\n\n([\s\S]*?)(?=\n--|\nContent-Type:|$)/i
+      );
+      if (htmlPart?.[1]) {
+        value = htmlPart[1];
+      } else {
+        const headerEnd = value.search(/\n\n/);
+        if (headerEnd >= 0) value = value.slice(headerEnd + 2);
+      }
+    }
+  }
+
+  value = value
+    .split('\n')
+    .filter((line) => {
+      const trimmed = line.trim();
+      if (!trimmed) return true;
+      if (/^--[-=_\w./]+--?$/.test(trimmed)) return false;
+      if (HEADER_LINE_RE.test(trimmed)) return false;
+      if (/^[A-Za-z0-9+/=]{48,}$/.test(trimmed)) return false;
+      return true;
+    })
+    .join('\n');
+
+  const cleaned = stripHtml(value)
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!cleaned) {
+    return code ? `Your verification code is ${code}.` : '';
+  }
+
+  return cleaned.slice(0, maxLength);
+}
+
 export function extractVerificationCode(subject = '', body = '') {
   const haystack = `${subject}\n${body}`;
   const labeled =
@@ -160,6 +220,23 @@ export function mailboxPublicView(row, messages = []) {
   if (!row) return null;
   const latestWithCode = messages.find((message) => message.code);
   const latest = messages[0] || null;
+
+  function publicMessage(message) {
+    const body = extractReadableEmailBody(message.body_text, {
+      code: message.code,
+      maxLength: 4000
+    });
+    return {
+      id: message.id,
+      from: message.from_addr,
+      subject: message.subject,
+      code: message.code,
+      receivedAt: message.received_at,
+      preview: body.slice(0, 220),
+      body
+    };
+  }
+
   return {
     address: row.address,
     createdAt: row.created_at,
@@ -169,15 +246,7 @@ export function mailboxPublicView(row, messages = []) {
     label: row.label || '',
     latestCode: latestWithCode?.code || row.latest_code || null,
     latestMessage: latest
-      ? {
-          id: latest.id,
-          from: latest.from_addr,
-          subject: latest.subject,
-          code: latest.code,
-          receivedAt: latest.received_at,
-          preview: String(latest.body_text || '').slice(0, 220),
-          body: String(latest.body_text || '').slice(0, 4000)
-        }
+      ? publicMessage(latest)
       : row.latest_subject
         ? {
             id: '',
@@ -189,14 +258,6 @@ export function mailboxPublicView(row, messages = []) {
             body: ''
           }
         : null,
-    messages: messages.map((message) => ({
-      id: message.id,
-      from: message.from_addr,
-      subject: message.subject,
-      code: message.code,
-      receivedAt: message.received_at,
-      preview: String(message.body_text || '').slice(0, 220),
-      body: String(message.body_text || '').slice(0, 4000)
-    }))
+    messages: messages.map((message) => publicMessage(message))
   };
 }
