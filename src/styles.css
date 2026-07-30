@@ -7723,7 +7723,35 @@ input:-webkit-autofill:focus {
 .temp-mail-page-main-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
+}
+
+.temp-mail-page-main-actions .temp-mail-page-action {
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 0.82rem;
+}
+
+.temp-mail-page-main-actions .temp-mail-page-action.copied {
+  border-color: color-mix(in srgb, #34d399 45%, var(--border));
+  background: color-mix(in srgb, #34d399 14%, transparent);
+  color: #6ee7b7;
+}
+
+.temp-mail-kept-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid color-mix(in srgb, #34d399 40%, var(--border));
+  border-radius: 999px;
+  background: color-mix(in srgb, #34d399 12%, transparent);
+  color: #6ee7b7;
+  font-size: 0.78rem;
+  font-weight: 650;
+  white-space: nowrap;
 }
 
 .temp-mail-page-code-banner {
