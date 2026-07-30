@@ -495,6 +495,10 @@
   $: currentProfileInitial = currentProfileName.trim().slice(0, 1).toUpperCase();
   $: currentProfileAvatar = profile.avatarUrl?.trim() || accessAvatarUrl;
   $: currentProfileIdentity = (accessEmail || $cloudUsername).trim().toLowerCase();
+  $: mailCredentials = billingCredentialsFromSession({
+    username: normalizedCloudUsername(),
+    cloudAuthHash: $sessionStore.cloudAuthHash
+  });
   $: cloudBackupSummary = summarizeCloudBackup(syncStatus);
 
   $: if (isUnlocked && normalizedCloudUsername()) {
@@ -1045,6 +1049,7 @@
             {platformMenuCaption}
             {accountCreateBusy}
             vaultUsername={accessEmail || $cloudUsername}
+            {mailCredentials}
             {closeAddAccountPanel}
             {setAddAccountMode}
             {platformInitial}

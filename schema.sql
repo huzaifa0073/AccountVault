@@ -36,3 +36,30 @@ CREATE TABLE IF NOT EXISTS stripe_events (
   event_id TEXT PRIMARY KEY,
   processed_at TEXT NOT NULL
 );
+
+-- Disposable inboxes for New Entry verification codes (own-domain temp mail).
+CREATE TABLE IF NOT EXISTS temp_mailboxes (
+  address TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  local_part TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  expires_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_temp_mailboxes_user ON temp_mailboxes(user_id);
+CREATE INDEX IF NOT EXISTS idx_temp_mailboxes_expires ON temp_mailboxes(expires_at);
+
+CREATE TABLE IF NOT EXISTS temp_mail_messages (
+  id TEXT PRIMARY KEY,
+  address TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  from_addr TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  body_text TEXT NOT NULL,
+  code TEXT,
+  received_at TEXT NOT NULL,
+  FOREIGN KEY (address) REFERENCES temp_mailboxes(address) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_temp_mail_messages_address ON temp_mail_messages(address, received_at DESC);
+CREATE INDEX IF NOT EXISTS idx_temp_mail_messages_user ON temp_mail_messages(user_id, received_at DESC);

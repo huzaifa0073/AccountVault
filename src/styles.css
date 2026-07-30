@@ -7033,6 +7033,197 @@ input:-webkit-autofill:focus {
   font-size: 0.72rem;
 }
 
+.add-panel-credentials-row > .email-field-block,
+.add-panel-credentials-row > .email-field,
+.add-panel-credentials-row > .password-field {
+  min-width: 0;
+  width: 100%;
+}
+
+.email-field-block {
+  display: grid;
+  gap: 8px;
+}
+
+.email-field-block > .email-field {
+  display: grid;
+  gap: 6px;
+}
+
+.temp-mail-toggle {
+  justify-self: start;
+  min-height: 30px;
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border));
+  border-radius: 999px;
+  padding: 0 11px;
+  background: color-mix(in srgb, var(--accent-soft) 70%, var(--panel-strong));
+  color: var(--accent);
+  font-size: 0.72rem;
+  font-weight: 780;
+  cursor: pointer;
+}
+
+.temp-mail-toggle:hover {
+  border-color: color-mix(in srgb, var(--accent) 52%, var(--border));
+  background: var(--accent-soft);
+}
+
+.temp-mail-helper {
+  display: grid;
+  gap: 8px;
+  border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--border));
+  border-radius: 14px;
+  padding: 10px;
+  background:
+    linear-gradient(160deg, color-mix(in srgb, var(--accent) 8%, transparent), transparent 58%),
+    var(--panel-strong);
+}
+
+.temp-mail-helper-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.temp-mail-helper-title {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.temp-mail-helper-title strong,
+.temp-mail-helper-title small {
+  display: block;
+}
+
+.temp-mail-helper-title strong {
+  font-size: 0.8rem;
+  line-height: 1.2;
+}
+
+.temp-mail-helper-title small {
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 650;
+}
+
+.temp-mail-helper-icon {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--accent-soft) 80%, transparent);
+  color: var(--accent);
+}
+
+.temp-mail-helper-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.temp-mail-icon-button {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  padding: 0;
+  background: color-mix(in srgb, var(--panel-soft) 80%, transparent);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.temp-mail-icon-button:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--accent) 34%, var(--border));
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.temp-mail-icon-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.temp-mail-icon-button.copied {
+  color: var(--active);
+}
+
+.temp-mail-row {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) 30px;
+  align-items: center;
+  gap: 6px;
+}
+
+.temp-mail-label {
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 750;
+}
+
+.temp-mail-value {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.temp-mail-code {
+  font-size: 1.05rem;
+  font-weight: 850;
+  letter-spacing: 0.08em;
+}
+
+.temp-mail-waiting,
+.temp-mail-meta,
+.temp-mail-helper-error {
+  margin: 0;
+  font-size: 0.72rem;
+}
+
+.temp-mail-waiting,
+.temp-mail-meta {
+  color: var(--muted);
+}
+
+.temp-mail-meta span {
+  opacity: 0.8;
+}
+
+.temp-mail-helper-error {
+  color: #fca5a5;
+}
+
+.temp-mail-regenerate {
+  justify-self: start;
+  min-height: 28px;
+  border: 0;
+  border-radius: 999px;
+  padding: 0 10px;
+  background: transparent;
+  color: var(--accent);
+  font-size: 0.7rem;
+  font-weight: 780;
+  cursor: pointer;
+}
+
+.temp-mail-regenerate:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.temp-mail-regenerate:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .library-add-panel .status-field {
   max-width: none;
 }

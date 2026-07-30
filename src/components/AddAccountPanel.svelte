@@ -9,6 +9,7 @@
   } from '@tabler/icons-svelte';
   import ChoiceSelect from '../ChoiceSelect.svelte';
   import PasswordInput from './ui/PasswordInput.svelte';
+  import TempMailHelper from './TempMailHelper.svelte';
   import {
     categoryOptions,
     defaultGameIcon,
@@ -36,6 +37,9 @@
   export let formSections = { linked: false, links: false, recovery: false };
   export let accountCreateBusy = false;
   export let vaultUsername = '';
+  export let mailCredentials = { username: '', authHash: '' };
+
+  let tempMailOpen = false;
 
   export let closeAddAccountPanel = () => {};
   export let setAddAccountMode = () => {};
@@ -271,35 +275,60 @@
   </label>
 
   <div class="add-panel-credentials-row">
-    <label class="email-field required-field">
-      <span class="field-label-row">
-        <span>Email</span>
-        <small>(required)</small>
-      </span>
-      <div class="add-email-wrap">
-        <input
-          bind:value={form.loginEmail}
-          type="email"
-          required
-          autocomplete="username"
-          placeholder="account@gmail.com"
-          on:input={() => (accountCredentialError = '')}
-        />
+    <div class="email-field-block required-field">
+      <label class="email-field">
+        <span class="field-label-row">
+          <span>Email</span>
+          <small>(required)</small>
+        </span>
+        <div class="add-email-wrap">
+          <input
+            bind:value={form.loginEmail}
+            type="email"
+            required
+            autocomplete="username"
+            placeholder="account@gmail.com"
+            on:input={() => (accountCredentialError = '')}
+          />
+          <button
+            class="field-generate-button"
+            type="button"
+            aria-label="Generate email from vault username"
+            title="Generate email from vault username"
+            disabled={!vaultUsername}
+            on:click={() => {
+              form = { ...form, loginEmail: generateVaultEmail(vaultUsername) };
+              accountCredentialError = '';
+            }}
+          >
+            <IconAt size={16} stroke={1.9} aria-hidden="true" />
+          </button>
+        </div>
+      </label>
+      {#if !tempMailOpen}
         <button
-          class="field-generate-button"
+          class="temp-mail-toggle"
           type="button"
-          aria-label="Generate email from vault username"
-          title="Generate email from vault username"
-          disabled={!vaultUsername}
           on:click={() => {
-            form = { ...form, loginEmail: generateVaultEmail(vaultUsername) };
+            tempMailOpen = true;
             accountCredentialError = '';
           }}
         >
-          <IconAt size={16} stroke={1.9} aria-hidden="true" />
+          Use temp mail
         </button>
-      </div>
-    </label>
+      {/if}
+      <TempMailHelper
+        open={tempMailOpen}
+        credentials={mailCredentials}
+        onAddress={(address) => {
+          form = { ...form, loginEmail: address };
+          accountCredentialError = '';
+        }}
+        onClose={() => {
+          tempMailOpen = false;
+        }}
+      />
+    </div>
 
     <label class="compact-form-field password-field required-field">
       <span class="field-label-row">

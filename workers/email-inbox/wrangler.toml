@@ -1,0 +1,11 @@
+name = "accountvault-email-inbox"
+main = "src/index.js"
+compatibility_date = "2024-09-23"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "account-vault-db"
+database_id = "dc2c1849-a6ec-4a90-b5cb-5643bfa57a1e"
+
+[vars]
+TEMP_MAIL_DOMAIN = "tmp.privatesolution.org"
