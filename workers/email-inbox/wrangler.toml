@@ -8,4 +8,4 @@ database_name = "account-vault-db"
 database_id = "dc2c1849-a6ec-4a90-b5cb-5643bfa57a1e"
 
 [vars]
-TEMP_MAIL_DOMAIN = "tmp.privatesolution.org"
+TEMP_MAIL_DOMAIN = "privatesolution.org"

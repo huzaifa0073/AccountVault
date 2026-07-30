@@ -2,24 +2,26 @@
 
 Account Vault can create disposable addresses on your domain and show verification codes in **New entry**.
 
+## Current default
+
+Addresses look like: `hatchenbergab12cd@privatesolution.org`  
+(Uses the apex domain because Email Routing MX is already active there.)
+
 ## One-time Cloudflare steps
 
-1. Pick a subdomain for throwaway mail, e.g. `tmp.privatesolution.org`.
-2. In Cloudflare DNS for that zone, enable **Email Routing** for the subdomain (MX records Cloudflare provides).
-3. Deploy the inbox worker:
+1. Open Cloudflare → zone **`privatesolution.org`**
+2. **Email → Email Routing → Routing rules**
+3. Set **Catch-all** to:
+   - Action: **Send to a Worker**
+   - Worker: **`accountvault-email-inbox`**
+4. Keep your existing custom address rules (they still take priority)
+5. Deploy the inbox worker if needed:
 
 ```bash
-npx wrangler deploy -c workers/email-inbox/wrangler.toml
+npm run deploy:email-worker
 ```
 
-4. In **Email Routing → Routing rules**, set the **Catch-all** action to **Send to a Worker** → `accountvault-email-inbox`.
-5. In Pages project `accountvault`, set env var (optional override):
-
-```text
-TEMP_MAIL_DOMAIN=tmp.privatesolution.org
-```
-
-6. Apply D1 schema (also auto-created at runtime):
+6. Apply D1 schema if needed:
 
 ```bash
 npm run db:remote
@@ -29,6 +31,8 @@ npm run db:remote
 
 Email Routing inbound is free. The Worker uses the normal Workers free tier. No paid Email Sending is required.
 
-## App behavior
+## Notes
 
-In **New entry**, click **Use temp mail**. It expands, creates `name.xxxxxx@tmp.privatesolution.org`, fills the Email field, polls for mail, and shows a copied verification code when one arrives.
+- Do **not** use `@tmp.privatesolution.org` unless that subdomain exists in DNS + Email Routing.
+- Avoid `.` / `+` in generated local-parts (Epic rejects many of those).
+- Some sites still block new/low-reputation domains; acceptance varies.

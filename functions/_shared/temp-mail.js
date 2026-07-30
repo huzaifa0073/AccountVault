@@ -1,5 +1,5 @@
 export const TEMP_MAIL_TTL_MS = 1000 * 60 * 60 * 24;
-export const DEFAULT_TEMP_MAIL_DOMAIN = 'tmp.privatesolution.org';
+export const DEFAULT_TEMP_MAIL_DOMAIN = 'privatesolution.org';
 
 export function tempMailDomain(env) {
   return String(env.TEMP_MAIL_DOMAIN || DEFAULT_TEMP_MAIL_DOMAIN)
@@ -75,7 +75,8 @@ export function localPartFromUserId(userId) {
 
 export function buildTempAddress(userId, env) {
   const domain = tempMailDomain(env);
-  const local = `${localPartFromUserId(userId)}.${randomToken(6)}`;
+  // Avoid '.' and '+' in the local-part: Epic/some signups reject those as sub-addressing.
+  const local = `${localPartFromUserId(userId)}${randomToken(6)}`;
   return {
     localPart: local,
     address: `${local}@${domain}`,
