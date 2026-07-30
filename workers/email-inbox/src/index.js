@@ -59,7 +59,7 @@ export default {
     let mailbox = null;
     for (const address of uniqueCandidates) {
       mailbox = await env.DB.prepare(
-        `SELECT address, user_id, expires_at FROM temp_mailboxes WHERE address = ?`
+        `SELECT address, user_id, expires_at, kept FROM temp_mailboxes WHERE address = ?`
       )
         .bind(address)
         .first();
@@ -71,7 +71,8 @@ export default {
       return;
     }
 
-    if (mailbox.expires_at < new Date().toISOString()) {
+    const expired = mailbox.expires_at < new Date().toISOString();
+    if (expired && !Number(mailbox.kept)) {
       message.setReject('Temporary mailbox expired.');
       return;
     }

@@ -323,6 +323,35 @@
       showAddPanel = false;
       showAccountEditor = true;
     },
+    onTempMailKeep: async (address, label = '') => {
+      const credentials = billingCredentialsFromSession({
+        username: normalizedCloudUsername(),
+        cloudAuthHash: get(sessionStore).cloudAuthHash
+      });
+      try {
+        let response = await fetch('/api/mail/temp', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ action: 'keep', address, label, ...credentials })
+        });
+        if (response.status === 404) {
+          response = await fetch('/api/mail/temp', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ action: 'claim', address, ...credentials })
+          });
+          if (response.ok) {
+            await fetch('/api/mail/temp', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ action: 'keep', address, label, ...credentials })
+            });
+          }
+        }
+      } catch {
+        // Keeping the inbox is best-effort; account creation already succeeded.
+      }
+    },
     onOpenAddPanel: () => {
       showAddPanel = true;
       showAccountEditor = false;
@@ -1029,6 +1058,7 @@
             {removeAccountLink}
             {toggleDetailSection}
             vaultUsername={accessEmail || $cloudUsername}
+            {mailCredentials}
           />
         {/if}
 

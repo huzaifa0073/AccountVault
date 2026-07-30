@@ -48,6 +48,7 @@ const EMPTY_FORM_SECTIONS = Object.freeze({ linked: false, links: false, recover
  *   onAccountCreated?: () => void,
  *   onOpenAddPanel?: () => void,
  *   onCloseAddPanel?: () => void,
+ *   onTempMailKeep?: (address: string, label?: string) => Promise<void> | void,
  *   getAccountCreateBusy: () => boolean,
  *   setAccountCreateBusy: (busy: boolean) => void,
  *   setShowFormPassword: (show: boolean) => void,
@@ -239,6 +240,10 @@ export function createAddAccountFormController(deps) {
     try {
       await deps.saveAccounts([newAccount, ...previousAccounts]);
       deps.setSelectedId(newAccount.id);
+      const createdEmail = String(newAccount.loginEmail || '').trim().toLowerCase();
+      if (createdEmail) {
+        await deps.onTempMailKeep?.(createdEmail, newAccount.gameName || 'Saved account');
+      }
       deps.onAccountCreated?.();
       if (window.location.hash === '#add-entry') {
         window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);

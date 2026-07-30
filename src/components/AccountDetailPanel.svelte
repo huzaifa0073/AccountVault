@@ -13,6 +13,7 @@
   import SimpleBrandIcon from '../SimpleBrandIcon.svelte';
   import FieldCopyButton from './ui/FieldCopyButton.svelte';
   import PasswordInput from './ui/PasswordInput.svelte';
+  import TempMailHelper from './TempMailHelper.svelte';
   import {
     accountIconFor,
     categoryOptions,
@@ -38,6 +39,10 @@
   export let linksSectionError = '';
   export let detailSections = { linked: false, links: false, recovery: false };
   export let vaultUsername = '';
+  export let mailCredentials = { username: '', authHash: '' };
+
+  let accountTempInboxOpen = false;
+  $: accountUsesTempMail = /@privatesolution\.org$/i.test(String(selectedAccount?.loginEmail || ''));
 
   export let hideBrokenCardIcon = () => {};
   export let toggleFavorite = () => {};
@@ -391,6 +396,30 @@
               </div>
             </div>
           </div>
+
+          {#if accountUsesTempMail}
+            <div class="account-edit-row temp-mail-account-row">
+              <div class="account-edit-label">Temp inbox</div>
+              <div class="account-temp-mail-actions">
+                <button
+                  class="ghost"
+                  type="button"
+                  on:click={() => (accountTempInboxOpen = !accountTempInboxOpen)}
+                >
+                  {accountTempInboxOpen ? 'Hide inbox' : 'Open temp inbox'}
+                </button>
+              </div>
+              <TempMailHelper
+                mode="inbox"
+                open={accountTempInboxOpen}
+                credentials={mailCredentials}
+                preferredAddress={selectedAccount.loginEmail}
+                onClose={() => {
+                  accountTempInboxOpen = false;
+                }}
+              />
+            </div>
+          {/if}
 
           <div class="account-edit-row credential-row editor-password-field">
             <label class="account-edit-label" for={`account-password-${selectedAccount.id}`}>

@@ -40,6 +40,7 @@
   export let mailCredentials = { username: '', authHash: '' };
 
   let tempMailOpen = false;
+  let tempInboxOpen = false;
 
   export let closeAddAccountPanel = () => {};
   export let setAddAccountMode = () => {};
@@ -361,6 +362,36 @@
   {/if}
 
   {#if addAccountMode === 'advanced'}
+    <section class="add-panel-section temp-mail-advanced-section">
+      <button
+        class="section-toggle compact-toggle"
+        type="button"
+        on:click={() => {
+          tempInboxOpen = !tempInboxOpen;
+          if (tempInboxOpen) tempMailOpen = false;
+        }}
+      >
+        <div>
+          <p class="eyebrow">Temp mail</p>
+          <h3>Full inbox & saved addresses</h3>
+        </div>
+        <span>{tempInboxOpen ? 'Hide' : 'Open'}</span>
+      </button>
+      <TempMailHelper
+        mode="inbox"
+        open={tempInboxOpen}
+        credentials={mailCredentials}
+        preferredAddress={form.loginEmail}
+        onAddress={(address) => {
+          form = { ...form, loginEmail: address };
+          accountCredentialError = '';
+        }}
+        onClose={() => {
+          tempInboxOpen = false;
+        }}
+      />
+    </section>
+
     <label class="description-field optional-field">
       <span class="field-label-row">
         <span>Label / description</span>

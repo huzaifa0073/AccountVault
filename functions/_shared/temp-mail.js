@@ -1,4 +1,5 @@
-export const TEMP_MAIL_TTL_MS = 1000 * 60 * 60 * 24;
+export const TEMP_MAIL_TTL_MS = 1000 * 60 * 60 * 24; // 24h default
+export const TEMP_MAIL_KEEP_TTL_MS = 1000 * 60 * 60 * 24 * 90; // 90d for kept/account inboxes
 export const DEFAULT_TEMP_MAIL_DOMAIN = 'privatesolution.org';
 
 export function tempMailDomain(env) {
@@ -17,13 +18,19 @@ export async function ensureTempMailTables(env) {
       user_id TEXT NOT NULL,
       local_part TEXT NOT NULL,
       created_at TEXT NOT NULL,
-      expires_at TEXT NOT NULL
+      expires_at TEXT NOT NULL,
+      is_active INTEGER NOT NULL DEFAULT 0,
+      kept INTEGER NOT NULL DEFAULT 0,
+      label TEXT NOT NULL DEFAULT ''
     )`),
     env.DB.prepare(
       `CREATE INDEX IF NOT EXISTS idx_temp_mailboxes_user ON temp_mailboxes(user_id)`
     ),
     env.DB.prepare(
       `CREATE INDEX IF NOT EXISTS idx_temp_mailboxes_expires ON temp_mailboxes(expires_at)`
+    ),
+    env.DB.prepare(
+      `CREATE INDEX IF NOT EXISTS idx_temp_mailboxes_user_active ON temp_mailboxes(user_id, is_active)`
     ),
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS temp_mail_messages (
       id TEXT PRIMARY KEY,
@@ -42,17 +49,39 @@ export async function ensureTempMailTables(env) {
       `CREATE INDEX IF NOT EXISTS idx_temp_mail_messages_user ON temp_mail_messages(user_id, received_at DESC)`
     )
   ]);
+
+  // Backward-compatible column adds for older D1 rows.
+  for (const statement of [
+    'ALTER TABLE temp_mailboxes ADD COLUMN is_active INTEGER NOT NULL DEFAULT 0',
+    'ALTER TABLE temp_mailboxes ADD COLUMN kept INTEGER NOT NULL DEFAULT 0',
+    'ALTER TABLE temp_mailboxes ADD COLUMN label TEXT NOT NULL DEFAULT \'\''
+  ]) {
+    try {
+      await env.DB.prepare(statement).run();
+    } catch {
+      // Column already exists.
+    }
+  }
 }
 
 export async function purgeExpiredTempMail(env) {
   const now = new Date().toISOString();
+  // Never purge kept mailboxes; only expire disposable ones.
   await env.DB.prepare(
     `DELETE FROM temp_mail_messages
-     WHERE address IN (SELECT address FROM temp_mailboxes WHERE expires_at < ?)`
+     WHERE address IN (
+       SELECT address FROM temp_mailboxes
+       WHERE expires_at < ? AND COALESCE(kept, 0) = 0
+     )`
   )
     .bind(now)
     .run();
-  await env.DB.prepare('DELETE FROM temp_mailboxes WHERE expires_at < ?').bind(now).run();
+  await env.DB.prepare(
+    `DELETE FROM temp_mailboxes
+     WHERE expires_at < ? AND COALESCE(kept, 0) = 0`
+  )
+    .bind(now)
+    .run();
 }
 
 function randomToken(length = 8) {
@@ -92,6 +121,12 @@ export function normalizeRecipientAddress(value) {
   return (match?.[1] || raw).toLowerCase();
 }
 
+export function isTempMailAddress(address, env) {
+  const normalized = normalizeRecipientAddress(address);
+  const domain = tempMailDomain(env);
+  return normalized.endsWith(`@${domain}`);
+}
+
 export function stripHtml(value) {
   return String(value || '')
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
@@ -129,7 +164,10 @@ export function mailboxPublicView(row, messages = []) {
     address: row.address,
     createdAt: row.created_at,
     expiresAt: row.expires_at,
-    latestCode: latestWithCode?.code || null,
+    active: Boolean(row.is_active),
+    kept: Boolean(row.kept),
+    label: row.label || '',
+    latestCode: latestWithCode?.code || row.latest_code || null,
     latestMessage: latest
       ? {
           id: latest.id,
@@ -137,16 +175,28 @@ export function mailboxPublicView(row, messages = []) {
           subject: latest.subject,
           code: latest.code,
           receivedAt: latest.received_at,
-          preview: String(latest.body_text || '').slice(0, 180)
+          preview: String(latest.body_text || '').slice(0, 220),
+          body: String(latest.body_text || '').slice(0, 4000)
         }
-      : null,
+      : row.latest_subject
+        ? {
+            id: '',
+            from: '',
+            subject: row.latest_subject,
+            code: row.latest_code || null,
+            receivedAt: '',
+            preview: '',
+            body: ''
+          }
+        : null,
     messages: messages.map((message) => ({
       id: message.id,
       from: message.from_addr,
       subject: message.subject,
       code: message.code,
       receivedAt: message.received_at,
-      preview: String(message.body_text || '').slice(0, 180)
+      preview: String(message.body_text || '').slice(0, 220),
+      body: String(message.body_text || '').slice(0, 4000)
     }))
   };
 }

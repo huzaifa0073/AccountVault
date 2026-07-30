@@ -3,16 +3,41 @@ import { resolveBillingUser } from '../../_shared/billing.js';
 import {
   buildTempAddress,
   ensureTempMailTables,
+  isTempMailAddress,
+  localPartFromUserId,
   mailboxPublicView,
+  normalizeRecipientAddress,
   purgeExpiredTempMail,
+  TEMP_MAIL_KEEP_TTL_MS,
   TEMP_MAIL_TTL_MS,
   tempMailDomain
 } from '../../_shared/temp-mail.js';
 
+async function mailboxByAddress(env, address, userId) {
+  return env.DB.prepare(
+    `SELECT address, user_id, local_part, created_at, expires_at, is_active, kept, label
+     FROM temp_mailboxes
+     WHERE address = ? AND user_id = ?`
+  )
+    .bind(address, userId)
+    .first();
+}
+
 async function activeMailboxForUser(env, userId) {
   const now = new Date().toISOString();
+  const active = await env.DB.prepare(
+    `SELECT address, user_id, local_part, created_at, expires_at, is_active, kept, label
+     FROM temp_mailboxes
+     WHERE user_id = ? AND COALESCE(is_active, 0) = 1 AND expires_at > ?
+     ORDER BY created_at DESC
+     LIMIT 1`
+  )
+    .bind(userId, now)
+    .first();
+  if (active) return active;
+
   return env.DB.prepare(
-    `SELECT address, user_id, local_part, created_at, expires_at
+    `SELECT address, user_id, local_part, created_at, expires_at, is_active, kept, label
      FROM temp_mailboxes
      WHERE user_id = ? AND expires_at > ?
      ORDER BY created_at DESC
@@ -22,7 +47,32 @@ async function activeMailboxForUser(env, userId) {
     .first();
 }
 
-async function messagesForAddress(env, address, userId, limit = 8) {
+async function listMailboxesForUser(env, userId) {
+  const now = new Date().toISOString();
+  const { results } = await env.DB.prepare(
+    `SELECT
+       m.address, m.user_id, m.local_part, m.created_at, m.expires_at, m.is_active, m.kept, m.label,
+       (
+         SELECT code FROM temp_mail_messages tm
+         WHERE tm.address = m.address AND tm.user_id = m.user_id AND tm.code IS NOT NULL
+         ORDER BY tm.received_at DESC LIMIT 1
+       ) AS latest_code,
+       (
+         SELECT subject FROM temp_mail_messages tm
+         WHERE tm.address = m.address AND tm.user_id = m.user_id
+         ORDER BY tm.received_at DESC LIMIT 1
+       ) AS latest_subject
+     FROM temp_mailboxes m
+     WHERE m.user_id = ? AND (m.expires_at > ? OR COALESCE(m.kept, 0) = 1)
+     ORDER BY COALESCE(m.is_active, 0) DESC, m.created_at DESC
+     LIMIT 40`
+  )
+    .bind(userId, now)
+    .all();
+  return results || [];
+}
+
+async function messagesForAddress(env, address, userId, limit = 40) {
   const { results } = await env.DB.prepare(
     `SELECT id, address, user_id, from_addr, subject, body_text, code, received_at
      FROM temp_mail_messages
@@ -35,17 +85,34 @@ async function messagesForAddress(env, address, userId, limit = 8) {
   return results || [];
 }
 
-async function createMailbox(env, userId) {
+async function setActiveMailbox(env, userId, address) {
+  await env.DB.prepare('UPDATE temp_mailboxes SET is_active = 0 WHERE user_id = ?')
+    .bind(userId)
+    .run();
+  await env.DB.prepare(
+    'UPDATE temp_mailboxes SET is_active = 1 WHERE user_id = ? AND address = ?'
+  )
+    .bind(userId, address)
+    .run();
+}
+
+async function createMailbox(env, userId, { kept = false, label = '' } = {}) {
   const now = Date.now();
   const createdAt = new Date(now).toISOString();
-  const expiresAt = new Date(now + TEMP_MAIL_TTL_MS).toISOString();
+  const ttl = kept ? TEMP_MAIL_KEEP_TTL_MS : TEMP_MAIL_TTL_MS;
+  const expiresAt = new Date(now + ttl).toISOString();
   const { address, localPart } = buildTempAddress(userId, env);
 
+  await env.DB.prepare('UPDATE temp_mailboxes SET is_active = 0 WHERE user_id = ?')
+    .bind(userId)
+    .run();
+
   await env.DB.prepare(
-    `INSERT INTO temp_mailboxes (address, user_id, local_part, created_at, expires_at)
-     VALUES (?, ?, ?, ?, ?)`
+    `INSERT INTO temp_mailboxes
+      (address, user_id, local_part, created_at, expires_at, is_active, kept, label)
+     VALUES (?, ?, ?, ?, ?, 1, ?, ?)`
   )
-    .bind(address, userId, localPart, createdAt, expiresAt)
+    .bind(address, userId, localPart, createdAt, expiresAt, kept ? 1 : 0, label || '')
     .run();
 
   return {
@@ -53,8 +120,57 @@ async function createMailbox(env, userId) {
     user_id: userId,
     local_part: localPart,
     created_at: createdAt,
-    expires_at: expiresAt
+    expires_at: expiresAt,
+    is_active: 1,
+    kept: kept ? 1 : 0,
+    label: label || ''
   };
+}
+
+async function keepMailbox(env, userId, address, label = '') {
+  const expiresAt = new Date(Date.now() + TEMP_MAIL_KEEP_TTL_MS).toISOString();
+  await env.DB.prepare(
+    `UPDATE temp_mailboxes
+     SET kept = 1, expires_at = ?, label = CASE WHEN ? != '' THEN ? ELSE label END
+     WHERE user_id = ? AND address = ?`
+  )
+    .bind(expiresAt, label, label, userId, address)
+    .run();
+  return mailboxByAddress(env, address, userId);
+}
+
+async function claimMailbox(env, userId, address) {
+  const normalized = normalizeRecipientAddress(address);
+  if (!isTempMailAddress(normalized, env)) {
+    return { error: 'That address is not on the temp-mail domain.', status: 400 };
+  }
+
+  const existing = await mailboxByAddress(env, normalized, userId);
+  if (existing) {
+    await setActiveMailbox(env, userId, normalized);
+    return { mailbox: await mailboxByAddress(env, normalized, userId) };
+  }
+
+  const localPart = normalized.split('@')[0] || '';
+  const prefix = localPartFromUserId(userId);
+  if (!localPart.startsWith(prefix)) {
+    return { error: 'You can only reopen temp addresses created for your vault user.', status: 403 };
+  }
+
+  const now = new Date().toISOString();
+  const expiresAt = new Date(Date.now() + TEMP_MAIL_KEEP_TTL_MS).toISOString();
+  await env.DB.prepare('UPDATE temp_mailboxes SET is_active = 0 WHERE user_id = ?')
+    .bind(userId)
+    .run();
+  await env.DB.prepare(
+    `INSERT INTO temp_mailboxes
+      (address, user_id, local_part, created_at, expires_at, is_active, kept, label)
+     VALUES (?, ?, ?, ?, ?, 1, 1, ?)`
+  )
+    .bind(normalized, userId, localPart, now, expiresAt, 'Recovered inbox')
+    .run();
+
+  return { mailbox: await mailboxByAddress(env, normalized, userId) };
 }
 
 export async function onRequestPost({ request, env }) {
@@ -78,56 +194,121 @@ export async function onRequestPost({ request, env }) {
   await purgeExpiredTempMail(env);
 
   const action = String(body.action || 'status').toLowerCase();
+  const requestedAddress = normalizeRecipientAddress(body.address || '');
 
   if (action === 'create') {
-    // Replace any previous active mailbox for this user.
-    const existing = await activeMailboxForUser(env, user.userId);
-    if (existing?.address) {
-      await env.DB.prepare('DELETE FROM temp_mail_messages WHERE address = ?')
-        .bind(existing.address)
-        .run();
-      await env.DB.prepare('DELETE FROM temp_mailboxes WHERE address = ?')
-        .bind(existing.address)
-        .run();
-    }
-
+    // Keep old inboxes; just create a new active one.
     const mailbox = await createMailbox(env, user.userId);
+    const messages = await messagesForAddress(env, mailbox.address, user.userId);
+    const mailboxes = await listMailboxesForUser(env, user.userId);
     return json({
       ready: true,
       domain: tempMailDomain(env),
-      mailbox: mailboxPublicView(mailbox, [])
+      mailbox: mailboxPublicView(mailbox, messages),
+      mailboxes: mailboxes.map((row) => mailboxPublicView(row, []))
+    });
+  }
+
+  if (action === 'select') {
+    if (!requestedAddress) return json({ error: 'Address is required.' }, 400);
+    const existing = await mailboxByAddress(env, requestedAddress, user.userId);
+    if (!existing) return json({ error: 'Inbox not found.' }, 404);
+    await setActiveMailbox(env, user.userId, requestedAddress);
+    const mailbox = await mailboxByAddress(env, requestedAddress, user.userId);
+    const messages = await messagesForAddress(env, requestedAddress, user.userId);
+    return json({
+      ready: true,
+      domain: tempMailDomain(env),
+      mailbox: mailboxPublicView(mailbox, messages)
+    });
+  }
+
+  if (action === 'keep') {
+    if (!requestedAddress) return json({ error: 'Address is required.' }, 400);
+    const mailbox = await keepMailbox(env, user.userId, requestedAddress, String(body.label || ''));
+    if (!mailbox) return json({ error: 'Inbox not found.' }, 404);
+    const messages = await messagesForAddress(env, requestedAddress, user.userId);
+    return json({
+      ready: true,
+      mailbox: mailboxPublicView(mailbox, messages)
+    });
+  }
+
+  if (action === 'claim') {
+    if (!requestedAddress) return json({ error: 'Address is required.' }, 400);
+    const claimed = await claimMailbox(env, user.userId, requestedAddress);
+    if (claimed.error) return json({ error: claimed.error }, claimed.status || 400);
+    const messages = await messagesForAddress(env, claimed.mailbox.address, user.userId);
+    const mailboxes = await listMailboxesForUser(env, user.userId);
+    return json({
+      ready: true,
+      domain: tempMailDomain(env),
+      mailbox: mailboxPublicView(claimed.mailbox, messages),
+      mailboxes: mailboxes.map((row) => mailboxPublicView(row, []))
     });
   }
 
   if (action === 'discard') {
-    const existing = await activeMailboxForUser(env, user.userId);
-    if (existing?.address) {
-      await env.DB.prepare('DELETE FROM temp_mail_messages WHERE address = ?')
-        .bind(existing.address)
+    // Soft close only: clear active flag, keep inbox + messages.
+    if (requestedAddress) {
+      await env.DB.prepare(
+        'UPDATE temp_mailboxes SET is_active = 0 WHERE user_id = ? AND address = ?'
+      )
+        .bind(user.userId, requestedAddress)
         .run();
-      await env.DB.prepare('DELETE FROM temp_mailboxes WHERE address = ?')
-        .bind(existing.address)
+    } else {
+      await env.DB.prepare('UPDATE temp_mailboxes SET is_active = 0 WHERE user_id = ?')
+        .bind(user.userId)
         .run();
     }
     return json({ ready: true, mailbox: null });
   }
 
-  // status / inbox
-  const mailbox = await activeMailboxForUser(env, user.userId);
-  if (!mailbox) {
+  if (action === 'delete') {
+    const target = requestedAddress || (await activeMailboxForUser(env, user.userId))?.address;
+    if (!target) return json({ ready: true, mailbox: null, mailboxes: [] });
+    await env.DB.prepare('DELETE FROM temp_mail_messages WHERE address = ? AND user_id = ?')
+      .bind(target, user.userId)
+      .run();
+    await env.DB.prepare('DELETE FROM temp_mailboxes WHERE address = ? AND user_id = ?')
+      .bind(target, user.userId)
+      .run();
+    const mailboxes = await listMailboxesForUser(env, user.userId);
     return json({
       ready: true,
-      domain: tempMailDomain(env),
-      mailbox: null
+      mailbox: null,
+      mailboxes: mailboxes.map((row) => mailboxPublicView(row, []))
     });
   }
 
-  const messages = await messagesForAddress(env, mailbox.address, user.userId);
-  return json({
-    ready: true,
-    domain: tempMailDomain(env),
-    mailbox: mailboxPublicView(mailbox, messages)
-  });
+  if (action === 'list' || action === 'inbox' || action === 'status') {
+    const mailboxes = await listMailboxesForUser(env, user.userId);
+    let mailbox = null;
+    if (requestedAddress) {
+      mailbox = await mailboxByAddress(env, requestedAddress, user.userId);
+    }
+    if (!mailbox) mailbox = await activeMailboxForUser(env, user.userId);
+
+    if (!mailbox) {
+      return json({
+        ready: true,
+        domain: tempMailDomain(env),
+        mailbox: null,
+        mailboxes: mailboxes.map((row) => mailboxPublicView(row, []))
+      });
+    }
+
+    const limit = action === 'inbox' || action === 'list' ? 50 : 12;
+    const messages = await messagesForAddress(env, mailbox.address, user.userId, limit);
+    return json({
+      ready: true,
+      domain: tempMailDomain(env),
+      mailbox: mailboxPublicView(mailbox, messages),
+      mailboxes: mailboxes.map((row) => mailboxPublicView(row, []))
+    });
+  }
+
+  return json({ error: 'Unknown temp-mail action.' }, 400);
 }
 
 export async function onRequestGet({ request, env }) {
@@ -135,7 +316,7 @@ export async function onRequestGet({ request, env }) {
     request: new Request(request.url, {
       method: 'POST',
       headers: request.headers,
-      body: JSON.stringify({ action: 'status' })
+      body: JSON.stringify({ action: 'list' })
     }),
     env
   });
