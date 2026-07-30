@@ -9,6 +9,7 @@
     IconTrash,
     IconX
   } from '@tabler/icons-svelte';
+  import TempMailHtmlBody from './TempMailHtmlBody.svelte';
 
   export let credentials = { username: '', authHash: '' };
   export let preferredAddress = '';
@@ -411,9 +412,12 @@
                   </button>
                 </div>
               {/if}
-              <p class="temp-mail-page-body">
-                {selectedMessage.body || selectedMessage.preview || 'No message text.'}
-              </p>
+              <div class="temp-mail-page-body-wrap">
+                <TempMailHtmlBody
+                  html={selectedMessage.html || ''}
+                  text={selectedMessage.body || selectedMessage.preview || ''}
+                />
+              </div>
             </article>
           {/if}
         </div>

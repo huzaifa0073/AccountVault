@@ -74,7 +74,7 @@ async function listMailboxesForUser(env, userId) {
 
 async function messagesForAddress(env, address, userId, limit = 40) {
   const { results } = await env.DB.prepare(
-    `SELECT id, address, user_id, from_addr, subject, body_text, code, received_at
+    `SELECT id, address, user_id, from_addr, subject, body_text, body_html, code, received_at
      FROM temp_mail_messages
      WHERE address = ? AND user_id = ?
      ORDER BY received_at DESC

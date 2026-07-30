@@ -54,7 +54,8 @@ export async function ensureTempMailTables(env) {
   for (const statement of [
     'ALTER TABLE temp_mailboxes ADD COLUMN is_active INTEGER NOT NULL DEFAULT 0',
     'ALTER TABLE temp_mailboxes ADD COLUMN kept INTEGER NOT NULL DEFAULT 0',
-    'ALTER TABLE temp_mailboxes ADD COLUMN label TEXT NOT NULL DEFAULT \'\''
+    'ALTER TABLE temp_mailboxes ADD COLUMN label TEXT NOT NULL DEFAULT \'\'',
+    'ALTER TABLE temp_mail_messages ADD COLUMN body_html TEXT NOT NULL DEFAULT \'\''
   ]) {
     try {
       await env.DB.prepare(statement).run();
@@ -154,16 +155,25 @@ function decodeQuotedPrintable(value) {
     .replace(/=([0-9A-Fa-f]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
 }
 
+function decodeBase64Binary(value) {
+  const compact = String(value || '').replace(/\s+/g, '');
+  if (!compact || typeof atob !== 'function') return null;
+  try {
+    const binary = atob(compact);
+    return Uint8Array.from(binary, (char) => char.charCodeAt(0));
+  } catch {
+    return null;
+  }
+}
+
 function decodeBase64Text(value) {
   try {
-    const compact = String(value || '').replace(/\s+/g, '');
-    if (!compact || typeof atob !== 'function') return String(value || '');
-    const binary = atob(compact);
+    const bytes = decodeBase64Binary(value);
+    if (!bytes) return String(value || '');
     if (typeof TextDecoder === 'function') {
-      const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
       return new TextDecoder('utf-8', { fatal: false }).decode(bytes);
     }
-    return binary;
+    return Array.from(bytes, (byte) => String.fromCharCode(byte)).join('');
   } catch {
     return String(value || '');
   }
@@ -174,6 +184,49 @@ function decodeTransferEncoding(value, encoding = '') {
   if (kind === 'base64') return decodeBase64Text(value);
   if (kind === 'quoted-printable') return decodeQuotedPrintable(value);
   return normalizeNewlines(value);
+}
+
+function mimeTypeFromContentType(contentType = '') {
+  return String(contentType || '')
+    .split(';')[0]
+    .trim()
+    .toLowerCase();
+}
+
+function toDataUrl(rawBody, encoding = '', mimeType = 'application/octet-stream') {
+  const kind = String(encoding || '').trim().toLowerCase();
+  const type = mimeType || 'application/octet-stream';
+  try {
+    if (kind === 'base64') {
+      const compact = String(rawBody || '').replace(/\s+/g, '');
+      if (!compact) return '';
+      return `data:${type};base64,${compact}`;
+    }
+    const decoded =
+      kind === 'quoted-printable' ? decodeQuotedPrintable(rawBody) : String(rawBody || '');
+    if (typeof btoa !== 'function') return '';
+    const bytes = new TextEncoder().encode(decoded);
+    let binary = '';
+    for (const byte of bytes) binary += String.fromCharCode(byte);
+    return `data:${type};base64,${btoa(binary)}`;
+  } catch {
+    return '';
+  }
+}
+
+export function sanitizeEmailHtml(html) {
+  return String(html || '')
+    .replace(/<script[\s\S]*?<\/script>/gi, '')
+    .replace(/<iframe[\s\S]*?<\/iframe>/gi, '')
+    .replace(/<object[\s\S]*?<\/object>/gi, '')
+    .replace(/<embed[\s\S]*?>/gi, '')
+    .replace(/<meta[\s\S]*?>/gi, '')
+    .replace(/<link[\s\S]*?>/gi, '')
+    .replace(/<base[\s\S]*?>/gi, '')
+    .replace(/\son\w+\s*=\s*("[\s\S]*?"|'[\s\S]*?'|[^\s>]+)/gi, '')
+    .replace(/javascript:/gi, '')
+    .replace(/vbscript:/gi, '')
+    .trim();
 }
 
 function splitHeadersAndBody(part) {
@@ -214,9 +267,12 @@ function collectMimeParts(raw) {
         }
         continue;
       }
+      const contentId = headerField(headers, 'Content-ID').replace(/^<|>$/g, '').trim();
       parts.push({
         contentType,
+        mimeType: mimeTypeFromContentType(contentType),
         encoding: headerField(headers, 'Content-Transfer-Encoding'),
+        contentId,
         body
       });
     }
@@ -226,15 +282,36 @@ function collectMimeParts(raw) {
   const { headers, body } = splitHeadersAndBody(text);
   const hasHeaders = /^(Content-Type|MIME-Version|From|Subject|Date|Received|Delivered-To):/im.test(headers);
   if (hasHeaders) {
+    const contentType = headerField(headers, 'Content-Type') || 'text/plain';
     parts.push({
-      contentType: headerField(headers, 'Content-Type') || 'text/plain',
+      contentType,
+      mimeType: mimeTypeFromContentType(contentType),
       encoding: headerField(headers, 'Content-Transfer-Encoding'),
+      contentId: headerField(headers, 'Content-ID').replace(/^<|>$/g, '').trim(),
       body
     });
   } else {
-    parts.push({ contentType: 'text/plain', encoding: '', body: text });
+    parts.push({
+      contentType: 'text/plain',
+      mimeType: 'text/plain',
+      encoding: '',
+      contentId: '',
+      body: text
+    });
   }
   return parts;
+}
+
+function inlineCidImages(html, parts) {
+  let result = String(html || '');
+  for (const part of parts) {
+    if (!part.contentId || !/^image\//i.test(part.mimeType || part.contentType || '')) continue;
+    const dataUrl = toDataUrl(part.body, part.encoding, part.mimeType || 'image/png');
+    if (!dataUrl) continue;
+    const escapedId = part.contentId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    result = result.replace(new RegExp(`cid:${escapedId}`, 'gi'), dataUrl);
+  }
+  return result;
 }
 
 function cleanupReadableText(value) {
@@ -249,48 +326,61 @@ function cleanupReadableText(value) {
 }
 
 /**
- * Pull readable text from raw MIME / stored message bodies.
- * Prefers text/plain parts and falls back to stripped HTML.
+ * Extract plain text + sanitized HTML (with cid images inlined) from raw MIME.
  */
-export function extractReadableEmailBody(raw, { code = null, maxLength = 4000 } = {}) {
+export function extractEmailContent(raw, { code = null, maxTextLength = 8000, maxHtmlLength = 180000 } = {}) {
   const input = normalizeNewlines(raw).trim();
-  if (!input) {
-    return code ? `Your verification code is ${code}.` : '';
-  }
-
-  if (isMimeBoundaryLine(input)) {
-    return code ? `Your verification code is ${code}.` : '';
+  if (!input || isMimeBoundaryLine(input)) {
+    const fallback = code ? `Your verification code is ${code}.` : '';
+    return { text: fallback, html: '' };
   }
 
   const parts = collectMimeParts(input);
   const plain = [];
-  const html = [];
+  const htmlParts = [];
 
   for (const part of parts) {
-    const decoded = decodeTransferEncoding(part.body, part.encoding).trim();
-    if (!decoded || isMimeBoundaryLine(decoded)) continue;
-    if (/text\/plain/i.test(part.contentType)) plain.push(decoded);
-    else if (/text\/html/i.test(part.contentType)) html.push(decoded);
+    if (/text\/plain/i.test(part.mimeType || part.contentType)) {
+      const decoded = decodeTransferEncoding(part.body, part.encoding).trim();
+      if (decoded && !isMimeBoundaryLine(decoded)) plain.push(decoded);
+    } else if (/text\/html/i.test(part.mimeType || part.contentType)) {
+      const decoded = decodeTransferEncoding(part.body, part.encoding).trim();
+      if (decoded) htmlParts.push(decoded);
+    }
   }
 
-  let cleaned = '';
+  let html = '';
+  if (htmlParts.length) {
+    html = sanitizeEmailHtml(inlineCidImages(htmlParts.join('\n'), parts)).slice(0, maxHtmlLength);
+  }
+
+  let text = '';
   if (plain.length) {
-    cleaned = cleanupReadableText(plain.join('\n\n'));
-  } else if (html.length) {
-    const htmlText = html
-      .join('\n')
-      .replace(/<\/(p|div|h[1-6]|li|tr)>/gi, '\n')
-      .replace(/<br\s*\/?>/gi, '\n');
-    cleaned = cleanupReadableText(stripHtml(htmlText));
+    text = cleanupReadableText(plain.join('\n\n'));
+  } else if (html) {
+    text = cleanupReadableText(
+      stripHtml(html.replace(/<\/(p|div|h[1-6]|li|tr)>/gi, '\n').replace(/<br\s*\/?>/gi, '\n'))
+    );
   } else if (!/Content-Type:|MIME-Version:|boundary=/i.test(input)) {
-    cleaned = cleanupReadableText(stripHtml(input));
+    text = cleanupReadableText(stripHtml(input));
   }
 
-  if (!cleaned) {
-    return code ? `Your verification code is ${code}.` : '';
+  if (!text) {
+    text = code ? `Your verification code is ${code}.` : '';
   }
 
-  return cleaned.slice(0, maxLength);
+  return {
+    text: text.slice(0, maxTextLength),
+    html
+  };
+}
+
+/**
+ * Pull readable text from raw MIME / stored message bodies.
+ * Prefers text/plain parts and falls back to stripped HTML.
+ */
+export function extractReadableEmailBody(raw, { code = null, maxLength = 4000 } = {}) {
+  return extractEmailContent(raw, { code, maxTextLength: maxLength }).text;
 }
 
 function stripQuotedReplyNoise(value) {
@@ -341,7 +431,8 @@ export function mailboxPublicView(row, messages = []) {
   const latest = messages[0] || null;
 
   function publicMessage(message) {
-    const body = extractReadableEmailBody(message.body_text, {
+    const storedHtml = sanitizeEmailHtml(message.body_html || '');
+    const body = extractReadableEmailBody(message.body_text || stripHtml(storedHtml), {
       maxLength: 4000
     });
     // Recompute on read so older false positives (like years in reply quotes) clear up.
@@ -353,7 +444,8 @@ export function mailboxPublicView(row, messages = []) {
       code,
       receivedAt: message.received_at,
       preview: body.slice(0, 220),
-      body
+      body,
+      html: storedHtml
     };
   }
 

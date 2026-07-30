@@ -4,7 +4,7 @@
  */
 import {
   ensureTempMailTables,
-  extractReadableEmailBody,
+  extractEmailContent,
   extractVerificationCode,
   normalizeRecipientAddress,
   purgeExpiredTempMail,
@@ -76,15 +76,16 @@ export default {
     const subject = headerValue(message, 'subject') || '(no subject)';
     const fromAddr =
       normalizeRecipientAddress(headerValue(message, 'from') || message.from || '') || 'unknown';
-    const bodyText =
-      extractReadableEmailBody(raw, { maxLength: 8000 }) || stripHtml(subject) || '(empty message)';
+    const extracted = extractEmailContent(raw, { maxTextLength: 8000, maxHtmlLength: 180000 });
+    const bodyText = extracted.text || stripHtml(subject) || '(empty message)';
+    const bodyHtml = extracted.html || '';
     const code = extractVerificationCode(subject, bodyText);
     const receivedAt = new Date().toISOString();
 
     await env.DB.prepare(
       `INSERT INTO temp_mail_messages
-        (id, address, user_id, from_addr, subject, body_text, code, received_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+        (id, address, user_id, from_addr, subject, body_text, body_html, code, received_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
       .bind(
         crypto.randomUUID(),
@@ -93,6 +94,7 @@ export default {
         fromAddr,
         String(subject).slice(0, 300),
         bodyText,
+        bodyHtml,
         code,
         receivedAt
       )

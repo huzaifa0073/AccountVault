@@ -59,6 +59,7 @@ CREATE TABLE IF NOT EXISTS temp_mail_messages (
   from_addr TEXT NOT NULL,
   subject TEXT NOT NULL,
   body_text TEXT NOT NULL,
+  body_html TEXT NOT NULL DEFAULT '',
   code TEXT,
   received_at TEXT NOT NULL,
   FOREIGN KEY (address) REFERENCES temp_mailboxes(address) ON DELETE CASCADE

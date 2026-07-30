@@ -7,6 +7,7 @@
     IconRefresh,
     IconX
   } from '@tabler/icons-svelte';
+  import TempMailHtmlBody from './TempMailHtmlBody.svelte';
 
   /** @type {'compact' | 'inbox'} */
   export let mode = 'compact';
@@ -389,7 +390,12 @@
                 </button>
               </div>
             {/if}
-            <p>{selectedMessage.body || selectedMessage.preview || 'No message text.'}</p>
+            <div class="temp-mail-helper-body-wrap">
+              <TempMailHtmlBody
+                html={selectedMessage.html || ''}
+                text={selectedMessage.body || selectedMessage.preview || ''}
+              />
+            </div>
           </article>
         {/if}
       {:else if mailbox.latestMessage}

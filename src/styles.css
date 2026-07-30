@@ -7775,6 +7775,40 @@ input:-webkit-autofill:focus {
   letter-spacing: 0.06em;
 }
 
+.temp-mail-page-body-wrap,
+.temp-mail-helper-body-wrap {
+  min-width: 0;
+}
+
+.temp-mail-html-frame {
+  display: block;
+  width: 100%;
+  min-height: 220px;
+  border: 1px solid color-mix(in srgb, var(--border) 88%, transparent);
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.temp-mail-html-frame.compact,
+.temp-mail-helper-body-wrap .temp-mail-html-frame {
+  min-height: 160px;
+}
+
+.temp-mail-plain-body {
+  display: grid;
+  gap: 10px;
+  padding: 4px 2px;
+  color: color-mix(in srgb, var(--text) 92%, transparent);
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+
+.temp-mail-plain-body p {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
 .temp-mail-page-body {
   margin: 0;
   white-space: pre-wrap;
