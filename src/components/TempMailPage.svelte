@@ -30,7 +30,7 @@
 
   onMount(() => {
     startSession();
-    pollTimer = window.setInterval(() => refreshInbox({ silent: true }), 4000);
+    pollTimer = window.setInterval(() => refreshInbox({ silent: true }), 5000);
     return () => stopPolling();
   });
 
@@ -61,9 +61,47 @@
     return data;
   }
 
-  function applyPayload(data) {
-    mailbox = data.mailbox || null;
-    if (Array.isArray(data.mailboxes)) mailboxes = data.mailboxes;
+  function sameMailboxView(nextMailbox) {
+    if (!mailbox && !nextMailbox) return true;
+    if (!mailbox || !nextMailbox) return false;
+    if (mailbox.address !== nextMailbox.address) return false;
+    if ((mailbox.latestCode || '') !== (nextMailbox.latestCode || '')) return false;
+    if (Boolean(mailbox.kept) !== Boolean(nextMailbox.kept)) return false;
+    const prevMessages = mailbox.messages || [];
+    const nextMessages = nextMailbox.messages || [];
+    if (prevMessages.length !== nextMessages.length) return false;
+    for (let i = 0; i < nextMessages.length; i += 1) {
+      const prev = prevMessages[i];
+      const next = nextMessages[i];
+      if (!prev || !next) return false;
+      if (prev.id !== next.id) return false;
+      if ((prev.code || '') !== (next.code || '')) return false;
+      if ((prev.subject || '') !== (next.subject || '')) return false;
+      if ((prev.html || '') !== (next.html || '')) return false;
+      if ((prev.body || '') !== (next.body || '')) return false;
+    }
+    return true;
+  }
+
+  function applyPayload(data, { silent = false } = {}) {
+    const nextMailbox = data.mailbox || null;
+    if (!silent || !sameMailboxView(nextMailbox)) {
+      mailbox = nextMailbox;
+    }
+    if (Array.isArray(data.mailboxes)) {
+      const nextBoxes = data.mailboxes;
+      const sameBoxes =
+        mailboxes.length === nextBoxes.length &&
+        mailboxes.every((box, index) => {
+          const next = nextBoxes[index];
+          return (
+            box?.address === next?.address &&
+            (box?.latestCode || '') === (next?.latestCode || '') &&
+            Boolean(box?.kept) === Boolean(next?.kept)
+          );
+        });
+      if (!sameBoxes) mailboxes = nextBoxes;
+    }
     if (
       selectedMessageId &&
       !mailbox?.messages?.some((message) => message.id === selectedMessageId)
@@ -125,7 +163,8 @@
       applyPayload(
         await tempMailApi('inbox', {
           address: mailbox?.address || preferredAddress || undefined
-        })
+        }),
+        { silent }
       );
     } catch (err) {
       if (!silent) error = err.message || 'Could not refresh inbox.';
@@ -413,10 +452,12 @@
                 </div>
               {/if}
               <div class="temp-mail-page-body-wrap">
-                <TempMailHtmlBody
-                  html={selectedMessage.html || ''}
-                  text={selectedMessage.body || selectedMessage.preview || ''}
-                />
+                {#key selectedMessage.id}
+                  <TempMailHtmlBody
+                    html={selectedMessage.html || ''}
+                    text={selectedMessage.body || selectedMessage.preview || ''}
+                  />
+                {/key}
               </div>
             </article>
           {/if}

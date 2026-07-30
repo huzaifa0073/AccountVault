@@ -5,16 +5,23 @@
   export let text = '';
 
   let frame;
-  let resizeObserver;
+  let lastHtml = '';
+  let srcdoc = '';
+  let resizeTimer = null;
 
-  $: srcdoc = html ? wrapEmailHtml(html) : '';
   $: plainParagraphs = formatPlainParagraphs(text);
-  $: if (frame && srcdoc) queueMicrotask(() => resizeFrame());
+  $: syncSrcdoc(html);
 
   onDestroy(() => {
-    resizeObserver?.disconnect?.();
-    resizeObserver = null;
+    if (resizeTimer) window.clearTimeout(resizeTimer);
   });
+
+  function syncSrcdoc(value) {
+    const next = String(value || '');
+    if (next === lastHtml) return;
+    lastHtml = next;
+    srcdoc = next ? wrapEmailHtml(next) : '';
+  }
 
   function wrapEmailHtml(value) {
     const safe = String(value || '');
@@ -65,38 +72,44 @@
       .replace(/\r\n/g, '\n')
       .trim();
     if (!normalized) return [];
-    return normalized.split(/\n{2,}/).map((block) => block.trim()).filter(Boolean);
+    return normalized
+      .split(/\n{2,}/)
+      .map((block) => block.trim())
+      .filter(Boolean);
   }
 
   function resizeFrame() {
     if (!frame) return;
-    try {
-      const doc = frame.contentDocument;
-      const height = Math.max(doc?.body?.scrollHeight || 0, doc?.documentElement?.scrollHeight || 0, 200);
-      frame.style.height = `${Math.min(Math.max(height + 8, 200), 1400)}px`;
-
-      resizeObserver?.disconnect?.();
-      if (doc?.body && typeof ResizeObserver === 'function') {
-        resizeObserver = new ResizeObserver(() => {
-          const next = Math.max(doc.body.scrollHeight || 0, doc.documentElement?.scrollHeight || 0, 200);
-          frame.style.height = `${Math.min(Math.max(next + 8, 200), 1400)}px`;
-        });
-        resizeObserver.observe(doc.body);
+    if (resizeTimer) window.clearTimeout(resizeTimer);
+    resizeTimer = window.setTimeout(() => {
+      try {
+        const doc = frame.contentDocument;
+        if (!doc?.body) {
+          frame.style.height = '320px';
+          return;
+        }
+        const next = Math.min(
+          Math.max(doc.body.scrollHeight || doc.documentElement?.scrollHeight || 200, 200) + 12,
+          1200
+        );
+        const current = Number.parseInt(frame.style.height || '0', 10) || 0;
+        if (Math.abs(current - next) < 8) return;
+        frame.style.height = `${next}px`;
+      } catch {
+        frame.style.height = '320px';
       }
-    } catch {
-      frame.style.height = '320px';
-    }
+    }, 40);
   }
 </script>
 
-{#if html}
+{#if srcdoc}
   <iframe
     class="temp-mail-html-frame"
     title="Email content"
     sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
     referrerpolicy="no-referrer"
     bind:this={frame}
-    srcdoc={srcdoc}
+    {srcdoc}
     on:load={resizeFrame}
   ></iframe>
 {:else if plainParagraphs.length}

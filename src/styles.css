@@ -7784,9 +7784,11 @@ input:-webkit-autofill:focus {
   display: block;
   width: 100%;
   min-height: 220px;
+  max-height: 1200px;
   border: 1px solid color-mix(in srgb, var(--border) 88%, transparent);
   border-radius: 12px;
   background: #ffffff;
+  overflow: auto;
 }
 
 .temp-mail-html-frame.compact,

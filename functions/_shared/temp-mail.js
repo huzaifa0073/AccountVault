@@ -431,10 +431,10 @@ export function mailboxPublicView(row, messages = []) {
   const latest = messages[0] || null;
 
   function publicMessage(message) {
-    const storedHtml = sanitizeEmailHtml(message.body_html || '');
-    const body = extractReadableEmailBody(message.body_text || stripHtml(storedHtml), {
-      maxLength: 4000
-    });
+    const storedHtml = sanitizeEmailHtml(message.body_html || '').slice(0, 120000);
+    const body = message.body_text
+      ? String(message.body_text).slice(0, 4000)
+      : extractReadableEmailBody(stripHtml(storedHtml), { maxLength: 4000 });
     // Recompute on read so older false positives (like years in reply quotes) clear up.
     const code = extractVerificationCode(message.subject, body);
     return {
