@@ -116,7 +116,6 @@
   if (value.toLocaleLowerCase() === selectedTitle.toLocaleLowerCase()) return '';
   return value;
 })()}
-{@const showSelectedPlatform = Boolean(selectedLabel)}
 <section
   class="details library-editor library-side-panel"
   class:advanced-panel-editing={accountPanelEditing}
