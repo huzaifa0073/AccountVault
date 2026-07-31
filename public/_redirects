@@ -1,5 +1,4 @@
-# Never SPA-fallback missing hashed assets as HTML (causes module MIME errors).
-/assets/*  /404.html  404
-
-# Client-side routes
-/*    /index.html  200
+# Only rewrite real HTML routes. Do NOT use /* → index.html — that makes
+# missing hashed /assets/*.js return text/html and breaks module loading.
+/onboarding  /index.html  200
+/onboarding/ /index.html  200
