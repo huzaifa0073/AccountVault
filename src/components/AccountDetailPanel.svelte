@@ -109,9 +109,14 @@
 
 {#if selectedAccount}
 {@const selectedIcon = accountIconFor(selectedAccount)}
-{@const selectedTitle = (selectedAccount.service || selectedAccount.gameName || 'Account').trim()}
-{@const selectedPlatform = (selectedAccount.gameName || '').trim()}
-{@const showSelectedPlatform = selectedPlatform && selectedPlatform.toLocaleLowerCase() !== selectedTitle.toLocaleLowerCase()}
+{@const selectedTitle = (selectedAccount.gameName || selectedAccount.service || 'Account').trim()}
+{@const selectedLabel = (() => {
+  const value = String(selectedAccount.service || '').trim();
+  if (!value) return '';
+  if (value.toLocaleLowerCase() === selectedTitle.toLocaleLowerCase()) return '';
+  return value;
+})()}
+{@const showSelectedPlatform = Boolean(selectedLabel)}
 <section
   class="details library-editor library-side-panel"
   class:advanced-panel-editing={accountPanelEditing}
@@ -143,13 +148,16 @@
                 title="Upload custom image"
                 on:click={openLogoUpload}
               >
-                <IconUpload size={15} stroke={2.1} />
+                <IconUpload size={16} stroke={2.1} aria-hidden="true" />
+                <span>Change</span>
               </button>
               <input
                 class="account-logo-file-input"
                 bind:this={logoUploadInput}
                 type="file"
                 accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                tabindex="-1"
+                aria-hidden="true"
                 on:change={handleLogoUpload}
               />
             {/if}
@@ -159,7 +167,7 @@
             <div class="account-context-row">
               <span class="account-category-chip">{selectedAccount.category}</span>
               {#if showSelectedPlatform}
-                <span class="account-platform-label">{selectedPlatform}</span>
+                <span class="account-platform-label">{selectedLabel}</span>
               {/if}
             </div>
             <h2>{selectedTitle}</h2>

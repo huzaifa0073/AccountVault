@@ -1561,6 +1561,7 @@ select:focus {
 }
 
 .account-hero-icon {
+  position: relative;
   display: grid;
   grid-template: 1fr / 1fr;
   width: 72px;
@@ -1581,6 +1582,60 @@ select:focus {
 
 .account-hero-icon > * {
   grid-area: 1 / 1;
+}
+
+.account-hero-icon.editable-logo {
+  cursor: pointer;
+}
+
+.account-logo-file-input {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+.account-logo-upload-trigger {
+  z-index: 2;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 6px;
+  border: 0;
+  border-radius: inherit;
+  background: color-mix(in srgb, #0b1220 62%, transparent);
+  color: #fff;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 160ms ease, background-color 160ms ease;
+}
+
+.account-hero-icon.editable-logo:hover .account-logo-upload-trigger,
+.account-hero-icon.editable-logo:focus-within .account-logo-upload-trigger,
+.account-logo-upload-trigger:focus-visible {
+  opacity: 1;
+}
+
+.account-logo-upload-error {
+  margin: 8px 0 0;
+  color: #f87171;
+  font-size: 0.78rem;
 }
 
 .account-hero-icon img,
