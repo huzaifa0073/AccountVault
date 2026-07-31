@@ -5221,20 +5221,22 @@ input:-webkit-autofill:focus {
 
 .library-card-updated {
   min-width: 0;
+  margin-left: auto;
   overflow: hidden;
+  text-align: right;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .library-card-main {
-  grid-column: 1;
+  grid-column: 1 / -1;
   grid-row: 1;
   display: grid;
   width: 100%;
   min-width: 0;
   gap: 10px;
   border: 0;
-  padding: 14px 4px 14px 14px;
+  padding: 14px 14px 14px 14px;
   background: transparent;
   color: var(--text);
   text-align: left;
@@ -5247,6 +5249,7 @@ input:-webkit-autofill:focus {
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 10px;
+  padding-right: 40px;
 }
 
 .library-card-icon {
@@ -5510,7 +5513,9 @@ input:-webkit-autofill:focus {
 }
 
 .library-card-footer > span:last-child {
+  margin-left: auto;
   overflow: hidden;
+  text-align: right;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -5721,12 +5726,13 @@ input:-webkit-autofill:focus {
   align-items: center;
   column-gap: 18px;
   row-gap: 0;
-  padding: 10px 4px 10px 12px;
+  padding: 10px 14px 10px 12px;
 }
 
 .list-layout .library-card-top {
   gap: 12px;
   align-items: center;
+  padding-right: 40px;
 }
 
 .list-layout .library-card-title {
