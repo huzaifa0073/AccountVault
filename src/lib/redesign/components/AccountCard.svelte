@@ -15,8 +15,8 @@
 
 {#if layout === 'list'}
   <div
-    class="group flex cursor-pointer items-center gap-3 rounded-[var(--radius-md)] border bg-[var(--color-paper)] px-3.5 py-3 transition-colors duration-150 {selected
-      ? 'border-[var(--color-ink)]'
+    class="group flex cursor-pointer items-center gap-3 rounded-[var(--radius-md)] border bg-[var(--color-paper)] px-3.5 py-3 transition-[border-color,background-color,transform,box-shadow] duration-200 ease-out hover:-translate-y-px {selected
+      ? 'border-[var(--color-ink)] shadow-[0_1px_0_color-mix(in_oklab,var(--color-ink)_8%,transparent)]'
       : 'border-[var(--color-line)] hover:border-[var(--color-mute-2)]'} {$$props.class || ''}"
     role="button"
     tabindex="0"
@@ -59,8 +59,8 @@
   </div>
 {:else}
   <div
-    class="group relative flex cursor-pointer flex-col gap-4 rounded-[var(--radius-lg)] border bg-[var(--color-paper)] p-4 transition-colors duration-150 {selected
-      ? 'border-[var(--color-ink)]'
+    class="group relative flex cursor-pointer flex-col gap-4 rounded-[var(--radius-lg)] border bg-[var(--color-paper)] p-4 transition-[border-color,background-color,transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 {selected
+      ? 'border-[var(--color-ink)] shadow-[0_1px_0_color-mix(in_oklab,var(--color-ink)_8%,transparent)]'
       : 'border-[var(--color-line)] hover:border-[var(--color-mute-2)]'} {$$props.class || ''}"
     role="button"
     tabindex="0"

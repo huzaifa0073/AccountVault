@@ -8,11 +8,17 @@
   export let open = false;
   export let title = '';
   export let subtitle = '';
-  export let width = 'max-w-[440px]';
+  export let width = 'max-w-[460px]';
   /** Dim the page behind the panel. Off for docked desktop panels. */
   export let backdrop = false;
   /** Extra classes for the backdrop, so it can be limited to small screens. */
   export let backdropClass = '';
+  /**
+   * overlay — slides/fades itself (mobile drawers)
+   * docked — parent owns the width animation; panel content stays put
+   */
+  /** @type {'overlay' | 'docked'} */
+  export let mode = 'overlay';
 
   const dispatch = createEventDispatcher();
 
@@ -34,7 +40,7 @@
   {#if backdrop}
     <div
       class="fixed inset-0 z-30 bg-[color-mix(in_oklab,var(--color-ink)_38%,transparent)] {backdropClass}"
-      transition:fade={{ duration: 160 }}
+      transition:fade={{ duration: 200 }}
       on:click={close}
       on:keydown={(e) => e.key === 'Enter' && close()}
       role="presentation"
@@ -44,9 +50,10 @@
   <div
     class="relative z-30 flex h-full w-full {width} flex-col border-l border-[var(--color-line)] bg-[var(--color-paper)] {$$props.class ||
       ''}"
-    transition:fly={{ x: 24, duration: 240, easing: cubicOut, opacity: 0 }}
+    in:fly={mode === 'overlay' ? { x: 40, duration: 320, easing: cubicOut, opacity: 0 } : { x: 0, duration: 0 }}
+    out:fly={mode === 'overlay' ? { x: 28, duration: 260, easing: cubicOut, opacity: 0 } : { x: 0, duration: 0 }}
     role="dialog"
-    aria-modal={backdrop && !backdropClass ? 'true' : 'false'}
+    aria-modal={mode === 'overlay' && backdrop && !backdropClass ? 'true' : 'false'}
     aria-label={title || 'Panel'}
   >
     <header class="flex items-start justify-between gap-3 border-b border-[var(--color-line)] px-5 py-4">

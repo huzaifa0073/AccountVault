@@ -44,6 +44,8 @@
   export let open = false;
   export let backdrop = false;
   export let backdropClass = '';
+  /** @type {'overlay' | 'docked'} */
+  export let slideMode = 'overlay';
   /** @type {Record<string, any>} */
   export let account = null;
 
@@ -295,6 +297,7 @@
   bind:open
   {backdrop}
   {backdropClass}
+  mode={slideMode}
   width="max-w-[460px]"
   title={heading}
   subtitle={mode === 'edit' ? 'Update the details saved in your vault.' : 'Save a login with everything you need to get back in.'}

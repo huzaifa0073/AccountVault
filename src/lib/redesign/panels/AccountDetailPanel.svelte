@@ -28,6 +28,8 @@
   export let account = {};
   export let backdrop = false;
   export let backdropClass = '';
+  /** @type {'overlay' | 'docked'} */
+  export let mode = 'overlay';
 
   const dispatch = createEventDispatcher();
   const vault = getVaultContext();
@@ -39,6 +41,7 @@
   bind:open
   {backdrop}
   {backdropClass}
+  {mode}
   title={account.title || 'Account'}
   subtitle={account.platform || ''}
   on:close={() => dispatch('close')}

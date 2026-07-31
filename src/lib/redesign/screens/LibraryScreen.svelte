@@ -1,7 +1,11 @@
 <script>
   import { browser } from '$app/environment';
   import { page } from '$app/stores';
+  import { onDestroy, onMount } from 'svelte';
   import { get } from 'svelte/store';
+  import { flip } from 'svelte/animate';
+  import { fade, fly } from 'svelte/transition';
+  import { cubicOut } from 'svelte/easing';
   import { getVaultContext } from '$lib/vault-context.js';
   import AccountCard from '../components/AccountCard.svelte';
   import AppShell from '../components/AppShell.svelte';
@@ -33,6 +37,9 @@
   const vault = getVaultContext();
   const { state, search, libraryLayout, sortMode, form } = vault;
 
+  const PANEL_WIDTH = 460;
+  const PANEL_MS = 340;
+
   let sidebarOpen = false;
   let activeCategory = '';
   let activePlatform = '';
@@ -45,6 +52,16 @@
   let paywallOpen = false;
   let toast = '';
   let saveBusy = false;
+
+  /** Keep panel content mounted while the desktop rail animates closed. */
+  let railOpen = false;
+  let shellDetail = null;
+  let shellFormOpen = false;
+  let shellFormMode = 'add';
+  let shellFormAccount = null;
+  let railCloseTimer = null;
+  let isDesktop = browser ? window.matchMedia('(min-width: 1024px)').matches : false;
+  let desktopMq = null;
 
   const sortOptions = [
     { id: 'recent', label: 'Recently updated', icon: IconClock },
@@ -87,6 +104,48 @@
     const fresh = accounts.find((a) => a.id === detailAccount.id);
     if (fresh && fresh !== detailAccount) detailAccount = fresh;
   }
+
+  $: if (detailAccount || formOpen) {
+    if (railCloseTimer) {
+      clearTimeout(railCloseTimer);
+      railCloseTimer = null;
+    }
+    railOpen = true;
+    if (detailAccount) {
+      shellDetail = detailAccount;
+      shellFormOpen = false;
+    }
+    if (formOpen) {
+      shellFormOpen = true;
+      shellFormMode = formMode;
+      shellFormAccount = formAccount;
+      shellDetail = null;
+    }
+  } else if (railOpen) {
+    railOpen = false;
+    if (railCloseTimer) clearTimeout(railCloseTimer);
+    railCloseTimer = setTimeout(() => {
+      shellDetail = null;
+      shellFormOpen = false;
+      shellFormAccount = null;
+      railCloseTimer = null;
+    }, PANEL_MS);
+  }
+
+  onMount(() => {
+    if (!browser) return;
+    desktopMq = window.matchMedia('(min-width: 1024px)');
+    const sync = () => {
+      isDesktop = desktopMq.matches;
+    };
+    sync();
+    desktopMq.addEventListener('change', sync);
+    return () => desktopMq.removeEventListener('change', sync);
+  });
+
+  onDestroy(() => {
+    if (railCloseTimer) clearTimeout(railCloseTimer);
+  });
 
   function flash(message) {
     toast = message;
@@ -256,76 +315,118 @@
 
   <div class="flex min-h-0 flex-1">
     <div class="min-w-0 flex-1 overflow-y-auto px-5 py-5">
-      {#if visible.length}
-        <div
-          class={layout === 'grid'
-            ? 'grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3'
-            : 'grid gap-2'}
-        >
-          {#each visible as account (account.id)}
+      <div
+        class={layout === 'grid'
+          ? 'grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3'
+          : 'grid gap-2'}
+      >
+        {#each visible as account (account.id)}
+          <div
+            class="min-w-0"
+            animate:flip={{ duration: 300, easing: cubicOut }}
+            in:fly|local={{ y: 12, duration: 240, easing: cubicOut, opacity: 0 }}
+            out:fade|local={{ duration: 160 }}
+          >
             <AccountCard
               {account}
               {layout}
-              selected={detailAccount?.id === account.id}
+              selected={detailAccount?.id === account.id || shellDetail?.id === account.id}
               on:click={() => openDetail(account)}
               on:favorite={(e) => toggleFavorite(e.detail)}
               on:keydown={(e) => (e.key === 'Enter' || e.key === ' ') && openDetail(account)}
             />
-          {/each}
+          </div>
+        {/each}
+      </div>
+
+      {#if !visible.length}
+        <div class="pt-2" in:fade={{ duration: 180, delay: 80 }}>
+          {#if query}
+            <EmptyState title="No matches for “{query}”" body="Try a different platform, username, or tag.">
+              <svelte:fragment slot="icon"><IconSearch size={20} stroke={1.6} /></svelte:fragment>
+              <Button variant="secondary" on:click={() => search.set('')}>Clear search</Button>
+            </EmptyState>
+          {:else if favoritesView}
+            <EmptyState
+              title="No favorites yet"
+              body="Star the accounts you open most and they will show up here first."
+            >
+              <svelte:fragment slot="icon"><IconStar size={20} stroke={1.6} /></svelte:fragment>
+              <Button variant="secondary" href="/app">Back to all accounts</Button>
+            </EmptyState>
+          {:else}
+            <EmptyState
+              title="Your vault is empty"
+              body="Add your first login and keep the username, password, recovery notes, and linked profiles together."
+            >
+              <svelte:fragment slot="icon"><IconArchive size={20} stroke={1.6} /></svelte:fragment>
+              <Button on:click={openAdd}>
+                <IconPlus size={16} stroke={1.9} />
+                Add your first account
+              </Button>
+            </EmptyState>
+          {/if}
         </div>
-      {:else if query}
-        <EmptyState title="No matches for “{query}”" body="Try a different platform, username, or tag.">
-          <svelte:fragment slot="icon"><IconSearch size={20} stroke={1.6} /></svelte:fragment>
-          <Button variant="secondary" on:click={() => search.set('')}>Clear search</Button>
-        </EmptyState>
-      {:else if favoritesView}
-        <EmptyState
-          title="No favorites yet"
-          body="Star the accounts you open most and they will show up here first."
-        >
-          <svelte:fragment slot="icon"><IconStar size={20} stroke={1.6} /></svelte:fragment>
-          <Button variant="secondary" href="/app">Back to all accounts</Button>
-        </EmptyState>
-      {:else}
-        <EmptyState
-          title="Your vault is empty"
-          body="Add your first login and keep the username, password, recovery notes, and linked profiles together."
-        >
-          <svelte:fragment slot="icon"><IconArchive size={20} stroke={1.6} /></svelte:fragment>
-          <Button on:click={openAdd}>
-            <IconPlus size={16} stroke={1.9} />
-            Add your first account
-          </Button>
-        </EmptyState>
       {/if}
     </div>
 
-    <div
-      class={panelOpen
-        ? 'max-lg:fixed max-lg:inset-0 max-lg:z-40 max-lg:flex max-lg:justify-end lg:contents'
-        : 'contents'}
-    >
-      <AccountDetailPanel
-        open={Boolean(detailAccount)}
-        account={detailAccount || {}}
-        backdrop
-        backdropClass="lg:hidden"
-        on:close={() => (detailAccount = null)}
-        on:edit={(e) => openEdit(e.detail)}
-        on:delete={(e) => (deleteTarget = e.detail)}
-        on:favorite={(e) => toggleFavorite(e.detail)}
-      />
-
-      <AccountFormPanel
-        bind:open={formOpen}
-        mode={formMode}
-        account={formAccount}
-        backdrop
-        backdropClass="lg:hidden"
-        on:close={() => (formOpen = false)}
-        on:save={onSaved}
-      />
-    </div>
+    {#if isDesktop}
+      <!-- Desktop: width-collapsing rail so the list expands smoothly -->
+      <aside
+        class="relative h-full shrink-0 overflow-hidden"
+        style="width: {railOpen ? `${PANEL_WIDTH}px` : '0px'}; transition: width {PANEL_MS}ms cubic-bezier(0.22, 1, 0.36, 1);"
+        aria-hidden={!railOpen}
+      >
+        <div class="h-full" style="width: {PANEL_WIDTH}px">
+          {#if shellDetail}
+            <AccountDetailPanel
+              open
+              account={shellDetail}
+              mode="docked"
+              on:close={() => (detailAccount = null)}
+              on:edit={(e) => openEdit(e.detail)}
+              on:delete={(e) => (deleteTarget = e.detail)}
+              on:favorite={(e) => toggleFavorite(e.detail)}
+            />
+          {:else if shellFormOpen}
+            <AccountFormPanel
+              open={formOpen || shellFormOpen}
+              mode={shellFormMode}
+              account={shellFormAccount}
+              slideMode="docked"
+              on:close={() => (formOpen = false)}
+              on:save={onSaved}
+            />
+          {/if}
+        </div>
+      </aside>
+    {:else if panelOpen}
+      <!-- Mobile: overlay drawer with its own slide transition -->
+      <div class="fixed inset-0 z-40 flex justify-end" transition:fade={{ duration: 180 }}>
+        {#if detailAccount}
+          <AccountDetailPanel
+            open
+            account={detailAccount}
+            backdrop
+            mode="overlay"
+            on:close={() => (detailAccount = null)}
+            on:edit={(e) => openEdit(e.detail)}
+            on:delete={(e) => (deleteTarget = e.detail)}
+            on:favorite={(e) => toggleFavorite(e.detail)}
+          />
+        {:else if formOpen}
+          <AccountFormPanel
+            bind:open={formOpen}
+            mode={formMode}
+            account={formAccount}
+            backdrop
+            slideMode="overlay"
+            on:close={() => (formOpen = false)}
+            on:save={onSaved}
+          />
+        {/if}
+      </div>
+    {/if}
   </div>
 </AppShell>
 
