@@ -5058,6 +5058,44 @@ input:-webkit-autofill:focus {
     0 10px 28px color-mix(in srgb, var(--page) 78%, transparent);
 }
 
+.library-card-subtitle {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.library-card-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  min-width: 0;
+  line-height: 1;
+}
+
+.library-card-status .status-dot {
+  display: none;
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: currentColor;
+  box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 18%, transparent);
+}
+
+.library-card-updated {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .library-card-main {
   grid-column: 1;
   grid-row: 1;
@@ -5401,11 +5439,34 @@ input:-webkit-autofill:focus {
 .library-account-grid.list-layout {
   grid-template-columns: 1fr;
   gap: 8px;
-  max-width: 920px;
+  max-width: 980px;
 }
 
 .list-layout .library-account-card {
-  border-radius: 16px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--panel-strong) 92%, transparent);
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    background-color 160ms ease;
+}
+
+.list-layout .library-account-card:hover {
+  border-color: color-mix(in srgb, #60a5fa 52%, var(--border));
+  background: color-mix(in srgb, var(--panel-strong) 88%, #1e3a5f 12%);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, #60a5fa 28%, transparent),
+    0 0 22px color-mix(in srgb, #3b82f6 16%, transparent),
+    0 10px 24px color-mix(in srgb, var(--page) 55%, transparent);
+}
+
+.list-layout .library-account-card.selected {
+  border-color: color-mix(in srgb, #60a5fa 72%, var(--border));
+  background: color-mix(in srgb, var(--panel-strong) 84%, #1e3a5f 16%);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, #60a5fa 46%, transparent),
+    0 0 28px color-mix(in srgb, #3b82f6 22%, transparent),
+    0 12px 28px color-mix(in srgb, var(--page) 50%, transparent);
 }
 
 .list-layout .library-card-shell {
@@ -5414,51 +5475,134 @@ input:-webkit-autofill:focus {
 }
 
 .list-layout .library-card-main {
-  grid-template-columns: minmax(160px, 1fr) minmax(180px, 1.15fr) auto;
+  grid-template-columns: minmax(180px, 1.1fr) minmax(180px, 1.2fr) minmax(150px, auto);
   align-items: center;
-  column-gap: 20px;
+  column-gap: 18px;
   row-gap: 0;
-  padding: 9px 6px 9px 12px;
+  padding: 10px 4px 10px 12px;
 }
 
 .list-layout .library-card-top {
-  gap: 10px;
+  gap: 12px;
+  align-items: center;
+}
+
+.list-layout .library-card-title {
+  gap: 3px;
 }
 
 .list-layout .library-card-title strong {
-  font-size: 0.88rem;
+  font-size: 0.9rem;
+  font-weight: 800;
 }
 
-.list-layout .library-card-title span,
+.list-layout .library-card-subtitle,
 .list-layout .library-card-identity,
-.list-layout .library-card-footer > span:last-child {
-  font-size: 0.7rem;
+.list-layout .library-card-updated {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--muted) 92%, var(--text) 8%);
 }
 
 .list-layout .library-card-identity {
   min-width: 0;
   padding-right: 0;
+  font-size: 0.78rem;
+  font-weight: 650;
+  color: color-mix(in srgb, var(--text) 78%, var(--muted));
 }
 
 .list-layout .favorite-toggle {
   align-self: center;
   width: 34px;
   height: 34px;
-  margin: 0 8px 0 0;
+  margin: 0 10px 0 0;
 }
 
 .list-layout .library-card-icon {
-  width: 36px;
-  height: 36px;
+  width: 38px;
+  height: 38px;
   border-radius: 11px;
   padding: 4px;
 }
 
 .list-layout .library-card-footer {
-  justify-content: flex-end;
-  gap: 10px;
-  padding-right: 0;
+  display: grid;
+  justify-content: end;
+  justify-items: end;
+  align-content: center;
+  gap: 4px;
+  padding-right: 2px;
   white-space: nowrap;
+}
+
+.list-layout .library-card-status {
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 0.74rem;
+  font-weight: 750;
+}
+
+.list-layout .library-card-status.active-status {
+  background: transparent;
+  color: #4ade80;
+  box-shadow: none;
+}
+
+.list-layout .library-card-status.expired {
+  background: transparent;
+  color: #f87171;
+}
+
+.list-layout .library-card-status.obsolete {
+  background: transparent;
+  color: #fbbf24;
+}
+
+.list-layout .library-card-status .status-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+}
+
+.list-layout .library-card-status.active-status .status-dot {
+  background: #4ade80;
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, #4ade80 22%, transparent),
+    0 0 10px color-mix(in srgb, #22c55e 45%, transparent);
+}
+
+:root[data-theme="light"] .list-layout .library-account-card:hover,
+:root:not([data-theme="dark"]) .list-layout .library-account-card:hover {
+  background: color-mix(in srgb, var(--panel-strong) 92%, #dbeafe 8%);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, #3b82f6 24%, transparent),
+    0 0 18px color-mix(in srgb, #60a5fa 14%, transparent),
+    0 10px 24px color-mix(in srgb, var(--page) 40%, transparent);
+}
+
+:root[data-theme="light"] .list-layout .library-account-card.selected,
+:root:not([data-theme="dark"]) .list-layout .library-account-card.selected {
+  background: color-mix(in srgb, var(--panel-strong) 88%, #dbeafe 12%);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, #3b82f6 40%, transparent),
+    0 0 24px color-mix(in srgb, #60a5fa 18%, transparent),
+    0 12px 28px color-mix(in srgb, var(--page) 36%, transparent);
+}
+
+:root[data-theme="light"] .list-layout .library-card-status.active-status,
+:root:not([data-theme="dark"]) .list-layout .library-card-status.active-status {
+  color: #16a34a;
+}
+
+:root[data-theme="light"] .list-layout .library-card-status.active-status .status-dot,
+:root:not([data-theme="dark"]) .list-layout .library-card-status.active-status .status-dot {
+  background: #22c55e;
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, #22c55e 20%, transparent),
+    0 0 8px color-mix(in srgb, #22c55e 35%, transparent);
 }
 
 .library-empty {
@@ -5681,13 +5825,28 @@ input:-webkit-autofill:focus {
   scrollbar-width: thin;
 }
 
+.details.library-editor.library-side-panel {
+  border-color: color-mix(in srgb, var(--border) 82%, #334155 18%);
+  background:
+    radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 36%),
+    #101826;
+  box-shadow: 0 16px 36px rgba(2, 8, 23, 0.42);
+}
+
 :root[data-theme="dark"] .library-side-panel,
 :root[data-theme="dark"] .add-card.library-add-panel,
-:root[data-theme="dark"] .library-add-panel,
-:root[data-theme="dark"] .details.library-editor.library-side-panel {
+:root[data-theme="dark"] .library-add-panel {
   border-color: color-mix(in srgb, var(--border) 90%, #3a342c 10%);
   background: #171512;
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.34);
+}
+
+:root[data-theme="dark"] .details.library-editor.library-side-panel {
+  border-color: color-mix(in srgb, var(--border) 78%, #1e293b 22%);
+  background:
+    radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 36%),
+    #0d1524;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.45);
 }
 
 .details.library-editor.library-side-panel {
@@ -5708,8 +5867,8 @@ input:-webkit-autofill:focus {
   gap: 0;
   margin: 0;
   padding: 12px 12px 10px;
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 88%, transparent);
-  background: #f3ebe0;
+  border-bottom: 1px solid color-mix(in srgb, #334155 55%, transparent);
+  background: color-mix(in srgb, #0f172a 92%, #1e293b 8%);
   box-shadow: none;
 }
 
@@ -5727,10 +5886,95 @@ input:-webkit-autofill:focus {
 
 .details.library-editor.library-side-panel .panel-header-controls {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 6px;
   flex: 0 0 auto;
   margin-top: 2px;
+  max-width: 220px;
+}
+
+.details.library-editor.library-side-panel .panel-header-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid color-mix(in srgb, #475569 55%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, #1e293b 78%, transparent);
+  color: color-mix(in srgb, #e2e8f0 88%, white);
+  font-size: 0.68rem;
+  font-weight: 750;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease,
+    color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.details.library-editor.library-side-panel .panel-header-action:hover {
+  border-color: color-mix(in srgb, var(--accent) 48%, #64748b);
+  background: color-mix(in srgb, var(--accent) 16%, #1e293b);
+  color: #f8fafc;
+}
+
+.details.library-editor.library-side-panel .panel-header-action.favorite-action.favorite,
+.details.library-editor.library-side-panel .panel-header-action.favorite-action[aria-pressed='true'] {
+  border-color: color-mix(in srgb, var(--gold) 58%, transparent);
+  background: color-mix(in srgb, var(--gold) 18%, #1e293b);
+  color: #f6d45a;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--gold) 16%, transparent);
+}
+
+.details.library-editor.library-side-panel .panel-header-action.danger-action {
+  color: #fca5a5;
+}
+
+.details.library-editor.library-side-panel .panel-header-action.danger-action:hover {
+  border-color: color-mix(in srgb, #ef4444 48%, #64748b);
+  background: color-mix(in srgb, #7f1d1d 42%, #1e293b);
+  color: #fecaca;
+}
+
+.details.library-editor.library-side-panel .panel-header-action span {
+  display: inline;
+}
+
+.details.library-editor.library-side-panel .account-logo-badge {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  z-index: 3;
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--accent) 48%, #94a3b8);
+  border-radius: 999px;
+  background: color-mix(in srgb, #0f172a 82%, var(--accent) 18%);
+  color: #e2e8f0;
+  box-shadow: 0 6px 14px rgba(2, 8, 23, 0.45);
+  cursor: pointer;
+  transition:
+    transform 150ms ease,
+    border-color 150ms ease,
+    background-color 150ms ease;
+}
+
+.details.library-editor.library-side-panel .account-logo-badge:hover,
+.details.library-editor.library-side-panel .account-logo-badge:focus-visible {
+  transform: scale(1.06);
+  border-color: color-mix(in srgb, var(--accent) 72%, #94a3b8);
+  background: color-mix(in srgb, var(--accent) 28%, #0f172a);
+  color: #fff;
+  outline: none;
 }
 
 .details.library-editor.library-side-panel .panel-header-menu {
@@ -5811,8 +6055,10 @@ input:-webkit-autofill:focus {
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
-  padding: 0 12px 10px;
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 88%, transparent);
+  margin-top: 10px;
+  padding: 8px 2px 2px;
+  border-top: 1px solid color-mix(in srgb, #334155 50%, transparent);
+  border-bottom: 0;
 }
 
 .details.library-editor.library-side-panel .panel-edit-cancel,
@@ -5864,7 +6110,7 @@ input:-webkit-autofill:focus {
 }
 
 :root[data-theme="dark"] .details.library-editor.library-side-panel .panel-header {
-  background: #171512;
+  background: color-mix(in srgb, #0b1220 94%, #1e293b 6%);
   box-shadow: none;
 }
 
@@ -6341,17 +6587,23 @@ input:-webkit-autofill:focus {
 }
 
 .details.library-editor.library-side-panel .account-hero-icon {
+  position: relative;
   width: auto;
   height: 100%;
   min-height: 52px;
   max-height: 72px;
   aspect-ratio: 1;
+  overflow: visible;
   border-radius: 14px;
   padding: 6px;
   font-size: 1.08rem;
   box-shadow:
     0 7px 18px color-mix(in srgb, var(--page) 34%, transparent),
     inset 0 0 0 1px color-mix(in srgb, white 8%, transparent);
+}
+
+.details.library-editor.library-side-panel .account-hero-icon.editable-logo {
+  overflow: visible;
 }
 
 .details.library-editor.library-side-panel .account-hero-copy {
@@ -8745,10 +8997,15 @@ input:-webkit-autofill:focus {
 
   .list-layout .library-card-main {
     grid-template-columns: 1fr;
-    gap: 10px;
+    gap: 8px;
   }
 
   .list-layout .library-card-footer {
+    display: flex;
+    justify-content: flex-start;
+    justify-items: start;
+    align-items: center;
+    gap: 10px;
     padding-right: 0;
   }
 
@@ -9649,52 +9906,55 @@ textarea:not(:placeholder-shown) {
 /* Advanced account panel
    A compact, card-led layout that keeps the editor readable in the side drawer. */
 .details.library-editor.library-side-panel {
-  --editor-card: color-mix(in srgb, var(--panel-strong) 88%, var(--accent) 12%);
-  --editor-card-border: color-mix(in srgb, var(--border) 78%, var(--accent) 22%);
-  --editor-muted: color-mix(in srgb, var(--muted) 90%, var(--text) 10%);
-  background:
-    radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 34%),
-    var(--panel-strong);
+  --editor-card: #152033;
+  --editor-card-border: color-mix(in srgb, #334155 72%, var(--accent) 28%);
+  --editor-muted: color-mix(in srgb, #94a3b8 86%, #e2e8f0 14%);
+  color: #e2e8f0;
 }
 
 .details.library-editor.library-side-panel > .panel-header {
-  padding: 18px 18px 15px;
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 84%, transparent);
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid color-mix(in srgb, #334155 58%, transparent);
   background:
-    linear-gradient(145deg, color-mix(in srgb, var(--panel-strong) 96%, white 4%), var(--panel-strong));
+    linear-gradient(160deg, color-mix(in srgb, #152033 88%, #1d4ed8 12%), #101826 70%);
 }
 
 .details.library-editor.library-side-panel .panel-header-top {
   align-items: flex-start;
-  gap: 14px;
+  gap: 12px;
 }
 
 .details.library-editor.library-side-panel .account-hero {
-  grid-template-columns: 68px minmax(0, 1fr);
+  grid-template-columns: 64px minmax(0, 1fr);
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   width: 100%;
   min-width: 0;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .details.library-editor.library-side-panel .account-hero-icon {
-  width: 68px;
-  height: 68px;
-  min-width: 68px;
-  max-width: 68px;
-  min-height: 68px;
-  max-height: 68px;
+  position: relative;
+  width: 64px;
+  height: 64px;
+  min-width: 64px;
+  max-width: 64px;
+  min-height: 64px;
+  max-height: 64px;
   flex-shrink: 0;
   overflow: hidden;
-  padding: 9px;
-  border: 1px solid color-mix(in srgb, var(--border) 65%, var(--accent) 35%);
-  border-radius: 18px;
+  padding: 8px;
+  border: 1px solid color-mix(in srgb, #475569 55%, var(--accent) 45%);
+  border-radius: 16px;
   background:
-    linear-gradient(145deg, color-mix(in srgb, var(--brand-icon-surface) 84%, white 16%), var(--brand-icon-surface));
+    linear-gradient(145deg, color-mix(in srgb, #1e293b 78%, white 8%), #0f172a);
   box-shadow:
-    0 12px 26px color-mix(in srgb, var(--page) 46%, transparent),
-    inset 0 1px 0 color-mix(in srgb, white 18%, transparent);
+    0 12px 26px rgba(2, 8, 23, 0.42),
+    inset 0 1px 0 color-mix(in srgb, white 12%, transparent);
+}
+
+.details.library-editor.library-side-panel .account-hero-icon.editable-logo {
+  overflow: visible;
 }
 
 .details.library-editor.library-side-panel .account-hero-icon img,
@@ -9774,109 +10034,197 @@ textarea:not(:placeholder-shown) {
 
 .details.library-editor.library-side-panel .panel-header-controls {
   flex: 0 0 auto;
+  max-width: 240px;
 }
 
 .details.library-editor.library-side-panel .panel-scroll {
-  padding: 14px 16px 28px;
+  padding: 12px 14px 24px;
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--accent) 45%, var(--border)) transparent;
+  background: transparent;
 }
 
-.details.library-editor.library-side-panel .account-edit-view {
+.details.library-editor.library-side-panel .account-edit-view,
+.details.library-editor.library-side-panel .account-read-view {
   display: grid;
-  gap: 12px;
+  gap: 10px;
 }
 
-.details.library-editor.library-side-panel .account-edit-view > .account-edit-section {
+.details.library-editor.library-side-panel .editor-compact-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.details.library-editor.library-side-panel .account-edit-view > .account-edit-section,
+.details.library-editor.library-side-panel .editor-compact-grid > .account-edit-section,
+.details.library-editor.library-side-panel .editor-utility-stack > .account-edit-section,
+.details.library-editor.library-side-panel .account-read-view > .account-read-section {
   margin: 0;
-  padding: 14px;
+  padding: 12px;
   border: 1px solid var(--editor-card-border);
-  border-radius: 16px;
+  border-radius: 14px;
   background:
-    linear-gradient(145deg, color-mix(in srgb, var(--editor-card) 97%, white 3%), var(--editor-card));
+    linear-gradient(155deg, color-mix(in srgb, var(--editor-card) 92%, #2563eb 8%), var(--editor-card));
   box-shadow:
-    0 10px 26px color-mix(in srgb, var(--page) 22%, transparent),
-    inset 0 1px 0 color-mix(in srgb, white 7%, transparent);
+    0 10px 24px rgba(2, 8, 23, 0.28),
+    inset 0 1px 0 color-mix(in srgb, white 6%, transparent);
+}
+
+.details.library-editor.library-side-panel .editor-card-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 10px;
+  min-width: 0;
+}
+
+.details.library-editor.library-side-panel .editor-card-heading > div,
+.details.library-editor.library-side-panel .editor-utility-copy > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.details.library-editor.library-side-panel .editor-card-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, #475569);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--accent) 16%, #0f172a);
+  color: color-mix(in srgb, var(--accent) 82%, #e2e8f0);
+}
+
+.details.library-editor.library-side-panel .editor-card-heading .eyebrow,
+.details.library-editor.library-side-panel .account-read-section-heading .eyebrow,
+.details.library-editor.library-side-panel .account-section-header .eyebrow {
+  margin: 0;
+  color: color-mix(in srgb, var(--accent) 78%, #93c5fd);
+  font-size: 0.62rem;
+  font-weight: 850;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.details.library-editor.library-side-panel .editor-card-heading h3,
+.details.library-editor.library-side-panel .account-read-section-heading h3,
+.details.library-editor.library-side-panel .account-section-header h3 {
+  margin: 0;
+  color: #f1f5f9;
+  font-size: 0.9rem;
+  font-weight: 800;
+  line-height: 1.2;
 }
 
 .details.library-editor.library-side-panel .account-read-section-heading,
 .details.library-editor.library-side-panel .account-section-header {
-  margin-bottom: 12px;
+  margin-bottom: 10px;
+  border-bottom: 0;
+  padding: 0;
+  min-height: 0;
+  background: transparent;
 }
 
-.details.library-editor.library-side-panel .account-read-section-heading .eyebrow,
-.details.library-editor.library-side-panel .account-section-header .eyebrow {
-  color: color-mix(in srgb, var(--accent) 82%, var(--text));
-  font-size: 0.67rem;
-  letter-spacing: 0.13em;
+.details.library-editor.library-side-panel .editor-utility-stack {
+  display: grid;
+  gap: 8px;
 }
 
-.details.library-editor.library-side-panel .account-read-section-heading h3,
-.details.library-editor.library-side-panel .account-section-header h3 {
-  margin-top: 3px;
-  font-size: 1rem;
-  line-height: 1.2;
+.details.library-editor.library-side-panel .editor-utility-row {
+  padding: 10px 12px !important;
+}
+
+.details.library-editor.library-side-panel .editor-utility-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0;
+}
+
+.details.library-editor.library-side-panel .editor-utility-copy {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.details.library-editor.library-side-panel .editor-utility-row .account-section-description {
+  display: none;
 }
 
 .details.library-editor.library-side-panel .account-edit-rows {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 12px;
+  gap: 10px;
 }
 
 .details.library-editor.library-side-panel .account-edit-row {
   min-width: 0;
-  gap: 7px;
+  gap: 6px;
+  border-top: 0;
+  padding: 0;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .details.library-editor.library-side-panel .account-edit-label {
   color: var(--editor-muted);
-  font-size: 0.74rem;
+  font-size: 0.7rem;
   font-weight: 750;
   letter-spacing: 0.01em;
 }
 
 .details.library-editor.library-side-panel .account-edit-label small {
-  color: var(--muted);
-  font-size: 0.68rem;
+  color: #64748b;
+  font-size: 0.66rem;
   font-weight: 600;
 }
 
 .details.library-editor.library-side-panel .account-edit-control input,
 .details.library-editor.library-side-panel .account-edit-control textarea,
-.details.library-editor.library-side-panel .account-edit-control-row input {
-  min-height: 44px;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--input-bg) 90%, var(--panel) 10%);
+.details.library-editor.library-side-panel .account-edit-control-row input,
+.details.library-editor.library-side-panel .account-edit-control .choice-trigger {
+  min-height: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border-color: color-mix(in srgb, #334155 80%, transparent);
+  background: color-mix(in srgb, #0b1220 88%, #1e293b 12%);
+  color: #e2e8f0;
 }
 
-.details.library-editor.library-side-panel .account-edit-control textarea {
-  min-height: 92px;
-  padding: 12px 13px;
+.details.library-editor.library-side-panel .account-edit-control textarea,
+.details.library-editor.library-side-panel .notes-section textarea {
+  min-height: 110px;
+  height: auto;
+  padding: 10px 12px;
   resize: vertical;
-  line-height: 1.5;
+  line-height: 1.45;
 }
 
 .details.library-editor.library-side-panel .account-edit-control-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
 }
 
 .details.library-editor.library-side-panel .account-edit-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
 
 .details.library-editor.library-side-panel .account-edit-actions button,
 .details.library-editor.library-side-panel .field-copy-button {
-  width: 42px;
-  min-width: 42px;
-  height: 42px;
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
   padding: 0;
-  border-radius: 12px;
+  border-radius: 10px;
 }
 
 .details.library-editor.library-side-panel .account-description-section,
@@ -9886,54 +10234,101 @@ textarea:not(:placeholder-shown) {
 }
 
 .details.library-editor.library-side-panel .account-status-section .account-edit-control {
-  max-width: 245px;
+  max-width: 220px;
 }
 
 .details.library-editor.library-side-panel .account-info-section {
   transition:
     border-color 160ms ease,
-    background-color 160ms ease,
-    transform 160ms ease;
+    background-color 160ms ease;
 }
 
 .details.library-editor.library-side-panel .account-info-section:hover {
-  border-color: color-mix(in srgb, var(--accent) 38%, var(--border));
+  border-color: color-mix(in srgb, var(--accent) 42%, #475569);
 }
 
 .details.library-editor.library-side-panel .section-manage-button {
-  min-height: 38px;
-  padding-inline: 13px;
-  border-radius: 11px;
+  min-height: 32px;
+  padding-inline: 11px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 38%, #475569);
+  background: color-mix(in srgb, var(--accent) 14%, #0f172a);
+  color: #dbeafe;
+  font-size: 0.7rem;
+  font-weight: 750;
 }
 
-.details.library-editor.library-side-panel .notes-section textarea {
-  min-height: 132px;
-  border-radius: 13px;
+.details.library-editor.library-side-panel .panel-edit-cancel,
+.details.library-editor.library-side-panel .panel-edit-save {
+  min-height: 32px;
+  border-radius: 9px;
+  font-size: 0.72rem;
+}
+
+.details.library-editor.library-side-panel .panel-edit-save {
+  border-color: color-mix(in srgb, var(--accent) 55%, #334155);
+  background: color-mix(in srgb, var(--accent) 28%, #0f172a);
+  color: #eff6ff;
+}
+
+.details.library-editor.library-side-panel .account-label-hint {
+  color: #64748b;
+}
+
+.details.library-editor.library-side-panel .account-meta-row .active-status {
+  background: transparent;
+  color: #4ade80;
+  box-shadow: none;
+  padding: 0;
+}
+
+@media (max-width: 720px) {
+  .details.library-editor.library-side-panel .editor-compact-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .details.library-editor.library-side-panel .panel-header-action span {
+    display: none;
+  }
+
+  .details.library-editor.library-side-panel .panel-header-action {
+    width: 34px;
+    min-width: 34px;
+    padding: 0;
+  }
+
+  .details.library-editor.library-side-panel .panel-header-controls {
+    max-width: none;
+  }
 }
 
 @media (max-width: 520px) {
   .details.library-editor.library-side-panel > .panel-header {
-    padding: 15px 14px 13px;
+    padding: 12px 12px 10px;
   }
 
   .details.library-editor.library-side-panel .account-hero {
-    grid-template-columns: 58px minmax(0, 1fr);
-    gap: 11px;
+    grid-template-columns: 56px minmax(0, 1fr);
+    gap: 10px;
   }
 
   .details.library-editor.library-side-panel .account-hero-icon {
-    width: 58px;
-    height: 58px;
-    min-height: 58px;
-    border-radius: 15px;
+    width: 56px;
+    height: 56px;
+    min-width: 56px;
+    max-width: 56px;
+    min-height: 56px;
+    max-height: 56px;
+    border-radius: 14px;
   }
 
   .details.library-editor.library-side-panel .panel-scroll {
-    padding: 12px 12px 24px;
+    padding: 10px 10px 22px;
   }
 
-  .details.library-editor.library-side-panel .account-edit-view > .account-edit-section {
-    padding: 12px;
-    border-radius: 14px;
+  .details.library-editor.library-side-panel .account-edit-view > .account-edit-section,
+  .details.library-editor.library-side-panel .editor-compact-grid > .account-edit-section {
+    padding: 11px;
+    border-radius: 12px;
   }
 }

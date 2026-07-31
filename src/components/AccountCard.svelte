@@ -20,6 +20,8 @@
     if (value.toLowerCase() === title.toLowerCase()) return '';
     return value;
   })();
+  $: listSubtitle = label;
+  $: identity = account.loginEmail || account.username || 'No login saved';
 
   function handleIconError(event) {
     if (typeof onIconError === 'function') onIconError(event);
@@ -52,22 +54,28 @@
           {/if}
         </span>
         <span class="library-card-title">
-          <strong>{title}</strong>
-          {#if label}
-            <span class="library-card-tag">{label}</span>
+          <strong title={title}>{title}</strong>
+          {#if layout === 'list'}
+            {#if listSubtitle}
+              <span class="library-card-subtitle" title={listSubtitle}>{listSubtitle}</span>
+            {/if}
+          {:else if label}
+            <span class="library-card-tag" title={label}>{label}</span>
           {/if}
         </span>
       </span>
-      <span class="library-card-identity">{account.loginEmail || account.username || 'No login saved'}</span>
+      <span class="library-card-identity" title={identity}>{identity}</span>
       <span class="library-card-footer">
         <span
+          class="library-card-status"
           class:active-status={status === 'Active'}
           class:expired={status === 'Expired'}
           class:obsolete={status === 'Obsolete'}
         >
+          <span class="status-dot" aria-hidden="true"></span>
           {status}
         </span>
-        <span>Updated {updatedLabel}</span>
+        <span class="library-card-updated" title={`Updated ${updatedLabel}`}>Updated {updatedLabel}</span>
       </span>
     </button>
     <button
