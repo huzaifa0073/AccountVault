@@ -8,6 +8,8 @@ const config = {
     adapter: adapter({
       pages: 'dist',
       assets: 'dist',
+      // Keep a SPA shell for unknown paths, but do not rewrite /* → this file in
+      // Cloudflare _redirects: Pretty URLs turn `/200.html` into `/200` and loop.
       fallback: '200.html',
       precompress: false,
       strict: false

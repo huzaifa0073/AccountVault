@@ -1,3 +1,5 @@
-# Client routes use the SvelteKit SPA shell. Existing static files and
-# Cloudflare Pages Functions (/api/*) take priority over this fallback.
-/*    /200.html   200
+# Do not use `/* /200.html 200` on Cloudflare Pages.
+# Pretty URLs redirect `/200.html` → `/200`, which matches the catch-all again
+# and causes ERR_TOO_MANY_REDIRECTS.
+#
+# All app routes are prerendered; Cloudflare serves `foo.html` at `/foo`.
