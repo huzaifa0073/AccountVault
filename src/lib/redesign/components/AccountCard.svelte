@@ -49,7 +49,14 @@
 
     <span class="block w-16 shrink-0 text-right text-[12px] text-mute-2 max-md:hidden">{account.updatedAt || ''}</span>
 
-    <div class="shrink-0" on:click|stopPropagation on:keydown|stopPropagation role="presentation">
+    <div
+      class="shrink-0"
+      role="presentation"
+      on:click|stopPropagation
+      on:mousedown|stopPropagation
+      on:pointerdown|stopPropagation
+      on:keydown|stopPropagation
+    >
       <FavoriteButton active={Boolean(account.favorite)} on:click={() => dispatch('favorite', account)} />
     </div>
 
@@ -85,7 +92,14 @@
           <p class="truncate text-[13px] text-mute">{account.email || account.username}</p>
         </div>
       </div>
-      <div class="shrink-0" on:click|stopPropagation on:keydown|stopPropagation role="presentation">
+      <div
+        class="shrink-0"
+        role="presentation"
+        on:click|stopPropagation
+        on:mousedown|stopPropagation
+        on:pointerdown|stopPropagation
+        on:keydown|stopPropagation
+      >
         <FavoriteButton active={Boolean(account.favorite)} on:click={() => dispatch('favorite', account)} />
       </div>
     </div>
