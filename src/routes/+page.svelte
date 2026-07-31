@@ -9,6 +9,7 @@
 
 <svelte:head>
   <title>Account Vault</title>
+  <!-- cache-bust: force new module hashes after immutable MIME poison -->
 </svelte:head>
 
 {#if !snap.appBooting && !snap.isUnlocked}
