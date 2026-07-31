@@ -476,22 +476,23 @@
       >
         <header class="account-read-section-heading">
           <div>
-            <p class="eyebrow">Description</p>
-            <h3 id={`edit-description-${selectedAccount.id}`}>Account description</h3>
+            <p class="eyebrow">Label</p>
+            <h3 id={`edit-description-${selectedAccount.id}`}>Label / tag</h3>
           </div>
         </header>
         <label class="account-edit-row editor-description-field optional-field">
           <span class="account-edit-label">
-            Details
+            Tag
             <small>(optional)</small>
           </span>
           <div class="account-edit-control">
-            <textarea
-              rows="3"
+            <input
               value={selectedAccount.service}
-              placeholder="Main account, alt account, ranked account..."
+              placeholder="Main, alt, ranked, smurf..."
+              maxlength="48"
               on:input={(event) => updateAccount(selectedAccount.id, 'service', event.currentTarget.value)}
-            ></textarea>
+            />
+            <small class="account-label-hint">Shown on the account card under the platform name.</small>
           </div>
         </label>
       </section>

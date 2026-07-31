@@ -52,8 +52,10 @@
           {/if}
         </span>
         <span class="library-card-title">
-          <strong>{account.service || account.gameName}</strong>
-          <span>{account.gameName}</span>
+          <strong>{title}</strong>
+          {#if label}
+            <span class="library-card-tag">{label}</span>
+          {/if}
         </span>
       </span>
       <span class="library-card-identity">{account.loginEmail || account.username || 'No login saved'}</span>

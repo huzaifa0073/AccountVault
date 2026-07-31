@@ -381,10 +381,10 @@
 
     <label class="description-field optional-field">
       <span class="field-label-row">
-        <span>Label / description</span>
+        <span>Label / tag</span>
         <small>(optional)</small>
       </span>
-      <input bind:value={form.service} placeholder="Main, alt, ranked..." />
+      <input bind:value={form.service} maxlength="48" placeholder="Main, alt, ranked, smurf..." />
     </label>
 
     {#if form.status === 'Expired'}
