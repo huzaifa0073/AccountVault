@@ -2,6 +2,7 @@
   import { IconLock, IconShieldLock } from '@tabler/icons-svelte';
   import AuthWaveBackground from '../AuthWaveBackground.svelte';
   import PinRecovery from '../PinRecovery.svelte';
+  import ThemeToggle from './ui/ThemeToggle.svelte';
 
   export let appBooting = false;
   export let theme = 'light';
@@ -52,21 +53,7 @@
           </span>
         </div>
 
-        <button
-          class="theme-toggle auth-theme-toggle"
-          type="button"
-          aria-pressed={theme === 'dark'}
-          aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-          on:click={onToggleTheme}
-        >
-          <span class="theme-state theme-state-light" aria-hidden="true">Light</span>
-          <span class="theme-state theme-state-dark" aria-hidden="true">Dark</span>
-          <span class="theme-orb" aria-hidden="true">
-            <span class="theme-orb-halo"></span>
-            <span class="theme-icon theme-icon-sun"></span>
-            <span class="theme-icon theme-icon-moon"></span>
-          </span>
-        </button>
+        <ThemeToggle class="auth-theme-toggle" {theme} onToggle={onToggleTheme} />
       </header>
 
       <div class="auth-title-block">
@@ -604,43 +591,6 @@
       color: var(--text);
     }
 
-    .auth-card .theme-toggle.theme-toggle {
-      width: 104px;
-      height: 36px;
-    }
-
-    .auth-card .theme-orb {
-      top: 3px;
-      left: 3px;
-      width: 28px;
-      height: 28px;
-      transform: translateX(70px);
-    }
-
-    .auth-card .theme-state {
-      font-size: 0.55rem;
-    }
-
-    .auth-card .theme-state-light {
-      left: 13px;
-    }
-
-    .auth-card .theme-state-dark {
-      right: 11px;
-    }
-
-    :root[data-theme="dark"] .auth-card .theme-orb {
-      transform: translateX(0);
-    }
-
-    .auth-card .theme-toggle.theme-toggle:active .theme-orb {
-      transform: translateX(70px) scale(0.94);
-    }
-
-    :root[data-theme="dark"] .auth-card .theme-toggle.theme-toggle:active .theme-orb {
-      transform: translateX(0) scale(0.94);
-    }
-
     :root[data-theme="dark"] .auth-shell .auth-card {
       border-color: rgba(168, 132, 241, 0.18);
       background: rgba(17, 19, 26, 0.94);
@@ -758,26 +708,6 @@
 
       .auth-security-note {
         padding: 2px 1px;
-      }
-
-      .hero-command-center .theme-toggle.theme-toggle {
-        width: 96px;
-      }
-
-      .hero-command-center .theme-orb {
-        transform: translateX(66px);
-      }
-
-      :root[data-theme="dark"] .hero-command-center .theme-orb {
-        transform: translateX(0);
-      }
-
-      .hero-command-center .theme-toggle.theme-toggle:active .theme-orb {
-        transform: translateX(66px) scale(0.94);
-      }
-
-      :root[data-theme="dark"] .hero-command-center .theme-toggle.theme-toggle:active .theme-orb {
-        transform: translateX(0) scale(0.94);
       }
 
       .hero h1 {

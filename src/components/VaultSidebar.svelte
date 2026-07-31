@@ -14,6 +14,7 @@
     IconUpload,
     IconX
   } from '@tabler/icons-svelte';
+  import ThemeToggle from './ui/ThemeToggle.svelte';
 
   export let sidebarOpen = true;
   export let mobileSidebarOpen = false;
@@ -186,21 +187,7 @@
 
   <section class="vault-sidebar-controls" aria-label="Vault controls">
     <div class="vault-sidebar-meta">
-      <button
-        class="theme-toggle"
-        type="button"
-        aria-pressed={theme === 'dark'}
-        aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-        on:click={onToggleTheme}
-      >
-        <span class="theme-state theme-state-light" aria-hidden="true">Light</span>
-        <span class="theme-state theme-state-dark" aria-hidden="true">Dark</span>
-        <span class="theme-orb" aria-hidden="true">
-          <span class="theme-orb-halo"></span>
-          <span class="theme-icon theme-icon-sun"></span>
-          <span class="theme-icon theme-icon-moon"></span>
-        </span>
-      </button>
+      <ThemeToggle {theme} onToggle={onToggleTheme} />
 
       <div
         class="vault-sidebar-count"
@@ -787,44 +774,6 @@
       display: none;
     }
 
-    .vault-sidebar-controls .theme-toggle.theme-toggle {
-      width: 74px;
-      min-width: 74px;
-      height: 34px;
-    }
-
-    .vault-sidebar-controls .theme-orb {
-      top: 3px;
-      left: 3px;
-      width: 28px;
-      height: 28px;
-      transform: translateX(40px);
-    }
-
-    .vault-sidebar-controls .theme-state {
-      font-size: 0.55rem;
-    }
-
-    .vault-sidebar-controls .theme-state-light {
-      left: 8px;
-    }
-
-    .vault-sidebar-controls .theme-state-dark {
-      right: 7px;
-    }
-
-    :root[data-theme="dark"] .vault-sidebar-controls .theme-orb {
-      transform: translateX(0);
-    }
-
-    .vault-sidebar-controls .theme-toggle.theme-toggle:active .theme-orb {
-      transform: translateX(40px) scale(0.94);
-    }
-
-    :root[data-theme="dark"] .vault-sidebar-controls .theme-toggle.theme-toggle:active .theme-orb {
-      transform: translateX(0) scale(0.94);
-    }
-
     .vault-sidebar-upgrade {
       display: flex;
       align-items: center;
@@ -995,16 +944,6 @@
     .vault-sidebar.collapsed .vault-sidebar-meta {
       flex-direction: column;
     }
-
-    .vault-sidebar.collapsed .vault-sidebar-controls .theme-toggle.theme-toggle {
-      width: 42px;
-      min-width: 42px;
-    }
-
-    .vault-sidebar.collapsed .vault-sidebar-controls .theme-state {
-      display: none;
-    }
-  
 
     .shell.vault-layout .vault-sidebar {
       flex: 0 0 auto;

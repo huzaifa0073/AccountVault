@@ -10,6 +10,7 @@
     IconShieldLock,
     IconX
   } from '@tabler/icons-svelte';
+  import ThemeToggle from '../components/ui/ThemeToggle.svelte';
 
   export let theme = 'light';
   export let onToggleTheme = () => {};
@@ -148,21 +149,7 @@
       </nav>
 
       <div class="lp-nav-actions">
-        <button
-          class="theme-toggle auth-theme-toggle lp-theme"
-          type="button"
-          aria-pressed={theme === 'dark'}
-          aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-          on:click={onToggleTheme}
-        >
-          <span class="theme-state theme-state-light" aria-hidden="true">Light</span>
-          <span class="theme-state theme-state-dark" aria-hidden="true">Dark</span>
-          <span class="theme-orb" aria-hidden="true">
-            <span class="theme-orb-halo"></span>
-            <span class="theme-icon theme-icon-sun"></span>
-            <span class="theme-icon theme-icon-moon"></span>
-          </span>
-        </button>
+        <ThemeToggle {theme} onToggle={onToggleTheme} />
         <button class="lp-btn lp-btn-ghost" type="button" on:click={handleLogin}>Log in</button>
         <button class="lp-btn lp-btn-primary" type="button" on:click={handleSignup}>Sign up</button>
         <button
@@ -488,7 +475,8 @@
     min-height: 72px;
     display: flex;
     align-items: center;
-    gap: 20px;
+    justify-content: space-between;
+    gap: 16px;
   }
 
   .lp-brand {
@@ -526,17 +514,22 @@
   .lp-nav-links {
     display: none;
     align-items: center;
+    justify-content: center;
     gap: 4px;
-    margin-left: auto;
   }
 
   .lp-nav-links a {
-    padding: 10px 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    padding: 0 12px;
     border-radius: 10px;
     color: var(--muted);
     text-decoration: none;
     font-size: 0.92rem;
     font-weight: 650;
+    line-height: 1;
     transition:
       color 160ms ease,
       background 160ms ease;
@@ -550,17 +543,8 @@
   .lp-nav-actions {
     display: flex;
     align-items: center;
+    justify-content: flex-end;
     gap: 8px;
-    margin-left: auto;
-  }
-
-  .lp-nav-links + .lp-nav-actions {
-    margin-left: 0;
-  }
-
-  .lp-theme {
-    transform: scale(0.92);
-    transform-origin: center;
   }
 
   .lp-menu-btn {
@@ -1217,8 +1201,26 @@
       display: none;
     }
 
+    .lp-nav-inner {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      align-items: center;
+      column-gap: 16px;
+    }
+
+    .lp-brand {
+      justify-self: start;
+    }
+
     .lp-nav-links {
       display: flex;
+      justify-self: center;
+      grid-column: 2;
+    }
+
+    .lp-nav-actions {
+      justify-self: end;
+      grid-column: 3;
     }
 
     .lp-nav-actions .lp-btn-ghost,
