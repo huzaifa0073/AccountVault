@@ -1,5 +1,6 @@
 import { EMAIL_PATTERN } from './constants.js';
 import { defaultGameIcon, normalizeIconUrl } from './catalog.js';
+import { parseAccountTags, serializeAccountTags } from './tags.js';
 
 export function blankForm() {
   return {
@@ -42,9 +43,10 @@ export function normalizeProfile(nextProfile = {}) {
 
 export function normalizeAccount(account) {
   const gameName = account.gameName ?? account.service ?? '';
-  // Description is optional. Legacy accounts copied the platform name into service — treat that as blank.
-  const service =
+  // Labels are optional short tags. Legacy accounts copied the platform name into service — treat that as blank.
+  const rawService =
     account.service && account.service !== gameName ? account.service : '';
+  const service = serializeAccountTags(parseAccountTags(rawService));
 
   return {
     gameName,

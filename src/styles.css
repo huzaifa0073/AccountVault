@@ -5331,30 +5331,142 @@ input:-webkit-autofill:focus {
   font-size: 0.72rem;
 }
 
-.library-card-tag {
+.library-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+  margin-top: 2px;
+}
+
+.library-card-tag,
+.library-card-tag-chip {
   display: inline-flex;
   align-items: center;
   max-width: 100%;
-  margin-top: 2px;
-  padding: 2px 8px;
+  padding: 2px 7px;
   border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--border));
   border-radius: 999px;
   background: color-mix(in srgb, var(--accent-soft) 78%, transparent);
   color: color-mix(in srgb, var(--accent) 82%, var(--text));
-  font-size: 0.68rem;
-  font-weight: 700;
+  font-size: 0.66rem;
+  font-weight: 720;
   letter-spacing: 0.01em;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.account-label-hint {
-  display: block;
+.list-layout .library-card-tags {
+  margin-top: 0;
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+
+.list-layout .library-card-tag-chip {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: color-mix(in srgb, var(--muted) 92%, var(--text) 8%);
+  font-size: 0.7rem;
+  font-weight: 650;
+}
+
+.account-label-hint,
+.tag-input-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   margin-top: 6px;
   color: color-mix(in srgb, var(--text) 58%, transparent);
   font-size: 0.72rem;
   line-height: 1.35;
+}
+
+.tag-input {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 42px;
+  border: 1px solid color-mix(in srgb, var(--border) 88%, transparent);
+  border-radius: 11px;
+  padding: 6px 8px;
+  background: color-mix(in srgb, var(--input-bg, var(--panel-strong)) 92%, transparent);
+  cursor: text;
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    background-color 160ms ease;
+}
+
+.tag-input:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 58%, var(--border));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.tag-input.at-limit {
+  cursor: default;
+}
+
+.tag-input.is-disabled {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  min-height: 26px;
+  padding: 0 4px 0 8px;
+  border: 1px solid color-mix(in srgb, var(--accent) 36%, var(--border));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: color-mix(in srgb, var(--accent) 86%, var(--text));
+  font-size: 0.72rem;
+  font-weight: 750;
+}
+
+.tag-chip-remove {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 999px;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.tag-chip-remove:hover,
+.tag-chip-remove:focus-visible {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  outline: none;
+}
+
+.tag-input-field {
+  flex: 1 1 96px;
+  min-width: 96px;
+  height: 28px;
+  min-height: 28px !important;
+  border: 0 !important;
+  padding: 0 4px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+  color: var(--text);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.tag-input-field:focus {
+  transform: none !important;
 }
 
 .library-card-identity {
@@ -10096,17 +10208,40 @@ textarea:not(:placeholder-shown) {
   white-space: nowrap;
 }
 
-.details.library-editor.library-side-panel .account-hero-subtitle {
+.details.library-editor.library-side-panel .account-hero-subtitle,
+.details.library-editor.library-side-panel .account-hero-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
   min-width: 0;
   max-width: 100%;
   margin: 0;
   overflow: hidden;
-  color: color-mix(in srgb, #cbd5e1 78%, transparent);
-  font-size: 0.74rem;
-  font-weight: 650;
-  line-height: 1.2;
-  text-overflow: ellipsis;
+}
+
+.details.library-editor.library-side-panel .account-hero-tag {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 2px 7px;
+  border: 1px solid color-mix(in srgb, var(--accent) 34%, #475569);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: #bfdbfe;
+  font-size: 0.64rem;
+  font-weight: 750;
+  letter-spacing: 0.01em;
   white-space: nowrap;
+}
+
+.details.library-editor.library-side-panel .tag-input {
+  border-color: color-mix(in srgb, #334155 80%, transparent);
+  background: color-mix(in srgb, #0b1220 88%, #1e293b 12%);
+}
+
+.details.library-editor.library-side-panel .tag-input-hint,
+.details.library-editor.library-side-panel .account-label-hint {
+  color: #64748b;
 }
 
 .details.library-editor.library-side-panel .account-meta-row {

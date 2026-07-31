@@ -24,6 +24,7 @@
   import SimpleBrandIcon from '../SimpleBrandIcon.svelte';
   import FieldCopyButton from './ui/FieldCopyButton.svelte';
   import PasswordInput from './ui/PasswordInput.svelte';
+  import TagInput from './ui/TagInput.svelte';
   import {
     accountIconFor,
     categoryOptions,
@@ -35,6 +36,7 @@
     statusOptions
   } from '../app/catalog.js';
   import { generateVaultEmail } from '../app/credentials.js';
+  import { formatTagLabel, parseAccountTags } from '../app/tags.js';
 
   export let selectedAccount;
   export let accountPanelMenuOpen = false;
@@ -120,13 +122,8 @@
 
 {#if selectedAccount}
 {@const selectedIcon = accountIconFor(selectedAccount)}
-{@const selectedTitle = (selectedAccount.gameName || selectedAccount.service || 'Account').trim()}
-{@const selectedLabel = (() => {
-  const value = String(selectedAccount.service || '').trim();
-  if (!value) return '';
-  if (value.toLocaleLowerCase() === selectedTitle.toLocaleLowerCase()) return '';
-  return value;
-})()}
+{@const selectedTitle = (selectedAccount.gameName || 'Account').trim()}
+{@const selectedTags = parseAccountTags(selectedAccount.service)}
 <section
   class="details library-editor library-side-panel"
   class:advanced-panel-editing={accountPanelEditing}
@@ -173,9 +170,13 @@
           </div>
 
           <div class="account-hero-copy">
-            <h2 title={selectedLabel || selectedTitle}>{selectedLabel || selectedTitle}</h2>
-            {#if selectedLabel && selectedTitle && selectedLabel !== selectedTitle}
-              <p class="account-hero-subtitle" title={selectedTitle}>{selectedTitle}</p>
+            <h2 title={selectedTitle}>{selectedTitle}</h2>
+            {#if selectedTags.length}
+              <div class="account-hero-tags" title={selectedTags.map((tag) => formatTagLabel(tag)).join(' ')}>
+                {#each selectedTags as tag (tag)}
+                  <span class="account-hero-tag">{formatTagLabel(tag)}</span>
+                {/each}
+              </div>
             {/if}
             <div class="account-meta-row">
               {#if selectedAccount.category}
@@ -499,21 +500,20 @@
           </div>
         </header>
         <div class="account-edit-rows editor-meta-rows">
-          <label class="account-edit-row editor-description-field optional-field">
+          <div class="account-edit-row editor-description-field optional-field">
             <span class="account-edit-label">
-              Label / tag
+              Labels / tags
               <small>(optional)</small>
             </span>
             <div class="account-edit-control">
-              <input
+              <TagInput
+                id={`account-tags-${selectedAccount.id}`}
                 value={selectedAccount.service}
-                placeholder="Main, alt, ranked, smurf..."
-                maxlength="48"
-                on:input={(event) => updateAccount(selectedAccount.id, 'service', event.currentTarget.value)}
+                placeholder="main, alt, ranked"
+                onChange={(tags) => updateAccount(selectedAccount.id, 'service', tags)}
               />
-              <small class="account-label-hint">Shown under the platform name on library cards.</small>
             </div>
-          </label>
+          </div>
 
           <div class="account-edit-row editor-status-field">
             <span class="account-edit-label">
@@ -837,10 +837,12 @@
               <span class="account-read-actions-spacer" aria-hidden="true"></span>
             </div>
           {/if}
-          {#if selectedAccount.service}
+          {#if selectedTags.length}
             <div class="account-read-row">
-              <span class="account-read-label">Description</span>
-              <strong class="account-read-value">{selectedAccount.service}</strong>
+              <span class="account-read-label">Tags</span>
+              <strong class="account-read-value account-read-tags">
+                {selectedTags.map((tag) => formatTagLabel(tag)).join(' ')}
+              </strong>
               <span class="account-read-actions-spacer" aria-hidden="true"></span>
             </div>
           {/if}

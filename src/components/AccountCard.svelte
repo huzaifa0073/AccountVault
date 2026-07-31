@@ -2,6 +2,7 @@
   import { createEventDispatcher } from 'svelte';
   import { IconBrandOpenai } from '@tabler/icons-svelte';
   import SimpleBrandIcon from '../SimpleBrandIcon.svelte';
+  import { formatTagLabel, parseAccountTags } from '../app/tags.js';
 
   export let account;
   export let layout = 'grid';
@@ -13,14 +14,9 @@
 
   const dispatch = createEventDispatcher();
 
-  $: title = (account.gameName || account.service || 'Account').trim();
-  $: label = (() => {
-    const value = String(account.service || '').trim();
-    if (!value) return '';
-    if (value.toLowerCase() === title.toLowerCase()) return '';
-    return value;
-  })();
-  $: listSubtitle = label;
+  $: title = (account.gameName || 'Account').trim();
+  $: tags = parseAccountTags(account.service);
+  $: tagTitle = tags.map((tag) => formatTagLabel(tag)).join(' ');
   $: identity = account.loginEmail || account.username || 'No login saved';
 
   function handleIconError(event) {
@@ -55,12 +51,20 @@
         </span>
         <span class="library-card-title">
           <strong title={title}>{title}</strong>
-          {#if layout === 'list'}
-            {#if listSubtitle}
-              <span class="library-card-subtitle" title={listSubtitle}>{listSubtitle}</span>
+          {#if tags.length}
+            {#if layout === 'list'}
+              <span class="library-card-subtitle library-card-tags" title={tagTitle}>
+                {#each tags as tag (tag)}
+                  <span class="library-card-tag-chip">{formatTagLabel(tag)}</span>
+                {/each}
+              </span>
+            {:else}
+              <span class="library-card-tags" title={tagTitle}>
+                {#each tags as tag (tag)}
+                  <span class="library-card-tag">{formatTagLabel(tag)}</span>
+                {/each}
+              </span>
             {/if}
-          {:else if label}
-            <span class="library-card-tag" title={label}>{label}</span>
           {/if}
         </span>
       </span>

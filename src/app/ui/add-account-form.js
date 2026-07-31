@@ -13,6 +13,7 @@ import {
   commitPlatformQuery as commitPlatformQueryFor,
   clearPlatformSelectionForm
 } from '../platform-form.js';
+import { parseAccountTags, serializeAccountTags } from '../tags.js';
 
 const EMPTY_FORM_SECTIONS = Object.freeze({ linked: false, links: false, recovery: false });
 
@@ -195,7 +196,7 @@ export function createAddAccountFormController(deps) {
     const form = deps.getForm();
     const gameName =
       form.gameChoice === 'Other / Custom' ? form.customGameName.trim() : form.gameChoice.trim();
-    const service = form.service.trim();
+    const service = serializeAccountTags(parseAccountTags(form.service));
     deps.setAccountCredentialError('');
 
     if (!gameName) {
