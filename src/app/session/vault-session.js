@@ -556,15 +556,21 @@ export function createVaultSession(hooks = {}) {
     URL.revokeObjectURL(url);
   }
 
-  async function importEncryptedBackup(event) {
-    const file = event.currentTarget.files?.[0];
-    if (!file) return;
+  /**
+   * @param {File | Event & { currentTarget?: HTMLInputElement }} input
+   */
+  async function importEncryptedBackup(input) {
+    const file =
+      input instanceof File
+        ? input
+        : input?.currentTarget?.files?.[0] || input?.target?.files?.[0] || null;
+    if (!file) return { ok: false, error: 'Choose a backup file to import.' };
 
     try {
       const result = parseEncryptedBackupText(await file.text());
       if (!result.ok) {
         patch({ authError: result.error });
-        return;
+        return result;
       }
 
       localStorage.setItem(STORAGE_KEY, JSON.stringify(result.vault));
@@ -574,10 +580,13 @@ export function createVaultSession(hooks = {}) {
         vaultMode: 'unlock',
         authError: 'Backup imported. Enter the PIN used for that backup to unlock it.'
       });
+      return { ok: true };
     } catch {
-      patch({ authError: 'Could not import that backup file.' });
+      const error = 'Could not import that backup file.';
+      patch({ authError: error });
+      return { ok: false, error };
     } finally {
-      event.currentTarget.value = '';
+      if (input?.currentTarget) input.currentTarget.value = '';
     }
   }
 

@@ -1,0 +1,14 @@
+<svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="64" height="64" rx="18" fill="#111827"/>
+  <path d="M20 29V24C20 17.373 25.373 12 32 12C38.627 12 44 17.373 44 24V29" stroke="#A5B4FC" stroke-width="5" stroke-linecap="round"/>
+  <rect x="16" y="27" width="32" height="25" rx="8" fill="url(#vaultGradient)"/>
+  <circle cx="32" cy="39" r="4" fill="white"/>
+  <path d="M32 42V47" stroke="white" stroke-width="4" stroke-linecap="round"/>
+  <path d="M22 33H42" stroke="white" stroke-opacity="0.28" stroke-width="2" stroke-linecap="round"/>
+  <defs>
+    <linearGradient id="vaultGradient" x1="16" y1="27" x2="49.743" y2="50.319" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#4F46E5"/>
+      <stop offset="1" stop-color="#7C3AED"/>
+    </linearGradient>
+  </defs>
+</svg>

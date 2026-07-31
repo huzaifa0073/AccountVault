@@ -10,6 +10,7 @@
   import EmptyState from '../components/EmptyState.svelte';
   import IconButton from '../components/IconButton.svelte';
   import Toast from '../components/Toast.svelte';
+  import ImportVaultDialog from '../panels/ImportVaultDialog.svelte';
   import PaywallDialog from '../panels/PaywallDialog.svelte';
   import { appNav, categoryGroups, platformGroups } from '../nav.js';
   import {
@@ -27,6 +28,7 @@
 
   let sidebarOpen = false;
   let paywallOpen = false;
+  let importOpen = false;
   let toast = '';
   let busy = false;
   let error = '';
@@ -210,7 +212,7 @@
   }}
   on:lock={() => vault.lockVault()}
   on:export={() => vault.exportEncryptedBackup()}
-  on:import={() => vault.importEncryptedBackup()}
+  on:import={() => (importOpen = true)}
   on:signout={() => vault.signOutAccount()}
 >
   <header
@@ -418,6 +420,13 @@
     vault.closeUpgrade();
   }}
   on:checkout={(e) => vault.beginCheckout(e.detail)}
+/>
+
+<ImportVaultDialog
+  bind:open={importOpen}
+  on:limit={() => {
+    paywallOpen = true;
+  }}
 />
 
 <Toast message={toast} />

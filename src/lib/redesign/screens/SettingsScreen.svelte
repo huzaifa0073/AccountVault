@@ -15,6 +15,7 @@
   import PasswordField from '../components/PasswordField.svelte';
   import ProgressBar from '../components/ProgressBar.svelte';
   import Toast from '../components/Toast.svelte';
+  import ImportVaultDialog from '../panels/ImportVaultDialog.svelte';
   import PaywallDialog from '../panels/PaywallDialog.svelte';
   import { DEFAULT_APPEARANCE } from '../appearance.js';
   import { appNav, categoryGroups, platformGroups } from '../nav.js';
@@ -51,6 +52,7 @@
   let activeTab = 'general';
   let sidebarOpen = false;
   let paywallOpen = false;
+  let importOpen = false;
   let toast = '';
   let avatarPreview = '';
   let avatarUrl = '';
@@ -145,7 +147,7 @@
   }}
   on:lock={() => vault.lockVault()}
   on:export={() => vault.exportEncryptedBackup()}
-  on:import={() => vault.importEncryptedBackup()}
+  on:import={() => (importOpen = true)}
   on:signout={() => vault.signOutAccount()}
 >
   <header
@@ -467,7 +469,7 @@
                 </div>
               {:else if activeTab === 'data'}
                 <p class="mt-1 text-[13px] text-mute">
-                  Export an encrypted copy before switching devices, or import a backup into this vault.
+                  Export an encrypted copy, or import from Google, Apple, 1Password, Dashlane, CSV, and more.
                 </p>
 
                 <div class="mt-5 overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)]">
@@ -484,9 +486,11 @@
                   <div class="flex items-center justify-between gap-4 px-4 py-3.5">
                     <div>
                       <p class="text-[14px] font-medium text-ink">Import vault</p>
-                      <p class="mt-0.5 text-[13px] text-mute">Restore accounts from a backup</p>
+                      <p class="mt-0.5 text-[13px] text-mute">
+                        Password managers, CSV, or encrypted Account Vault backup
+                      </p>
                     </div>
-                    <Button variant="secondary" size="sm" on:click={() => vault.importEncryptedBackup()}>
+                    <Button variant="secondary" size="sm" on:click={() => (importOpen = true)}>
                       <IconUpload size={15} stroke={1.7} />
                       Import
                     </Button>
@@ -534,6 +538,18 @@
     vault.closeUpgrade();
   }}
   on:checkout={(e) => vault.beginCheckout(e.detail)}
+/>
+
+<ImportVaultDialog
+  bind:open={importOpen}
+  on:limit={() => {
+    paywallOpen = true;
+  }}
+  on:imported={(e) => {
+    if (e.detail?.kind === 'accounts' && e.detail.added) {
+      flash(`Imported ${e.detail.added} account${e.detail.added === 1 ? '' : 's'}.`);
+    }
+  }}
 />
 
 <Toast message={toast} />

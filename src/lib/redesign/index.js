@@ -38,6 +38,7 @@ export { default as Toggle } from './components/Toggle.svelte';
 export { default as AccountDetailPanel } from './panels/AccountDetailPanel.svelte';
 export { default as AccountFormPanel } from './panels/AccountFormPanel.svelte';
 export { default as DeleteConfirm } from './panels/DeleteConfirm.svelte';
+export { default as ImportVaultDialog } from './panels/ImportVaultDialog.svelte';
 export { default as PaywallDialog } from './panels/PaywallDialog.svelte';
 
 export { default as AuthScreen } from './screens/AuthScreen.svelte';

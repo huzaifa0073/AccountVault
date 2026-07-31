@@ -855,6 +855,46 @@
     applyAppearance();
   }
 
+  /**
+   * Merge password-manager / CSV accounts into the open vault.
+   * @param {any[]} incoming
+   * @param {{ respectLimit?: boolean }} [options]
+   */
+  async function mergeImportedAccounts(incoming, { respectLimit = true } = {}) {
+    const list = Array.isArray(incoming) ? incoming : [];
+    if (!list.length) {
+      return { ok: false, added: 0, skipped: 0, truncated: 0, error: 'Nothing to import.' };
+    }
+
+    const existing = get(accountsStore);
+    let room = Infinity;
+    if (respectLimit && Number.isFinite(accountLimit)) {
+      room = Math.max(0, accountLimit - existing.length);
+      if (room <= 0) {
+        openUpgrade();
+        return {
+          ok: false,
+          added: 0,
+          skipped: list.length,
+          truncated: list.length,
+          error: 'limit',
+          atLimit: true
+        };
+      }
+    }
+
+    const truncated = Math.max(0, list.length - room);
+    const toAdd = list.slice(0, room);
+    await saveAccounts([...toAdd, ...existing]);
+    return {
+      ok: true,
+      added: toAdd.length,
+      skipped: 0,
+      truncated,
+      atLimit: truncated > 0
+    };
+  }
+
   function setTheme(nextTheme) {
     const mode = nextTheme === 'dark' || nextTheme === 'light' ? nextTheme : 'system';
     setAppearance({ mode });
@@ -1109,6 +1149,7 @@
     saveProfile,
     exportEncryptedBackup,
     importEncryptedBackup,
+    mergeImportedAccounts,
     syncAuthLogRocketUser,
     setVaultMode,
     setForceCloudUnlock,

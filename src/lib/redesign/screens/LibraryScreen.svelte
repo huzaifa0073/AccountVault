@@ -20,6 +20,7 @@
   import AccountDetailPanel from '../panels/AccountDetailPanel.svelte';
   import AccountFormPanel from '../panels/AccountFormPanel.svelte';
   import DeleteConfirm from '../panels/DeleteConfirm.svelte';
+  import ImportVaultDialog from '../panels/ImportVaultDialog.svelte';
   import PaywallDialog from '../panels/PaywallDialog.svelte';
   import { toAddForm, toUiAccount, toVaultFields } from '../account-adapter.js';
   import { appNav, categoryGroups, platformGroups } from '../nav.js';
@@ -50,6 +51,7 @@
   let formOpen = false;
   let deleteTarget = null;
   let paywallOpen = false;
+  let importOpen = false;
   let toast = '';
   let saveBusy = false;
 
@@ -251,7 +253,7 @@
   }}
   on:lock={() => vault.lockVault()}
   on:export={() => vault.exportEncryptedBackup()}
-  on:import={() => vault.importEncryptedBackup()}
+  on:import={() => (importOpen = true)}
   on:signout={() => vault.signOutAccount()}
 >
   <header
@@ -446,6 +448,20 @@
     vault.closeUpgrade();
   }}
   on:checkout={(e) => vault.beginCheckout(e.detail)}
+/>
+
+<ImportVaultDialog
+  bind:open={importOpen}
+  on:limit={() => {
+    paywallOpen = true;
+  }}
+  on:imported={(e) => {
+    if (e.detail?.kind === 'accounts' && e.detail.added) {
+      toast = `Imported ${e.detail.added} account${e.detail.added === 1 ? '' : 's'}.`;
+    } else if (e.detail?.kind === 'vault-backup') {
+      toast = 'Backup imported. Unlock with that backup’s PIN.';
+    }
+  }}
 />
 
 <Toast message={toast} />
