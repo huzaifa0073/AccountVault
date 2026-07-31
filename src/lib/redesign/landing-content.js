@@ -16,37 +16,49 @@ export const showcaseFeatures = [
     id: 'library',
     label: 'Library',
     title: 'Every login in one flat library',
-    body: 'Search, filter by platform, and open accounts without digging through folders.'
+    body: 'Search, filter by platform, and open accounts without digging through folders.',
+    video: '/demos/library.mp4',
+    path: '/app'
   },
   {
     id: 'temp-mail',
     label: 'Temp mail',
     title: 'Disposable inboxes for sign-ups',
-    body: 'Create a private address, catch verification codes, and keep spam out of your real email.'
+    body: 'Create a private address, catch verification codes, and keep spam out of your real email.',
+    video: '/demos/temp-mail.mp4',
+    path: '/app/temp-mail'
   },
   {
     id: 'mfa',
     label: 'MFA',
     title: 'Authenticator codes that refresh live',
-    body: 'Import secrets, export backups, and copy 6-digit codes as they rotate.'
+    body: 'Import secrets, export backups, and copy 6-digit codes as they rotate.',
+    video: '/demos/mfa.mp4',
+    path: '/app/mfa'
   },
   {
     id: 'notes',
     label: 'Notes',
     title: 'Sticky pads beside your vault',
-    body: 'Color-coded notes for recovery steps, PINs you trust, and setup reminders.'
+    body: 'Color-coded notes for recovery steps, PINs you trust, and setup reminders.',
+    video: '/demos/notes.mp4',
+    path: '/app/notes'
   },
   {
     id: 'burner',
     label: 'Burner',
     title: 'Burner numbers for SMS checks',
-    body: 'Generate a disposable line when a site wants a phone — preview UI ready for real carriers.'
+    body: 'Generate a disposable line when a site wants a phone — preview UI ready for real carriers.',
+    video: '/demos/burner.mp4',
+    path: '/app/burner'
   },
   {
     id: 'themes',
     label: 'Themes',
     title: 'Appearance that matches your desk',
-    body: 'Mix mint accents, glass surfaces, grids, and CTA styles until it feels like yours.'
+    body: 'Mix mint accents, glass surfaces, grids, and CTA styles until it feels like yours.',
+    video: '/demos/themes.mp4',
+    path: '/app/settings'
   }
 ];
 
