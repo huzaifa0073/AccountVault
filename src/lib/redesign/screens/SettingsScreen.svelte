@@ -1,4 +1,6 @@
 <script>
+  import { fly } from 'svelte/transition';
+  import { cubicOut } from 'svelte/easing';
   import { getVaultContext } from '$lib/vault-context.js';
   import AppShell from '../components/AppShell.svelte';
   import Avatar from '../components/Avatar.svelte';
@@ -18,12 +20,16 @@
   import {
     IconCreditCard,
     IconDownload,
+    IconLock,
     IconLockOpen,
     IconLogout,
     IconMenu2,
+    IconMoon,
     IconPhoto,
+    IconSettings,
     IconShieldLock,
     IconSparkles,
+    IconSun,
     IconUpload,
     IconUser,
     IconWorld
@@ -41,12 +47,27 @@
     theme
   } = vault;
 
+  /** @type {'general' | 'profile' | 'plan' | 'security' | 'appearance' | 'data' | 'session'} */
+  let activeTab = 'general';
   let sidebarOpen = false;
   let paywallOpen = false;
   let toast = '';
   let avatarPreview = '';
   let avatarUrl = '';
   let displayName = '';
+  let currentPin = '';
+  let newPin = '';
+  let confirmPin = '';
+
+  const tabs = [
+    { id: 'general', label: 'General', icon: IconSettings },
+    { id: 'profile', label: 'Profile', icon: IconUser },
+    { id: 'plan', label: 'Plan & usage', icon: IconCreditCard },
+    { id: 'security', label: 'Security', icon: IconShieldLock },
+    { id: 'appearance', label: 'Appearance', icon: IconSun },
+    { id: 'data', label: 'Vault data', icon: IconDownload },
+    { id: 'session', label: 'Session', icon: IconLock }
+  ];
 
   $: snap = $state ?? {};
   $: vaultAccounts = snap.accounts ?? [];
@@ -56,47 +77,21 @@
   $: planName = snap.currentPlan?.name || 'Free';
   $: userName = snap.currentProfileName || 'Vault';
   $: appearance = $theme === 'dark' ? 'dark' : 'light';
+  $: identity = snap.currentProfileIdentity || vault.normalizedCloudUsername?.() || '—';
+  $: signInMethod = snap.accessEmail ? 'Google' : 'Username + PIN';
+  $: backupLabel = snap.cloudBackupSummary?.label || snap.syncStatus || 'Local';
+  $: activeMeta = tabs.find((tab) => tab.id === activeTab) || tabs[0];
   $: if ($profileStore) {
     displayName = $profileStore.displayName || displayName;
-    if (!$profileStore.avatarUrl) {
-      /* keep local preview until cleared */
-    } else if (!avatarPreview) {
+    if ($profileStore.avatarUrl && !avatarPreview) {
       avatarUrl = $profileStore.avatarUrl;
     }
   }
   $: if (snap.upgradeOpen) paywallOpen = true;
 
-  $: summary = [
-    {
-      label: 'Signed in as',
-      value: snap.currentProfileIdentity || vault.normalizedCloudUsername?.() || '—',
-      icon: IconUser
-    },
-    {
-      label: 'Sign-in method',
-      value: snap.accessEmail ? 'Google' : 'Username + PIN',
-      icon: IconShieldLock
-    },
-    {
-      label: 'Plan',
-      value: `${planName} · ${snap.accountAllowanceLabel || `${accountCount} of ${accountLimit}`}`,
-      icon: IconCreditCard
-    },
-    {
-      label: 'Cloud backup',
-      value: snap.cloudBackupSummary?.label || snap.syncStatus || 'Local',
-      icon: IconWorld
-    }
-  ];
-
-  function flash(message) {
-    toast = message;
-    setTimeout(() => (toast = ''), 2000);
-  }
-
-  let currentPin = '';
-  let newPin = '';
-  let confirmPin = '';
+  $: currentPin = digitsOnly(currentPin);
+  $: newPin = digitsOnly(newPin);
+  $: confirmPin = digitsOnly(confirmPin);
 
   function digitsOnly(value) {
     return String(value || '')
@@ -104,9 +99,14 @@
       .slice(0, 4);
   }
 
-  $: currentPin = digitsOnly(currentPin);
-  $: newPin = digitsOnly(newPin);
-  $: confirmPin = digitsOnly(confirmPin);
+  function flash(message) {
+    toast = message;
+    setTimeout(() => (toast = ''), 2000);
+  }
+
+  function selectTab(id) {
+    activeTab = id;
+  }
 
   async function saveProfile() {
     const next = {
@@ -157,218 +157,385 @@
       </IconButton>
       <div class="min-w-0">
         <h1 class="truncate text-[20px] font-semibold tracking-[-0.03em] text-ink">Settings</h1>
-        <p class="truncate text-[13px] text-mute">Profile, plan, security, and vault data.</p>
+        <p class="truncate text-[13px] text-mute">Account, security, and vault preferences.</p>
       </div>
     </div>
 
-    <div class="flex items-center gap-2">
-      <Badge tone="ok">
-        <span class="inline-flex items-center gap-1.5"><IconLockOpen size={12} stroke={2} /> Vault unlocked</span>
-      </Badge>
-      <Button variant="secondary" on:click={() => vault.signOutAccount()}>
-        <IconLogout size={16} stroke={1.7} />
-        Log out
-      </Button>
-    </div>
+    <Badge tone="ok">
+      <span class="inline-flex items-center gap-1.5"
+        ><IconLockOpen size={12} stroke={2} /> Vault unlocked</span
+      >
+    </Badge>
   </header>
 
-  <div class="min-h-0 flex-1 overflow-y-auto px-5 py-5">
-    <div class="mx-auto grid max-w-[720px] gap-4">
-      <section class="rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)] p-5">
-        <ul class="grid gap-3 sm:grid-cols-2">
-          {#each summary as item}
-            <li class="flex items-center gap-3">
-              <span
-                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--color-paper-3)] text-ink"
-                aria-hidden="true"
-              >
-                <svelte:component this={item.icon} size={16} stroke={1.7} />
-              </span>
-              <span class="min-w-0">
-                <span class="block text-[12px] text-mute">{item.label}</span>
-                <span class="block truncate text-[13px] font-medium text-ink">{item.value}</span>
-              </span>
-            </li>
-          {/each}
-        </ul>
-      </section>
-
-      <section class="rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)] p-5">
-        <h2 class="flex items-center gap-2 text-[15px] font-semibold tracking-[-0.02em] text-ink">
-          <IconUser size={17} stroke={1.7} />
-          Profile
-        </h2>
-        <p class="mt-1 text-[13px] text-mute">How your vault greets you across devices.</p>
-
-        <div class="mt-4 grid gap-4">
-          <div class="flex items-center gap-3">
-            <Avatar
-              name={displayName || userName}
-              src={avatarPreview || avatarUrl || snap.currentProfileAvatar || ''}
-              size={48}
-            />
-            <div class="min-w-0 flex-1">
-              <Field id="rd-settings-name" label="Display name" bind:value={displayName} placeholder="Your name" />
-            </div>
-          </div>
-
-          <FileDrop bind:preview={avatarPreview} label="Upload profile picture" />
-
-          <div>
-            <Label forId="rd-settings-avatar-url" hint="Optional">
-              <span class="inline-flex items-center gap-1.5"><IconPhoto size={14} stroke={1.7} /> Image link</span>
-            </Label>
-            <div class="flex gap-2">
-              <Input
-                id="rd-settings-avatar-url"
-                class="flex-1"
-                placeholder="https://example.com/avatar.png"
-                bind:value={avatarUrl}
-              />
-              <Button
-                variant="secondary"
-                on:click={() => {
-                  avatarPreview = '';
-                  avatarUrl = '';
-                  vault.clearProfilePicture();
-                  flash('Profile picture cleared');
-                }}
-              >
-                Clear
-              </Button>
-            </div>
-          </div>
-
-          <div class="flex justify-end">
-            <Button on:click={saveProfile} disabled={snap.profileSaving}>Save profile</Button>
+  <div class="flex min-h-0 flex-1">
+    <!-- Settings section nav -->
+    <aside
+      class="hidden w-[220px] shrink-0 flex-col border-r border-[var(--color-line)] bg-[var(--color-paper)] md:flex"
+    >
+      <div class="border-b border-[var(--color-line)] px-3 py-3">
+        <div class="flex items-center gap-2.5 rounded-[var(--radius-md)] px-2 py-1.5">
+          <Avatar
+            name={displayName || userName}
+            src={avatarPreview || avatarUrl || snap.currentProfileAvatar || ''}
+            size={32}
+          />
+          <div class="min-w-0">
+            <p class="truncate text-[13px] font-medium text-ink">{displayName || userName}</p>
+            <p class="truncate text-[11px] text-mute">{planName} plan</p>
           </div>
         </div>
-      </section>
+      </div>
 
-      <section class="rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)] p-5">
-        <h2 class="flex items-center gap-2 text-[15px] font-semibold tracking-[-0.02em] text-ink">
-          <IconCreditCard size={17} stroke={1.7} />
-          Plan and billing
-        </h2>
-        <p class="mt-1 text-[13px] text-mute">
-          You are on the {planName} plan. Upgrade for 100 accounts and encrypted cloud sync.
-        </p>
-
-        <ProgressBar
-          class="mt-4"
-          value={accountCount}
-          max={accountLimit}
-          label="Accounts used"
-          caption="{accountCount} of {accountLimit}"
-        />
-
-        <div class="mt-4 flex flex-wrap gap-2">
-          <Button
-            on:click={() => {
-              vault.openUpgrade();
-              paywallOpen = true;
-            }}
+      <nav class="flex-1 space-y-0.5 overflow-y-auto px-2 py-2" aria-label="Settings sections">
+        {#each tabs as tab (tab.id)}
+          <button
+            type="button"
+            class="flex w-full items-center gap-2.5 rounded-[var(--radius-md)] px-2.5 py-2 text-left text-[13px] transition-colors duration-150 {activeTab ===
+            tab.id
+              ? 'bg-[var(--color-paper-3)] font-medium text-ink'
+              : 'text-ink-2 hover:bg-[var(--color-paper-2)]'}"
+            aria-current={activeTab === tab.id ? 'page' : undefined}
+            on:click={() => selectTab(tab.id)}
           >
-            <IconSparkles size={16} stroke={1.8} />
-            Upgrade plan
-          </Button>
-          <Button variant="secondary" on:click={() => vault.openBillingPortal()}>Manage billing</Button>
+            <svelte:component this={tab.icon} size={16} stroke={1.7} class="shrink-0" />
+            <span class="truncate">{tab.label}</span>
+          </button>
+        {/each}
+      </nav>
+
+      <div class="border-t border-[var(--color-line)] p-2">
+        <button
+          type="button"
+          class="flex w-full items-center gap-2.5 rounded-[var(--radius-md)] px-2.5 py-2 text-left text-[13px] text-ink-2 transition-colors duration-150 hover:bg-[var(--color-paper-2)]"
+          on:click={() => vault.signOutAccount()}
+        >
+          <IconLogout size={16} stroke={1.7} />
+          Log out
+        </button>
+      </div>
+    </aside>
+
+    <!-- Mobile tab strip -->
+    <div class="flex min-w-0 flex-1 flex-col">
+      <div
+        class="flex gap-1 overflow-x-auto border-b border-[var(--color-line)] bg-[var(--color-paper)] px-3 py-2 md:hidden"
+        role="tablist"
+        aria-label="Settings sections"
+      >
+        {#each tabs as tab (tab.id)}
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tab.id}
+            class="shrink-0 rounded-full px-3 py-1.5 text-[12px] transition-colors duration-150 {activeTab ===
+            tab.id
+              ? 'bg-[var(--color-ink)] text-paper'
+              : 'bg-[var(--color-paper-2)] text-ink-2'}"
+            on:click={() => selectTab(tab.id)}
+          >
+            {tab.label}
+          </button>
+        {/each}
+      </div>
+
+      <div class="min-h-0 flex-1 overflow-y-auto px-5 py-5">
+        <div class="mx-auto max-w-[680px]">
+          {#key activeTab}
+            <div in:fly={{ y: 8, duration: 200, easing: cubicOut }}>
+              <h2 class="text-[22px] font-semibold tracking-[-0.03em] text-ink">{activeMeta.label}</h2>
+
+              {#if activeTab === 'general'}
+                <p class="mt-1 text-[13px] text-mute">A quick look at this vault and how you sign in.</p>
+
+                <div class="mt-5 overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)]">
+                  <div class="flex items-center justify-between gap-4 border-b border-[var(--color-line)] px-4 py-3.5">
+                    <div class="min-w-0">
+                      <p class="text-[14px] font-medium text-ink">Signed in as</p>
+                      <p class="mt-0.5 truncate text-[13px] text-mute">{identity}</p>
+                    </div>
+                    <IconUser size={16} stroke={1.7} class="shrink-0 text-mute" />
+                  </div>
+                  <div class="flex items-center justify-between gap-4 border-b border-[var(--color-line)] px-4 py-3.5">
+                    <div class="min-w-0">
+                      <p class="text-[14px] font-medium text-ink">Sign-in method</p>
+                      <p class="mt-0.5 text-[13px] text-mute">{signInMethod}</p>
+                    </div>
+                    <IconShieldLock size={16} stroke={1.7} class="shrink-0 text-mute" />
+                  </div>
+                  <div class="flex items-center justify-between gap-4 border-b border-[var(--color-line)] px-4 py-3.5">
+                    <div class="min-w-0">
+                      <p class="text-[14px] font-medium text-ink">Plan</p>
+                      <p class="mt-0.5 text-[13px] text-mute">
+                        {planName} · {snap.accountAllowanceLabel || `${accountCount} of ${accountLimit}`}
+                      </p>
+                    </div>
+                    <Button size="sm" variant="secondary" on:click={() => selectTab('plan')}>Manage</Button>
+                  </div>
+                  <div class="flex items-center justify-between gap-4 px-4 py-3.5">
+                    <div class="min-w-0">
+                      <p class="text-[14px] font-medium text-ink">Cloud backup</p>
+                      <p class="mt-0.5 text-[13px] text-mute">{backupLabel}</p>
+                    </div>
+                    <IconWorld size={16} stroke={1.7} class="shrink-0 text-mute" />
+                  </div>
+                </div>
+
+                <p class="mt-4 text-[12px] font-medium uppercase tracking-[0.06em] text-mute">Shortcuts</p>
+                <div class="mt-2 overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)]">
+                  <button
+                    type="button"
+                    class="flex w-full items-center justify-between gap-4 border-b border-[var(--color-line)] px-4 py-3.5 text-left transition-colors duration-150 hover:bg-[var(--color-paper-2)]"
+                    on:click={() => selectTab('profile')}
+                  >
+                    <span>
+                      <span class="block text-[14px] font-medium text-ink">Edit profile</span>
+                      <span class="block text-[13px] text-mute">Display name and picture</span>
+                    </span>
+                    <Button size="sm" variant="secondary" tabindex="-1">Open</Button>
+                  </button>
+                  <button
+                    type="button"
+                    class="flex w-full items-center justify-between gap-4 px-4 py-3.5 text-left transition-colors duration-150 hover:bg-[var(--color-paper-2)]"
+                    on:click={() => selectTab('security')}
+                  >
+                    <span>
+                      <span class="block text-[14px] font-medium text-ink">Change PIN</span>
+                      <span class="block text-[13px] text-mute">Update the key that encrypts this vault</span>
+                    </span>
+                    <Button size="sm" variant="secondary" tabindex="-1">Open</Button>
+                  </button>
+                </div>
+              {:else if activeTab === 'profile'}
+                <p class="mt-1 text-[13px] text-mute">How your vault greets you across devices.</p>
+
+                <div class="mt-5 rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)] p-5">
+                  <div class="grid gap-4">
+                    <div class="flex items-center gap-3">
+                      <Avatar
+                        name={displayName || userName}
+                        src={avatarPreview || avatarUrl || snap.currentProfileAvatar || ''}
+                        size={52}
+                      />
+                      <div class="min-w-0 flex-1">
+                        <Field
+                          id="rd-settings-name"
+                          label="Display name"
+                          bind:value={displayName}
+                          placeholder="Your name"
+                        />
+                      </div>
+                    </div>
+
+                    <FileDrop bind:preview={avatarPreview} label="Upload profile picture" />
+
+                    <div>
+                      <Label forId="rd-settings-avatar-url" hint="Optional">
+                        <span class="inline-flex items-center gap-1.5"
+                          ><IconPhoto size={14} stroke={1.7} /> Image link</span
+                        >
+                      </Label>
+                      <div class="flex gap-2">
+                        <Input
+                          id="rd-settings-avatar-url"
+                          class="flex-1"
+                          placeholder="https://example.com/avatar.png"
+                          bind:value={avatarUrl}
+                        />
+                        <Button
+                          variant="secondary"
+                          on:click={() => {
+                            avatarPreview = '';
+                            avatarUrl = '';
+                            vault.clearProfilePicture();
+                            flash('Profile picture cleared');
+                          }}
+                        >
+                          Clear
+                        </Button>
+                      </div>
+                    </div>
+
+                    <div class="flex justify-end border-t border-[var(--color-line)] pt-4">
+                      <Button on:click={saveProfile} disabled={snap.profileSaving}>Save profile</Button>
+                    </div>
+                  </div>
+                </div>
+              {:else if activeTab === 'plan'}
+                <p class="mt-1 text-[13px] text-mute">
+                  You are on the {planName} plan. Upgrade for 100 accounts and encrypted cloud sync.
+                </p>
+
+                <div class="mt-5 rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)] p-5">
+                  <ProgressBar
+                    value={accountCount}
+                    max={accountLimit}
+                    label="Accounts used"
+                    caption="{accountCount} of {accountLimit}"
+                  />
+
+                  <div class="mt-5 grid gap-0 overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-line)]">
+                    <div class="flex items-center justify-between gap-4 border-b border-[var(--color-line)] px-4 py-3.5">
+                      <div>
+                        <p class="text-[14px] font-medium text-ink">Current plan</p>
+                        <p class="mt-0.5 text-[13px] text-mute">{planName}</p>
+                      </div>
+                      <Badge>{planName}</Badge>
+                    </div>
+                    <div class="flex items-center justify-between gap-4 px-4 py-3.5">
+                      <div>
+                        <p class="text-[14px] font-medium text-ink">Cloud backup</p>
+                        <p class="mt-0.5 text-[13px] text-mute">{backupLabel}</p>
+                      </div>
+                      <IconWorld size={16} stroke={1.7} class="text-mute" />
+                    </div>
+                  </div>
+
+                  <div class="mt-4 flex flex-wrap gap-2">
+                    <Button
+                      on:click={() => {
+                        vault.openUpgrade();
+                        paywallOpen = true;
+                      }}
+                    >
+                      <IconSparkles size={16} stroke={1.8} />
+                      Upgrade plan
+                    </Button>
+                    <Button variant="secondary" on:click={() => vault.openBillingPortal()}>
+                      Manage billing
+                    </Button>
+                  </div>
+                </div>
+              {:else if activeTab === 'security'}
+                <p class="mt-1 text-[13px] text-mute">
+                  Your PIN derives the key that encrypts this vault. Changing it re-encrypts everything locally.
+                </p>
+
+                <div class="mt-5 rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)] p-5">
+                  <div class="grid gap-3.5">
+                    <div>
+                      <Label forId="rd-settings-current">Current PIN</Label>
+                      <PasswordField
+                        id="rd-settings-current"
+                        bind:value={currentPin}
+                        maxlength={4}
+                        inputmode="numeric"
+                        showGenerate={false}
+                        showCopy={false}
+                      />
+                    </div>
+                    <div>
+                      <Label forId="rd-settings-new" hint="4 digits">New PIN</Label>
+                      <PasswordField
+                        id="rd-settings-new"
+                        bind:value={newPin}
+                        maxlength={4}
+                        inputmode="numeric"
+                        showGenerate={false}
+                        showCopy={false}
+                      />
+                    </div>
+                    <div>
+                      <Label forId="rd-settings-confirm">Confirm new PIN</Label>
+                      <PasswordField
+                        id="rd-settings-confirm"
+                        bind:value={confirmPin}
+                        maxlength={4}
+                        inputmode="numeric"
+                        showGenerate={false}
+                        showCopy={false}
+                      />
+                    </div>
+                    {#if $pinChangeMessage}
+                      <p class="text-[13px] text-mute">{$pinChangeMessage}</p>
+                    {/if}
+                    <div class="flex justify-end border-t border-[var(--color-line)] pt-4">
+                      <Button on:click={changePin} disabled={$pinChangeBusy}>Change PIN</Button>
+                    </div>
+                  </div>
+                </div>
+              {:else if activeTab === 'appearance'}
+                <p class="mt-1 text-[13px] text-mute">Choose how Account Vault looks on this device.</p>
+
+                <div class="mt-5 overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)]">
+                  <div class="flex items-center justify-between gap-4 px-4 py-4">
+                    <div class="min-w-0">
+                      <p class="flex items-center gap-2 text-[14px] font-medium text-ink">
+                        {#if appearance === 'dark'}
+                          <IconMoon size={16} stroke={1.7} />
+                        {:else}
+                          <IconSun size={16} stroke={1.7} />
+                        {/if}
+                        Theme
+                      </p>
+                      <p class="mt-0.5 text-[13px] text-mute">Light or dark for this browser.</p>
+                    </div>
+                    <Segmented
+                      value={appearance}
+                      options={[
+                        { id: 'light', label: 'Light' },
+                        { id: 'dark', label: 'Dark' }
+                      ]}
+                      on:change={(e) => vault.setTheme(e.detail)}
+                    />
+                  </div>
+                </div>
+              {:else if activeTab === 'data'}
+                <p class="mt-1 text-[13px] text-mute">
+                  Export an encrypted copy before switching devices, or import a backup into this vault.
+                </p>
+
+                <div class="mt-5 overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)]">
+                  <div class="flex items-center justify-between gap-4 border-b border-[var(--color-line)] px-4 py-3.5">
+                    <div>
+                      <p class="text-[14px] font-medium text-ink">Export vault</p>
+                      <p class="mt-0.5 text-[13px] text-mute">Download an encrypted backup file</p>
+                    </div>
+                    <Button variant="secondary" size="sm" on:click={() => vault.exportEncryptedBackup()}>
+                      <IconDownload size={15} stroke={1.7} />
+                      Export
+                    </Button>
+                  </div>
+                  <div class="flex items-center justify-between gap-4 px-4 py-3.5">
+                    <div>
+                      <p class="text-[14px] font-medium text-ink">Import vault</p>
+                      <p class="mt-0.5 text-[13px] text-mute">Restore accounts from a backup</p>
+                    </div>
+                    <Button variant="secondary" size="sm" on:click={() => vault.importEncryptedBackup()}>
+                      <IconUpload size={15} stroke={1.7} />
+                      Import
+                    </Button>
+                  </div>
+                </div>
+              {:else if activeTab === 'session'}
+                <p class="mt-1 text-[13px] text-mute">
+                  Locking keeps your data on this device and asks for your PIN next time.
+                </p>
+
+                <div class="mt-5 overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)]">
+                  <div class="flex items-center justify-between gap-4 border-b border-[var(--color-line)] px-4 py-3.5">
+                    <div>
+                      <p class="text-[14px] font-medium text-ink">Lock vault</p>
+                      <p class="mt-0.5 text-[13px] text-mute">Stay signed in, require PIN to open</p>
+                    </div>
+                    <Button variant="secondary" size="sm" on:click={() => vault.lockVault()}>Lock</Button>
+                  </div>
+                  <div class="flex items-center justify-between gap-4 px-4 py-3.5">
+                    <div>
+                      <p class="text-[14px] font-medium text-ink">Log out</p>
+                      <p class="mt-0.5 text-[13px] text-mute">End this session on this device</p>
+                    </div>
+                    <Button variant="danger" size="sm" on:click={() => vault.signOutAccount()}>
+                      <IconLogout size={15} stroke={1.7} />
+                      Log out
+                    </Button>
+                  </div>
+                </div>
+              {/if}
+            </div>
+          {/key}
         </div>
-      </section>
-
-      <section class="rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)] p-5">
-        <h2 class="flex items-center gap-2 text-[15px] font-semibold tracking-[-0.02em] text-ink">
-          <IconShieldLock size={17} stroke={1.7} />
-          Security
-        </h2>
-        <p class="mt-1 text-[13px] text-mute">
-          Your PIN derives the key that encrypts this vault. Changing it re-encrypts everything locally.
-        </p>
-
-        <div class="mt-4 grid gap-3.5">
-          <div>
-            <Label forId="rd-settings-current">Current PIN</Label>
-            <PasswordField
-              id="rd-settings-current"
-              bind:value={currentPin}
-              maxlength={4}
-              inputmode="numeric"
-              showGenerate={false}
-              showCopy={false}
-            />
-          </div>
-          <div>
-            <Label forId="rd-settings-new" hint="4 digits">New PIN</Label>
-            <PasswordField
-              id="rd-settings-new"
-              bind:value={newPin}
-              maxlength={4}
-              inputmode="numeric"
-              showGenerate={false}
-              showCopy={false}
-            />
-          </div>
-          <div>
-            <Label forId="rd-settings-confirm">Confirm new PIN</Label>
-            <PasswordField
-              id="rd-settings-confirm"
-              bind:value={confirmPin}
-              maxlength={4}
-              inputmode="numeric"
-              showGenerate={false}
-              showCopy={false}
-            />
-          </div>
-          {#if $pinChangeMessage}
-            <p class="text-[13px] text-mute">{$pinChangeMessage}</p>
-          {/if}
-          <div class="flex justify-end">
-            <Button on:click={changePin} disabled={$pinChangeBusy}>Change PIN</Button>
-          </div>
-        </div>
-      </section>
-
-      <section class="rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)] p-5">
-        <h2 class="text-[15px] font-semibold tracking-[-0.02em] text-ink">Appearance</h2>
-        <p class="mt-1 text-[13px] text-mute">Choose how Account Vault looks on this device.</p>
-        <Segmented
-          class="mt-4"
-          value={appearance}
-          options={[
-            { id: 'light', label: 'Light' },
-            { id: 'dark', label: 'Dark' }
-          ]}
-          on:change={(e) => vault.setTheme(e.detail)}
-        />
-      </section>
-
-      <section class="rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)] p-5">
-        <h2 class="text-[15px] font-semibold tracking-[-0.02em] text-ink">Vault data</h2>
-        <p class="mt-1 text-[13px] text-mute">
-          Export an encrypted copy before switching devices, or import a backup into this vault.
-        </p>
-        <div class="mt-4 flex flex-wrap gap-2">
-          <Button variant="secondary" on:click={() => vault.exportEncryptedBackup()}>
-            <IconDownload size={16} stroke={1.7} />
-            Export vault
-          </Button>
-          <Button variant="secondary" on:click={() => vault.importEncryptedBackup()}>
-            <IconUpload size={16} stroke={1.7} />
-            Import vault
-          </Button>
-        </div>
-      </section>
-
-      <section class="rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)] p-5">
-        <h2 class="text-[15px] font-semibold tracking-[-0.02em] text-ink">Session</h2>
-        <p class="mt-1 text-[13px] text-mute">
-          Locking keeps your data on this device and asks for your PIN next time.
-        </p>
-        <div class="mt-4 flex flex-wrap gap-2">
-          <Button variant="secondary" on:click={() => vault.lockVault()}>Lock vault</Button>
-          <Button variant="danger" on:click={() => vault.signOutAccount()}>Log out</Button>
-        </div>
-      </section>
+      </div>
     </div>
   </div>
 </AppShell>

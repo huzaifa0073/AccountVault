@@ -6,7 +6,6 @@
   import CopyButton from '../components/CopyButton.svelte';
   import FavoriteButton from '../components/FavoriteButton.svelte';
   import FieldRow from '../components/FieldRow.svelte';
-  import IconButton from '../components/IconButton.svelte';
   import SlideOver from '../components/SlideOver.svelte';
   import StatusPill from '../components/StatusPill.svelte';
   import {
@@ -42,44 +41,42 @@
   {backdrop}
   {backdropClass}
   {mode}
-  title={account.title || 'Account'}
-  subtitle={account.platform || ''}
+  ariaLabel={account.title || 'Account'}
   on:close={() => dispatch('close')}
 >
-  <svelte:fragment slot="actions">
-    <FavoriteButton active={Boolean(account.favorite)} on:click={() => dispatch('favorite', account)} />
-    <IconButton label="Edit account" size="sm" on:click={() => dispatch('edit', account)}>
-      <IconPencil size={16} stroke={1.7} />
-    </IconButton>
-    <IconButton label="Delete account" size="sm" on:click={() => dispatch('delete', account)}>
-      <IconTrash size={16} stroke={1.7} />
-    </IconButton>
-  </svelte:fragment>
-
-  <div class="flex items-center gap-3">
-    <div
-      class="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-line)] {account.logo
-        ? 'bg-[var(--color-logo-tile)]'
-        : 'bg-[var(--color-paper-2)]'}"
-    >
-      {#if account.logo}
-        <img src={account.logo} alt="" class="h-8 w-8 object-contain" />
-      {:else}
-        <span class="text-[15px] font-semibold">{(account.title || '?').slice(0, 1)}</span>
-      {/if}
-    </div>
-    <div class="min-w-0 flex-1">
-      <div class="flex flex-wrap items-center gap-1.5">
-        <StatusPill status={account.status || 'Active'} />
-        {#if account.category}
-          <Badge>{account.category}</Badge>
+  <svelte:fragment slot="header">
+    <div class="flex items-center gap-3 pr-1">
+      <div
+        class="flex size-[76px] shrink-0 items-center justify-center overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-line)] {account.logo
+          ? 'bg-[var(--color-logo-tile)]'
+          : 'bg-[var(--color-paper-2)]'}"
+      >
+        {#if account.logo}
+          <img src={account.logo} alt="" class="size-10 object-contain" />
+        {:else}
+          <span class="text-[18px] font-semibold">{(account.title || '?').slice(0, 1)}</span>
         {/if}
       </div>
-      <p class="mt-1.5 text-[12px] text-mute">Updated {account.updatedAt || 'just now'}</p>
+      <div class="min-w-0 flex-1">
+        <h2 class="truncate text-[17px] font-semibold tracking-[-0.03em] text-ink">
+          {account.title || 'Account'}
+        </h2>
+        <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+          <StatusPill status={account.status || 'Active'} />
+          {#if account.category}
+            <Badge>{account.category}</Badge>
+          {/if}
+        </div>
+        <p class="mt-1.5 text-[12px] text-mute">Updated {account.updatedAt || 'just now'}</p>
+      </div>
     </div>
-  </div>
+  </svelte:fragment>
 
-  <div class="mt-4">
+  <svelte:fragment slot="actions">
+    <FavoriteButton active={Boolean(account.favorite)} on:click={() => dispatch('favorite', account)} />
+  </svelte:fragment>
+
+  <div>
     <FieldRow label="Username" value={account.username}>
       <svelte:fragment slot="icon"><IconUser size={13} stroke={1.8} /></svelte:fragment>
     </FieldRow>

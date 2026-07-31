@@ -8,6 +8,8 @@
   export let open = false;
   export let title = '';
   export let subtitle = '';
+  /** Accessible name when the visual header is provided via the header slot. */
+  export let ariaLabel = '';
   export let width = 'max-w-[460px]';
   /** Dim the page behind the panel. Off for docked desktop panels. */
   export let backdrop = false;
@@ -54,7 +56,7 @@
     out:fly={mode === 'overlay' ? { x: 28, duration: 260, easing: cubicOut, opacity: 0 } : { x: 0, duration: 0 }}
     role="dialog"
     aria-modal={mode === 'overlay' && backdrop && !backdropClass ? 'true' : 'false'}
-    aria-label={title || 'Panel'}
+    aria-label={ariaLabel || title || 'Panel'}
   >
     <header class="flex items-start justify-between gap-3 border-b border-[var(--color-line)] px-5 py-4">
       <div class="min-w-0 flex-1">
@@ -66,7 +68,7 @@
         {/if}
         <slot name="header" />
       </div>
-      <div class="flex shrink-0 items-center gap-1">
+      <div class="flex shrink-0 items-center gap-0.5">
         <slot name="actions" />
         <IconButton label="Close panel" size="sm" on:click={close}>
           <IconX size={16} stroke={1.7} />
