@@ -1,5 +1,7 @@
 /** Static fixtures for redesign screens. No vault logic — real state gets wired in later. */
 
+import { buildCustomGameCatalog, platformOptions } from '../../app/catalog.js';
+
 export const categoryOptions = [
   'Gaming',
   'Email',
@@ -27,19 +29,24 @@ export const linkedAccountTypes = [
 
 export const quickLinkTypes = ['Website link', 'Fortnite Tracker'];
 
-/** Platform catalog powering the add-panel combobox. */
-export const platformCatalog = [
-  { name: 'Steam', logo: '/brands/steam.png', caption: 'Popular platform' },
-  { name: 'Epic Games', logo: '/brands/fortnite.png', caption: 'Popular platform' },
-  { name: 'PlayStation', logo: '/brands/playstation.png', caption: 'Popular platform' },
-  { name: 'Xbox', logo: '/brands/xbox.png', caption: 'Popular platform' },
-  { name: 'Battle.net', logo: '/brands/battle-net.png', caption: 'Recognized service' },
-  { name: 'Roblox', logo: '/brands/roblox.png', caption: 'Already used in your vault' },
-  { name: 'Fortnite', logo: '/brands/fortnite.png', caption: 'Logo added automatically' },
-  { name: 'Apple', logo: '', caption: 'Recognized service' },
-  { name: 'Google', logo: '', caption: 'Recognized service' },
-  { name: 'Discord', logo: '', caption: 'Suggested game or platform' }
-];
+const popularPlatformNames = new Set(
+  platformOptions.filter((p) => p.name !== 'Other / Custom').map((p) => p.name)
+);
+
+/** Platform catalog powering the add-panel combobox and component demos. */
+export const platformCatalog = buildCustomGameCatalog()
+  .map((platform) => ({
+    name: platform.name,
+    logo: platform.logoUrl || '',
+    aliases: platform.aliases || [],
+    caption: popularPlatformNames.has(platform.name) ? 'Popular platform' : 'Game or platform'
+  }))
+  .sort((left, right) => {
+    const leftPopular = popularPlatformNames.has(left.name) ? 0 : 1;
+    const rightPopular = popularPlatformNames.has(right.name) ? 0 : 1;
+    if (leftPopular !== rightPopular) return leftPopular - rightPopular;
+    return left.name.localeCompare(right.name);
+  });
 
 export const demoAccounts = [
   {

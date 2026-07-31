@@ -63,7 +63,8 @@ export const automaticLogoRules = [
   {
     aliases: ['battlefield 6', 'battlefield 2042', 'battlefield', 'bf6', 'bf 6'],
     kind: 'battlefield',
-    label: 'Battlefield'
+    label: 'Battlefield',
+    logoUrl: '/brands/battlefield.svg'
   },
   { aliases: ['chatgpt', 'chat gpt', 'openai'], kind: 'openai', color: '#10a37f', label: 'OpenAI' },
   { aliases: ['claude ai', 'claude', 'anthropic'], icon: siClaude, label: 'Claude' },
@@ -227,7 +228,13 @@ export function formatGameSuggestionName(value) {
     'apex legends': 'Apex Legends',
     playstation: 'PlayStation',
     'battle net': 'Battle.net',
-    battlenet: 'Battle.net'
+    battlenet: 'Battle.net',
+    warframe: 'Warframe',
+    valorant: 'Valorant',
+    'cyberpunk 2077': 'Cyberpunk 2077',
+    'elden ring': 'Elden Ring',
+    'super mario': 'Super Mario',
+    'dota 2': 'Dota 2'
   };
 
   const normalized = normalizeLogoText(text);
@@ -279,7 +286,7 @@ export function buildCustomGameCatalog(existingAccounts = []) {
     addSuggestion(
       rule.label,
       rule.aliases,
-      rule.icon ? simpleIconDataUrl(rule.icon, rule.color) : ''
+      rule.logoUrl || (rule.icon ? simpleIconDataUrl(rule.icon, rule.color) : '')
     );
   }
 

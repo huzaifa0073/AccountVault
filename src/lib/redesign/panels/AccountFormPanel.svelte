@@ -11,21 +11,17 @@
   import Label from '../components/Label.svelte';
   import PasswordField from '../components/PasswordField.svelte';
   import SectionToggle from '../components/SectionToggle.svelte';
-  import Segmented from '../components/Segmented.svelte';
   import Select from '../components/Select.svelte';
   import SlideOver from '../components/SlideOver.svelte';
   import TagInput from '../components/TagInput.svelte';
   import Textarea from '../components/Textarea.svelte';
   import Toggle from '../components/Toggle.svelte';
-  import { platformOptions as catalogPlatforms } from '../../../app/catalog.js';
+  import {
+    buildCustomGameCatalog,
+    platformOptions as catalogPlatforms
+  } from '../../../app/catalog.js';
   import { categoryOptions, linkedAccountTypes, quickLinkTypes, statusOptions } from '../demo-data.js';
   import { generateEmail, uid } from '../utils.js';
-
-  const platformCatalog = catalogPlatforms.map((p) => ({
-    name: p.name,
-    logo: p.logoUrl || '',
-    caption: 'Popular platform'
-  }));
   import {
     IconAlertTriangle,
     IconCheck,
@@ -38,6 +34,10 @@
     IconShieldLock,
     IconTrash
   } from '../icons.js';
+
+  const popularPlatformNames = new Set(
+    catalogPlatforms.filter((p) => p.name !== 'Other / Custom').map((p) => p.name)
+  );
 
   /** @type {'add' | 'edit'} */
   export let mode = 'add';
@@ -100,10 +100,32 @@
     mailbox?.messages?.find((message) => message.code)?.code ||
     '';
 
+  $: platformCatalog = (() => {
+    const vaultAccounts = (($state ?? {}).accounts || []).map((entry) => ({
+      gameName: entry.gameName || entry.platform || entry.title || '',
+      iconUrl: entry.iconUrl || entry.logo || ''
+    }));
+
+    return buildCustomGameCatalog(vaultAccounts)
+      .map((platform) => ({
+        name: platform.name,
+        logo: platform.logoUrl || '',
+        aliases: platform.aliases || [],
+        caption: popularPlatformNames.has(platform.name) ? 'Popular platform' : 'Game or platform'
+      }))
+      .sort((left, right) => {
+        const leftPopular = popularPlatformNames.has(left.name) ? 0 : 1;
+        const rightPopular = popularPlatformNames.has(right.name) ? 0 : 1;
+        if (leftPopular !== rightPopular) return leftPopular - rightPopular;
+        return left.name.localeCompare(right.name);
+      });
+  })();
+
   // Reload the draft each time the panel opens.
   $: if (open && !wasOpen) {
     wasOpen = true;
     form = account ? { ...emptyForm, ...account, tags: [...(account.tags || [])] } : { ...emptyForm };
+    detail = 'simple';
     saveState = 'clean';
     error = '';
     resetTempMailSession();
@@ -313,16 +335,6 @@
     {/if}
   </svelte:fragment>
 
-  <Segmented
-    size="sm"
-    bind:value={detail}
-    options={[
-      { id: 'simple', label: 'Simple' },
-      { id: 'advanced', label: 'Advanced' }
-    ]}
-    class="mb-4"
-  />
-
   <div class="grid gap-4">
     <div>
       <Label forId="rd-form-platform" hint={platformMatch ? 'Logo added automatically' : ''}>Game or platform</Label>
@@ -333,22 +345,6 @@
         placeholder="Search games and platforms"
       />
     </div>
-
-    <Field
-      id="rd-form-title"
-      label="Display name"
-      placeholder="Shown on the card"
-      bind:value={form.title}
-      on:input={touch}
-    />
-
-    <Field
-      id="rd-form-username"
-      label="Username"
-      placeholder="Username or ID"
-      bind:value={form.username}
-      on:input={touch}
-    />
 
     <div>
       <Label forId="rd-form-email">Email</Label>
@@ -440,6 +436,24 @@
       <Label forId="rd-form-password" hint="Stored encrypted">Password</Label>
       <PasswordField id="rd-form-password" bind:value={form.password} on:input={touch} />
     </div>
+
+    <Field
+      id="rd-form-title"
+      label="Display name"
+      hint="Optional"
+      placeholder="Defaults to the platform name"
+      bind:value={form.title}
+      on:input={touch}
+    />
+
+    <Field
+      id="rd-form-username"
+      label="Username"
+      hint="Optional"
+      placeholder="Username or ID"
+      bind:value={form.username}
+      on:input={touch}
+    />
 
     <div class="grid gap-4 sm:grid-cols-2">
       <div>
