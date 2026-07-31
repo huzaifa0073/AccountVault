@@ -20,8 +20,9 @@ const config = {
     },
     // Poll version.json so open tabs notice a new deploy and hard-reload
     // instead of requesting deleted hashed chunks.
+    // Do not set version.name to Date.now() — client and SSR builds load this
+    // config separately and mismatched hashes break kit.start() (.data on undefined).
     version: {
-      name: Date.now().toString(),
       pollInterval: 30_000
     },
     alias: {
