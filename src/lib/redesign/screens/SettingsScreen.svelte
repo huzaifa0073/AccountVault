@@ -11,11 +11,12 @@
   import IconButton from '../components/IconButton.svelte';
   import Input from '../components/Input.svelte';
   import Label from '../components/Label.svelte';
+  import AppearancePicker from '../components/AppearancePicker.svelte';
   import PasswordField from '../components/PasswordField.svelte';
   import ProgressBar from '../components/ProgressBar.svelte';
-  import Segmented from '../components/Segmented.svelte';
   import Toast from '../components/Toast.svelte';
   import PaywallDialog from '../panels/PaywallDialog.svelte';
+  import { DEFAULT_APPEARANCE } from '../appearance.js';
   import { appNav, categoryGroups, platformGroups } from '../nav.js';
   import {
     IconCreditCard,
@@ -24,7 +25,6 @@
     IconLockOpen,
     IconLogout,
     IconMenu2,
-    IconMoon,
     IconPhoto,
     IconSettings,
     IconShieldLock,
@@ -44,7 +44,7 @@
     confirmNewPinCode,
     pinChangeBusy,
     pinChangeMessage,
-    theme
+    appearance
   } = vault;
 
   /** @type {'general' | 'profile' | 'plan' | 'security' | 'appearance' | 'data' | 'session'} */
@@ -76,7 +76,7 @@
   $: accountLimit = Number.isFinite(snap.accountLimit) ? snap.accountLimit : 100;
   $: planName = snap.currentPlan?.name || 'Free';
   $: userName = snap.currentProfileName || 'Vault';
-  $: appearance = $theme === 'dark' ? 'dark' : 'light';
+  $: appearancePrefs = $appearance || DEFAULT_APPEARANCE;
   $: identity = snap.currentProfileIdentity || vault.normalizedCloudUsername?.() || '—';
   $: signInMethod = snap.accessEmail ? 'Google' : 'Username + PIN';
   $: backupLabel = snap.cloudBackupSummary?.label || snap.syncStatus || 'Local';
@@ -455,30 +455,15 @@
                   </div>
                 </div>
               {:else if activeTab === 'appearance'}
-                <p class="mt-1 text-[13px] text-mute">Choose how Account Vault looks on this device.</p>
+                <p class="mt-1 text-[13px] text-mute">
+                  Mix mode, color, corner shape, and glass — or start from a preset.
+                </p>
 
-                <div class="mt-5 overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)]">
-                  <div class="flex items-center justify-between gap-4 px-4 py-4">
-                    <div class="min-w-0">
-                      <p class="flex items-center gap-2 text-[14px] font-medium text-ink">
-                        {#if appearance === 'dark'}
-                          <IconMoon size={16} stroke={1.7} />
-                        {:else}
-                          <IconSun size={16} stroke={1.7} />
-                        {/if}
-                        Theme
-                      </p>
-                      <p class="mt-0.5 text-[13px] text-mute">Light or dark for this browser.</p>
-                    </div>
-                    <Segmented
-                      value={appearance}
-                      options={[
-                        { id: 'light', label: 'Light' },
-                        { id: 'dark', label: 'Dark' }
-                      ]}
-                      on:change={(e) => vault.setTheme(e.detail)}
-                    />
-                  </div>
+                <div class="mt-5 rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)] p-5">
+                  <AppearancePicker
+                    value={appearancePrefs}
+                    on:change={(e) => vault.setAppearance(e.detail)}
+                  />
                 </div>
               {:else if activeTab === 'data'}
                 <p class="mt-1 text-[13px] text-mute">

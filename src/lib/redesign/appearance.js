@@ -1,0 +1,205 @@
+/** Composable appearance prefs for the redesign shell. */
+
+export const APPEARANCE_KEY = 'account-vault.appearance.v1';
+
+/** @typedef {'light' | 'dark' | 'system'} AppearanceMode */
+/** @typedef {'neutral' | 'mint' | 'forest' | 'ocean' | 'sand' | 'rose' | 'violet' | 'slate'} AppearanceAccent */
+/** @typedef {'sharp' | 'soft' | 'round' | 'pill'} AppearanceRadius */
+/** @typedef {'solid' | 'glass'} AppearanceSurface */
+
+/**
+ * @typedef {object} AppearancePrefs
+ * @property {AppearanceMode} mode
+ * @property {AppearanceAccent} accent
+ * @property {AppearanceRadius} radius
+ * @property {AppearanceSurface} surface
+ */
+
+/** @type {AppearancePrefs} */
+export const DEFAULT_APPEARANCE = {
+  mode: 'system',
+  accent: 'neutral',
+  radius: 'soft',
+  surface: 'solid'
+};
+
+export const MODE_OPTIONS = [
+  { id: 'light', label: 'Light', caption: 'Bright surfaces' },
+  { id: 'dark', label: 'Dark', caption: 'Low-light surfaces' },
+  { id: 'system', label: 'System', caption: 'Match the device' }
+];
+
+export const ACCENT_OPTIONS = [
+  { id: 'neutral', label: 'Neutral', swatch: '#a3a3a3', tint: '#f5f5f5' },
+  { id: 'mint', label: 'Mint', swatch: '#B3FFAA', tint: '#e9ffe4' },
+  { id: 'forest', label: 'Forest', swatch: '#4ade80', tint: '#e8f8ee' },
+  { id: 'ocean', label: 'Ocean', swatch: '#38bdf8', tint: '#e7f6fe' },
+  { id: 'sand', label: 'Sand', swatch: '#d6b28a', tint: '#f7f0e7' },
+  { id: 'rose', label: 'Rose', swatch: '#fb7185', tint: '#fdecef' },
+  { id: 'violet', label: 'Violet', swatch: '#a78bfa', tint: '#f3effe' },
+  { id: 'slate', label: 'Slate', swatch: '#94a3b8', tint: '#eef2f6' }
+];
+
+export const RADIUS_OPTIONS = [
+  { id: 'sharp', label: 'Sharp', caption: 'Tight corners' },
+  { id: 'soft', label: 'Soft', caption: 'Default radius' },
+  { id: 'round', label: 'Round', caption: 'Friendlier curves' },
+  { id: 'pill', label: 'Pill', caption: 'Very rounded' }
+];
+
+export const SURFACE_OPTIONS = [
+  { id: 'solid', label: 'Solid', caption: 'Opaque panels' },
+  { id: 'glass', label: 'Glass', caption: 'Frosted, translucent' }
+];
+
+/** Curated mixes users can apply in one tap, then tweak. */
+export const THEME_PRESETS = [
+  {
+    id: 'classic',
+    label: 'Classic',
+    prefs: { mode: 'light', accent: 'neutral', radius: 'soft', surface: 'solid' }
+  },
+  {
+    id: 'midnight',
+    label: 'Midnight',
+    prefs: { mode: 'dark', accent: 'slate', radius: 'soft', surface: 'solid' }
+  },
+  {
+    id: 'mint-mist',
+    label: 'Mint mist',
+    prefs: { mode: 'light', accent: 'mint', radius: 'round', surface: 'glass' }
+  },
+  {
+    id: 'mint-night',
+    label: 'Mint night',
+    prefs: { mode: 'dark', accent: 'mint', radius: 'soft', surface: 'solid' }
+  },
+  {
+    id: 'forest-glass',
+    label: 'Forest glass',
+    prefs: { mode: 'dark', accent: 'forest', radius: 'round', surface: 'glass' }
+  },
+  {
+    id: 'ocean-breeze',
+    label: 'Ocean breeze',
+    prefs: { mode: 'light', accent: 'ocean', radius: 'pill', surface: 'glass' }
+  },
+  {
+    id: 'warm-sand',
+    label: 'Warm sand',
+    prefs: { mode: 'light', accent: 'sand', radius: 'soft', surface: 'solid' }
+  },
+  {
+    id: 'rose-soft',
+    label: 'Rose soft',
+    prefs: { mode: 'light', accent: 'rose', radius: 'pill', surface: 'solid' }
+  },
+  {
+    id: 'violet-glow',
+    label: 'Violet glow',
+    prefs: { mode: 'dark', accent: 'violet', radius: 'round', surface: 'glass' }
+  },
+  {
+    id: 'sharp-mono',
+    label: 'Sharp mono',
+    prefs: { mode: 'dark', accent: 'neutral', radius: 'sharp', surface: 'solid' }
+  },
+  {
+    id: 'system-mint',
+    label: 'System mint',
+    prefs: { mode: 'system', accent: 'mint', radius: 'soft', surface: 'solid' }
+  },
+  {
+    id: 'slate-glass',
+    label: 'Slate glass',
+    prefs: { mode: 'system', accent: 'slate', radius: 'round', surface: 'glass' }
+  }
+];
+
+/** @param {Partial<AppearancePrefs> | null | undefined} value */
+export function normalizeAppearance(value) {
+  const mode = MODE_OPTIONS.some((o) => o.id === value?.mode) ? value.mode : DEFAULT_APPEARANCE.mode;
+  const accent = ACCENT_OPTIONS.some((o) => o.id === value?.accent)
+    ? value.accent
+    : DEFAULT_APPEARANCE.accent;
+  const radius = RADIUS_OPTIONS.some((o) => o.id === value?.radius)
+    ? value.radius
+    : DEFAULT_APPEARANCE.radius;
+  const surface = SURFACE_OPTIONS.some((o) => o.id === value?.surface)
+    ? value.surface
+    : DEFAULT_APPEARANCE.surface;
+  return { mode, accent, radius, surface };
+}
+
+export function prefersDarkScheme() {
+  if (typeof window === 'undefined' || !window.matchMedia) return false;
+  return window.matchMedia('(prefers-color-scheme: dark)').matches;
+}
+
+/** @param {AppearancePrefs} prefs */
+export function resolveAppearanceMode(prefs) {
+  if (prefs.mode === 'system') return prefersDarkScheme() ? 'dark' : 'light';
+  return prefs.mode === 'dark' ? 'dark' : 'light';
+}
+
+export function readAppearancePrefs() {
+  try {
+    const raw = localStorage.getItem(APPEARANCE_KEY);
+    if (raw) return normalizeAppearance(JSON.parse(raw));
+  } catch {
+    /* ignore */
+  }
+
+  // Migrate legacy light/dark theme key.
+  try {
+    const legacy = localStorage.getItem('account-vault.theme.v1');
+    if (legacy === 'light' || legacy === 'dark') {
+      return normalizeAppearance({ ...DEFAULT_APPEARANCE, mode: legacy });
+    }
+  } catch {
+    /* ignore */
+  }
+
+  return { ...DEFAULT_APPEARANCE };
+}
+
+/** @param {AppearancePrefs} prefs */
+export function persistAppearancePrefs(prefs) {
+  const next = normalizeAppearance(prefs);
+  localStorage.setItem(APPEARANCE_KEY, JSON.stringify(next));
+  // Keep legacy key in sync for older readers.
+  localStorage.setItem('account-vault.theme.v1', resolveAppearanceMode(next));
+  return next;
+}
+
+/**
+ * @param {HTMLElement | null | undefined} el
+ * @param {AppearancePrefs} prefs
+ */
+export function applyAppearanceToElement(el, prefs) {
+  if (!el) return;
+  const next = normalizeAppearance(prefs);
+  const resolved = resolveAppearanceMode(next);
+  el.classList.toggle('dark', resolved === 'dark');
+  el.dataset.accent = next.accent;
+  el.dataset.radius = next.radius;
+  el.dataset.surface = next.surface;
+  el.dataset.mode = next.mode;
+  if (typeof document !== 'undefined') {
+    document.documentElement.dataset.theme = resolved;
+  }
+}
+
+/** @param {AppearancePrefs} prefs */
+export function matchingPresetId(prefs) {
+  const next = normalizeAppearance(prefs);
+  return (
+    THEME_PRESETS.find(
+      (preset) =>
+        preset.prefs.mode === next.mode &&
+        preset.prefs.accent === next.accent &&
+        preset.prefs.radius === next.radius &&
+        preset.prefs.surface === next.surface
+    )?.id || ''
+  );
+}

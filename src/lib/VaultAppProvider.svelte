@@ -1,6 +1,6 @@
 <script>
   import './redesign/app.css';
-  import { onMount, setContext, tick } from 'svelte';
+  import { onDestroy, onMount, setContext, tick } from 'svelte';
   import { get, writable } from 'svelte/store';
   import { setVaultContext } from './vault-context.js';
   import { page } from '$app/stores';
@@ -9,6 +9,13 @@
   import LogRocket from 'logrocket';
   import { identifyVaultUser, resetLogRocketSession } from './logrocket.js';
   import LogoMark from './redesign/components/LogoMark.svelte';
+  import {
+    applyAppearanceToElement,
+    DEFAULT_APPEARANCE,
+    persistAppearancePrefs,
+    readAppearancePrefs,
+    resolveAppearanceMode
+  } from './redesign/appearance.js';
   import { vaultApi } from '../app/vault-service.ts';
   import {
     GOOGLE_LOGO_URL,
@@ -47,7 +54,6 @@
     readOnboardingLocation,
     createPanelShell,
     toggleSidebarOpen,
-    persistTheme,
     openExternalLink,
     hideBrokenCardIcon,
     hideBrokenPlatformLogo,
@@ -104,6 +110,11 @@
     recovery: false
   };
   let theme = 'light';
+  /** @type {import('./redesign/appearance.js').AppearancePrefs} */
+  let appearance = { ...DEFAULT_APPEARANCE };
+  const appearanceStore = writable(appearance);
+  let rootEl;
+  let systemThemeMq = null;
   const redesignTheme = writable(/** @type {'light' | 'dark'} */ ('light'));
   setContext('rd-theme', {
     theme: redesignTheme,
@@ -466,7 +477,9 @@
       setBillingMessage,
       setSyncStatus
     });
-    theme = launch.theme;
+    appearance = readAppearancePrefs();
+    theme = resolveAppearanceMode(appearance);
+    applyAppearance();
     sidebarOpen = launch.sidebarOpen;
     onboardingRoute = launch.onboardingRoute || $page.url.pathname === '/onboarding';
     onboardingStartStep = launch.onboardingStartStep;
@@ -828,15 +841,45 @@
     );
   }
 
+  function applyAppearance() {
+    appearance = persistAppearancePrefs(appearance);
+    theme = resolveAppearanceMode(appearance);
+    appearanceStore.set(appearance);
+    applyAppearanceToElement(rootEl, appearance);
+    redesignTheme.set(theme);
+    syncSystemThemeListener();
+  }
+
+  function setAppearance(next) {
+    appearance = { ...appearance, ...next };
+    applyAppearance();
+  }
+
   function setTheme(nextTheme) {
-    theme = persistTheme(nextTheme);
+    const mode = nextTheme === 'dark' || nextTheme === 'light' ? nextTheme : 'system';
+    setAppearance({ mode });
   }
 
   function toggleTheme() {
     setTheme(theme === 'dark' ? 'light' : 'dark');
   }
 
+  function syncSystemThemeListener() {
+    if (!browser) return;
+    if (!systemThemeMq) {
+      systemThemeMq = window.matchMedia('(prefers-color-scheme: dark)');
+      systemThemeMq.addEventListener('change', () => {
+        if (appearance.mode === 'system') applyAppearance();
+      });
+    }
+  }
+
+  $: if (rootEl) applyAppearanceToElement(rootEl, appearance);
   $: redesignTheme.set(theme === 'dark' ? 'dark' : 'light');
+
+  onDestroy(() => {
+    systemThemeMq = null;
+  });
 
   function deleteAccount(id, options = { confirmDelete: true }) {
     if (!deleteAccountManaged(id, options)) return;
@@ -1147,6 +1190,8 @@
     updateEditorPlatform,
     setTheme,
     toggleTheme,
+    setAppearance,
+    appearance: appearanceStore,
     deleteAccount,
     lockVault,
     PLAN_DETAILS,
@@ -1178,7 +1223,15 @@
 
 <svelte:window on:keydown={handleAddPanelKeydown} />
 
-<div class="rd-root min-h-[100dvh]" class:dark={theme === 'dark'}>
+<div
+  bind:this={rootEl}
+  class="rd-root min-h-[100dvh]"
+  class:dark={theme === 'dark'}
+  data-accent={appearance.accent}
+  data-radius={appearance.radius}
+  data-surface={appearance.surface}
+  data-mode={appearance.mode}
+>
   {#if appBooting}
     <main class="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-[var(--color-paper-2)] px-6">
       <LogoMark size={40} />

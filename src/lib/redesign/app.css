@@ -33,6 +33,7 @@
   --color-danger: #dc2626;
   --color-ok: #16a34a;
   --color-warn: #b45309;
+  --color-accent: #a3a3a3;
   /* Brand logos are mostly dark artwork, so their tile stays light in both themes. */
   --color-logo-tile: #fafafa;
 
@@ -48,6 +49,9 @@
     background: var(--color-paper);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+    transition:
+      background-color 200ms ease,
+      color 200ms ease;
   }
 
   .rd-root.dark {
@@ -61,9 +65,222 @@
     --color-paper-2: #111111;
     --color-paper-3: #171717;
     --color-focus: #fafafa;
+    --color-accent: #a3a3a3;
     --color-logo-tile: #e8e8e8;
     color: var(--color-ink);
     background: var(--color-paper);
+  }
+
+  /* Radius shapes */
+  .rd-root[data-radius='sharp'] {
+    --radius-sm: 2px;
+    --radius-md: 4px;
+    --radius-lg: 6px;
+  }
+  .rd-root[data-radius='soft'] {
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --radius-lg: 14px;
+  }
+  .rd-root[data-radius='round'] {
+    --radius-sm: 10px;
+    --radius-md: 14px;
+    --radius-lg: 20px;
+  }
+  .rd-root[data-radius='pill'] {
+    --radius-sm: 14px;
+    --radius-md: 20px;
+    --radius-lg: 28px;
+  }
+
+  /* Accent palettes — light */
+  .rd-root[data-accent='mint'] {
+    --color-accent: #b3ffaa;
+    --color-focus: #2f8f45;
+    --color-ok: #2f8f45;
+    --color-paper: #f4fff1;
+    --color-paper-2: #e9fce4;
+    --color-paper-3: #dcf6d4;
+    --color-line: #c6e8bf;
+    --color-line-2: #d9f2d3;
+    --color-ink: #102016;
+    --color-ink-2: #1c3323;
+  }
+  .rd-root[data-accent='forest'] {
+    --color-accent: #4ade80;
+    --color-focus: #15803d;
+    --color-ok: #15803d;
+    --color-paper: #f3faf5;
+    --color-paper-2: #e8f6ec;
+    --color-paper-3: #dcefe3;
+    --color-line: #c5ddce;
+    --color-ink: #102418;
+  }
+  .rd-root[data-accent='ocean'] {
+    --color-accent: #38bdf8;
+    --color-focus: #0284c7;
+    --color-ok: #0ea5e9;
+    --color-paper: #f3f9fd;
+    --color-paper-2: #e7f3fb;
+    --color-paper-3: #d9ebf7;
+    --color-line: #c2d8e8;
+    --color-ink: #0f2433;
+  }
+  .rd-root[data-accent='sand'] {
+    --color-accent: #d6b28a;
+    --color-focus: #a87640;
+    --color-ok: #b45309;
+    --color-paper: #faf6f0;
+    --color-paper-2: #f3ebe0;
+    --color-paper-3: #ebe0d1;
+    --color-line: #ddd0bc;
+    --color-ink: #2a2118;
+  }
+  .rd-root[data-accent='rose'] {
+    --color-accent: #fb7185;
+    --color-focus: #e11d48;
+    --color-ok: #e11d48;
+    --color-paper: #fff5f7;
+    --color-paper-2: #fdecef;
+    --color-paper-3: #f9dfe4;
+    --color-line: #efc9d1;
+    --color-ink: #2a1218;
+  }
+  .rd-root[data-accent='violet'] {
+    --color-accent: #a78bfa;
+    --color-focus: #7c3aed;
+    --color-ok: #7c3aed;
+    --color-paper: #f7f4ff;
+    --color-paper-2: #efeafc;
+    --color-paper-3: #e5ddf8;
+    --color-line: #d4cae8;
+    --color-ink: #1c1430;
+  }
+  .rd-root[data-accent='slate'] {
+    --color-accent: #94a3b8;
+    --color-focus: #475569;
+    --color-ok: #0f766e;
+    --color-paper: #f6f8fb;
+    --color-paper-2: #eef2f6;
+    --color-paper-3: #e4eaf1;
+    --color-line: #ced6e0;
+    --color-ink: #152033;
+  }
+
+  /* Accent palettes — dark */
+  .rd-root.dark[data-accent='mint'] {
+    --color-accent: #b3ffaa;
+    --color-focus: #b3ffaa;
+    --color-ok: #86efac;
+    --color-paper: #0b120d;
+    --color-paper-2: #111a13;
+    --color-paper-3: #172318;
+    --color-line: #243328;
+    --color-line-2: #1a261d;
+    --color-ink: #eaffee;
+    --color-ink-2: #ccefd4;
+    --color-mute: #8fb897;
+    --color-mute-2: #6a8a70;
+  }
+  .rd-root.dark[data-accent='forest'] {
+    --color-accent: #4ade80;
+    --color-focus: #4ade80;
+    --color-ok: #4ade80;
+    --color-paper: #0a130e;
+    --color-paper-2: #101a13;
+    --color-paper-3: #162219;
+    --color-line: #24352a;
+    --color-ink: #e8ffef;
+    --color-mute: #8fba9a;
+  }
+  .rd-root.dark[data-accent='ocean'] {
+    --color-accent: #38bdf8;
+    --color-focus: #38bdf8;
+    --color-ok: #38bdf8;
+    --color-paper: #071018;
+    --color-paper-2: #0c1722;
+    --color-paper-3: #122032;
+    --color-line: #1e3348;
+    --color-ink: #e8f5ff;
+    --color-mute: #8fb4cd;
+  }
+  .rd-root.dark[data-accent='sand'] {
+    --color-accent: #d6b28a;
+    --color-focus: #d6b28a;
+    --color-ok: #fbbf24;
+    --color-paper: #14100c;
+    --color-paper-2: #1c1611;
+    --color-paper-3: #261e17;
+    --color-line: #3a2f24;
+    --color-ink: #f7efe4;
+    --color-mute: #b9a48a;
+  }
+  .rd-root.dark[data-accent='rose'] {
+    --color-accent: #fb7185;
+    --color-focus: #fb7185;
+    --color-ok: #fb7185;
+    --color-paper: #14090c;
+    --color-paper-2: #1c0f13;
+    --color-paper-3: #28141a;
+    --color-line: #3d222a;
+    --color-ink: #ffe8ed;
+    --color-mute: #c7949e;
+  }
+  .rd-root.dark[data-accent='violet'] {
+    --color-accent: #a78bfa;
+    --color-focus: #a78bfa;
+    --color-ok: #a78bfa;
+    --color-paper: #100c18;
+    --color-paper-2: #171222;
+    --color-paper-3: #211a30;
+    --color-line: #322848;
+    --color-ink: #f1ebff;
+    --color-mute: #b0a0d4;
+  }
+  .rd-root.dark[data-accent='slate'] {
+    --color-accent: #94a3b8;
+    --color-focus: #cbd5e1;
+    --color-ok: #2dd4bf;
+    --color-paper: #0b1118;
+    --color-paper-2: #111821;
+    --color-paper-3: #182230;
+    --color-line: #273445;
+    --color-ink: #eef3f8;
+    --color-mute: #93a4b8;
+  }
+
+  /* Glass surfaces */
+  .rd-root[data-surface='glass'] {
+    background:
+      radial-gradient(
+        900px 420px at 12% -8%,
+        color-mix(in oklab, var(--color-accent) 28%, transparent),
+        transparent 60%
+      ),
+      radial-gradient(
+        700px 380px at 90% 0%,
+        color-mix(in oklab, var(--color-accent) 16%, transparent),
+        transparent 55%
+      ),
+      var(--color-paper-2);
+  }
+  .rd-root[data-surface='glass']:not(.dark) {
+    --color-paper: color-mix(in oklab, #ffffff 72%, transparent);
+    --color-paper-2: color-mix(in oklab, #ffffff 55%, transparent);
+    --color-paper-3: color-mix(in oklab, #ffffff 42%, transparent);
+  }
+  .rd-root.dark[data-surface='glass'] {
+    --color-paper: color-mix(in oklab, #0a0a0a 62%, transparent);
+    --color-paper-2: color-mix(in oklab, #111111 52%, transparent);
+    --color-paper-3: color-mix(in oklab, #171717 42%, transparent);
+  }
+  .rd-root[data-surface='glass'] aside,
+  .rd-root[data-surface='glass'] header,
+  .rd-root[data-surface='glass'] footer,
+  .rd-root[data-surface='glass'] [role='dialog'],
+  .rd-root[data-surface='glass'] [role='menu'] {
+    backdrop-filter: blur(16px) saturate(1.25);
+    -webkit-backdrop-filter: blur(16px) saturate(1.25);
   }
 
   .rd-root *,
