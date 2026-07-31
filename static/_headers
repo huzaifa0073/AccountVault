@@ -1,0 +1,18 @@
+# HTML / SPA shells must never be cached across deploys — hashed JS chunks change every build.
+/*
+  Cache-Control: no-cache
+
+# Fingerprinted build assets are safe to cache forever.
+/_app/immutable/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Version probe used by SvelteKit to detect new deploys.
+/_app/version.json
+  Cache-Control: no-cache
+
+# Fonts are content-hashed by filename in practice; keep a long cache.
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/brands/*
+  Cache-Control: public, max-age=604800

@@ -18,6 +18,12 @@ const config = {
     paths: {
       relative: false
     },
+    // Poll version.json so open tabs notice a new deploy and hard-reload
+    // instead of requesting deleted hashed chunks.
+    version: {
+      name: Date.now().toString(),
+      pollInterval: 30_000
+    },
     alias: {
       $components: 'src/components',
       $redesign: 'src/lib/redesign'
