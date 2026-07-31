@@ -1676,11 +1676,17 @@
       z-index: 2;
       display: grid;
       flex: 0 0 auto;
+      grid-template-columns: minmax(0, 1fr);
       align-items: stretch;
-      gap: 10px;
+      justify-content: stretch;
+      justify-items: stretch;
+      gap: 6px;
+      width: 100%;
       margin: 0;
-      padding: 12px 14px;
+      padding: 10px 12px;
+      border: 0;
       border-bottom: 1px solid color-mix(in srgb, #334155 55%, transparent);
+      border-radius: 0;
       background: color-mix(in srgb, #0f172a 92%, #1e293b 8%);
       box-shadow: none;
     }
@@ -1690,10 +1696,12 @@
       grid-template-columns: minmax(0, 1fr) auto;
       align-items: center;
       gap: 10px;
+      width: 100%;
       min-width: 0;
     }
 
     .details.library-editor.library-side-panel .panel-header-top .account-hero {
+      width: 100%;
       min-width: 0;
     }
 
@@ -2369,8 +2377,8 @@
       min-width: 0;
       margin: 0;
       overflow: hidden;
-      font-size: 1.12rem;
-      line-height: 1.2;
+      font-size: 1rem;
+      line-height: 1.15;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
@@ -2767,23 +2775,39 @@
     }
 
     .details.library-editor.library-side-panel > .panel-header {
-      gap: 10px;
-      padding: 12px 14px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      justify-content: stretch;
+      justify-items: stretch;
+      gap: 6px;
+      width: 100%;
+      margin: 0;
+      padding: 10px 12px;
+      border: 0;
       border-bottom: 1px solid color-mix(in srgb, #334155 58%, transparent);
+      border-radius: 0;
       background:
         linear-gradient(160deg, color-mix(in srgb, #152033 88%, #1d4ed8 12%), #101826 70%);
     }
 
+    .details.library-editor.library-side-panel .panel-header-top,
+    .details.library-editor.library-side-panel .account-meta-row {
+      width: 100%;
+      min-width: 0;
+    }
+
     .details.library-editor.library-side-panel .panel-header-top {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
     }
 
     .details.library-editor.library-side-panel .account-hero {
       display: grid;
-      grid-template-columns: 52px minmax(0, 1fr);
+      grid-template-columns: 40px minmax(0, 1fr);
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       width: 100%;
       min-width: 0;
       overflow: visible;
@@ -2791,21 +2815,21 @@
 
     .details.library-editor.library-side-panel .account-hero-icon {
       position: relative;
-      width: 52px;
-      height: 52px;
-      min-width: 52px;
-      max-width: 52px;
-      min-height: 52px;
-      max-height: 52px;
+      width: 40px;
+      height: 40px;
+      min-width: 40px;
+      max-width: 40px;
+      min-height: 40px;
+      max-height: 40px;
       flex-shrink: 0;
       overflow: hidden;
-      padding: 6px;
+      padding: 4px;
       border: 1px solid color-mix(in srgb, #475569 55%, var(--accent) 45%);
-      border-radius: 14px;
+      border-radius: 11px;
       background:
         linear-gradient(145deg, color-mix(in srgb, #1e293b 78%, white 8%), #0f172a);
       box-shadow:
-        0 10px 20px rgba(2, 8, 23, 0.36),
+        0 8px 16px rgba(2, 8, 23, 0.3),
         inset 0 1px 0 color-mix(in srgb, white 12%, transparent);
     }
 
@@ -2822,7 +2846,7 @@
 
     .details.library-editor.library-side-panel .account-hero-copy {
       display: grid;
-      gap: 4px;
+      gap: 2px;
       min-width: 0;
       max-width: 100%;
       overflow: hidden;
@@ -2857,9 +2881,9 @@
       margin: 0;
       overflow: hidden;
       color: #f8fafc;
-      font-size: 1.12rem;
+      font-size: 0.98rem;
       font-weight: 820;
-      line-height: 1.2;
+      line-height: 1.15;
       letter-spacing: -0.02em;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -2911,8 +2935,8 @@
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
       align-items: center;
-      gap: 8px 12px;
-      padding-top: 10px;
+      gap: 6px 10px;
+      padding-top: 6px;
       border-top: 1px solid color-mix(in srgb, #475569 42%, transparent);
       border-top-color: var(--editor-line, color-mix(in srgb, #475569 42%, transparent));
       color: var(--editor-muted, #94a3b8);
@@ -2963,9 +2987,9 @@
 
     .details.library-editor.library-side-panel .account-danger-zone {
       display: grid;
-      gap: 12px;
-      margin: 16px 12px 0;
-      padding: 16px 0 4px;
+      gap: 8px;
+      margin: 4px 0 0;
+      padding: 10px 0 0;
       border-top: 1px solid var(--editor-line, color-mix(in srgb, var(--border) 88%, transparent));
     }
 
@@ -3074,7 +3098,7 @@
     }
 
     .details.library-editor.library-side-panel .panel-scroll {
-      padding: 14px 14px 28px;
+      padding: 8px 10px 12px;
       scrollbar-width: thin;
       scrollbar-color: color-mix(in srgb, var(--accent) 45%, var(--border)) transparent;
       background: transparent;
@@ -3083,7 +3107,8 @@
     .details.library-editor.library-side-panel .account-edit-view,
     .details.library-editor.library-side-panel .account-read-view {
       display: grid;
-      gap: 12px;
+      gap: 8px;
+      padding: 0;
     }
 
     .details.library-editor.library-side-panel .account-edit-view > .account-edit-section,
@@ -3092,14 +3117,14 @@
       position: relative;
       z-index: 1;
       margin: 0;
-      padding: 14px;
+      padding: 8px 10px;
       overflow: visible;
       border: 1px solid var(--editor-card-border);
-      border-radius: 16px;
+      border-radius: 12px;
       background:
         linear-gradient(155deg, color-mix(in srgb, var(--editor-card) 92%, #2563eb 8%), var(--editor-card));
       box-shadow:
-        0 10px 24px rgba(2, 8, 23, 0.28),
+        0 8px 18px rgba(2, 8, 23, 0.22),
         inset 0 1px 0 color-mix(in srgb, white 6%, transparent);
     }
 
@@ -3111,8 +3136,8 @@
     .details.library-editor.library-side-panel .editor-card-heading {
       display: flex;
       align-items: center;
-      gap: 10px;
-      margin: 0 0 12px;
+      gap: 8px;
+      margin: 0 0 8px;
       min-width: 0;
     }
 
@@ -3151,18 +3176,54 @@
     .details.library-editor.library-side-panel .account-section-header h3 {
       margin: 0;
       color: #f1f5f9;
-      font-size: 0.92rem;
+      font-size: 0.84rem;
       font-weight: 800;
-      line-height: 1.2;
+      line-height: 1.15;
     }
 
     .details.library-editor.library-side-panel .account-read-section-heading,
     .details.library-editor.library-side-panel .account-section-header {
-      margin-bottom: 10px;
+      margin-bottom: 4px;
       border-bottom: 0;
       padding: 0;
       min-height: 0;
       background: transparent;
+    }
+
+    .details.library-editor.library-side-panel .account-read-rows {
+      gap: 0;
+    }
+
+    .details.library-editor.library-side-panel .account-read-row {
+      min-height: 34px;
+      grid-template-columns: 96px minmax(0, 1fr) auto;
+      gap: 6px;
+      padding: 5px 0;
+    }
+
+    .details.library-editor.library-side-panel .account-read-row + .account-read-row {
+      border-top-color: color-mix(in srgb, var(--border) 55%, transparent);
+    }
+
+    .details.library-editor.library-side-panel .account-read-label {
+      font-size: 0.66rem;
+    }
+
+    .details.library-editor.library-side-panel .account-read-value {
+      font-size: 0.76rem;
+    }
+
+    .details.library-editor.library-side-panel .account-read-actions,
+    .details.library-editor.library-side-panel .account-read-actions-spacer {
+      width: auto;
+      min-width: 0;
+      max-width: none;
+    }
+
+    .details.library-editor.library-side-panel .read-copy-button,
+    .details.library-editor.library-side-panel .read-text-button {
+      min-width: 28px;
+      height: 28px;
     }
 
     .details.library-editor.library-side-panel .editor-utility-stack {
@@ -3171,7 +3232,7 @@
     }
 
     .details.library-editor.library-side-panel .editor-utility-row {
-      padding: 12px 14px !important;
+      padding: 8px 10px !important;
     }
 
     .details.library-editor.library-side-panel .editor-utility-header {
@@ -3202,11 +3263,15 @@
     .details.library-editor.library-side-panel .account-edit-row {
       display: grid;
       min-width: 0;
-      gap: 7px;
+      gap: 5px;
       border-top: 0;
       padding: 0;
       min-height: 0;
       grid-template-columns: minmax(0, 1fr);
+    }
+
+    .details.library-editor.library-side-panel .account-edit-rows {
+      gap: 8px;
     }
 
     .details.library-editor.library-side-panel .account-edit-label {
@@ -3513,6 +3578,11 @@
       overscroll-behavior: contain;
       scrollbar-color: color-mix(in srgb, var(--accent) 38%, transparent) transparent;
       scrollbar-width: thin;
+    }
+
+    /* Detail panel: no outer padding so the header can sit edge-to-edge. */
+    .details.library-editor.library-side-panel {
+      padding: 0;
     }
 
     :root[data-theme="dark"] .library-side-panel,
