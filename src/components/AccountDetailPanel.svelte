@@ -10,6 +10,7 @@
     IconExternalLink,
     IconKey,
     IconLink,
+    IconMail,
     IconNotes,
     IconPencil,
     IconShieldLock,
@@ -296,17 +297,23 @@
     <div class="panel-scroll">
     {#if accountPanelEditing}
     <div class="account-edit-view">
-      <div class="editor-compact-grid">
-        <section class="account-read-section account-edit-section editor-compact-card" aria-labelledby={`edit-platform-${selectedAccount.id}`}>
-          <header class="editor-card-heading">
-            <span class="editor-card-icon" aria-hidden="true"><IconDeviceGamepad2 size={16} stroke={1.9} /></span>
-            <div>
-              <p class="eyebrow">Game / platform</p>
-              <h3 id={`edit-platform-${selectedAccount.id}`}>Platform</h3>
-            </div>
-          </header>
+      <section class="account-read-section account-edit-section editor-icon-card editor-overview-card" aria-labelledby={`edit-overview-${selectedAccount.id}`}>
+        <header class="editor-card-heading">
+          <span class="editor-card-icon" aria-hidden="true"><IconDeviceGamepad2 size={16} stroke={1.9} /></span>
+          <div>
+            <p class="eyebrow">Overview</p>
+            <h3 id={`edit-overview-${selectedAccount.id}`}>Platform & category</h3>
+          </div>
+        </header>
+
+        <div class="account-edit-rows editor-overview-rows">
           <div class="account-edit-row editor-platform-field">
-            <span class="sr-only">Game / platform</span>
+            <span class="account-edit-label">
+              <span class="account-edit-label-with-icon">
+                <IconDeviceGamepad2 size={14} stroke={1.9} aria-hidden="true" />
+                Game / platform
+              </span>
+            </span>
             <div class="account-edit-control">
               <ChoiceSelect
                 id={`account-platform-${selectedAccount.id}`}
@@ -320,18 +327,14 @@
               />
             </div>
           </div>
-        </section>
 
-        <section class="account-read-section account-edit-section editor-compact-card" aria-labelledby={`edit-category-${selectedAccount.id}`}>
-          <header class="editor-card-heading">
-            <span class="editor-card-icon" aria-hidden="true"><IconCategory size={16} stroke={1.9} /></span>
-            <div>
-              <p class="eyebrow">Category</p>
-              <h3 id={`edit-category-${selectedAccount.id}`}>Group</h3>
-            </div>
-          </header>
           <div class="account-edit-row editor-category-field">
-            <span class="sr-only">Category</span>
+            <span class="account-edit-label">
+              <span class="account-edit-label-with-icon">
+                <IconCategory size={14} stroke={1.9} aria-hidden="true" />
+                Category
+              </span>
+            </span>
             <div class="account-edit-control">
               <ChoiceSelect
                 id={`account-category-${selectedAccount.id}`}
@@ -343,8 +346,8 @@
               />
             </div>
           </div>
-        </section>
-      </div>
+        </div>
+      </section>
 
       <section class="account-read-section account-edit-section editor-icon-card" aria-labelledby={`edit-credentials-${selectedAccount.id}`}>
         <header class="editor-card-heading">
@@ -368,6 +371,7 @@
                   type="email"
                   required
                   autocomplete="username"
+                  title={selectedAccount.loginEmail || 'Email'}
                   value={selectedAccount.loginEmail}
                   placeholder="account@gmail.com"
                   on:input={(event) => updateAccount(selectedAccount.id, 'loginEmail', event.currentTarget.value)}
@@ -400,16 +404,22 @@
 
           {#if accountUsesTempMail}
             <div class="account-edit-row temp-mail-account-row">
-              <div class="account-edit-label">Temp inbox</div>
-              <div class="account-temp-mail-actions">
-                <button
-                  class="ghost"
-                  type="button"
-                  on:click={() => onOpenTempMail(selectedAccount.loginEmail)}
-                >
-                  Open mailbox
-                </button>
-              </div>
+              <button
+                class="temp-mail-open-button"
+                type="button"
+                on:click={() => onOpenTempMail(selectedAccount.loginEmail)}
+              >
+                <span class="temp-mail-open-icon" aria-hidden="true">
+                  <IconMail size={16} stroke={1.9} />
+                </span>
+                <span class="temp-mail-open-copy">
+                  <strong>Open mailbox</strong>
+                  <small>Read codes from this temp inbox</small>
+                </span>
+                <span class="temp-mail-open-arrow" aria-hidden="true">
+                  <IconExternalLink size={15} stroke={1.9} />
+                </span>
+              </button>
             </div>
           {/if}
 
@@ -419,18 +429,20 @@
               <small>(required)</small>
             </label>
             <div class="account-edit-control-row">
-              <PasswordInput
-                id={`account-password-${selectedAccount.id}`}
-                value={selectedAccount.password}
-                required
-                autocomplete="current-password"
-                placeholder="Saved password"
-                enableGenerate={true}
-                toggleDisabled={!selectedAccount.password}
-                onGenerate={(password) => updateAccount(selectedAccount.id, 'password', password)}
-                on:input={(event) => updateAccount(selectedAccount.id, 'password', event.currentTarget.value)}
-                on:keydown={handleCredentialKeydown}
-              />
+              <div class="account-edit-control">
+                <PasswordInput
+                  id={`account-password-${selectedAccount.id}`}
+                  value={selectedAccount.password}
+                  required
+                  autocomplete="current-password"
+                  placeholder="Saved password"
+                  enableGenerate={true}
+                  toggleDisabled={!selectedAccount.password}
+                  onGenerate={(password) => updateAccount(selectedAccount.id, 'password', password)}
+                  on:input={(event) => updateAccount(selectedAccount.id, 'password', event.currentTarget.value)}
+                  on:keydown={handleCredentialKeydown}
+                />
+              </div>
               <div class="account-edit-actions">
                 <FieldCopyButton
                   copied={copiedEditorField === 'password'}
@@ -474,47 +486,40 @@
       </section>
 
       <section
-        class="account-read-section account-edit-section account-description-section editor-icon-card"
-        aria-labelledby={`edit-description-${selectedAccount.id}`}
+        class="account-read-section account-edit-section account-description-section account-status-section editor-icon-card editor-meta-card"
+        aria-labelledby={`edit-meta-${selectedAccount.id}`}
       >
         <header class="editor-card-heading">
           <span class="editor-card-icon" aria-hidden="true"><IconTag size={16} stroke={1.9} /></span>
           <div>
-            <p class="eyebrow">Label</p>
-            <h3 id={`edit-description-${selectedAccount.id}`}>Label / tag</h3>
+            <p class="eyebrow">Details</p>
+            <h3 id={`edit-meta-${selectedAccount.id}`}>Label & status</h3>
           </div>
         </header>
-        <label class="account-edit-row editor-description-field optional-field">
-          <span class="account-edit-label">
-            Tag
-            <small>(optional)</small>
-          </span>
-          <div class="account-edit-control">
-            <input
-              value={selectedAccount.service}
-              placeholder="Main, alt, ranked, smurf..."
-              maxlength="48"
-              on:input={(event) => updateAccount(selectedAccount.id, 'service', event.currentTarget.value)}
-            />
-            <small class="account-label-hint">Shown on the account card under the platform name.</small>
-          </div>
-        </label>
-      </section>
+        <div class="account-edit-rows editor-meta-rows">
+          <label class="account-edit-row editor-description-field optional-field">
+            <span class="account-edit-label">
+              Label / tag
+              <small>(optional)</small>
+            </span>
+            <div class="account-edit-control">
+              <input
+                value={selectedAccount.service}
+                placeholder="Main, alt, ranked, smurf..."
+                maxlength="48"
+                on:input={(event) => updateAccount(selectedAccount.id, 'service', event.currentTarget.value)}
+              />
+              <small class="account-label-hint">Shown under the platform name on library cards.</small>
+            </div>
+          </label>
 
-      <section
-        class="account-read-section account-edit-section account-status-section editor-icon-card"
-        aria-labelledby={`edit-status-${selectedAccount.id}`}
-      >
-        <header class="editor-card-heading">
-          <span class="editor-card-icon" aria-hidden="true"><IconCircleCheck size={16} stroke={1.9} /></span>
-          <div>
-            <p class="eyebrow">Account status</p>
-            <h3 id={`edit-status-${selectedAccount.id}`}>Availability</h3>
-          </div>
-        </header>
-        <div class="account-edit-rows">
           <div class="account-edit-row editor-status-field">
-            <span class="account-edit-label">Status</span>
+            <span class="account-edit-label">
+              <span class="account-edit-label-with-icon">
+                <IconCircleCheck size={14} stroke={1.9} aria-hidden="true" />
+                Status
+              </span>
+            </span>
             <div class="account-edit-control">
               <ChoiceSelect
                 id={`account-status-${selectedAccount.id}`}
