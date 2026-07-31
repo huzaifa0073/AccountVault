@@ -97,7 +97,7 @@
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result !== 'string' || !selectedAccount?.id) return;
-      updateAccount(selectedAccount.id, 'logoUrl', reader.result);
+      updateAccount(selectedAccount.id, 'iconUrl', reader.result);
       logoUploadError = '';
     };
     reader.onerror = () => {
