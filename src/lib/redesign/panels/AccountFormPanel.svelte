@@ -1,8 +1,10 @@
 <script>
-  import { createEventDispatcher } from 'svelte';
+  import { createEventDispatcher, onDestroy } from 'svelte';
+  import { getVaultContext } from '$lib/vault-context.js';
   import Badge from '../components/Badge.svelte';
   import Button from '../components/Button.svelte';
   import Combobox from '../components/Combobox.svelte';
+  import CopyButton from '../components/CopyButton.svelte';
   import Field from '../components/Field.svelte';
   import IconButton from '../components/IconButton.svelte';
   import Input from '../components/Input.svelte';
@@ -46,6 +48,8 @@
   export let account = null;
 
   const dispatch = createEventDispatcher();
+  const vault = getVaultContext();
+  const { state } = vault;
 
   const emptyForm = {
     title: '',
@@ -70,7 +74,12 @@
   let saveState = 'clean';
   let error = '';
   let useTempMail = false;
-  let loaded = null;
+  let tempMailBusy = false;
+  let tempMailError = '';
+  /** @type {Record<string, any> | null} */
+  let mailbox = null;
+  let pollTimer = null;
+  let wasOpen = false;
 
   let newLinkedType = 'Discord';
   let newLinkedLabel = '';
@@ -83,14 +92,23 @@
   let linksOpen = false;
   let recoveryOpen = false;
 
-  // Reload the draft whenever a different account is opened.
-  $: if (open && account !== loaded) {
-    loaded = account;
+  $: credentials = ($state ?? {}).mailCredentials || { username: '', authHash: '' };
+  $: latestCode =
+    mailbox?.latestCode ||
+    mailbox?.messages?.find((message) => message.code)?.code ||
+    '';
+
+  // Reload the draft each time the panel opens.
+  $: if (open && !wasOpen) {
+    wasOpen = true;
     form = account ? { ...emptyForm, ...account, tags: [...(account.tags || [])] } : { ...emptyForm };
     saveState = 'clean';
     error = '';
+    resetTempMailSession();
+  } else if (!open && wasOpen) {
+    wasOpen = false;
+    resetTempMailSession();
   }
-  $: if (!open) loaded = null;
 
   $: platformMatch = platformCatalog.find((p) => p.name === form.platform);
   $: heading = mode === 'edit' ? form.title || 'Edit account' : 'Add account';
@@ -103,8 +121,111 @@
           ? 'Save changes'
           : 'Add to vault';
 
+  onDestroy(() => stopTempMailPolling());
+
   function touch() {
     if (saveState !== 'saving') saveState = 'unsaved';
+  }
+
+  function stopTempMailPolling() {
+    if (pollTimer) {
+      window.clearInterval(pollTimer);
+      pollTimer = null;
+    }
+  }
+
+  function resetTempMailSession() {
+    stopTempMailPolling();
+    useTempMail = false;
+    tempMailBusy = false;
+    tempMailError = '';
+    mailbox = null;
+  }
+
+  async function tempMailApi(action, payload = {}) {
+    const response = await fetch('/api/mail/temp', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action, ...credentials, ...payload })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.error || 'Temporary mail is unavailable.');
+    }
+    return data;
+  }
+
+  function startTempMailPolling() {
+    stopTempMailPolling();
+    pollTimer = window.setInterval(() => {
+      void refreshTempMail({ silent: true });
+    }, 4000);
+  }
+
+  async function refreshTempMail({ silent = false } = {}) {
+    if (!mailbox?.address && !form.email) return;
+    if (!silent) {
+      tempMailBusy = true;
+      tempMailError = '';
+    }
+    try {
+      const data = await tempMailApi('inbox', {
+        address: mailbox?.address || form.email || undefined
+      });
+      mailbox = data.mailbox || mailbox;
+    } catch (err) {
+      if (!silent) tempMailError = err.message || 'Could not refresh inbox.';
+    } finally {
+      if (!silent) tempMailBusy = false;
+    }
+  }
+
+  async function provisionTempMail() {
+    if (tempMailBusy) return;
+    tempMailBusy = true;
+    tempMailError = '';
+    try {
+      const created = await tempMailApi('create');
+      mailbox = created.mailbox || null;
+      if (!mailbox?.address) {
+        throw new Error('Temporary mail did not return an address.');
+      }
+      form.email = mailbox.address;
+      touch();
+      try {
+        const kept = await tempMailApi('keep', {
+          address: mailbox.address,
+          label: form.platform || form.title || 'Saved account'
+        });
+        if (kept.mailbox) mailbox = kept.mailbox;
+      } catch {
+        // Keep is best-effort; create already succeeded and save will retry keep.
+      }
+      startTempMailPolling();
+    } catch (err) {
+      tempMailError = err.message || 'Could not create temp mail.';
+      useTempMail = false;
+      mailbox = null;
+      stopTempMailPolling();
+    } finally {
+      tempMailBusy = false;
+    }
+  }
+
+  function onTempMailChange(enabled) {
+    useTempMail = enabled;
+    if (enabled) {
+      void provisionTempMail();
+      return;
+    }
+    stopTempMailPolling();
+    mailbox = null;
+    tempMailError = '';
+  }
+
+  function openTempMailInbox() {
+    const address = mailbox?.address || form.email;
+    vault.openTempMail?.(address);
   }
 
   function onPlatform(name) {
@@ -153,11 +274,15 @@
       return;
     }
     if (!form.email.trim()) {
-      error = 'Email is required.';
+      error = useTempMail ? 'Create a temp mail address first.' : 'Email is required.';
       return;
     }
     if (!form.password) {
       error = 'Password is required.';
+      return;
+    }
+    if (useTempMail && tempMailBusy) {
+      error = 'Temp mail is still being created.';
       return;
     }
     saveState = 'saving';
@@ -230,13 +355,19 @@
           class="flex-1"
           placeholder="account@gmail.com"
           bind:value={form.email}
+          disabled={useTempMail}
           on:input={touch}
         />
         <IconButton
-          label="Generate a private email"
+          label={useTempMail ? 'Create a new temp address' : 'Generate a private email'}
           size="lg"
           class="border border-[var(--color-line)]"
+          disabled={tempMailBusy}
           on:click={() => {
+            if (useTempMail) {
+              void provisionTempMail();
+              return;
+            }
             form.email = generateEmail(form.username || form.platform);
             touch();
           }}
@@ -246,10 +377,60 @@
       </div>
       <Toggle
         class="mt-2.5"
-        bind:checked={useTempMail}
+        checked={useTempMail}
+        disabled={tempMailBusy}
         label="Use a temp mail address"
         detail="Create a disposable inbox and save it with this account."
+        on:change={(e) => onTempMailChange(Boolean(e.detail))}
       />
+      {#if useTempMail || tempMailError}
+        <div
+          class="mt-2.5 rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-paper-2)] px-3.5 py-3"
+        >
+          {#if tempMailBusy && !mailbox?.address}
+            <p class="flex items-center gap-2 text-[13px] text-mute">
+              <IconMail size={15} stroke={1.7} />
+              Creating disposable inbox…
+            </p>
+          {:else if tempMailError}
+            <p class="flex items-start gap-2 text-[13px] text-danger" role="alert">
+              <IconAlertTriangle size={15} stroke={1.8} class="mt-0.5 shrink-0" />
+              {tempMailError}
+            </p>
+          {:else}
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <p class="text-[12px] font-medium text-mute">Temp inbox</p>
+                <p class="truncate text-[13px] text-ink">{mailbox?.address || form.email}</p>
+              </div>
+              <CopyButton value={mailbox?.address || form.email} label="Copy temp address" />
+            </div>
+            <div class="mt-2.5 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <p class="text-[12px] font-medium text-mute">Verification code</p>
+                {#if latestCode}
+                  <p class="font-mono text-[18px] tracking-wide text-ink">{latestCode}</p>
+                {:else}
+                  <p class="text-[13px] text-mute">{tempMailBusy ? 'Checking…' : 'Waiting for email…'}</p>
+                {/if}
+              </div>
+              {#if latestCode}
+                <CopyButton value={latestCode} label="Copy verification code" />
+              {/if}
+            </div>
+            <div class="mt-3 flex flex-wrap gap-2">
+              <Button variant="secondary" size="sm" disabled={tempMailBusy} on:click={openTempMailInbox}>
+                <IconExternalLink size={14} stroke={1.7} />
+                Open temp mail
+              </Button>
+              <Button variant="ghost" size="sm" disabled={tempMailBusy} on:click={() => refreshTempMail()}>
+                <IconRefresh size={14} stroke={1.7} />
+                Refresh
+              </Button>
+            </div>
+          {/if}
+        </div>
+      {/if}
     </div>
 
     <div>
@@ -392,12 +573,6 @@
       </p>
     {/if}
 
-    {#if useTempMail}
-      <p class="flex items-center gap-2 text-[12px] text-mute">
-        <IconMail size={14} stroke={1.7} />
-        A disposable inbox will be created when you save this account.
-      </p>
-    {/if}
   </div>
 
   <svelte:fragment slot="footer">

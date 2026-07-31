@@ -1,5 +1,6 @@
 <script>
   import { createEventDispatcher } from 'svelte';
+  import { getVaultContext } from '$lib/vault-context.js';
   import Badge from '../components/Badge.svelte';
   import Button from '../components/Button.svelte';
   import CopyButton from '../components/CopyButton.svelte';
@@ -14,6 +15,7 @@
     IconExternalLink,
     IconKey,
     IconLink,
+    IconMail,
     IconNotes,
     IconPencil,
     IconShieldLock,
@@ -28,6 +30,9 @@
   export let backdropClass = '';
 
   const dispatch = createEventDispatcher();
+  const vault = getVaultContext();
+
+  $: usesTempMail = /@privatesolution\.org$/i.test(String(account?.email || ''));
 </script>
 
 <SlideOver
@@ -87,6 +92,25 @@
       </FieldRow>
     {/if}
   </div>
+
+  {#if usesTempMail}
+    <button
+      type="button"
+      class="mt-3 flex w-full items-center gap-3 rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-paper-2)] px-3.5 py-3 text-left transition-colors duration-150 hover:bg-[var(--color-paper-3)]"
+      on:click={() => vault.openTempMail?.(account.email)}
+    >
+      <span
+        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--color-paper)] text-ink"
+      >
+        <IconMail size={16} stroke={1.7} />
+      </span>
+      <span class="min-w-0 flex-1">
+        <span class="block text-[13px] font-medium text-ink">Open temp mail</span>
+        <span class="block truncate text-[12px] text-mute">Check verification codes for this inbox</span>
+      </span>
+      <IconExternalLink size={15} stroke={1.7} class="shrink-0 text-mute" />
+    </button>
+  {/if}
 
   {#if account.tags?.length}
     <section class="mt-5">
