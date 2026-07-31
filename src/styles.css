@@ -6404,13 +6404,19 @@ input:-webkit-autofill:focus {
 }
 
 .details.library-editor.library-side-panel .account-hero-copy h2 {
+  display: -webkit-box;
   min-width: 0;
+  max-width: 100%;
   margin: 0;
   overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
   font-size: 1.08rem;
-  line-height: 1.15;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.2;
 }
 
 .details.library-editor.library-side-panel .account-meta-row {
@@ -9667,12 +9673,20 @@ textarea:not(:placeholder-shown) {
   grid-template-columns: 68px minmax(0, 1fr);
   align-items: center;
   gap: 14px;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .details.library-editor.library-side-panel .account-hero-icon {
   width: 68px;
   height: 68px;
+  min-width: 68px;
+  max-width: 68px;
   min-height: 68px;
+  max-height: 68px;
+  flex-shrink: 0;
+  overflow: hidden;
   padding: 9px;
   border: 1px solid color-mix(in srgb, var(--border) 65%, var(--accent) 35%);
   border-radius: 18px;
@@ -9691,17 +9705,23 @@ textarea:not(:placeholder-shown) {
 }
 
 .details.library-editor.library-side-panel .account-hero-copy {
+  display: flex;
+  flex-direction: column;
   gap: 6px;
   min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
 }
 
 .details.library-editor.library-side-panel .account-context-row {
   gap: 7px;
+  max-width: 100%;
 }
 
 .details.library-editor.library-side-panel .account-category-chip,
 .details.library-editor.library-side-panel .account-platform-label {
   min-height: 22px;
+  max-width: 100%;
   padding: 3px 8px;
   border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--border));
   border-radius: 999px;
@@ -9712,13 +9732,39 @@ textarea:not(:placeholder-shown) {
   line-height: 1;
   letter-spacing: 0.07em;
   text-transform: uppercase;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .details.library-editor.library-side-panel .account-hero-copy h2 {
+  display: -webkit-box;
+  min-width: 0;
+  max-width: 100%;
   margin: 0;
-  font-size: clamp(1.25rem, 2.2vw, 1.55rem);
-  line-height: 1.05;
-  letter-spacing: -0.035em;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  font-size: clamp(1.05rem, 2vw, 1.35rem);
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+}
+
+.details.library-editor.library-side-panel .account-hero-subtitle {
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  overflow: hidden;
+  color: color-mix(in srgb, var(--text) 62%, transparent);
+  font-size: 0.78rem;
+  font-weight: 650;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .details.library-editor.library-side-panel .account-meta-row {
