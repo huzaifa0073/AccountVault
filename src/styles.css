@@ -6858,26 +6858,28 @@ input:-webkit-autofill:focus {
 
 .details.library-editor.library-side-panel .account-meta-row {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 6px 8px;
+  width: 100%;
   min-width: 0;
   margin: 0;
-  overflow: hidden;
-  line-height: 1.2;
-  font-size: 0.7rem;
-  white-space: nowrap;
+  overflow: visible;
+  line-height: 1.25;
+  font-size: 0.72rem;
+  white-space: normal;
 }
 
 .details.library-editor.library-side-panel .account-meta-row .active-status,
 .details.library-editor.library-side-panel .account-meta-row .expired,
 .details.library-editor.library-side-panel .account-meta-row .obsolete,
 .details.library-editor.library-side-panel .account-meta-row .account-status-text {
+  flex: 0 0 auto;
   padding: 0;
   background: transparent;
   box-shadow: none;
-  font-size: 0.7rem;
-  line-height: 1.2;
+  font-size: 0.72rem;
+  line-height: 1.25;
 }
 
 .details.library-editor.library-side-panel .panel-header-dropdown button.edit-mode-action.active {
@@ -10175,11 +10177,11 @@ textarea:not(:placeholder-shown) {
 .details.library-editor.library-side-panel .account-category-chip {
   display: inline-flex;
   align-items: center;
-  flex: 0 1 auto;
+  flex: 0 0 auto;
   min-width: 0;
-  max-width: 9.5rem;
+  max-width: none;
   min-height: 20px;
-  padding: 2px 7px;
+  padding: 2px 8px;
   border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--border));
   border-radius: 999px;
   background: color-mix(in srgb, var(--accent) 12%, transparent);
@@ -10189,8 +10191,8 @@ textarea:not(:placeholder-shown) {
   line-height: 1;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow: visible;
+  text-overflow: clip;
   white-space: nowrap;
 }
 
@@ -10246,17 +10248,18 @@ textarea:not(:placeholder-shown) {
 
 .details.library-editor.library-side-panel .account-meta-row {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 6px 8px;
+  width: 100%;
   min-width: 0;
   margin: 0;
-  overflow: hidden;
+  overflow: visible;
   color: #94a3b8;
-  font-size: 0.7rem;
+  font-size: 0.72rem;
   font-weight: 650;
-  line-height: 1.2;
-  white-space: nowrap;
+  line-height: 1.25;
+  white-space: normal;
 }
 
 .details.library-editor.library-side-panel .account-meta-row .account-status-text,
@@ -10268,19 +10271,21 @@ textarea:not(:placeholder-shown) {
   border-radius: 0;
   background: transparent;
   box-shadow: none;
-  font-size: 0.7rem;
+  font-size: 0.72rem;
   font-weight: 750;
 }
 
 .details.library-editor.library-side-panel .account-meta-row .account-updated,
 .details.library-editor.library-side-panel .account-meta-row .editor-save-status {
+  flex: 0 1 auto;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow: visible;
+  text-overflow: clip;
   white-space: nowrap;
 }
 
 .details.library-editor.library-side-panel .account-meta-sep {
+  flex: 0 0 auto;
   color: #64748b;
 }
 

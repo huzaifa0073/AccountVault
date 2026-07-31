@@ -178,33 +178,6 @@
                 {/each}
               </div>
             {/if}
-            <div class="account-meta-row">
-              {#if selectedAccount.category}
-                <span class="account-category-chip" title={selectedAccount.category}>{selectedAccount.category}</span>
-              {/if}
-              <span
-                class="account-status-text"
-                class:active-status={effectiveStatus(selectedAccount) === 'Active'}
-                class:expired={effectiveStatus(selectedAccount) === 'Expired'}
-                class:obsolete={effectiveStatus(selectedAccount) === 'Obsolete'}
-              >
-                {effectiveStatus(selectedAccount)}
-              </span>
-              {#if selectedAccount.expiresAt && effectiveStatus(selectedAccount) === 'Expired'}
-                <span class="account-meta-sep" aria-hidden="true">·</span>
-                <span class="account-updated">Expired {selectedAccount.expiresAt}</span>
-              {:else}
-                <span class="account-meta-sep" aria-hidden="true">·</span>
-                <span class="account-updated">Updated {formatDate(selectedAccount.updatedAt)}</span>
-              {/if}
-              {#if accountPanelEditing && accountEditDirty}
-                <span class="editor-save-status unsaved" aria-live="polite">Unsaved</span>
-              {:else if editorSaveStatus}
-                <span class="editor-save-status" class:saving={editorSaveStatus === 'saving'} aria-live="polite">
-                  {editorSaveStatus === 'saving' ? 'Saving…' : 'Saved'}
-                </span>
-              {/if}
-            </div>
           </div>
         </div>
 
@@ -269,6 +242,34 @@
             <span>Delete</span>
           </button>
         </div>
+      </div>
+
+      <div class="account-meta-row">
+        {#if selectedAccount.category}
+          <span class="account-category-chip" title={selectedAccount.category}>{selectedAccount.category}</span>
+        {/if}
+        <span
+          class="account-status-text"
+          class:active-status={effectiveStatus(selectedAccount) === 'Active'}
+          class:expired={effectiveStatus(selectedAccount) === 'Expired'}
+          class:obsolete={effectiveStatus(selectedAccount) === 'Obsolete'}
+        >
+          {effectiveStatus(selectedAccount)}
+        </span>
+        {#if selectedAccount.expiresAt && effectiveStatus(selectedAccount) === 'Expired'}
+          <span class="account-meta-sep" aria-hidden="true">·</span>
+          <span class="account-updated">Expired {selectedAccount.expiresAt}</span>
+        {:else}
+          <span class="account-meta-sep" aria-hidden="true">·</span>
+          <span class="account-updated">Updated {formatDate(selectedAccount.updatedAt)}</span>
+        {/if}
+        {#if accountPanelEditing && accountEditDirty}
+          <span class="editor-save-status unsaved" aria-live="polite">Unsaved</span>
+        {:else if editorSaveStatus}
+          <span class="editor-save-status" class:saving={editorSaveStatus === 'saving'} aria-live="polite">
+            {editorSaveStatus === 'saving' ? 'Saving…' : 'Saved'}
+          </span>
+        {/if}
       </div>
 
       {#if logoUploadError}
