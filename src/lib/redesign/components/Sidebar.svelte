@@ -144,11 +144,11 @@
             <a
               href={item.href}
               title={collapsed ? item.label : ''}
-              class="rd-nav-link flex w-full items-center gap-2.5 px-3 py-2 text-[13px] transition-[background-color,box-shadow,transform] duration-150 {navActive(
+              class="rd-nav-link flex w-full items-center gap-2.5 px-3 py-2 text-[13px] transition-[background-color,box-shadow,color,transform] duration-150 {navActive(
                 item
               )
-                ? 'rd-nav-link-active font-medium text-ink'
-                : 'text-ink-2 hover:bg-[var(--color-paper-2)]'} {collapsed ? 'justify-center px-0' : ''}"
+                ? 'rd-nav-link-active font-medium'
+                : 'text-mute hover:bg-[var(--color-paper-2)] hover:text-ink-2'} {collapsed ? 'justify-center px-0' : ''}"
               on:click={() => (mobileOpen = false)}
             >
               {#if item.icon}
