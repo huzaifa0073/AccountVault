@@ -1,9 +1,6 @@
 <script>
-  import LandingScreen from '$redesign/screens/LandingScreen.svelte';
+  import { browser } from '$app/environment';
+  import { goto } from '$app/navigation';
+
+  if (browser) void goto('/', { replaceState: true });
 </script>
-
-<svelte:head>
-  <title>Landing · Redesign</title>
-</svelte:head>
-
-<LandingScreen />

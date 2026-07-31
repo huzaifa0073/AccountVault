@@ -1,6 +1,8 @@
 <script>
   import { browser } from '$app/environment';
   import { page } from '$app/stores';
+  import { get } from 'svelte/store';
+  import { getVaultContext } from '$lib/vault-context.js';
   import AccountCard from '../components/AccountCard.svelte';
   import AppShell from '../components/AppShell.svelte';
   import Button from '../components/Button.svelte';
@@ -15,7 +17,7 @@
   import AccountFormPanel from '../panels/AccountFormPanel.svelte';
   import DeleteConfirm from '../panels/DeleteConfirm.svelte';
   import PaywallDialog from '../panels/PaywallDialog.svelte';
-  import { demoAccounts, demoProfile } from '../demo-data.js';
+  import { toAddForm, toUiAccount, toVaultFields } from '../account-adapter.js';
   import { appNav, categoryGroups, platformGroups } from '../nav.js';
   import {
     IconArchive,
@@ -28,15 +30,13 @@
     IconStar
   } from '../icons.js';
 
-  let accounts = demoAccounts.map((a) => ({ ...a }));
-  let query = '';
-  let layout = 'grid';
-  let sort = 'recent';
-  let sortMenuOpen = false;
+  const vault = getVaultContext();
+  const { state, search, libraryLayout, sortMode, form } = vault;
+
   let sidebarOpen = false;
   let activeCategory = '';
   let activePlatform = '';
-
+  let sortMenuOpen = false;
   let detailAccount = null;
   let formMode = 'add';
   let formAccount = null;
@@ -44,17 +44,30 @@
   let deleteTarget = null;
   let paywallOpen = false;
   let toast = '';
+  let saveBusy = false;
 
   const sortOptions = [
     { id: 'recent', label: 'Recently updated', icon: IconClock },
     { id: 'name', label: 'Name A–Z', icon: IconSortAscendingLetters }
   ];
 
-  $: nav = appNav(accounts);
-  $: categories = categoryGroups(accounts);
-  $: platforms = platformGroups(accounts);
-  // searchParams is unavailable while prerendering, so the view flag is client-only.
+  $: snap = $state ?? {};
+  $: vaultAccounts = snap.accounts ?? [];
+  $: accounts = vaultAccounts.map(toUiAccount);
+  $: nav = appNav(vaultAccounts);
+  $: categories = categoryGroups(vaultAccounts);
+  $: platforms = platformGroups(vaultAccounts);
   $: favoritesView = browser && $page.url.searchParams.get('view') === 'favorites';
+  let query = '';
+  $: storeQuery = $search ?? '';
+  $: if (storeQuery !== query) query = storeQuery;
+  $: if (query !== storeQuery) search.set(query);
+  $: layout = $libraryLayout === 'list' ? 'list' : 'grid';
+  $: sort = $sortMode === 'name' ? 'name' : 'recent';
+  $: accountLimit = Number.isFinite(snap.accountLimit) ? snap.accountLimit : 100;
+  $: planName = snap.currentPlan?.name || 'Free';
+  $: userName = snap.currentProfileName || 'Vault';
+  $: atLimit = Boolean(snap.atAccountLimit);
   $: scoped = accounts
     .filter((a) => (favoritesView ? a.favorite : true))
     .filter((a) => (activeCategory ? a.category === activeCategory : true))
@@ -73,11 +86,30 @@
     query ? ` matching “${query}”` : ''
   }`;
   $: sortLabel = sortOptions.find((o) => o.id === sort)?.label || '';
-  $: atLimit = accounts.length >= demoProfile.accountLimit;
   $: panelOpen = Boolean(detailAccount) || formOpen;
+  $: if (snap.upgradeOpen) paywallOpen = true;
+  $: if (detailAccount) {
+    const fresh = accounts.find((a) => a.id === detailAccount.id);
+    if (fresh && fresh !== detailAccount) detailAccount = fresh;
+  }
+
+  function flash(message) {
+    toast = message;
+    setTimeout(() => (toast = ''), 2200);
+  }
+
+  function setLayout(value) {
+    libraryLayout.set(value);
+  }
+
+  function chooseSort(id) {
+    vault.chooseSortMode(id);
+    sortMenuOpen = false;
+  }
 
   function openAdd() {
     if (atLimit) {
+      vault.openUpgrade();
       paywallOpen = true;
       return;
     }
@@ -100,29 +132,51 @@
   }
 
   function toggleFavorite(account) {
-    accounts = accounts.map((a) => (a.id === account.id ? { ...a, favorite: !a.favorite } : a));
-    if (detailAccount?.id === account.id) detailAccount = accounts.find((a) => a.id === account.id);
+    vault.toggleFavorite(account.id);
   }
 
   function confirmDelete() {
-    accounts = accounts.filter((a) => a.id !== deleteTarget.id);
-    toast = `${deleteTarget.title} deleted`;
+    if (!deleteTarget) return;
+    const name = deleteTarget.title;
+    vault.deleteAccount(deleteTarget.id, { confirmDelete: false });
     deleteTarget = null;
     detailAccount = null;
-    setTimeout(() => (toast = ''), 2200);
+    flash(`${name} deleted`);
   }
 
-  function onSaved(event) {
+  async function onSaved(event) {
     const saved = event.detail;
-    if (formMode === 'edit' && formAccount) {
-      accounts = accounts.map((a) => (a.id === formAccount.id ? { ...a, ...saved } : a));
-      toast = `${saved.title} updated`;
-    } else {
-      accounts = [{ ...saved, id: `new-${accounts.length + 1}`, updatedAt: 'just now' }, ...accounts];
-      toast = `${saved.title} added`;
+    saveBusy = true;
+    try {
+      if (formMode === 'edit' && formAccount) {
+        const fields = toVaultFields(saved);
+        for (const [key, value] of Object.entries(fields)) {
+          if (key === 'gameName') {
+            vault.updateEditorPlatform(formAccount.id, value);
+          } else if (key === 'loginEmail' || key === 'email') {
+            vault.updateAccount(formAccount.id, 'loginEmail', fields.loginEmail);
+          } else if (key === 'service') {
+            vault.updateAccount(formAccount.id, 'service', value);
+          } else {
+            vault.updateAccount(formAccount.id, key, value);
+          }
+        }
+        await vault.flushPendingAccountEdits?.();
+        flash(`${saved.title || saved.platform} updated`);
+      } else {
+        form.set(toAddForm(saved));
+        await vault.addAccount();
+        const err = get(vault.accountCredentialError) || get(vault.platformFieldError);
+        if (err) {
+          flash(err);
+          return;
+        }
+        flash(`${saved.title || saved.platform} added`);
+      }
+      formOpen = false;
+    } finally {
+      saveBusy = false;
     }
-    setTimeout(() => (formOpen = false), 700);
-    setTimeout(() => (toast = ''), 2200);
   }
 </script>
 
@@ -133,14 +187,18 @@
   bind:activeCategory
   bind:activePlatform
   bind:sidebarOpen
-  userName={demoProfile.name}
-  planName={demoProfile.planName}
-  accountCount={accounts.length}
-  accountLimit={demoProfile.accountLimit}
-  on:upgrade={() => (paywallOpen = true)}
-  on:lock={() => (toast = 'Vault locked')}
-  on:export={() => (toast = 'Vault exported')}
-  on:import={() => (toast = 'Import ready')}
+  {userName}
+  {planName}
+  accountCount={vaultAccounts.length}
+  {accountLimit}
+  on:upgrade={() => {
+    vault.openUpgrade();
+    paywallOpen = true;
+  }}
+  on:lock={() => vault.lockVault()}
+  on:export={() => vault.exportEncryptedBackup()}
+  on:import={() => vault.importEncryptedBackup()}
+  on:signout={() => vault.signOutAccount()}
 >
   <header
     class="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-line)] bg-[var(--color-paper)] px-5 py-4"
@@ -156,7 +214,9 @@
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
-      <SearchInput bind:value={query} class="w-[220px]" shortcut="/" />
+      <div class="w-[220px]">
+        <SearchInput bind:value={query} shortcut="/" />
+      </div>
 
       <Menu bind:open={sortMenuOpen} align="end" width="w-[210px]">
         <svelte:fragment slot="trigger">
@@ -176,10 +236,7 @@
           <MenuItem
             label={option.label}
             selected={sort === option.id}
-            on:click={() => {
-              sort = option.id;
-              sortMenuOpen = false;
-            }}
+            on:click={() => chooseSort(option.id)}
           >
             <svelte:fragment slot="icon"><svelte:component this={option.icon} size={15} stroke={1.7} /></svelte:fragment>
           </MenuItem>
@@ -187,14 +244,15 @@
       </Menu>
 
       <Segmented
-        bind:value={layout}
+        value={layout}
         options={[
           { id: 'grid', label: 'Grid' },
           { id: 'list', label: 'List' }
         ]}
+        on:change={(e) => setLayout(e.detail)}
       />
 
-      <Button on:click={openAdd}>
+      <Button on:click={openAdd} disabled={saveBusy}>
         <IconPlus size={16} stroke={1.9} />
         Add account
       </Button>
@@ -215,6 +273,7 @@
               {layout}
               selected={detailAccount?.id === account.id}
               on:click={() => openDetail(account)}
+              on:favorite={(e) => toggleFavorite(e.detail)}
               on:keydown={(e) => (e.key === 'Enter' || e.key === ' ') && openDetail(account)}
             />
           {/each}
@@ -230,7 +289,7 @@
           body="Star the accounts you open most and they will show up here first."
         >
           <svelte:fragment slot="icon"><IconStar size={20} stroke={1.6} /></svelte:fragment>
-          <Button variant="secondary" href="/redesign/app">Back to all accounts</Button>
+          <Button variant="secondary" href="/app">Back to all accounts</Button>
         </EmptyState>
       {:else}
         <EmptyState
@@ -246,7 +305,6 @@
       {/if}
     </div>
 
-    <!-- Below lg the panels float over the list instead of squeezing it. -->
     <div
       class={panelOpen
         ? 'max-lg:fixed max-lg:inset-0 max-lg:z-40 max-lg:flex max-lg:justify-end lg:contents'
@@ -285,8 +343,13 @@
 
 <PaywallDialog
   bind:open={paywallOpen}
-  reason="You have reached the {demoProfile.accountLimit} account limit on the Free plan."
-  on:close={() => (paywallOpen = false)}
+  reason="You have reached the {accountLimit} account limit on the {planName} plan."
+  busy={snap.billingBusy}
+  on:close={() => {
+    paywallOpen = false;
+    vault.closeUpgrade();
+  }}
+  on:checkout={(e) => vault.beginCheckout(e.detail)}
 />
 
 <Toast message={toast} />

@@ -1,11 +1,25 @@
 <script>
   import { goto } from '$app/navigation';
-  import { AuthScreen } from '../../components/index.js';
+  import AuthScreen from '$redesign/screens/AuthScreen.svelte';
   import { getVaultContext } from '$lib/vault-context.js';
 
   const vault = getVaultContext();
-  const { state, theme, vaultMode, pinCode, confirmPinCode, authError, cloudUsername } = vault;
+  const { state, pinCode, confirmPinCode, authError, cloudUsername } = vault;
   $: snap = $state ?? {};
+
+  let username = '';
+  let password = '';
+  let confirmPassword = '';
+  $: error = $authError || '';
+
+  async function onSubmit(event) {
+    const { username: name, pin, confirmPin } = event.detail;
+    cloudUsername.set(name);
+    pinCode.set(pin);
+    confirmPinCode.set(confirmPin || '');
+    vault.setAuthError('');
+    await vault.unlockVault();
+  }
 </script>
 
 <svelte:head>
@@ -14,38 +28,21 @@
 
 {#if !snap.appBooting && !snap.isUnlocked}
   <AuthScreen
-    theme={$theme}
-    bind:vaultMode={$vaultMode}
-    bind:pinCode={$pinCode}
-    bind:confirmPinCode={$confirmPinCode}
-    bind:authError={$authError}
-    bind:cloudUsername={$cloudUsername}
-    authBusy={snap.authBusy}
-    googleLoginBusy={snap.googleLoginBusy}
-    identityLoading={snap.identityLoading}
-    accessEmail={snap.accessEmail}
-    hasLegacyData={snap.hasLegacyData}
-    GOOGLE_LOGO_URL={vault.GOOGLE_LOGO_URL}
-    vaultApi={vault.vaultApi}
-    getGoogleVaultKey={vault.getGoogleVaultKey}
-    encryptVault={vault.encryptVault}
-    cleanPin={vault.cleanPin}
-    onSetupVault={vault.setupVault}
-    onUnlockVault={vault.unlockVault}
-    onMigrateGoogleVault={vault.migrateGoogleVault}
-    onOpenGoogleVault={vault.openGoogleVault}
-    onSignInWithGoogle={vault.signInWithGoogle}
-    onSignOutGoogle={vault.signOutGoogle}
-    onToggleTheme={vault.toggleTheme}
-    onOpenOnboarding={vault.openOnboarding}
-    onSyncAuthLogRocketUser={vault.syncAuthLogRocketUser}
-    onSwitchToUnlock={() => {
-      vault.setForceCloudUnlock(true);
+    mode="login"
+    bind:username
+    bind:password
+    bind:confirmPassword
+    {error}
+    busy={snap.authBusy}
+    googleBusy={snap.googleLoginBusy}
+    googleEmail={snap.accessEmail || ''}
+    on:submit={onSubmit}
+    on:google={() => vault.signInWithGoogle()}
+    on:continueGoogle={() => vault.openGoogleVault()}
+    on:signOutGoogle={() => vault.signOutGoogle()}
+    on:switchMode={() => {
       vault.setAuthError('');
-      void goto('/login');
-    }}
-    onSwitchToSetup={() => {
-      vault.setAuthError('');
+      vault.setVaultMode('setup');
       void goto('/signup');
     }}
   />

@@ -1,9 +1,6 @@
 <script>
-  import SettingsScreen from '$redesign/screens/SettingsScreen.svelte';
+  import { browser } from '$app/environment';
+  import { goto } from '$app/navigation';
+
+  if (browser) void goto('/app/settings', { replaceState: true });
 </script>
-
-<svelte:head>
-  <title>Settings · Redesign</title>
-</svelte:head>
-
-<SettingsScreen />

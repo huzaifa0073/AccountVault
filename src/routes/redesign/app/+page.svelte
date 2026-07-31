@@ -1,9 +1,6 @@
 <script>
-  import LibraryScreen from '$redesign/screens/LibraryScreen.svelte';
+  import { browser } from '$app/environment';
+  import { goto } from '$app/navigation';
+
+  if (browser) void goto('/app', { replaceState: true });
 </script>
-
-<svelte:head>
-  <title>Library · Redesign</title>
-</svelte:head>
-
-<LibraryScreen />

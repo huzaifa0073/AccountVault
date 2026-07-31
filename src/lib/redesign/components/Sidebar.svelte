@@ -52,13 +52,15 @@
   // searchParams is unavailable while prerendering, so the view flag is client-only.
   $: view = browser ? $page.url.searchParams.get('view') : null;
   $: planLabel = `${planName} plan · ${accountCount} of ${accountLimit}`;
-  $: nearLimit = accountCount / accountLimit >= 0.8;
+  $: nearLimit = accountLimit > 0 && accountCount / accountLimit >= 0.8;
+  $: libraryPath = path === '/app' || path === '/redesign/app';
 
   function navActive(item) {
     if (!item.href) return false;
-    if (item.id === 'favorites') return path === '/redesign/app' && view === 'favorites';
-    if (item.id === 'all') return path === '/redesign/app' && view !== 'favorites';
-    return path === item.href || path.startsWith(`${item.href}/`);
+    if (item.id === 'favorites') return libraryPath && view === 'favorites';
+    if (item.id === 'all') return libraryPath && view !== 'favorites';
+    const hrefPath = item.href.split('?')[0];
+    return path === hrefPath || path.startsWith(`${hrefPath}/`);
   }
 
   function filterActive(kind, id) {
@@ -97,7 +99,7 @@
         ? 'flex-col items-center'
         : 'items-center justify-between'}"
     >
-      <a href="/redesign/landing" class="flex min-w-0 items-center gap-2.5 px-1">
+      <a href="/" class="flex min-w-0 items-center gap-2.5 px-1">
         <LogoMark size={28} />
         {#if !collapsed}
           <span class="min-w-0">
@@ -244,13 +246,14 @@
             <IconLock size={16} stroke={1.7} class="shrink-0 text-mute" />
             Lock vault
           </button>
-          <a
-            href="/redesign/login"
+          <button
+            type="button"
             class="flex w-full items-center gap-2.5 rounded-[var(--radius-md)] px-3 py-2 text-left text-[13px] text-ink-2 transition-colors duration-150 hover:bg-[var(--color-paper-2)]"
+            on:click={() => dispatch('signout')}
           >
             <IconLogout size={16} stroke={1.7} class="shrink-0 text-mute" />
             Sign out
-          </a>
+          </button>
         </div>
       {/if}
     </nav>
@@ -297,13 +300,13 @@
           </button>
         </svelte:fragment>
 
-        <MenuItem href="/redesign/app" label="Library" on:click={() => (userMenuOpen = false)}>
+        <MenuItem href="/app" label="Library" on:click={() => (userMenuOpen = false)}>
           <svelte:fragment slot="icon"><IconArchive size={15} stroke={1.7} /></svelte:fragment>
         </MenuItem>
-        <MenuItem href="/redesign/app/temp-mail" label="Temp mail" on:click={() => (userMenuOpen = false)}>
+        <MenuItem href="/app/temp-mail" label="Temp mail" on:click={() => (userMenuOpen = false)}>
           <svelte:fragment slot="icon"><IconMail size={15} stroke={1.7} /></svelte:fragment>
         </MenuItem>
-        <MenuItem href="/redesign/app/settings" label="Settings" on:click={() => (userMenuOpen = false)}>
+        <MenuItem href="/app/settings" label="Settings" on:click={() => (userMenuOpen = false)}>
           <svelte:fragment slot="icon"><IconSettings size={15} stroke={1.7} /></svelte:fragment>
         </MenuItem>
         <MenuItem
@@ -324,7 +327,14 @@
         >
           <svelte:fragment slot="icon"><IconLock size={15} stroke={1.7} /></svelte:fragment>
         </MenuItem>
-        <MenuItem href="/redesign/login" label="Sign out" danger>
+        <MenuItem
+          label="Sign out"
+          danger
+          on:click={() => {
+            userMenuOpen = false;
+            dispatch('signout');
+          }}
+        >
           <svelte:fragment slot="icon"><IconLogout size={15} stroke={1.7} /></svelte:fragment>
         </MenuItem>
       </Menu>

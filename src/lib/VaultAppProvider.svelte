@@ -1,14 +1,14 @@
 <script>
-  import '../styles.css';
-  import { onMount, tick } from 'svelte';
+  import './redesign/app.css';
+  import { onMount, setContext, tick } from 'svelte';
   import { get, writable } from 'svelte/store';
   import { setVaultContext } from './vault-context.js';
   import { page } from '$app/stores';
   import { goto } from '$app/navigation';
   import { browser } from '$app/environment';
   import LogRocket from 'logrocket';
-  import { AuthScreen } from '../components/index.js';
   import { identifyVaultUser, resetLogRocketSession } from './logrocket.js';
+  import LogoMark from './redesign/components/LogoMark.svelte';
   import { vaultApi } from '../app/vault-service.ts';
   import {
     GOOGLE_LOGO_URL,
@@ -104,6 +104,13 @@
     recovery: false
   };
   let theme = 'light';
+  const redesignTheme = writable(/** @type {'light' | 'dark'} */ ('light'));
+  setContext('rd-theme', {
+    theme: redesignTheme,
+    toggleTheme: () => {
+      setTheme(get(redesignTheme) === 'dark' ? 'light' : 'dark');
+    }
+  });
   let accounts = [];
   let profile;
   let selectedId = null;
@@ -829,8 +836,10 @@
     setTheme(theme === 'dark' ? 'light' : 'dark');
   }
 
-  function deleteAccount(id) {
-    if (!deleteAccountManaged(id)) return;
+  $: redesignTheme.set(theme === 'dark' ? 'dark' : 'light');
+
+  function deleteAccount(id, options = { confirmDelete: true }) {
+    if (!deleteAccountManaged(id, options)) return;
     beginPanelClose(() => {
       showAccountEditor = false;
     });
@@ -1169,12 +1178,13 @@
 
 <svelte:window on:keydown={handleAddPanelKeydown} />
 
-<div class="vault-app">
+<div class="rd-root min-h-[100dvh]" class:dark={theme === 'dark'}>
   {#if appBooting}
-    <AuthScreen appBooting {theme} />
+    <main class="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-[var(--color-paper-2)] px-6">
+      <LogoMark size={40} />
+      <p class="text-[14px] text-mute">Opening your vault…</p>
+    </main>
   {:else}
     <slot />
   {/if}
 </div>
-
-<!-- shell styles live in app/+layout.svelte -->

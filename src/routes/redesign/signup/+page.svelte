@@ -1,9 +1,6 @@
 <script>
-  import AuthScreen from '$redesign/screens/AuthScreen.svelte';
+  import { browser } from '$app/environment';
+  import { goto } from '$app/navigation';
+
+  if (browser) void goto('/signup', { replaceState: true });
 </script>
-
-<svelte:head>
-  <title>Sign up · Redesign</title>
-</svelte:head>
-
-<AuthScreen mode="signup" />

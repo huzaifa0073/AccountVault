@@ -1,4 +1,5 @@
 <script>
+  import { createEventDispatcher } from 'svelte';
   import Button from '../components/Button.svelte';
   import Divider from '../components/Divider.svelte';
   import Field from '../components/Field.svelte';
@@ -19,6 +20,7 @@
   /** @type {'login' | 'signup'} */
   export let mode = 'login';
   export let username = '';
+  /** PIN is stored as a string of up to 4 digits — vault crypto still uses PIN. */
   export let password = '';
   export let confirmPassword = '';
   export let error = '';
@@ -27,13 +29,14 @@
   /** Set when a Google identity is already connected. */
   export let googleEmail = '';
 
+  const dispatch = createEventDispatcher();
   const { theme, toggleTheme } = getRedesignTheme();
 
   const highlights = [
     {
       icon: IconShieldLock,
       title: 'Encrypted on this device',
-      body: 'Your password locks the vault in the browser before anything syncs.'
+      body: 'Your PIN locks the vault in the browser before anything syncs.'
     },
     {
       icon: IconDeviceGamepad2,
@@ -58,35 +61,46 @@
   $: subtitle = googleEmail
     ? 'Continue with Google to open your vault.'
     : isSignup
-      ? 'Choose a username and a password to get started.'
-      : 'Enter your username and password to continue.';
+      ? 'Choose a username and a 4-digit PIN to get started.'
+      : 'Enter your username and 4-digit PIN to continue.';
   $: submitLabel = busy
     ? isSignup
-      ? 'Creating account…'
-      : 'Signing in…'
+      ? 'Creating vault…'
+      : 'Unlocking…'
     : googleEmail
       ? 'Continue'
       : isSignup
-        ? 'Sign up'
-        : 'Sign in';
+        ? 'Create vault'
+        : 'Unlock vault';
+
+  function digitsOnly(value) {
+    return String(value || '')
+      .replace(/\D/g, '')
+      .slice(0, 4);
+  }
+
+  $: password = digitsOnly(password);
+  $: confirmPassword = digitsOnly(confirmPassword);
 
   function submit() {
     error = '';
-    if (googleEmail) return;
+    if (googleEmail) {
+      dispatch('continueGoogle');
+      return;
+    }
     if (!username.trim()) {
       error = 'Enter the username that finds your vault.';
       return;
     }
-    if (password.length < 8) {
-      error = 'Use a password with at least 8 characters.';
+    if (password.length !== 4) {
+      error = 'Enter your 4-digit PIN.';
       return;
     }
     if (isSignup && password !== confirmPassword) {
-      error = 'Both passwords need to match.';
+      error = 'Both PINs need to match.';
       return;
     }
-    busy = true;
-    setTimeout(() => (busy = false), 900);
+    dispatch('submit', { username: username.trim(), pin: password, confirmPin: confirmPassword });
   }
 </script>
 
@@ -98,7 +112,7 @@
       class="flex flex-col justify-between gap-8 border-r border-[var(--color-line)] bg-[var(--color-paper-2)] p-9 max-lg:hidden"
       aria-label="Product highlights"
     >
-      <a href="/redesign/landing" class="flex items-center gap-2.5">
+      <a href="/" class="flex items-center gap-2.5">
         <LogoMark size={34} />
         <span>
           <span class="block text-[15px] font-semibold tracking-[-0.02em] text-ink">Account Vault</span>
@@ -112,8 +126,8 @@
           Your accounts. Encrypted on this device.
         </h2>
         <p class="mt-3 max-w-[38ch] text-[14px] leading-relaxed text-mute">
-          A password-protected library for game logins, recovery notes, and linked profiles — without sending
-          secrets to the server in plaintext.
+          A PIN-protected library for game logins, recovery notes, and linked profiles — without sending secrets to
+          the server in plaintext.
         </p>
       </div>
 
@@ -139,7 +153,7 @@
 
     <section class="flex flex-col justify-center gap-4 p-6 sm:p-9" aria-labelledby="rd-auth-title">
       <header class="flex items-center justify-between gap-3">
-        <a href="/redesign/landing" class="flex items-center gap-2.5 lg:invisible">
+        <a href="/" class="flex items-center gap-2.5 lg:invisible">
           <LogoMark size={30} />
           <span class="text-[14px] font-semibold tracking-[-0.02em] text-ink">Account Vault</span>
         </a>
@@ -148,7 +162,10 @@
 
       <div>
         <p class="text-[11px] font-medium uppercase tracking-[0.1em] text-mute">{eyebrow}</p>
-        <h1 id="rd-auth-title" class="mt-2 text-[clamp(1.8rem,4vw,2.1rem)] font-semibold leading-[1.1] tracking-[-0.04em] text-ink">
+        <h1
+          id="rd-auth-title"
+          class="mt-2 text-[clamp(1.8rem,4vw,2.1rem)] font-semibold leading-[1.1] tracking-[-0.04em] text-ink"
+        >
           {title}
         </h1>
         <p class="mt-2 max-w-[42ch] text-[14px] leading-relaxed text-mute">{subtitle}</p>
@@ -168,13 +185,20 @@
           <button
             type="button"
             class="rounded-[var(--radius-sm)] px-2 py-1 text-[13px] font-medium text-ink underline-offset-4 transition-colors duration-150 hover:bg-[var(--color-paper-3)]"
-            on:click={() => (googleEmail = '')}
+            on:click={() => dispatch('signOutGoogle')}
           >
             Change
           </button>
         </div>
+        <Button size="lg" block disabled={busy} on:click={submit}>{submitLabel}</Button>
       {:else}
-        <Button variant="secondary" block size="lg" disabled={googleBusy} on:click={() => (googleBusy = !googleBusy)}>
+        <Button
+          variant="secondary"
+          block
+          size="lg"
+          disabled={googleBusy || busy}
+          on:click={() => dispatch('google')}
+        >
           <IconBrandGoogle size={18} stroke={2} />
           {googleBusy ? 'Opening Google…' : 'Continue with Google'}
         </Button>
@@ -191,23 +215,29 @@
           />
 
           <div>
-            <Label forId="rd-auth-password" hint={isSignup ? 'At least 8 characters' : ''}>Password</Label>
+            <Label forId="rd-auth-password" hint="4 digits">PIN</Label>
             <PasswordField
               id="rd-auth-password"
               bind:value={password}
-              placeholder={isSignup ? 'Create a password' : 'Your password'}
-              showGenerate={isSignup}
+              placeholder="••••"
+              inputmode="numeric"
+              autocomplete={isSignup ? 'new-password' : 'current-password'}
+              maxlength={4}
+              showGenerate={false}
               showCopy={false}
             />
           </div>
 
           {#if isSignup}
             <div>
-              <Label forId="rd-auth-confirm">Confirm password</Label>
+              <Label forId="rd-auth-confirm">Confirm PIN</Label>
               <PasswordField
                 id="rd-auth-confirm"
                 bind:value={confirmPassword}
-                placeholder="Type it again"
+                placeholder="••••"
+                inputmode="numeric"
+                autocomplete="new-password"
+                maxlength={4}
                 showGenerate={false}
                 showCopy={false}
               />
@@ -222,16 +252,12 @@
               <IconShieldLock size={15} stroke={1.8} />
             </span>
             <p class="text-[12px] leading-relaxed">
-              Your username finds your vault. Your password encrypts it and never leaves this browser.
+              Your username finds your vault. Your PIN encrypts it and never leaves this browser.
             </p>
           </div>
 
           <Button type="submit" size="lg" block disabled={busy}>{submitLabel}</Button>
         </form>
-      {/if}
-
-      {#if googleEmail}
-        <Button size="lg" block disabled={busy} on:click={submit}>{submitLabel}</Button>
       {/if}
 
       {#if error}
@@ -247,15 +273,16 @@
       <p class="flex flex-wrap items-center justify-center gap-1.5 text-[13px] text-mute">
         {isSignup ? 'Already have an account?' : 'Don’t have an account?'}
         <a
-          href={isSignup ? '/redesign/login' : '/redesign/signup'}
+          href={isSignup ? '/login' : '/signup'}
           class="font-medium text-ink underline decoration-[var(--color-line)] underline-offset-4 transition-colors duration-150 hover:decoration-[var(--color-ink)]"
+          on:click={() => dispatch('switchMode')}
         >
           {isSignup ? 'Log in' : 'Sign up'}
         </a>
       </p>
 
       <a
-        href="/redesign/onboarding"
+        href="/onboarding"
         class="text-center text-[13px] text-mute underline decoration-[var(--color-line)] underline-offset-4 transition-colors duration-150 hover:text-ink"
       >
         Take the quick tour

@@ -1,4 +1,5 @@
 <script>
+  import { createEventDispatcher } from 'svelte';
   import Badge from './Badge.svelte';
   import StatusPill from './StatusPill.svelte';
   import FavoriteButton from './FavoriteButton.svelte';
@@ -8,6 +9,8 @@
   export let selected = false;
   /** @type {'grid' | 'list'} */
   export let layout = 'grid';
+
+  const dispatch = createEventDispatcher();
 </script>
 
 {#if layout === 'list'}
@@ -47,7 +50,7 @@
     <span class="block w-16 shrink-0 text-right text-[12px] text-mute-2 max-md:hidden">{account.updatedAt || ''}</span>
 
     <div class="shrink-0" on:click|stopPropagation on:keydown|stopPropagation role="presentation">
-      <FavoriteButton active={Boolean(account.favorite)} on:click />
+      <FavoriteButton active={Boolean(account.favorite)} on:click={() => dispatch('favorite', account)} />
     </div>
 
     <span class="shrink-0 text-mute-2 transition-transform duration-150 group-hover:translate-x-0.5">
@@ -83,7 +86,7 @@
         </div>
       </div>
       <div class="shrink-0" on:click|stopPropagation on:keydown|stopPropagation role="presentation">
-        <FavoriteButton active={Boolean(account.favorite)} on:click />
+        <FavoriteButton active={Boolean(account.favorite)} on:click={() => dispatch('favorite', account)} />
       </div>
     </div>
 

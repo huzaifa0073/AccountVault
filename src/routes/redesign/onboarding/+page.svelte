@@ -1,9 +1,6 @@
 <script>
-  import OnboardingScreen from '$redesign/screens/OnboardingScreen.svelte';
+  import { browser } from '$app/environment';
+  import { goto } from '$app/navigation';
+
+  if (browser) void goto('/onboarding', { replaceState: true });
 </script>
-
-<svelte:head>
-  <title>Onboarding · Redesign</title>
-</svelte:head>
-
-<OnboardingScreen />

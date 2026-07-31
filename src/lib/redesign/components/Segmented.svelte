@@ -1,9 +1,13 @@
 <script>
+  import { createEventDispatcher } from 'svelte';
+
   /** @type {{ id: string, label: string }[]} */
   export let options = [];
   export let value = '';
   /** @type {'sm' | 'md'} */
   export let size = 'md';
+
+  const dispatch = createEventDispatcher();
 
   $: wrapH = size === 'md' ? 'h-11' : 'h-9';
   $: btnH = size === 'md' ? 'h-9' : 'h-7';
@@ -23,6 +27,7 @@
         : 'text-mute hover:text-ink border border-transparent'}"
       on:click={() => {
         value = opt.id;
+        dispatch('change', opt.id);
       }}
     >
       {opt.label}

@@ -15,14 +15,15 @@
   import TagInput from '../components/TagInput.svelte';
   import Textarea from '../components/Textarea.svelte';
   import Toggle from '../components/Toggle.svelte';
-  import {
-    categoryOptions,
-    linkedAccountTypes,
-    platformCatalog,
-    quickLinkTypes,
-    statusOptions
-  } from '../demo-data.js';
+  import { platformOptions as catalogPlatforms } from '../../../app/catalog.js';
+  import { categoryOptions, linkedAccountTypes, quickLinkTypes, statusOptions } from '../demo-data.js';
   import { generateEmail, uid } from '../utils.js';
+
+  const platformCatalog = catalogPlatforms.map((p) => ({
+    name: p.name,
+    logo: p.logoUrl || '',
+    caption: 'Popular platform'
+  }));
   import {
     IconAlertTriangle,
     IconCheck,
@@ -151,15 +152,17 @@
       error = 'Choose a game or platform first.';
       return;
     }
-    if (!form.username.trim() && !form.email.trim()) {
-      error = 'Add a username or an email so you can find this login later.';
+    if (!form.email.trim()) {
+      error = 'Email is required.';
+      return;
+    }
+    if (!form.password) {
+      error = 'Password is required.';
       return;
     }
     saveState = 'saving';
-    setTimeout(() => {
-      saveState = 'saved';
-      dispatch('save', { ...form, title: form.title || form.platform });
-    }, 700);
+    dispatch('save', { ...form, title: form.title || form.platform });
+    saveState = 'saved';
   }
 </script>
 

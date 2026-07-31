@@ -30,6 +30,7 @@
     on:import
     on:lock
     on:upgrade
+    on:signout
   />
   <div class="flex min-w-0 flex-1 flex-col">
     <slot />

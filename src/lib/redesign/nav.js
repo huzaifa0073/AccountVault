@@ -1,40 +1,46 @@
-import { demoAccounts } from './demo-data.js';
 import { IconArchive, IconMail, IconSettings, IconStar } from './icons.js';
+import { categoryGroupsFromVault, platformGroupsFromVault, toUiAccount } from './account-adapter.js';
 
-/** Sidebar nav for the redesign app screens. Links only — no vault logic. */
-export function appNav(accounts = demoAccounts) {
+/** Sidebar nav for app screens. */
+export function appNav(accounts = []) {
+  const list = Array.isArray(accounts) ? accounts : [];
+  const favorites = list.filter((a) => a.favorite).length;
   return [
     {
       id: 'all',
       label: 'All accounts',
       icon: IconArchive,
-      count: accounts.length,
-      href: '/redesign/app'
+      count: list.length,
+      href: '/app'
     },
     {
       id: 'favorites',
       label: 'Favorites',
       icon: IconStar,
-      count: accounts.filter((a) => a.favorite).length,
-      href: '/redesign/app?view=favorites'
+      count: favorites,
+      href: '/app?view=favorites'
     },
     {
       id: 'temp-mail',
       label: 'Temp mail',
       icon: IconMail,
-      href: '/redesign/app/temp-mail'
+      href: '/app/temp-mail'
     },
     {
       id: 'settings',
       label: 'Settings',
       icon: IconSettings,
-      href: '/redesign/app/settings'
+      href: '/app/settings'
     }
   ];
 }
 
-/** Category rows with counts taken from the accounts currently in the screen. */
-export function categoryGroups(accounts = demoAccounts) {
+/** Category rows with counts. Accepts vault or UI-shaped accounts. */
+export function categoryGroups(accounts = []) {
+  if (!accounts.length) return [];
+  if (accounts[0]?.gameName != null || accounts[0]?.loginEmail != null) {
+    return categoryGroupsFromVault(accounts);
+  }
   const seen = new Map();
   for (const account of accounts) {
     const name = account.category || 'Other';
@@ -43,8 +49,12 @@ export function categoryGroups(accounts = demoAccounts) {
   return [...seen.entries()].map(([id, count]) => ({ id, label: id, count }));
 }
 
-/** Platform rows with counts and the logo of the first matching account. */
-export function platformGroups(accounts = demoAccounts) {
+/** Platform rows with counts and logos. */
+export function platformGroups(accounts = []) {
+  if (!accounts.length) return [];
+  if (accounts[0]?.gameName != null || accounts[0]?.iconUrl != null) {
+    return platformGroupsFromVault(accounts);
+  }
   const seen = new Map();
   for (const account of accounts) {
     const name = account.platform || account.title;
@@ -54,4 +64,8 @@ export function platformGroups(accounts = demoAccounts) {
     seen.set(name, entry);
   }
   return [...seen.values()];
+}
+
+export function uiAccounts(accounts = []) {
+  return accounts.map(toUiAccount).filter(Boolean);
 }

@@ -1,4 +1,5 @@
 <script>
+  import { createEventDispatcher } from 'svelte';
   import { fly } from 'svelte/transition';
   import { cubicOut } from 'svelte/easing';
   import Button from '../components/Button.svelte';
@@ -10,7 +11,10 @@
   import { IconCheck, IconChevronLeft, IconShieldLock, IconSparkles } from '../icons.js';
 
   export let step = 0;
+  export let isUnlocked = false;
+  export let billingBusy = false;
 
+  const dispatch = createEventDispatcher();
   const { theme, toggleTheme } = getRedesignTheme();
 
   /** @type {string[]} */
@@ -26,23 +30,35 @@
   }
 
   function next() {
+    if (current.id === 'setup' && !isUnlocked) {
+      dispatch('createVault', step);
+      return;
+    }
     if (step < total - 1) step += 1;
   }
 
   function back() {
     if (step > 0) step -= 1;
   }
+
+  function finish(addFirst = false) {
+    dispatch('finish', addFirst);
+  }
+
+  function checkout() {
+    dispatch('checkout', billing);
+  }
 </script>
 
 <main class="flex min-h-[100dvh] flex-col bg-[var(--color-paper-2)]">
   <header class="flex items-center justify-between gap-3 px-5 py-4 sm:px-8">
-    <a href="/redesign/landing" class="flex items-center gap-2.5">
+    <a href="/" class="flex items-center gap-2.5">
       <LogoMark size={30} />
       <span class="text-[14px] font-semibold tracking-[-0.02em] text-ink">Account Vault</span>
     </a>
     <div class="flex items-center gap-1">
       <ThemeToggle theme={$theme} on:click={toggleTheme} />
-      <Button variant="ghost" size="sm" href="/redesign/app">Skip</Button>
+      <Button variant="ghost" size="sm" on:click={() => finish(false)}>Skip</Button>
     </div>
   </header>
 
@@ -119,8 +135,8 @@
 
           {#if current.id === 'setup'}
             <div class="mt-6 flex flex-wrap gap-2">
-              <Button href="/redesign/signup">Create my vault</Button>
-              <Button variant="secondary" href="/redesign/login">I already have one</Button>
+              <Button href="/signup">Create my vault</Button>
+              <Button variant="secondary" href="/login">I already have one</Button>
             </div>
           {/if}
 
@@ -178,13 +194,13 @@
 
         <div class="flex items-center gap-2">
           {#if isLast}
-            <Button variant="secondary" href="/redesign/app">Start free with 5 accounts</Button>
-            <Button href="/redesign/app">
+            <Button variant="secondary" on:click={() => finish(false)}>Start free with 5 accounts</Button>
+            <Button disabled={billingBusy} on:click={checkout}>
               <IconSparkles size={16} stroke={1.8} />
               {billing === 'yearly' ? 'Start 3-day free trial' : 'Continue to checkout'}
             </Button>
           {:else}
-            <Button variant="ghost" size="sm" href="/redesign/app">Skip for now</Button>
+            <Button variant="ghost" size="sm" on:click={() => finish(false)}>Skip for now</Button>
             <Button on:click={next}>Continue</Button>
           {/if}
         </div>

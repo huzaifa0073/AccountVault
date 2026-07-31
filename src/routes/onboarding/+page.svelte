@@ -1,10 +1,11 @@
 <script>
-  import Onboarding from '../../Onboarding.svelte';
+  import OnboardingScreen from '$redesign/screens/OnboardingScreen.svelte';
   import { getVaultContext } from '$lib/vault-context.js';
 
   const vault = getVaultContext();
   const { state, onboardingStartStep } = vault;
   $: snap = $state ?? {};
+  $: step = $onboardingStartStep || 0;
 </script>
 
 <svelte:head>
@@ -12,15 +13,12 @@
 </svelte:head>
 
 {#if !snap.appBooting}
-  <Onboarding
-    initialStep={$onboardingStartStep}
+  <OnboardingScreen
+    bind:step
     isUnlocked={snap.isUnlocked}
-    accountCount={snap.accounts?.length ?? 0}
-    billing={snap.billing}
     billingBusy={snap.billingBusy}
-    billingMessage={snap.billingMessage}
-    onCreateVault={vault.createVaultFromOnboarding}
-    onCheckout={vault.beginCheckout}
-    onFinish={vault.finishOnboarding}
+    on:createVault={(e) => vault.createVaultFromOnboarding(e.detail)}
+    on:checkout={(e) => vault.beginCheckout(e.detail)}
+    on:finish={(e) => vault.finishOnboarding(e.detail)}
   />
 {/if}
