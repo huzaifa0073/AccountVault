@@ -10343,11 +10343,16 @@ textarea:not(:placeholder-shown) {
 
 .details.library-editor.library-side-panel .account-edit-control .choice-trigger {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
   padding: 0 12px;
   overflow: hidden;
+}
+
+.details.library-editor.library-side-panel .account-edit-control .choice-trigger.has-marker,
+.details.library-editor.library-side-panel .account-edit-control .choice-trigger:has(.choice-brand-icon) {
+  grid-template-columns: auto minmax(0, 1fr) auto;
 }
 
 .details.library-editor.library-side-panel .account-edit-control .choice-trigger-copy {
@@ -10355,6 +10360,10 @@ textarea:not(:placeholder-shown) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.details.library-editor.library-side-panel .account-edit-control .choice-chevron {
+  justify-self: end;
 }
 
 .details.library-editor.library-side-panel .account-edit-control .choice-select.compact .choice-menu,
