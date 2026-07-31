@@ -1,4 +1,0 @@
-# Only rewrite real HTML routes. Do NOT use /* → index.html — that makes
-# missing hashed /assets/*.js return text/html and breaks module loading.
-/onboarding  /index.html  200
-/onboarding/ /index.html  200

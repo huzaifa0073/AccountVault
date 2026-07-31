@@ -31,7 +31,7 @@ export function createVaultFromOnboarding(resumeStep = 5, setters) {
   setters.setOnboardingRoute(false);
   setters.setVaultMode('setup');
   setters.setAuthError('');
-  window.history.pushState(null, '', '/');
+  window.history.pushState(null, '', '/signup');
 }
 
 /**
@@ -42,7 +42,7 @@ export function createVaultFromOnboarding(resumeStep = 5, setters) {
 export function finishOnboarding(addFirstAccount = false, { isUnlocked, setOnboardingRoute, onAddFirstAccount }) {
   localStorage.setItem(ONBOARDING_KEY, 'complete');
   setOnboardingRoute(false);
-  window.history.pushState(null, '', addFirstAccount && isUnlocked ? '/#add-entry' : '/');
+  window.history.pushState(null, '', addFirstAccount && isUnlocked ? '/app?add=1' : '/app');
   if (addFirstAccount && isUnlocked) {
     onAddFirstAccount?.();
   }

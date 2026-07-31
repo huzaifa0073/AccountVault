@@ -1,0 +1,3 @@
+# Client routes use the SvelteKit SPA shell. Existing static files and
+# Cloudflare Pages Functions (/api/*) take priority over this fallback.
+/*    /200.html   200

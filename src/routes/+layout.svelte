@@ -1,8 +1,14 @@
 <script>
   import { onMount, tick } from 'svelte';
   import { get } from 'svelte/store';
-  import Onboarding from './Onboarding.svelte';
-  import Paywall from './Paywall.svelte';
+  import { page } from '$app/stores';
+  import { goto } from '$app/navigation';
+  import { browser } from '$app/environment';
+  import '../styles.css';
+  import LogRocket from 'logrocket';
+  import LandingPage from '$lib/LandingPage.svelte';
+  import Onboarding from '../Onboarding.svelte';
+  import Paywall from '../Paywall.svelte';
   import {
     AuthScreen,
     VaultSidebar,
@@ -11,9 +17,9 @@
     LibraryView,
     AccountDetailPanel,
     AddAccountPanel
-  } from './components/index.js';
-  import { identifyVaultUser, resetLogRocketSession } from './lib/logrocket.js';
-  import { vaultApi } from './app/vault-service.ts';
+  } from '../components/index.js';
+  import { identifyVaultUser, resetLogRocketSession } from '../lib/logrocket.js';
+  import { vaultApi } from '../app/vault-service.ts';
   import {
     GOOGLE_LOGO_URL,
     PLAN_DETAILS,
@@ -62,8 +68,8 @@
     prepareAppLaunch,
     bootVaultIdentity,
     attachAppRuntimeListeners
-  } from './app/index.js';
-  import { generateStrongPassword } from './app/credentials.js';
+  } from '../app/index.js';
+  import { generateStrongPassword } from '../app/credentials.js';
 
   let search = '';
   let activeCategory = 'All';
@@ -81,7 +87,13 @@
   let addPanelTrigger;
   let form = blankForm();
   let showProfileLink = false;
-  let activePage = 'vault';
+  $: path = browser ? $page.url.pathname : '/';
+  /** @type {'vault' | 'settings' | 'temp-mail'} */
+  $: activePage = path.startsWith('/app/settings')
+    ? 'settings'
+    : path.startsWith('/app/temp-mail')
+      ? 'temp-mail'
+      : 'vault';
   let tempMailPreferredAddress = '';
   let showCurrentPin = false;
   let pinRevealTimer = null;
@@ -100,7 +112,7 @@
   let pinChangeMessage = '';
   let pinChangeBusy = false;
   let accountCreateBusy = false;
-  let onboardingRoute = typeof window !== 'undefined' && window.location.pathname === '/onboarding';
+  let onboardingRoute = false;
   let onboardingStartStep = 0;
   let formSections = {
     linked: false,
@@ -428,10 +440,9 @@
     showSelectedPassword.set(false);
     showFormPassword = false;
     hideCurrentPin();
-    activePage = 'vault';
     tempMailPreferredAddress = '';
-    if (window.location.hash === '#settings' || window.location.hash === '#temp-mail') {
-      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+    if (browser && $page.url.pathname.startsWith('/app')) {
+      void goto('/login', { replaceState: true });
     }
   }
 
@@ -440,11 +451,14 @@
   }
 
   onMount(() => {
+    try {
+      LogRocket.init('dafmhu/accountvalut');
+    } catch (_) {
+      /* already initialized in HMR */
+    }
+
     const syncActivePage = () => {
-      if (window.location.hash === '#settings') activePage = 'settings';
-      else if (window.location.hash === '#temp-mail') activePage = 'temp-mail';
-      else activePage = 'vault';
-      if (window.location.hash === '#add-entry') {
+      if ($page.url.hash === '#add-entry' || $page.url.searchParams.get('add') === '1') {
         showAddPanel = true;
         showAccountEditor = false;
         addAccountMode = 'simple';
@@ -452,7 +466,7 @@
         collapseFormSections();
         tick().then(() => beginPanelOpen());
       }
-      if (activePage !== 'settings') hideCurrentPin();
+      if (!$page.url.pathname.startsWith('/app/settings')) hideCurrentPin();
     };
 
     const launch = prepareAppLaunch({
@@ -463,7 +477,7 @@
     });
     theme = launch.theme;
     sidebarOpen = launch.sidebarOpen;
-    onboardingRoute = launch.onboardingRoute;
+    onboardingRoute = launch.onboardingRoute || $page.url.pathname === '/onboarding';
     onboardingStartStep = launch.onboardingStartStep;
 
     void bootVaultIdentity({
@@ -476,6 +490,14 @@
       openGoogleVault,
       unlockVault,
       setAppBooting
+    }).then(() => {
+      // Route guards after boot
+      const p = $page.url.pathname;
+      if (get(sessionStore).isUnlocked) {
+        if (p === '/' || p === '/login' || p === '/signup') void goto('/app', { replaceState: true });
+      } else if (p.startsWith('/app')) {
+        void goto('/login', { replaceState: true });
+      }
     });
 
     syncActivePage();
@@ -483,6 +505,7 @@
       syncActivePage,
       syncPath: () => {
         ({ onboardingRoute, onboardingStartStep } = readOnboardingLocation());
+        if ($page.url.pathname === '/onboarding') onboardingRoute = true;
       },
       closeSortMenuOutside: (event) => {
         if (sortMenuOpen && sortPicker && !sortPicker.contains(event.target)) sortMenuOpen = false;
@@ -631,10 +654,9 @@
   }
 
   function openVault() {
-    activePage = 'vault';
     tempMailPreferredAddress = '';
     hideCurrentPin();
-    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+    if (browser) void goto('/app');
   }
 
   function closeSidePanelsForPage() {
@@ -649,15 +671,13 @@
 
   function openTempMail(preferredAddress = '') {
     tempMailPreferredAddress = String(preferredAddress || '').trim().toLowerCase();
-    activePage = 'temp-mail';
     closeSidePanelsForPage();
-    window.location.hash = 'temp-mail';
+    if (browser) void goto('/app/temp-mail');
   }
 
   function openSettings() {
-    activePage = 'settings';
     closeSidePanelsForPage();
-    window.location.hash = 'settings';
+    if (browser) void goto('/app/settings');
   }
 
   function revealCurrentPin() {
@@ -686,6 +706,7 @@
         onboardingStartStep = value;
       }
     });
+    if (browser) void goto(`/onboarding?step=${step}`);
   }
 
   function createVaultFromOnboarding(resumeStep = 5) {
@@ -696,6 +717,7 @@
       setVaultMode,
       setAuthError
     });
+    if (browser) void goto('/signup');
   }
 
   function finishOnboarding(addFirstAccount = false) {
@@ -705,14 +727,15 @@
         onboardingRoute = value;
       },
       onAddFirstAccount: () => {
-        activePage = 'vault';
         showAddPanel = true;
         showAccountEditor = false;
         addAccountMode = 'simple';
         collapseFormSections();
+        if (browser) void goto('/app');
         tick().then(() => beginPanelOpen());
       }
     });
+    if (browser && !addFirstAccount) void goto('/app');
   }
 
   async function signOutAccount() {
@@ -828,12 +851,26 @@
       showAccountEditor = false;
     });
   }
+
+
+  $: if (browser && !isUnlocked && !appBooting) {
+    if (path === '/signup' && $vaultMode !== 'migrate' && $vaultMode !== 'setup') {
+      setVaultMode('setup');
+    } else if (path === '/login' && $vaultMode !== 'migrate' && $vaultMode !== 'unlock') {
+      setVaultMode('unlock');
+    }
+  }
+
+  $: if (browser && isUnlocked && (path === '/' || path === '/login' || path === '/signup')) {
+    void goto('/app', { replaceState: true });
+  }
+
 </script>
 <svelte:window on:keydown={handleAddPanelKeydown} />
 
 {#if appBooting}
   <AuthScreen appBooting {theme} />
-{:else if onboardingRoute}
+{:else if onboardingRoute || path === '/onboarding'}
   <Onboarding
     initialStep={onboardingStartStep}
     {isUnlocked}
@@ -844,6 +881,14 @@
     onCreateVault={createVaultFromOnboarding}
     onCheckout={beginCheckout}
     onFinish={finishOnboarding}
+  />
+{:else if !isUnlocked && path === '/'}
+  <LandingPage
+    {theme}
+    onToggleTheme={toggleTheme}
+    onLogin={() => { setVaultMode('unlock'); void goto('/login'); }}
+    onSignup={() => { setVaultMode('setup'); void goto('/signup'); }}
+    onOpenOnboarding={() => openOnboarding(0)}
   />
 {:else if !isUnlocked}
   <AuthScreen
@@ -876,10 +921,12 @@
       setVaultMode('unlock');
       setForceCloudUnlock(true);
       setAuthError('');
+      if (browser) void goto('/login');
     }}
     onSwitchToSetup={() => {
       setVaultMode('setup');
       setAuthError('');
+      if (browser) void goto('/signup');
     }}
   />
 {:else}
@@ -1148,6 +1195,10 @@
     {/if}
   </main>
 {/if}
+
+<!-- Route pages are markers; chrome is composed above. -->
+<slot />
+
 <style>
   :global {
     .shell-content {

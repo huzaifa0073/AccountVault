@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "sh scripts/dev-full.sh",
-    "dev:vite": "vite --host 127.0.0.1 --port 5173 --strictPort",
+    "dev:vite": "vite dev --host 127.0.0.1 --port 5173 --strictPort",
     "dev:stop": "sh scripts/stop-dev.sh",
     "dev:full": "npm run dev",
     "db:local": "wrangler d1 execute account-vault-db --local --file=./schema.sql",
@@ -14,10 +14,13 @@
     "logos:sync": "node scripts/fetch-1000logos.mjs",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",
-    "deploy": "npm run build && wrangler pages deploy dist --project-name=accountvault --commit-dirty=true"
+    "deploy": "npm run build && wrangler pages deploy dist --project-name=accountvault --commit-dirty=true",
+    "prepare": "svelte-kit sync || echo \"svelte-kit sync skipped\""
   },
   "devDependencies": {
-    "@sveltejs/vite-plugin-svelte": "^5.1.1",
+    "@sveltejs/adapter-static": "^3.0.10",
+    "@sveltejs/kit": "^2.70.2",
+    "@sveltejs/vite-plugin-svelte": "5.1.1",
     "svelte": "^5.0.0",
     "vite": "^6.4.3",
     "wrangler": "^4.112.0"

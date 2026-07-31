@@ -10,7 +10,7 @@ export CLOUDFLARE_ACCOUNT_ID="${CLOUDFLARE_ACCOUNT_ID:-6ad108657877669406a41cc47
 sh scripts/stop-dev.sh
 npm run db:local
 
-npx wrangler pages dev public \
+npx wrangler pages dev static \
   --ip 127.0.0.1 \
   --port 8788 &
 WRANGLER_PID=$!
