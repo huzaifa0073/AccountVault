@@ -1,4 +1,12 @@
-import { IconArchive, IconMail, IconSettings, IconStar } from './icons.js';
+import {
+  IconArchive,
+  IconMail,
+  IconNotes,
+  IconPhone,
+  IconSettings,
+  IconShieldLock,
+  IconStar
+} from './icons.js';
 import { categoryGroupsFromVault, platformGroupsFromVault, toUiAccount } from './account-adapter.js';
 
 /** Sidebar nav for app screens. */
@@ -25,6 +33,24 @@ export function appNav(accounts = []) {
       label: 'Temp mail',
       icon: IconMail,
       href: '/app/temp-mail'
+    },
+    {
+      id: 'burner',
+      label: 'Burner number',
+      icon: IconPhone,
+      href: '/app/burner'
+    },
+    {
+      id: 'mfa',
+      label: 'MFA',
+      icon: IconShieldLock,
+      href: '/app/mfa'
+    },
+    {
+      id: 'notes',
+      label: 'Notes',
+      icon: IconNotes,
+      href: '/app/notes'
     },
     {
       id: 'settings',

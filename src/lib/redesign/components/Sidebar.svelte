@@ -21,7 +21,10 @@
     IconLock,
     IconLogout,
     IconMail,
+    IconNotes,
+    IconPhone,
     IconSettings,
+    IconShieldLock,
     IconSparkles,
     IconUpload,
     IconX
@@ -305,6 +308,15 @@
         </MenuItem>
         <MenuItem href="/app/temp-mail" label="Temp mail" on:click={() => (userMenuOpen = false)}>
           <svelte:fragment slot="icon"><IconMail size={15} stroke={1.7} /></svelte:fragment>
+        </MenuItem>
+        <MenuItem href="/app/burner" label="Burner number" on:click={() => (userMenuOpen = false)}>
+          <svelte:fragment slot="icon"><IconPhone size={15} stroke={1.7} /></svelte:fragment>
+        </MenuItem>
+        <MenuItem href="/app/mfa" label="MFA" on:click={() => (userMenuOpen = false)}>
+          <svelte:fragment slot="icon"><IconShieldLock size={15} stroke={1.7} /></svelte:fragment>
+        </MenuItem>
+        <MenuItem href="/app/notes" label="Notes" on:click={() => (userMenuOpen = false)}>
+          <svelte:fragment slot="icon"><IconNotes size={15} stroke={1.7} /></svelte:fragment>
         </MenuItem>
         <MenuItem href="/app/settings" label="Settings" on:click={() => (userMenuOpen = false)}>
           <svelte:fragment slot="icon"><IconSettings size={15} stroke={1.7} /></svelte:fragment>
