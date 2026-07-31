@@ -6958,7 +6958,13 @@ input:-webkit-autofill:focus {
 
 .details.library-editor.library-side-panel .editor-status-field {
   width: auto;
-  max-width: none;
+  max-width: 168px;
+}
+
+.details.library-editor.library-side-panel .editor-status-field .account-edit-control,
+.details.library-editor.library-side-panel .editor-status-field .choice-select {
+  width: 100%;
+  max-width: 168px;
 }
 
 .details.library-editor.library-side-panel .editor-account-id-field {
@@ -10502,9 +10508,16 @@ textarea:not(:placeholder-shown) {
   overflow: visible;
 }
 
-.details.library-editor.library-side-panel .account-status-section .account-edit-control,
-.details.library-editor.library-side-panel .editor-status-field .account-edit-control {
-  max-width: none;
+.details.library-editor.library-side-panel .account-status-section .editor-status-field .account-edit-control,
+.details.library-editor.library-side-panel .editor-status-field .account-edit-control,
+.details.library-editor.library-side-panel .editor-status-field .choice-select {
+  width: min(100%, 168px);
+  max-width: 168px;
+}
+
+.details.library-editor.library-side-panel .editor-status-field .choice-select.compact .choice-menu {
+  width: max(100%, 168px);
+  min-width: 168px;
 }
 
 .details.library-editor.library-side-panel .account-info-section {
