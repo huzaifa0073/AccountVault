@@ -1148,3 +1148,219 @@
     {/if}
   </main>
 {/if}
+<style>
+  :global {
+    .shell-content {
+      flex: 1 1 auto;
+      min-width: 0;
+      width: 100%;
+    }
+
+    .shell.vault-layout {
+      display: flex;
+      align-items: stretch;
+      gap: 0;
+      width: min(100% - 48px, 1760px);
+      margin-inline: auto;
+      padding: 12px 0 18px;
+      transition: none;
+    }
+
+    .shell.vault-layout .shell-content {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .vault-panel-slot {
+      position: fixed;
+      z-index: 90;
+      top: 12px;
+      right: 12px;
+      bottom: 12px;
+      display: flex;
+      width: min(420px, calc(100vw - 24px));
+      min-width: 0;
+      height: auto;
+      max-height: calc(100dvh - 24px);
+      overflow: hidden;
+      border-radius: 24px;
+      opacity: 0;
+      pointer-events: none;
+      visibility: hidden;
+      transform: translate3d(calc(100% + 28px), 0, 0);
+      backface-visibility: hidden;
+      contain: layout paint style;
+      transition:
+        transform 240ms cubic-bezier(0.16, 1, 0.3, 1),
+        opacity 160ms ease,
+        visibility 0s linear 240ms;
+    }
+
+    .vault-panel-slot.open {
+      opacity: 1;
+      pointer-events: auto;
+      visibility: visible;
+      transform: translate3d(0, 0, 0);
+      transition:
+        transform 240ms cubic-bezier(0.16, 1, 0.3, 1),
+        opacity 160ms ease,
+        visibility 0s linear 0s;
+      will-change: transform, opacity;
+    }
+
+    .sidebar-backdrop {
+      display: none;
+    }
+
+    .upgrade-backdrop {
+      position: fixed;
+      z-index: 100;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      overflow-y: auto;
+      padding: 28px;
+      background: color-mix(in srgb, #050a12 72%, transparent);
+      -webkit-backdrop-filter: blur(14px) saturate(110%);
+      backdrop-filter: blur(14px) saturate(110%);
+      animation: upgrade-backdrop-in 180ms ease-out both;
+    }
+
+    .upgrade-dialog {
+      width: min(520px, 100%);
+      max-height: calc(100dvh - 56px);
+      overflow-y: auto;
+      border: 0;
+      border-radius: 26px;
+      padding: 0;
+      background: transparent;
+      color: var(--text);
+      box-shadow: none;
+      animation: upgrade-dialog-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    .upgrade-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    .upgrade-header h2 {
+      margin: 9px 0 7px;
+      color: var(--text);
+      font-size: clamp(1.75rem, 4vw, 2.45rem);
+      letter-spacing: -0.045em;
+      line-height: 1.02;
+    }
+
+    .upgrade-header p {
+      max-width: 650px;
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .upgrade-close {
+      flex: 0 0 auto;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 9px 12px;
+      background: var(--panel-soft);
+      color: var(--text);
+      font-weight: 800;
+    }
+
+    .upgrade-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 18px;
+      margin-top: 18px;
+      color: var(--muted);
+      font-size: 0.76rem;
+    }
+
+    .upgrade-footer span:first-child {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .upgrade-error {
+      margin: 14px 0 0;
+      border: 1px solid color-mix(in srgb, #dc2626 28%, var(--border));
+      border-radius: 12px;
+      padding: 11px 12px;
+      background: color-mix(in srgb, #dc2626 8%, var(--panel-strong));
+      color: color-mix(in srgb, #dc2626 78%, var(--text));
+      font-size: 0.82rem;
+      font-weight: 800;
+    }
+  
+
+    .shell.vault-layout.side-panel-open {
+      width: min(100% - 48px, 1760px);
+      min-height: 0;
+      margin-inline: auto;
+      padding: 12px 0 18px;
+    }
+
+    .shell.side-panel-open .shell-content {
+      padding: 32px clamp(14px, 2vw, 28px);
+    }
+
+    .shell.vault-layout.side-panel-open .shell-content {
+      padding: 0 16px 0 0;
+    }
+
+    @media (min-width: 2400px) {
+      .shell.vault-layout,
+      .shell.vault-layout.side-panel-open {
+        width: min(100% - 96px, 2040px);
+      }
+    }
+
+    @media (max-width: 560px) {
+      .upgrade-backdrop {
+        place-items: end center;
+        padding: 0;
+      }
+
+      .upgrade-dialog {
+        max-height: 94dvh;
+        border-radius: 22px 22px 0 0;
+        padding: 0;
+      }
+
+      .upgrade-header {
+        gap: 14px;
+      }
+
+      .upgrade-header h2 {
+        font-size: 1.7rem;
+      }
+
+      .billing-heading,
+      .billing-usage-copy {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .upgrade-backdrop,
+      .upgrade-dialog {
+        animation: none;
+      }
+
+      .billing-usage-track span,
+      .billing-period-toggle button,
+      .plan-button {
+        transition-duration: 0.01ms;
+      }
+    }
+  
+  }
+</style>

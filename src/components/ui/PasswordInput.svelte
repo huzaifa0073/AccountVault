@@ -65,3 +65,92 @@
     {/if}
   </button>
 </div>
+
+<style>
+  :global {
+    .password-toggle-button,
+    .password-generate-button {
+      position: absolute;
+      top: 50%;
+      display: grid;
+      width: 30px;
+      height: 30px;
+      place-items: center;
+      border: 0;
+      border-radius: 8px;
+      padding: 0;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      transform: translateY(-50%);
+      transition:
+        background-color 150ms ease,
+        color 150ms ease,
+        transform 150ms ease;
+    }
+
+    .password-toggle-button {
+      right: 6px;
+    }
+
+    .password-generate-button {
+      right: 34px;
+    }
+
+    .password-toggle-button:hover:not(:disabled),
+    .password-generate-button:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--accent) 10%, var(--panel-soft));
+      color: color-mix(in srgb, var(--accent) 82%, var(--text));
+    }
+
+    .password-toggle-button:active:not(:disabled),
+    .password-generate-button:active:not(:disabled) {
+      transform: translateY(-50%) scale(0.96);
+    }
+
+    .password-toggle-button:focus-visible,
+    .password-generate-button:focus-visible {
+      outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
+      outline-offset: 1px;
+    }
+
+    .password-toggle-button:disabled,
+    .password-generate-button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .password-toggle-button:disabled {
+      opacity: 0.38;
+      cursor: not-allowed;
+    }
+  
+
+    .account-edit-input-wrap {
+      position: relative;
+      display: block;
+    }
+
+    .account-edit-input-wrap input {
+      padding-right: 40px;
+    }
+
+    .account-edit-input-wrap.has-generate input {
+      padding-right: 68px;
+    }
+
+    .library-add-panel .password-field .account-edit-input-wrap input {
+      min-height: 44px;
+      height: 44px;
+      border-radius: 12px;
+      font-size: 0.9rem;
+    }
+
+    .library-add-panel .password-field .password-toggle-button,
+    .library-add-panel .password-field .password-generate-button {
+      width: 32px;
+      height: 32px;
+    }
+  
+  }
+</style>

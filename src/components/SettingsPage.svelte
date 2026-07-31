@@ -348,3 +348,747 @@
     </div>
   </div>
 </section>
+
+<style>
+  :global {
+    .settings-shortcut,
+    .settings-profile-link {
+      display: grid;
+      place-items: center;
+      text-decoration: none;
+    }
+
+    .account-settings-page {
+      overflow: hidden;
+      border: 1px solid var(--border);
+      border-radius: 28px;
+      background: var(--panel);
+      box-shadow: var(--shadow);
+      animation: pageIn 280ms ease both;
+    }
+
+    .account-settings-page.embedded-settings-page {
+      border-radius: 18px;
+      animation: none;
+    }
+
+    .embedded-settings-page .settings-page-header {
+      align-items: center;
+      padding: 18px 20px;
+      background: var(--panel);
+    }
+
+    .embedded-settings-page .settings-page-header h2 {
+      margin-top: 0;
+      font-size: clamp(1.35rem, 2.4vw, 1.85rem);
+      letter-spacing: -0.04em;
+    }
+
+    .embedded-settings-page .settings-page-header p {
+      margin-top: 6px;
+      font-size: 0.86rem;
+    }
+
+    .settings-header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    .settings-logout-button {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 40px;
+      padding: 8px 14px;
+    }
+
+    .settings-page-header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 24px;
+      border-bottom: 1px solid var(--border);
+      padding: 30px 32px;
+      background:
+        radial-gradient(circle at 92% 0%, color-mix(in srgb, var(--accent) 15%, transparent), transparent 34%),
+        var(--panel-strong);
+    }
+
+    .settings-page-header h2,
+    .settings-page-header p {
+      margin: 0;
+    }
+
+    .settings-page-header h2 {
+      margin-top: 14px;
+      font-size: clamp(2rem, 4vw, 3.4rem);
+      letter-spacing: -0.055em;
+    }
+
+    .settings-page-header p {
+      max-width: 640px;
+      margin-top: 8px;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+
+    .settings-back {
+      border: 0;
+      padding: 0;
+      background: transparent;
+      color: var(--accent);
+      font-size: 0.88rem;
+      font-weight: 900;
+    }
+
+    .settings-back:hover {
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+
+    .settings-security-badge,
+    .encrypted-label {
+      flex: 0 0 auto;
+      border: 1px solid color-mix(in srgb, #22c55e 38%, var(--border));
+      border-radius: 12px;
+      padding: 8px 10px;
+      background: color-mix(in srgb, #22c55e 12%, var(--panel-strong));
+      color: color-mix(in srgb, #16a34a 78%, var(--text));
+      font-size: 0.78rem;
+      font-weight: 900;
+      white-space: nowrap;
+    }
+
+    .settings-layout {
+      display: grid;
+      grid-template-columns: 270px minmax(0, 1fr);
+      min-width: 0;
+    }
+
+    .settings-profile-summary {
+      min-width: 0;
+      border-right: 1px solid var(--border);
+      padding: 22px 18px;
+      background:
+        radial-gradient(circle at 8% 0%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 30%),
+        var(--panel-soft);
+    }
+
+    .settings-profile-header {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 12px;
+      align-items: center;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 13px;
+      background: color-mix(in srgb, var(--panel-strong) 78%, transparent);
+    }
+
+    .settings-avatar {
+      display: grid;
+      width: 58px;
+      height: 58px;
+      place-items: center;
+      overflow: hidden;
+      border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));
+      border-radius: 17px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: white;
+      font-size: 1.5rem;
+      font-weight: 950;
+      box-shadow: 0 16px 32px color-mix(in srgb, var(--accent) 18%, transparent);
+    }
+
+    .settings-avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .settings-profile-copy {
+      min-width: 0;
+    }
+
+    .settings-profile-copy h3 {
+      margin: 5px 0 0;
+      overflow: hidden;
+      color: var(--text);
+      font-size: 1.08rem;
+      letter-spacing: -0.025em;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .settings-profile-label {
+      color: var(--accent);
+      font-size: 0.65rem;
+      font-weight: 900;
+      letter-spacing: 0.11em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .settings-summary-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin: 14px 0 0;
+    }
+
+    .settings-summary-list > div {
+      display: grid;
+      gap: 4px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 11px 12px;
+      background: color-mix(in srgb, var(--panel-strong) 74%, transparent);
+    }
+
+    .settings-summary-list > .settings-identity-summary {
+      grid-column: 1 / -1;
+      border-color: color-mix(in srgb, var(--accent) 16%, var(--border));
+      background:
+        linear-gradient(135deg, color-mix(in srgb, var(--accent) 5%, transparent), transparent 72%),
+        color-mix(in srgb, var(--panel-strong) 82%, transparent);
+    }
+
+    .settings-summary-list > .settings-account-count {
+      border-color: color-mix(in srgb, var(--accent) 26%, var(--border));
+      background: var(--accent-soft);
+    }
+
+    .settings-summary-list dt {
+      color: var(--muted);
+      font-size: 0.75rem;
+      font-weight: 800;
+    }
+
+    .settings-summary-list dd {
+      margin: 0;
+      color: var(--text);
+      font-size: 0.9rem;
+      font-weight: 850;
+    }
+
+    .settings-identity-summary dd {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .settings-identity-summary span {
+      color: var(--muted);
+      font-size: 0.68rem;
+      font-weight: 750;
+    }
+
+    .settings-account-count dd {
+      color: var(--accent);
+      font-size: 1.5rem;
+      font-weight: 950;
+      line-height: 1;
+    }
+
+    .settings-cloud-summary {
+      grid-column: 1 / -1;
+      border-color: color-mix(in srgb, var(--active) 28%, var(--border));
+      background:
+        linear-gradient(135deg, color-mix(in srgb, var(--active) 10%, transparent), transparent 72%),
+        color-mix(in srgb, var(--panel-strong) 78%, transparent);
+    }
+
+    .settings-cloud-summary dd {
+      overflow: visible;
+      color: color-mix(in srgb, var(--active) 72%, var(--text));
+      font-size: 0.98rem;
+      white-space: normal;
+    }
+
+    .settings-cloud-summary span {
+      color: var(--muted);
+      font-size: 0.72rem;
+      font-weight: 700;
+      line-height: 1.35;
+    }
+
+    .settings-cloud-summary.tone-busy {
+      border-color: color-mix(in srgb, var(--accent) 34%, var(--border));
+      background:
+        linear-gradient(135deg, color-mix(in srgb, var(--accent) 12%, transparent), transparent 72%),
+        color-mix(in srgb, var(--panel-strong) 78%, transparent);
+    }
+
+    .settings-cloud-summary.tone-busy dd {
+      color: var(--accent);
+    }
+
+    .settings-cloud-summary.tone-offline,
+    .settings-cloud-summary.tone-warning {
+      border-color: color-mix(in srgb, var(--gold) 36%, var(--border));
+      background:
+        linear-gradient(135deg, color-mix(in srgb, var(--gold) 12%, transparent), transparent 72%),
+        color-mix(in srgb, var(--panel-strong) 78%, transparent);
+    }
+
+    .settings-cloud-summary.tone-offline dd,
+    .settings-cloud-summary.tone-warning dd {
+      color: color-mix(in srgb, var(--gold) 78%, var(--text));
+    }
+
+    .settings-content {
+      min-width: 0;
+      padding: 0 32px;
+    }
+
+    .settings-section {
+      display: grid;
+      gap: 20px;
+      border-bottom: 1px solid var(--border);
+      padding: 30px 0;
+    }
+
+    .settings-section:last-child {
+      border-bottom: 0;
+    }
+
+    .settings-section-heading {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 20px;
+    }
+
+    .settings-section-heading h3,
+    .settings-section-heading p {
+      margin: 0;
+    }
+
+    .settings-section-heading h3 {
+      color: var(--text);
+      font-size: 1.15rem;
+      letter-spacing: -0.02em;
+    }
+
+    .settings-section-heading p {
+      max-width: 620px;
+      margin-top: 5px;
+      color: var(--muted);
+      font-size: 0.9rem;
+      line-height: 1.5;
+    }
+
+    .settings-form-grid,
+    .pin-change-grid {
+      display: grid;
+      gap: 14px;
+    }
+
+    .settings-form-grid {
+      grid-template-columns: auto auto;
+      justify-content: start;
+      align-items: end;
+    }
+
+    .settings-display-name {
+      width: 13rem;
+      max-width: 100%;
+    }
+
+    .settings-display-name input {
+      width: 100%;
+      max-width: 13rem;
+    }
+
+    .pin-change-grid {
+      grid-template-columns: repeat(3, minmax(6.5rem, 8rem));
+      justify-content: start;
+    }
+
+    .settings-full-row {
+      grid-column: 1 / -1;
+    }
+
+    .settings-picture-actions,
+    .settings-action-row,
+    .settings-data-actions,
+    .session-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .settings-action-row {
+      justify-content: flex-end;
+    }
+
+    .settings-upload-button,
+    .settings-import-button {
+      min-height: 46px;
+      white-space: nowrap;
+    }
+
+    .settings-message {
+      margin: -4px 0 0;
+      color: var(--accent);
+      font-size: 0.84rem;
+      font-weight: 800;
+    }
+
+    .current-pin-panel {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px 18px;
+      background: var(--panel-soft);
+    }
+
+    .current-pin-panel > div {
+      display: grid;
+      grid-template-columns: auto auto;
+      gap: 4px 16px;
+      align-items: center;
+    }
+
+    .current-pin-panel span {
+      color: var(--muted);
+      font-size: 0.78rem;
+      font-weight: 850;
+    }
+
+    .current-pin-panel output {
+      color: var(--text);
+      font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+      font-size: 1.35rem;
+      font-weight: 950;
+      letter-spacing: 0.22em;
+    }
+
+    .current-pin-panel small {
+      grid-column: 1 / -1;
+      color: var(--muted);
+      font-size: 0.76rem;
+    }
+
+    .theme-choice {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(9rem, 11.5rem));
+      justify-content: start;
+      gap: 10px;
+    }
+
+    .theme-choice button {
+      display: grid;
+      gap: 2px;
+      min-height: 0;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      background: var(--panel-soft);
+      color: var(--text);
+      text-align: left;
+      transition:
+        border-color 160ms ease,
+        background 160ms ease,
+        transform 160ms ease;
+    }
+
+    .theme-choice button:hover {
+      border-color: color-mix(in srgb, var(--accent) 46%, var(--border));
+    }
+
+    .theme-choice button:active {
+      transform: scale(0.99);
+    }
+
+    .theme-choice button.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .theme-choice button span {
+      color: var(--muted);
+      font-size: 0.72rem;
+    }
+
+    .settings-data-actions .ghost,
+    .settings-data-actions .settings-import-button {
+      flex: 0 0 auto;
+      width: auto;
+      min-height: 42px;
+      padding-inline: 16px;
+      border-radius: 12px;
+      white-space: nowrap;
+    }
+
+    .session-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px 18px;
+      background: var(--panel-soft);
+    }
+
+    .session-row > div:first-child {
+      display: grid;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .session-row strong {
+      color: var(--text);
+    }
+
+    .session-row span {
+      overflow: hidden;
+      color: var(--muted);
+      font-size: 0.82rem;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .settings-section button:focus-visible,
+    .settings-back:focus-visible,
+    .settings-profile-link:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 3px;
+    }
+
+    .settings-summary-list > .settings-plan-summary {
+      border-color: color-mix(in srgb, var(--gold) 34%, var(--border));
+      background: color-mix(in srgb, var(--gold) 8%, var(--panel-strong));
+    }
+
+    .settings-plan-summary dd {
+      color: color-mix(in srgb, var(--gold) 78%, var(--text));
+    }
+
+    .settings-plan-summary span {
+      color: var(--muted);
+      font-size: 0.68rem;
+      font-weight: 750;
+    }
+
+    .billing-settings-section {
+      position: relative;
+    }
+
+    .billing-overview {
+      display: grid;
+      gap: 10px;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 17px 18px;
+      background:
+        linear-gradient(115deg, color-mix(in srgb, var(--accent) 7%, transparent), transparent 56%),
+        var(--panel-soft);
+    }
+
+    .billing-usage-copy {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .billing-usage-copy span {
+      color: var(--muted);
+      font-size: 0.82rem;
+      font-weight: 800;
+    }
+
+    .billing-usage-copy strong {
+      color: var(--text);
+      font-size: 0.98rem;
+    }
+
+    .billing-usage-track {
+      width: 100%;
+      height: 4px;
+      overflow: hidden;
+      border-radius: 999px;
+      background: transparent;
+    }
+
+    .billing-usage-track span {
+      display: block;
+      width: var(--usage);
+      height: 100%;
+      border-radius: inherit;
+      background: var(--accent);
+      box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 24%, transparent);
+      transition: width 320ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .billing-renewal-note,
+    .billing-unlimited-note {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+
+    .billing-actions button {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .billing-period-toggle {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      width: min(390px, 100%);
+      margin: 22px 0 18px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 4px;
+      background: var(--panel-soft);
+    }
+
+    .billing-period-toggle button {
+      border: 0;
+      border-radius: 10px;
+      padding: 10px 12px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.84rem;
+      font-weight: 850;
+      transition: background 180ms ease, color 180ms ease, transform 180ms ease;
+    }
+
+    .billing-period-toggle button.active {
+      background: var(--panel-strong);
+      color: var(--text);
+      box-shadow: 0 5px 16px color-mix(in srgb, var(--text) 8%, transparent);
+    }
+
+    .billing-period-toggle button:active {
+      transform: scale(0.98);
+    }
+
+    .billing-period-toggle span {
+      margin-left: 5px;
+      color: var(--active);
+      font-size: 0.7rem;
+    }
+
+    .pricing-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .pricing-plan {
+      position: relative;
+      display: grid;
+      grid-template-rows: auto auto auto 1fr auto;
+      min-width: 0;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+      background: var(--panel-soft);
+    }
+
+    .pricing-plan.featured {
+      border-color: color-mix(in srgb, var(--accent) 62%, var(--border));
+      background:
+        linear-gradient(145deg, color-mix(in srgb, var(--accent) 12%, transparent), transparent 55%),
+        var(--panel-soft);
+      box-shadow: inset 0 1px 0 color-mix(in srgb, var(--accent) 22%, transparent);
+    }
+
+    .pricing-plan.current {
+      outline: 2px solid color-mix(in srgb, var(--active) 60%, transparent);
+      outline-offset: 2px;
+    }
+
+    .pricing-recommendation {
+      position: absolute;
+      top: 13px;
+      right: 13px;
+      color: var(--accent);
+      font-size: 0.67rem;
+      font-weight: 900;
+      text-transform: uppercase;
+    }
+
+    .pricing-plan-top {
+      display: grid;
+      min-height: 82px;
+      align-content: start;
+    }
+
+    .pricing-plan-top > span {
+      color: var(--muted);
+      font-size: 0.78rem;
+      font-weight: 900;
+      text-transform: uppercase;
+    }
+
+    .pricing-plan-top strong {
+      margin-top: 4px;
+      color: var(--text);
+      font-size: 2rem;
+      letter-spacing: -0.045em;
+    }
+
+    .pricing-plan-top small {
+      color: var(--muted);
+      font-size: 0.74rem;
+    }
+
+    .pricing-plan h3 {
+      margin: 10px 0 5px;
+      color: var(--text);
+      font-size: 1.05rem;
+    }
+
+    .pricing-plan > p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.82rem;
+      line-height: 1.45;
+    }
+
+    .pricing-plan ul {
+      display: grid;
+      gap: 10px;
+      margin: 18px 0 20px;
+      padding: 0;
+      list-style: none;
+    }
+
+    .pricing-plan li {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 8px;
+      align-items: start;
+      color: var(--text);
+      font-size: 0.8rem;
+      line-height: 1.35;
+    }
+
+    .pricing-plan li svg {
+      color: var(--active);
+    }
+
+    @media (max-width: 820px) {
+      .pricing-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .pricing-plan {
+        grid-template-rows: auto;
+      }
+    }
+  }
+</style>
