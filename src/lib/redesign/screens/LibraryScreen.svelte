@@ -58,10 +58,7 @@
   $: categories = categoryGroups(vaultAccounts);
   $: platforms = platformGroups(vaultAccounts);
   $: favoritesView = browser && $page.url.searchParams.get('view') === 'favorites';
-  let query = '';
-  $: storeQuery = $search ?? '';
-  $: if (storeQuery !== query) query = storeQuery;
-  $: if (query !== storeQuery) search.set(query);
+  $: query = String($search ?? '').trim();
   $: layout = $libraryLayout === 'list' ? 'list' : 'grid';
   $: sort = $sortMode === 'name' ? 'name' : 'recent';
   $: accountLimit = Number.isFinite(snap.accountLimit) ? snap.accountLimit : 100;
@@ -72,13 +69,11 @@
     .filter((a) => (favoritesView ? a.favorite : true))
     .filter((a) => (activeCategory ? a.category === activeCategory : true))
     .filter((a) => (activePlatform ? a.platform === activePlatform : true));
-  $: filtered = scoped.filter((a) =>
-    query
-      ? `${a.title} ${a.platform} ${a.email} ${a.username} ${(a.tags || []).join(' ')}`
-          .toLowerCase()
-          .includes(query.toLowerCase())
-      : true
-  );
+  $: filtered = scoped.filter((a) => {
+    if (!query) return true;
+    const haystack = `${a.title} ${a.platform} ${a.email} ${a.username} ${(a.tags || []).join(' ')}`.toLowerCase();
+    return haystack.includes(query.toLowerCase());
+  });
   $: visible =
     sort === 'name' ? [...filtered].sort((a, b) => a.title.localeCompare(b.title)) : filtered;
   $: heading = favoritesView ? 'Favorites' : 'Saved accounts';
@@ -215,7 +210,7 @@
 
     <div class="flex flex-wrap items-center gap-2">
       <div class="w-[220px]">
-        <SearchInput bind:value={query} shortcut="/" />
+        <SearchInput bind:value={$search} shortcut="/" />
       </div>
 
       <Menu bind:open={sortMenuOpen} align="end" width="w-[210px]">
@@ -281,7 +276,7 @@
       {:else if query}
         <EmptyState title="No matches for “{query}”" body="Try a different platform, username, or tag.">
           <svelte:fragment slot="icon"><IconSearch size={20} stroke={1.6} /></svelte:fragment>
-          <Button variant="secondary" on:click={() => (query = '')}>Clear search</Button>
+          <Button variant="secondary" on:click={() => search.set('')}>Clear search</Button>
         </EmptyState>
       {:else if favoritesView}
         <EmptyState
