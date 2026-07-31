@@ -1,13 +1,16 @@
 <script>
-  import { fade, scale } from 'svelte/transition';
-  import { cubicOut } from 'svelte/easing';
+  import { flip } from 'svelte/animate';
+  import { fade, fly, scale } from 'svelte/transition';
+  import { cubicOut, quintOut } from 'svelte/easing';
   import {
     IconArrowsSort,
     IconCheck,
     IconChevronDown,
     IconClock,
     IconMenu2,
-    IconSortAscendingLetters
+    IconSearch,
+    IconSortAscendingLetters,
+    IconX
   } from '@tabler/icons-svelte';
   import AccountCard from './AccountCard.svelte';
   import { accountIconFor, effectiveStatus, formatDate } from '../app/catalog.js';
@@ -31,6 +34,44 @@
   export let openAccountEditor = () => {};
   export let toggleFavorite = () => {};
   export let hideBrokenCardIcon = () => {};
+
+  let searchInput;
+  let searchDraft = search;
+  let searchTimer = null;
+  let isFiltering = false;
+
+  $: if (search !== searchDraft && document.activeElement !== searchInput) {
+    searchDraft = search;
+    isFiltering = false;
+  }
+
+  function commitSearch(nextValue) {
+    const value = String(nextValue ?? '');
+    searchDraft = value;
+    search = value;
+    isFiltering = false;
+    if (searchTimer) {
+      clearTimeout(searchTimer);
+      searchTimer = null;
+    }
+  }
+
+  function handleSearchInput(event) {
+    const value = event.currentTarget.value;
+    searchDraft = value;
+    isFiltering = true;
+    if (searchTimer) clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      search = value;
+      isFiltering = false;
+      searchTimer = null;
+    }, 140);
+  }
+
+  function clearSearch() {
+    commitSearch('');
+    searchInput?.focus();
+  }
 </script>
 
 <section class="workspace library-shell">
@@ -45,9 +86,38 @@
       >
         <IconMenu2 size={20} stroke={1.9} />
       </button>
-      <label class="library-search">
-        <span aria-hidden="true">⌕</span>
-        <input bind:value={search} placeholder="Search by account, game, email, username, or notes..." />
+      <label class="library-search" class:has-value={Boolean(searchDraft)} class:is-filtering={isFiltering}>
+        <span class="library-search-icon" aria-hidden="true">
+          <IconSearch size={17} stroke={1.9} />
+        </span>
+        <input
+          bind:this={searchInput}
+          value={searchDraft}
+          type="search"
+          enterkeyhint="search"
+          autocomplete="off"
+          spellcheck="false"
+          aria-label="Search accounts"
+          placeholder="Search accounts, games, email, username, or notes..."
+          on:input={handleSearchInput}
+          on:keydown={(event) => {
+            if (event.key === 'Escape' && searchDraft) {
+              event.preventDefault();
+              clearSearch();
+            }
+          }}
+        />
+        {#if searchDraft}
+          <button
+            class="library-search-clear"
+            type="button"
+            aria-label="Clear search"
+            title="Clear search"
+            on:click={clearSearch}
+          >
+            <IconX size={14} stroke={2.2} aria-hidden="true" />
+          </button>
+        {/if}
       </label>
       <button class="primary library-add-button" type="button" on:click={openAddAccountPanel}>
         <span aria-hidden="true">+</span>
@@ -58,7 +128,9 @@
     <div class="library-heading-row">
       <div>
         <h2>{libraryTitle}</h2>
-        <span>{filteredAccounts.length} {filteredAccounts.length === 1 ? 'account' : 'accounts'}</span>
+        <span class="library-account-count" class:is-filtering={isFiltering}>
+          {filteredAccounts.length} {filteredAccounts.length === 1 ? 'account' : 'accounts'}
+        </span>
       </div>
       <div class="library-view-controls">
         <div
@@ -138,20 +210,31 @@
       </div>
     </div>
 
-    <div class:list-layout={libraryLayout === 'list'} class="library-account-grid">
-      {#each filteredAccounts as account}
+    <div
+      class:list-layout={libraryLayout === 'list'}
+      class:is-filtering={isFiltering}
+      class="library-account-grid"
+    >
+      {#each filteredAccounts as account (account.id)}
         {@const cardIcon = accountIconFor(account)}
-        <AccountCard
-          {account}
-          layout={libraryLayout}
-          selected={showAccountEditor && selectedId === account.id}
-          icon={cardIcon}
-          status={effectiveStatus(account)}
-          updatedLabel={formatDate(account.updatedAt)}
-          on:select={(event) => openAccountEditor(event.detail.id)}
-          on:toggleFavorite={(event) => toggleFavorite(event.detail.id, event.detail.event)}
-          onIconError={hideBrokenCardIcon}
-        />
+        <div
+          class="library-card-motion"
+          animate:flip={{ duration: 280, easing: quintOut }}
+          in:fly={{ y: 10, duration: 220, opacity: 0, easing: cubicOut }}
+          out:fade={{ duration: 140 }}
+        >
+          <AccountCard
+            {account}
+            layout={libraryLayout}
+            selected={showAccountEditor && selectedId === account.id}
+            icon={cardIcon}
+            status={effectiveStatus(account)}
+            updatedLabel={formatDate(account.updatedAt)}
+            on:select={(event) => openAccountEditor(event.detail.id)}
+            on:toggleFavorite={(event) => toggleFavorite(event.detail.id, event.detail.event)}
+            onIconError={hideBrokenCardIcon}
+          />
+        </div>
       {:else}
         <div
           class="library-empty"
