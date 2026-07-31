@@ -173,18 +173,16 @@
           </div>
 
           <div class="account-hero-copy">
-            <div class="account-context-row">
-              <span class="account-category-chip">{selectedAccount.category}</span>
-              {#if selectedAccount.gameName}
-                <span class="account-platform-label">{selectedAccount.gameName}</span>
-              {/if}
-            </div>
             <h2 title={selectedLabel || selectedTitle}>{selectedLabel || selectedTitle}</h2>
             {#if selectedLabel && selectedTitle && selectedLabel !== selectedTitle}
               <p class="account-hero-subtitle" title={selectedTitle}>{selectedTitle}</p>
             {/if}
             <div class="account-meta-row">
+              {#if selectedAccount.category}
+                <span class="account-category-chip" title={selectedAccount.category}>{selectedAccount.category}</span>
+              {/if}
               <span
+                class="account-status-text"
                 class:active-status={effectiveStatus(selectedAccount) === 'Active'}
                 class:expired={effectiveStatus(selectedAccount) === 'Expired'}
                 class:obsolete={effectiveStatus(selectedAccount) === 'Obsolete'}
@@ -192,22 +190,22 @@
                 {effectiveStatus(selectedAccount)}
               </span>
               {#if selectedAccount.expiresAt && effectiveStatus(selectedAccount) === 'Expired'}
-                <span>Expired {selectedAccount.expiresAt}</span>
+                <span class="account-meta-sep" aria-hidden="true">·</span>
+                <span class="account-updated">Expired {selectedAccount.expiresAt}</span>
+              {:else}
+                <span class="account-meta-sep" aria-hidden="true">·</span>
+                <span class="account-updated">Updated {formatDate(selectedAccount.updatedAt)}</span>
               {/if}
-              <span>Updated {formatDate(selectedAccount.updatedAt)}</span>
               {#if accountPanelEditing && accountEditDirty}
-                <span class="editor-save-status unsaved" aria-live="polite">Unsaved changes</span>
+                <span class="editor-save-status unsaved" aria-live="polite">Unsaved</span>
               {:else if editorSaveStatus}
                 <span class="editor-save-status" class:saving={editorSaveStatus === 'saving'} aria-live="polite">
-                  {editorSaveStatus === 'saving' ? 'Saving…' : 'Auto-saved'}
+                  {editorSaveStatus === 'saving' ? 'Saving…' : 'Saved'}
                 </span>
               {/if}
             </div>
           </div>
         </div>
-        {#if logoUploadError}
-          <p class="account-logo-upload-error" role="alert">{logoUploadError}</p>
-        {/if}
 
         <div class="panel-header-controls" bind:this={accountPanelMenu}>
           <button
@@ -271,6 +269,10 @@
           </button>
         </div>
       </div>
+
+      {#if logoUploadError}
+        <p class="account-logo-upload-error" role="alert">{logoUploadError}</p>
+      {/if}
 
       {#if accountPanelEditing}
         <div class="panel-header-edit-actions">

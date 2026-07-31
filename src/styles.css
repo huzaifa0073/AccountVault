@@ -5968,49 +5968,52 @@ input:-webkit-autofill:focus {
   position: relative;
   top: auto;
   z-index: 2;
+  display: grid;
   flex: 0 0 auto;
-  flex-direction: column;
   align-items: stretch;
-  gap: 0;
+  gap: 10px;
   margin: 0;
-  padding: 12px 12px 10px;
+  padding: 12px 14px;
   border-bottom: 1px solid color-mix(in srgb, #334155 55%, transparent);
   background: color-mix(in srgb, #0f172a 92%, #1e293b 8%);
   box-shadow: none;
 }
 
 .details.library-editor.library-side-panel .panel-header-top {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
   min-width: 0;
 }
 
 .details.library-editor.library-side-panel .panel-header-top .account-hero {
-  flex: 1 1 auto;
   min-width: 0;
 }
 
 .details.library-editor.library-side-panel .panel-header-controls {
-  display: flex;
-  flex-wrap: wrap;
+  display: inline-flex;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: flex-end;
   gap: 6px;
   flex: 0 0 auto;
-  margin-top: 2px;
-  max-width: 220px;
+  margin: 0;
+  max-width: none;
 }
 
 .details.library-editor.library-side-panel .panel-header-action {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  min-height: 32px;
-  padding: 0 10px;
+  gap: 0;
+  width: 34px;
+  min-width: 34px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0;
   border: 1px solid color-mix(in srgb, #475569 55%, transparent);
-  border-radius: 999px;
+  border-radius: 10px;
   background: color-mix(in srgb, #1e293b 78%, transparent);
   color: color-mix(in srgb, #e2e8f0 88%, white);
   font-size: 0.68rem;
@@ -6049,18 +6052,18 @@ input:-webkit-autofill:focus {
 }
 
 .details.library-editor.library-side-panel .panel-header-action span {
-  display: inline;
+  display: none;
 }
 
 .details.library-editor.library-side-panel .account-logo-badge {
   position: absolute;
-  right: -4px;
-  bottom: -4px;
+  right: -5px;
+  bottom: -5px;
   z-index: 3;
   display: inline-grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   margin: 0;
   padding: 0;
   border: 1px solid color-mix(in srgb, var(--accent) 48%, #94a3b8);
@@ -6158,20 +6161,21 @@ input:-webkit-autofill:focus {
 }
 
 .details.library-editor.library-side-panel .panel-header-edit-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: stretch;
   gap: 8px;
-  margin-top: 10px;
-  padding: 8px 2px 2px;
-  border-top: 1px solid color-mix(in srgb, #334155 50%, transparent);
+  margin: 0;
+  padding: 0;
+  border-top: 0;
   border-bottom: 0;
 }
 
 .details.library-editor.library-side-panel .panel-edit-cancel,
 .details.library-editor.library-side-panel .panel-edit-save {
-  min-height: 34px;
-  padding: 0 14px;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 12px;
   border-radius: 10px;
   font-size: 0.76rem;
   font-weight: 750;
@@ -6691,20 +6695,21 @@ input:-webkit-autofill:focus {
 
 .details.library-editor.library-side-panel .account-hero {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: stretch;
+  grid-template-columns: 52px minmax(0, 1fr);
+  align-items: center;
   gap: 10px;
   min-width: 0;
 }
 
 .details.library-editor.library-side-panel .account-hero-icon {
   position: relative;
-  width: auto;
-  height: 100%;
+  width: 52px;
+  height: 52px;
+  min-width: 52px;
+  max-width: 52px;
   min-height: 52px;
-  max-height: 72px;
-  aspect-ratio: 1;
-  overflow: visible;
+  max-height: 52px;
+  overflow: hidden;
   border-radius: 14px;
   padding: 6px;
   font-size: 1.08rem;
@@ -6718,12 +6723,9 @@ input:-webkit-autofill:focus {
 }
 
 .details.library-editor.library-side-panel .account-hero-copy {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
+  display: grid;
   gap: 4px;
-  flex: 1 1 auto;
+  align-content: center;
   min-width: 0;
 }
 
@@ -6732,71 +6734,37 @@ input:-webkit-autofill:focus {
   font-size: 0.6rem;
 }
 
-.details.library-editor.library-side-panel .account-context-row {
-  display: flex;
+.details.library-editor.library-side-panel .account-hero-copy h2 {
   min-width: 0;
-  align-items: center;
-  gap: 6px;
   margin: 0;
-  line-height: 1;
-}
-
-.details.library-editor.library-side-panel .account-category-chip {
-  flex: 0 0 auto;
-  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--border));
-  border-radius: 999px;
-  padding: 2px 7px;
-  background: color-mix(in srgb, var(--accent-soft) 72%, transparent);
-  color: var(--accent);
-  font-size: 0.58rem;
-  font-weight: 850;
-  letter-spacing: 0.055em;
-  text-transform: uppercase;
-}
-
-.details.library-editor.library-side-panel .account-platform-label {
-  min-width: 0;
   overflow: hidden;
-  padding-left: 7px;
-  border-left: 1px solid color-mix(in srgb, var(--muted) 32%, transparent);
-  color: var(--muted);
-  font-size: 0.68rem;
-  font-weight: 750;
+  font-size: 1.12rem;
+  line-height: 1.2;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.details.library-editor.library-side-panel .account-hero-copy h2 {
-  display: -webkit-box;
-  min-width: 0;
-  max-width: 100%;
-  margin: 0;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  word-break: break-word;
-  font-size: 1.08rem;
-  line-height: 1.2;
-}
-
 .details.library-editor.library-side-panel .account-meta-row {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 6px;
+  min-width: 0;
   margin: 0;
+  overflow: hidden;
   line-height: 1.2;
-  font-size: 0.68rem;
+  font-size: 0.7rem;
+  white-space: nowrap;
 }
 
 .details.library-editor.library-side-panel .account-meta-row .active-status,
 .details.library-editor.library-side-panel .account-meta-row .expired,
-.details.library-editor.library-side-panel .account-meta-row .obsolete {
-  padding: 2px 7px;
-  font-size: 0.62rem;
+.details.library-editor.library-side-panel .account-meta-row .obsolete,
+.details.library-editor.library-side-panel .account-meta-row .account-status-text {
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 0.7rem;
   line-height: 1.2;
 }
 
@@ -10024,21 +9992,23 @@ textarea:not(:placeholder-shown) {
 }
 
 .details.library-editor.library-side-panel > .panel-header {
-  padding: 14px 16px 12px;
+  gap: 10px;
+  padding: 12px 14px;
   border-bottom: 1px solid color-mix(in srgb, #334155 58%, transparent);
   background:
     linear-gradient(160deg, color-mix(in srgb, #152033 88%, #1d4ed8 12%), #101826 70%);
 }
 
 .details.library-editor.library-side-panel .panel-header-top {
-  align-items: flex-start;
-  gap: 12px;
+  align-items: center;
+  gap: 10px;
 }
 
 .details.library-editor.library-side-panel .account-hero {
-  grid-template-columns: 64px minmax(0, 1fr);
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   width: 100%;
   min-width: 0;
   overflow: visible;
@@ -10046,21 +10016,21 @@ textarea:not(:placeholder-shown) {
 
 .details.library-editor.library-side-panel .account-hero-icon {
   position: relative;
-  width: 64px;
-  height: 64px;
-  min-width: 64px;
-  max-width: 64px;
-  min-height: 64px;
-  max-height: 64px;
+  width: 52px;
+  height: 52px;
+  min-width: 52px;
+  max-width: 52px;
+  min-height: 52px;
+  max-height: 52px;
   flex-shrink: 0;
   overflow: hidden;
-  padding: 8px;
+  padding: 6px;
   border: 1px solid color-mix(in srgb, #475569 55%, var(--accent) 45%);
-  border-radius: 16px;
+  border-radius: 14px;
   background:
     linear-gradient(145deg, color-mix(in srgb, #1e293b 78%, white 8%), #0f172a);
   box-shadow:
-    0 12px 26px rgba(2, 8, 23, 0.42),
+    0 10px 20px rgba(2, 8, 23, 0.36),
     inset 0 1px 0 color-mix(in srgb, white 12%, transparent);
 }
 
@@ -10076,32 +10046,30 @@ textarea:not(:placeholder-shown) {
 }
 
 .details.library-editor.library-side-panel .account-hero-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  display: grid;
+  gap: 4px;
   min-width: 0;
   max-width: 100%;
   overflow: hidden;
+  align-content: center;
 }
 
-.details.library-editor.library-side-panel .account-context-row {
-  gap: 7px;
-  max-width: 100%;
-}
-
-.details.library-editor.library-side-panel .account-category-chip,
-.details.library-editor.library-side-panel .account-platform-label {
-  min-height: 22px;
-  max-width: 100%;
-  padding: 3px 8px;
+.details.library-editor.library-side-panel .account-category-chip {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 9.5rem;
+  min-height: 20px;
+  padding: 2px 7px;
   border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--border));
   border-radius: 999px;
   background: color-mix(in srgb, var(--accent) 12%, transparent);
   color: color-mix(in srgb, var(--accent) 80%, var(--text));
-  font-size: 0.66rem;
+  font-size: 0.62rem;
   font-weight: 800;
   line-height: 1;
-  letter-spacing: 0.07em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -10109,20 +10077,17 @@ textarea:not(:placeholder-shown) {
 }
 
 .details.library-editor.library-side-panel .account-hero-copy h2 {
-  display: -webkit-box;
   min-width: 0;
   max-width: 100%;
   margin: 0;
   overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  word-break: break-word;
-  font-size: clamp(1.05rem, 2vw, 1.35rem);
+  color: #f8fafc;
+  font-size: 1.12rem;
+  font-weight: 820;
   line-height: 1.2;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .details.library-editor.library-side-panel .account-hero-subtitle {
@@ -10130,22 +10095,71 @@ textarea:not(:placeholder-shown) {
   max-width: 100%;
   margin: 0;
   overflow: hidden;
-  color: color-mix(in srgb, var(--text) 62%, transparent);
-  font-size: 0.78rem;
+  color: color-mix(in srgb, #cbd5e1 78%, transparent);
+  font-size: 0.74rem;
   font-weight: 650;
-  line-height: 1.25;
+  line-height: 1.2;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .details.library-editor.library-side-panel .account-meta-row {
-  gap: 8px;
-  margin-top: 2px;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: #94a3b8;
+  font-size: 0.7rem;
+  font-weight: 650;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.details.library-editor.library-side-panel .account-meta-row .account-status-text,
+.details.library-editor.library-side-panel .account-meta-row .active-status,
+.details.library-editor.library-side-panel .account-meta-row .expired,
+.details.library-editor.library-side-panel .account-meta-row .obsolete {
+  flex: 0 0 auto;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 0.7rem;
+  font-weight: 750;
+}
+
+.details.library-editor.library-side-panel .account-meta-row .account-updated,
+.details.library-editor.library-side-panel .account-meta-row .editor-save-status {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.details.library-editor.library-side-panel .account-meta-sep {
+  color: #64748b;
 }
 
 .details.library-editor.library-side-panel .panel-header-controls {
-  flex: 0 0 auto;
-  max-width: 240px;
+  display: inline-flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  max-width: none;
+}
+
+.details.library-editor.library-side-panel .panel-header-edit-actions {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 8px;
+}
+
+.details.library-editor.library-side-panel .panel-edit-cancel,
+.details.library-editor.library-side-panel .panel-edit-save {
+  width: 100%;
+  min-height: 36px;
 }
 
 .details.library-editor.library-side-panel .panel-scroll {
@@ -10522,47 +10536,32 @@ textarea:not(:placeholder-shown) {
   color: #64748b;
 }
 
-.details.library-editor.library-side-panel .account-meta-row .active-status {
+.details.library-editor.library-side-panel .account-meta-row .active-status,
+.details.library-editor.library-side-panel .account-meta-row .account-status-text.active-status {
   background: transparent;
   color: #4ade80;
   box-shadow: none;
   padding: 0;
 }
 
-@media (max-width: 720px) {
-  .details.library-editor.library-side-panel .panel-header-action span {
-    display: none;
-  }
-
-  .details.library-editor.library-side-panel .panel-header-action {
-    width: 34px;
-    min-width: 34px;
-    padding: 0;
-  }
-
-  .details.library-editor.library-side-panel .panel-header-controls {
-    max-width: none;
-  }
-}
-
 @media (max-width: 520px) {
   .details.library-editor.library-side-panel > .panel-header {
-    padding: 12px 12px 10px;
+    padding: 10px 12px;
   }
 
   .details.library-editor.library-side-panel .account-hero {
-    grid-template-columns: 56px minmax(0, 1fr);
-    gap: 10px;
+    grid-template-columns: 48px minmax(0, 1fr);
+    gap: 8px;
   }
 
   .details.library-editor.library-side-panel .account-hero-icon {
-    width: 56px;
-    height: 56px;
-    min-width: 56px;
-    max-width: 56px;
-    min-height: 56px;
-    max-height: 56px;
-    border-radius: 14px;
+    width: 48px;
+    height: 48px;
+    min-width: 48px;
+    max-width: 48px;
+    min-height: 48px;
+    max-height: 48px;
+    border-radius: 13px;
   }
 
   .details.library-editor.library-side-panel .panel-scroll {
