@@ -2,9 +2,12 @@
 /*
   Cache-Control: no-cache
 
-# Fingerprinted build assets are safe to cache forever.
+# Fingerprinted build assets are safe to cache forever when they are real
+# JS/CSS. Missing hashes must NOT inherit this (see functions/_middleware.js) —
+# otherwise SPA HTML fallback gets stuck as an immutable "module".
 /_app/immutable/*
   Cache-Control: public, max-age=31536000, immutable
+  X-Content-Type-Options: nosniff
 
 # Version probe used by SvelteKit to detect new deploys.
 /_app/version.json

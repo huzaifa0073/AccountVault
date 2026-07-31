@@ -7,8 +7,16 @@ function isStaleChunkError(reason) {
   return (
     message.includes('Failed to fetch dynamically imported module') ||
     message.includes('Importing a module script failed') ||
-    message.includes('error loading dynamically imported module')
+    message.includes('error loading dynamically imported module') ||
+    message.includes('Expected a JavaScript-or-Wasm module script') ||
+    message.includes('MIME type')
   );
+}
+
+function hardReload() {
+  const url = new URL(location.href);
+  url.searchParams.set('_av', Date.now().toString());
+  location.replace(url.pathname + url.search + url.hash);
 }
 
 /** One hard reload when a deploy invalidates hashed chunks still referenced by a stale tab. */
@@ -22,7 +30,7 @@ export function installDeployReload() {
     } catch {
       // sessionStorage may be blocked; still attempt a single reload.
     }
-    location.reload();
+    hardReload();
   };
 
   window.addEventListener('unhandledrejection', (event) => {
