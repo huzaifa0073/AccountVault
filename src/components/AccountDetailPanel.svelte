@@ -166,11 +166,14 @@
           <div class="account-hero-copy">
             <div class="account-context-row">
               <span class="account-category-chip">{selectedAccount.category}</span>
-              {#if showSelectedPlatform}
-                <span class="account-platform-label">{selectedLabel}</span>
+              {#if selectedAccount.gameName}
+                <span class="account-platform-label">{selectedAccount.gameName}</span>
               {/if}
             </div>
-            <h2>{selectedTitle}</h2>
+            <h2 title={selectedLabel || selectedTitle}>{selectedLabel || selectedTitle}</h2>
+            {#if selectedLabel && selectedTitle && selectedLabel !== selectedTitle}
+              <p class="account-hero-subtitle" title={selectedTitle}>{selectedTitle}</p>
+            {/if}
             <div class="account-meta-row">
               <span
                 class:active-status={effectiveStatus(selectedAccount) === 'Active'}
