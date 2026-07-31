@@ -11,20 +11,23 @@
   export let layout = 'grid';
 
   const dispatch = createEventDispatcher();
+
 </script>
 
 {#if layout === 'list'}
   <div
-    class="group flex cursor-pointer items-center gap-3 rounded-[var(--radius-md)] border bg-[var(--color-paper)] px-3.5 py-3 transition-[border-color,background-color,transform,box-shadow] duration-200 ease-out hover:-translate-y-px {selected
-      ? 'border-[var(--color-ink)] shadow-[0_1px_0_color-mix(in_oklab,var(--color-ink)_8%,transparent)]'
-      : 'border-[var(--color-line)] hover:border-[var(--color-mute-2)]'} {$$props.class || ''}"
+    class="group relative flex cursor-pointer items-center gap-3 overflow-hidden rounded-full border bg-[var(--color-paper)] px-4 py-3.5 transition-[border-color,background-color,transform,box-shadow] duration-200 ease-out hover:-translate-y-px {selected
+      ? 'border-[var(--color-ink)] shadow-[0_1px_0_color-mix(in_oklab,var(--color-ink)_8%,transparent),0_12px_28px_color-mix(in_oklab,var(--color-ink)_8%,transparent)]'
+      : 'border-[var(--color-line)] shadow-[0_8px_22px_color-mix(in_oklab,var(--color-ink)_5%,transparent)] hover:border-[var(--color-mute-2)]'} {$$props.class || ''}"
     role="button"
     tabindex="0"
     on:click
     on:keydown
   >
+    <span class="rd-mesh-flare rd-mesh-flare--card" aria-hidden="true"></span>
+
     <div
-      class="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-[var(--radius-sm)] border border-[var(--color-line)] {account.logo
+      class="relative z-[1] flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[var(--color-line)] {account.logo
         ? 'bg-[var(--color-logo-tile)]'
         : 'bg-[var(--color-paper-2)]'}"
     >
@@ -35,22 +38,24 @@
       {/if}
     </div>
 
-    <div class="min-w-0 flex-1">
+    <div class="relative z-[1] min-w-0 flex-1">
       <h3 class="truncate text-[14px] font-semibold tracking-[-0.02em] text-ink">{account.title}</h3>
       <p class="truncate text-[12px] text-mute">{account.email || account.username}</p>
     </div>
 
-    <div class="flex shrink-0 items-center gap-1.5 max-sm:hidden">
+    <div class="relative z-[1] flex shrink-0 items-center gap-1.5 max-sm:hidden">
       <StatusPill status={account.status || 'Active'} />
       {#if account.category}
         <Badge>{account.category}</Badge>
       {/if}
     </div>
 
-    <span class="block w-16 shrink-0 text-right text-[12px] text-mute-2 max-md:hidden">{account.updatedAt || ''}</span>
+    <span class="relative z-[1] block w-16 shrink-0 text-right text-[12px] text-mute-2 max-md:hidden"
+      >{account.updatedAt || ''}</span
+    >
 
     <div
-      class="shrink-0"
+      class="relative z-[1] shrink-0"
       role="presentation"
       on:click|stopPropagation
       on:mousedown|stopPropagation
@@ -60,21 +65,23 @@
       <FavoriteButton active={Boolean(account.favorite)} on:click={() => dispatch('favorite', account)} />
     </div>
 
-    <span class="shrink-0 text-mute-2 transition-transform duration-150 group-hover:translate-x-0.5">
+    <span class="relative z-[1] shrink-0 text-mute-2 transition-transform duration-150 group-hover:translate-x-0.5">
       <IconChevronRight size={16} stroke={1.7} />
     </span>
   </div>
 {:else}
   <div
-    class="group relative flex cursor-pointer flex-col gap-4 rounded-[var(--radius-lg)] border bg-[var(--color-paper)] p-4 transition-[border-color,background-color,transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 {selected
-      ? 'border-[var(--color-ink)] shadow-[0_1px_0_color-mix(in_oklab,var(--color-ink)_8%,transparent)]'
-      : 'border-[var(--color-line)] hover:border-[var(--color-mute-2)]'} {$$props.class || ''}"
+    class="group relative flex cursor-pointer flex-col gap-4 overflow-hidden rounded-[var(--radius-lg)] border bg-[var(--color-paper)] p-4 transition-[border-color,background-color,transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 {selected
+      ? 'border-[var(--color-ink)] shadow-[0_1px_0_color-mix(in_oklab,var(--color-ink)_8%,transparent),0_14px_32px_color-mix(in_oklab,var(--color-ink)_9%,transparent)]'
+      : 'border-[var(--color-line)] shadow-[0_10px_26px_color-mix(in_oklab,var(--color-ink)_6%,transparent)] hover:border-[var(--color-mute-2)]'} {$$props.class || ''}"
     role="button"
     tabindex="0"
     on:click
     on:keydown
   >
-    <div class="flex items-start justify-between gap-3">
+    <span class="rd-mesh-flare rd-mesh-flare--card" aria-hidden="true"></span>
+
+    <div class="relative z-[1] flex items-start justify-between gap-3">
       <div class="flex min-w-0 items-center gap-3">
         <div
           class="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-line)] {account.logo
@@ -104,7 +111,7 @@
       </div>
     </div>
 
-    <div class="flex items-center justify-between gap-2">
+    <div class="relative z-[1] flex items-center justify-between gap-2">
       <div class="flex flex-wrap items-center gap-1.5">
         <StatusPill status={account.status || 'Active'} />
         {#if account.category}

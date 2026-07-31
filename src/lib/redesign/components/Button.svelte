@@ -9,12 +9,12 @@
   export let href = '';
 
   const base =
-    'inline-flex items-center justify-center gap-2 font-medium tracking-[-0.01em] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)] disabled:opacity-40 disabled:pointer-events-none select-none';
+    'relative z-0 inline-flex items-center justify-center gap-2 font-medium tracking-[-0.01em] transition-[filter,opacity,background-color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)] disabled:opacity-40 disabled:pointer-events-none select-none';
 
   const sizes = {
-    sm: 'h-9 px-3 text-sm rounded-[var(--radius-sm)]',
-    md: 'h-11 px-4 text-sm rounded-[var(--radius-md)]',
-    lg: 'h-12 px-5 text-[15px] rounded-[var(--radius-md)]'
+    sm: 'h-9 px-3.5 text-sm rounded-full',
+    md: 'h-11 px-5 text-sm rounded-full',
+    lg: 'h-12 px-6 text-[15px] rounded-full'
   };
 
   const variants = {

@@ -7,7 +7,7 @@ export const APPEARANCE_KEY = 'account-vault.appearance.v1';
 /** @typedef {'sharp' | 'soft' | 'round' | 'pill'} AppearanceRadius */
 /** @typedef {'solid' | 'glass'} AppearanceSurface */
 /** @typedef {'none' | 'grid' | 'dots' | 'icons' | 'mesh' | 'topo' | 'aurora' | 'beams'} AppearanceBackground */
-/** @typedef {'ink' | 'accent' | 'soft' | 'outline' | 'glow' | 'gradient'} AppearanceCta */
+/** @typedef {'ink' | 'accent' | 'soft' | 'outline' | 'glow' | 'gradient' | 'mesh'} AppearanceCta */
 
 /**
  * @typedef {object} AppearancePrefs
@@ -21,6 +21,16 @@ export const APPEARANCE_KEY = 'account-vault.appearance.v1';
 
 /** @type {AppearancePrefs} */
 export const DEFAULT_APPEARANCE = {
+  mode: 'light',
+  accent: 'sand',
+  radius: 'round',
+  surface: 'solid',
+  background: 'grid',
+  cta: 'mesh'
+};
+
+/** Previous shipped defaults — upgrade installs to the new shell look. */
+const LEGACY_FLAT_DEFAULT = {
   mode: 'system',
   accent: 'neutral',
   radius: 'soft',
@@ -28,6 +38,27 @@ export const DEFAULT_APPEARANCE = {
   background: 'none',
   cta: 'ink'
 };
+
+const LEGACY_SHELL_DEFAULT = {
+  mode: 'light',
+  accent: 'sand',
+  radius: 'round',
+  surface: 'solid',
+  background: 'grid',
+  cta: 'soft'
+};
+
+/** @param {AppearancePrefs} prefs */
+function matchesPrefs(prefs, target) {
+  return (
+    prefs.mode === target.mode &&
+    prefs.accent === target.accent &&
+    prefs.radius === target.radius &&
+    prefs.surface === target.surface &&
+    prefs.background === target.background &&
+    prefs.cta === target.cta
+  );
+}
 
 export const MODE_OPTIONS = [
   { id: 'light', label: 'Light', caption: 'Bright surfaces' },
@@ -75,7 +106,8 @@ export const CTA_OPTIONS = [
   { id: 'soft', label: 'Soft', caption: 'Tinted quiet fill' },
   { id: 'outline', label: 'Outline', caption: 'Bordered emphasis' },
   { id: 'glow', label: 'Glow', caption: 'Accent with bloom' },
-  { id: 'gradient', label: 'Gradient', caption: 'Two-tone CTA wash' }
+  { id: 'gradient', label: 'Gradient', caption: 'Two-tone CTA wash' },
+  { id: 'mesh', label: 'Mesh', caption: 'Animated color bloom' }
 ];
 
 /** Curated mixes users can apply in one tap, then tweak. */
@@ -83,14 +115,7 @@ export const THEME_PRESETS = [
   {
     id: 'classic',
     label: 'Classic',
-    prefs: {
-      mode: 'light',
-      accent: 'neutral',
-      radius: 'soft',
-      surface: 'solid',
-      background: 'none',
-      cta: 'ink'
-    }
+    prefs: { ...DEFAULT_APPEARANCE }
   },
   {
     id: 'midnight',
@@ -150,6 +175,18 @@ export const THEME_PRESETS = [
       surface: 'glass',
       background: 'dots',
       cta: 'gradient'
+    }
+  },
+  {
+    id: 'mesh-bloom',
+    label: 'Mesh bloom',
+    prefs: {
+      mode: 'light',
+      accent: 'ocean',
+      radius: 'pill',
+      surface: 'solid',
+      background: 'mesh',
+      cta: 'mesh'
     }
   },
   {
@@ -307,7 +344,20 @@ export function resolveAppearanceMode(prefs) {
 export function readAppearancePrefs() {
   try {
     const raw = localStorage.getItem(APPEARANCE_KEY);
-    if (raw) return normalizeAppearance(JSON.parse(raw));
+    if (raw) {
+      const parsed = normalizeAppearance(JSON.parse(raw));
+      // Users still on older shipped defaults get the new mesh shell.
+      if (matchesPrefs(parsed, LEGACY_FLAT_DEFAULT) || matchesPrefs(parsed, LEGACY_SHELL_DEFAULT)) {
+        const upgraded = { ...DEFAULT_APPEARANCE };
+        try {
+          localStorage.setItem(APPEARANCE_KEY, JSON.stringify(upgraded));
+        } catch {
+          /* ignore */
+        }
+        return upgraded;
+      }
+      return parsed;
+    }
   } catch {
     /* ignore */
   }

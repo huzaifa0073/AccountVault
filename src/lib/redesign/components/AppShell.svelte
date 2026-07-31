@@ -13,8 +13,9 @@
   export let sidebarOpen = false;
 </script>
 
-<div class="flex h-[100dvh] w-full overflow-hidden bg-transparent {$$props.class || ''}">
+<div class="flex h-[100dvh] w-full gap-3 overflow-hidden bg-transparent p-3 max-lg:gap-0 max-lg:p-0 {$$props.class || ''}">
   <Sidebar
+    class="rd-shell-nav"
     {nav}
     {categories}
     {platforms}
@@ -32,7 +33,7 @@
     on:upgrade
     on:signout
   />
-  <div class="flex min-w-0 flex-1 flex-col">
+  <div class="rd-shell-main flex min-w-0 flex-1 flex-col max-lg:rounded-none max-lg:border-0 max-lg:shadow-none">
     <slot />
   </div>
 </div>

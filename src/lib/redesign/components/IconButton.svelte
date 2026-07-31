@@ -11,7 +11,7 @@
   };
 
   $: className = [
-    'inline-flex items-center justify-center rounded-[var(--radius-md)] border border-transparent text-ink transition-colors duration-150',
+    'inline-flex items-center justify-center rounded-full border border-transparent text-ink transition-colors duration-150',
     'hover:bg-[var(--color-paper-3)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)]',
     'disabled:pointer-events-none disabled:opacity-40',
     active ? 'bg-[var(--color-paper-3)]' : '',

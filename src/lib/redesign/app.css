@@ -90,12 +90,38 @@
   }
 
   .rd-root[data-background='grid'] .rd-atmosphere::before {
-    opacity: 0.55;
+    opacity: 0.5;
     background-image:
       linear-gradient(to right, color-mix(in oklab, var(--color-ink) 10%, transparent) 1px, transparent 1px),
       linear-gradient(to bottom, color-mix(in oklab, var(--color-ink) 10%, transparent) 1px, transparent 1px);
-    background-size: 28px 28px;
-    mask-image: radial-gradient(ellipse 80% 70% at 50% 40%, #000 35%, transparent 80%);
+    background-size: 32px 32px;
+    background-position: 0 0;
+    mask-image: radial-gradient(ellipse 85% 75% at 55% 40%, #000 30%, transparent 82%);
+    animation: rd-grid-drift 48s linear infinite;
+  }
+
+  .rd-root[data-background='grid'] .rd-atmosphere::after {
+    opacity: 0.4;
+    background:
+      radial-gradient(48% 42% at 72% 22%, rgba(86, 214, 255, 0.16), transparent 72%),
+      radial-gradient(44% 40% at 88% 62%, rgba(122, 167, 255, 0.12), transparent 70%),
+      radial-gradient(46% 38% at 22% 78%, rgba(184, 240, 255, 0.1), transparent 72%),
+      radial-gradient(40% 34% at 48% 48%, rgba(86, 214, 255, 0.06), transparent 74%);
+    filter: blur(8px);
+    animation: rd-mesh-drift-a 14s ease-in-out infinite alternate;
+  }
+
+  .rd-root.dark[data-background='grid'] .rd-atmosphere::after {
+    opacity: 0.5;
+  }
+
+  @keyframes rd-grid-drift {
+    from {
+      background-position: 0 0;
+    }
+    to {
+      background-position: 32px 32px;
+    }
   }
 
   .rd-root[data-background='dots'] .rd-atmosphere::before {
@@ -121,31 +147,17 @@
 
   .rd-root[data-background='mesh'] .rd-atmosphere::before {
     background:
-      radial-gradient(
-        42% 36% at 18% 22%,
-        color-mix(in oklab, var(--color-accent) 34%, transparent),
-        transparent 70%
-      ),
-      radial-gradient(
-        38% 32% at 82% 18%,
-        color-mix(in oklab, var(--color-accent) 22%, transparent),
-        transparent 68%
-      ),
-      radial-gradient(
-        46% 40% at 60% 78%,
-        color-mix(in oklab, var(--color-accent) 18%, transparent),
-        transparent 72%
-      );
+      radial-gradient(42% 36% at 18% 22%, rgba(86, 214, 255, 0.22), transparent 70%),
+      radial-gradient(38% 32% at 82% 18%, rgba(122, 167, 255, 0.18), transparent 68%),
+      radial-gradient(40% 34% at 72% 72%, rgba(184, 240, 255, 0.16), transparent 70%);
+    animation: rd-mesh-drift-a 16s ease-in-out infinite alternate;
   }
 
   .rd-root[data-background='mesh'] .rd-atmosphere::after {
-    opacity: 0.35;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160' fill='none'%3E%3Cpath d='M20 90C40 40 90 30 120 55C150 80 140 130 100 140C60 150 0 140 20 90Z' stroke='%230a0a0a' stroke-opacity='.12' stroke-width='1'/%3E%3Cpath d='M40 40C70 20 120 35 130 70C140 105 110 130 75 125C40 120 10 60 40 40Z' stroke='%230a0a0a' stroke-opacity='.1' stroke-width='1'/%3E%3C/svg%3E");
+    opacity: 0.12;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E");
     background-size: 160px 160px;
-  }
-
-  .rd-root.dark[data-background='mesh'] .rd-atmosphere::after {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160' fill='none'%3E%3Cpath d='M20 90C40 40 90 30 120 55C150 80 140 130 100 140C60 150 0 140 20 90Z' stroke='%23fafafa' stroke-opacity='.14' stroke-width='1'/%3E%3Cpath d='M40 40C70 20 120 35 130 70C140 105 110 130 75 125C40 120 10 60 40 40Z' stroke='%23fafafa' stroke-opacity='.12' stroke-width='1'/%3E%3C/svg%3E");
+    animation: rd-mesh-grain 8s steps(6) infinite;
   }
 
   .rd-root[data-background='topo'] .rd-atmosphere::before {
@@ -250,8 +262,18 @@
     --color-cta-ring: color-mix(in oklab, var(--color-accent) 40%, transparent);
   }
 
+  .rd-root[data-cta='mesh'] {
+    --color-cta: var(--color-paper);
+    --color-cta-fg: var(--color-ink);
+    --color-cta-hover: var(--color-paper);
+    --color-cta-ring: color-mix(in oklab, #56d6ff 35%, transparent);
+  }
+
   .rd-btn-primary,
   .rd-root a.rd-btn-primary {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
     background: var(--color-cta);
     color: var(--color-cta-fg);
     box-shadow: none;
@@ -301,7 +323,154 @@
     );
   }
 
+  .rd-root[data-cta='mesh'] .rd-btn-primary,
+  .rd-root[data-cta='mesh'] a.rd-btn-primary {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    border-color: var(--color-line);
+    box-shadow:
+      0 1px 0 color-mix(in oklab, var(--color-ink) 4%, transparent),
+      0 8px 22px color-mix(in oklab, #56d6ff 12%, transparent);
+  }
+
+  .rd-root[data-cta='mesh'] .rd-btn-primary::before,
+  .rd-root[data-cta='mesh'] a.rd-btn-primary::before {
+    content: '';
+    position: absolute;
+    inset: -50% -15% -50% 35%;
+    z-index: -1;
+    background:
+      radial-gradient(circle at 35% 42%, rgba(86, 214, 255, 0.45) 0%, transparent 58%),
+      radial-gradient(circle at 68% 55%, rgba(122, 167, 255, 0.32) 0%, transparent 54%),
+      radial-gradient(circle at 55% 72%, rgba(184, 240, 255, 0.28) 0%, transparent 52%);
+    filter: blur(20px);
+    opacity: 0.32;
+    animation: rd-mesh-drift-a 8s ease-in-out infinite alternate;
+    pointer-events: none;
+  }
+
+  .rd-root[data-cta='mesh'] .rd-btn-primary::after,
+  .rd-root[data-cta='mesh'] a.rd-btn-primary::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    opacity: 0.08;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E");
+    background-size: 120px 120px;
+    mix-blend-mode: soft-light;
+    pointer-events: none;
+    animation: rd-mesh-grain 7s steps(5) infinite;
+  }
+
+  .rd-root[data-cta='mesh'] .rd-btn-primary:hover,
+  .rd-root[data-cta='mesh'] a.rd-btn-primary:hover {
+    filter: brightness(1.02);
+  }
+
+  /* Soft ocean mesh blooms (vault-capacity style) */
+  .rd-mesh-flare {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .rd-mesh-flare::before,
+  .rd-mesh-flare::after {
+    content: '';
+    position: absolute;
+    border-radius: 999px;
+    pointer-events: none;
+    will-change: transform;
+  }
+
+  .rd-mesh-flare::before {
+    right: -18%;
+    top: -55%;
+    width: 68%;
+    height: 210%;
+    background:
+      radial-gradient(circle at 40% 42%, rgba(86, 214, 255, 0.5) 0%, transparent 58%),
+      radial-gradient(circle at 68% 55%, rgba(122, 167, 255, 0.35) 0%, transparent 54%),
+      radial-gradient(circle at 55% 72%, rgba(184, 240, 255, 0.28) 0%, transparent 52%);
+    filter: blur(28px);
+    opacity: 0.22;
+    animation: rd-mesh-drift-a 7s ease-in-out infinite alternate;
+  }
+
+  .rd-mesh-flare::after {
+    right: -4%;
+    bottom: -60%;
+    width: 50%;
+    height: 140%;
+    background: radial-gradient(circle at 50% 40%, rgba(255, 255, 255, 0.35) 0%, transparent 58%);
+    filter: blur(22px);
+    opacity: 0.14;
+    animation: rd-mesh-drift-b 9s ease-in-out infinite alternate;
+  }
+
+  .rd-root.dark .rd-mesh-flare::before {
+    opacity: 0.18;
+  }
+
+  /* Richer ocean wash for account cards */
+  .rd-mesh-flare--card {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E");
+    background-size: 140px 140px;
+    mix-blend-mode: soft-light;
+    mask-image: linear-gradient(90deg, transparent 12%, #000 52%, #000 100%);
+    -webkit-mask-image: linear-gradient(90deg, transparent 12%, #000 52%, #000 100%);
+    animation: rd-mesh-grain 9s steps(6) infinite;
+  }
+
+  .rd-mesh-flare--card::before {
+    right: -8%;
+    top: -40%;
+    width: 82%;
+    height: 200%;
+    mix-blend-mode: normal;
+    background:
+      radial-gradient(circle at 42% 38%, rgba(56, 189, 248, 0.95) 0%, transparent 52%),
+      radial-gradient(circle at 72% 48%, rgba(37, 99, 235, 0.72) 0%, transparent 50%),
+      radial-gradient(circle at 58% 68%, rgba(125, 211, 252, 0.88) 0%, transparent 48%),
+      radial-gradient(circle at 82% 30%, rgba(255, 255, 255, 0.8) 0%, transparent 42%);
+    filter: blur(16px) saturate(1.2);
+    opacity: 0.85;
+    animation: rd-mesh-drift-a 8s ease-in-out infinite alternate;
+  }
+
+  .rd-mesh-flare--card::after {
+    right: -2%;
+    top: -10%;
+    bottom: auto;
+    width: 62%;
+    height: 140%;
+    mix-blend-mode: normal;
+    background:
+      radial-gradient(circle at 60% 45%, rgba(255, 255, 255, 0.8) 0%, transparent 50%),
+      radial-gradient(circle at 35% 70%, rgba(14, 165, 233, 0.6) 0%, transparent 55%);
+    filter: blur(14px);
+    opacity: 0.65;
+    animation: rd-mesh-drift-b 10s ease-in-out infinite alternate;
+  }
+
+  .rd-root.dark .rd-mesh-flare--card {
+    mix-blend-mode: screen;
+  }
+
+  .rd-root.dark .rd-mesh-flare--card::before {
+    opacity: 0.72;
+  }
+
+  .rd-root.dark .rd-mesh-flare--card::after {
+    opacity: 0.5;
+  }
+
   .rd-root.dark {
+
     --color-ink: #fafafa;
     --color-ink-2: #e5e5e5;
     --color-mute: #a3a3a3;
@@ -645,6 +814,54 @@
     }
   }
 
+  @keyframes rd-mesh-drift-a {
+    0% {
+      transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+    }
+    33% {
+      transform: translate3d(-8%, 6%, 0) scale(1.14) rotate(6deg);
+    }
+    66% {
+      transform: translate3d(7%, -5%, 0) scale(1.08) rotate(-5deg);
+    }
+    100% {
+      transform: translate3d(-3%, 4%, 0) scale(1.12) rotate(3deg);
+    }
+  }
+
+  @keyframes rd-mesh-drift-b {
+    0% {
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+    50% {
+      transform: translate3d(8%, -7%, 0) scale(1.18);
+    }
+    100% {
+      transform: translate3d(-10%, 5%, 0) scale(1.1);
+    }
+  }
+
+  @keyframes rd-mesh-grain {
+    0% {
+      transform: translate3d(0, 0, 0);
+    }
+    20% {
+      transform: translate3d(-1%, 1%, 0);
+    }
+    40% {
+      transform: translate3d(1%, -1%, 0);
+    }
+    60% {
+      transform: translate3d(-1%, -1%, 0);
+    }
+    80% {
+      transform: translate3d(1%, 1%, 0);
+    }
+    100% {
+      transform: translate3d(0, 0, 0);
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .rd-enter,
     .rd-enter-delay-1,
@@ -652,9 +869,132 @@
     .rd-enter-delay-3,
     .rd-panel-in,
     .rd-pop,
+    .rd-mesh-flare,
+    .rd-mesh-flare::before,
+    .rd-mesh-flare::after,
+    .rd-shell-nav .rd-nav-link-active::before,
+    .rd-root[data-background='grid'] .rd-atmosphere::before,
+    .rd-root[data-background='grid'] .rd-atmosphere::after,
+    .rd-root[data-background='grid'] .rd-shell-main::before,
+    .rd-shell-main::after,
+    .rd-root[data-background='mesh'] .rd-atmosphere::before,
+    .rd-root[data-background='mesh'] .rd-atmosphere::after,
+    .rd-root[data-cta='mesh'] .rd-btn-primary::before,
+    .rd-root[data-cta='mesh'] .rd-btn-primary::after,
+    .rd-root[data-cta='mesh'] a.rd-btn-primary::before,
+    .rd-root[data-cta='mesh'] a.rd-btn-primary::after,
     .rd-root[data-background='aurora'] .rd-atmosphere::before,
     .rd-root[data-background='aurora'] .rd-atmosphere::after {
       animation: none;
     }
+  }
+
+  /* Floating shell panels (sidebar + main) */
+  .rd-shell-nav {
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--color-line);
+    background: color-mix(in oklab, var(--color-paper) 94%, transparent);
+    box-shadow:
+      0 1px 0 color-mix(in oklab, var(--color-ink) 4%, transparent),
+      0 10px 28px color-mix(in oklab, var(--color-ink) 6%, transparent),
+      0 28px 64px color-mix(in oklab, var(--color-ink) 8%, transparent);
+    backdrop-filter: blur(12px);
+  }
+
+  .rd-shell-main {
+    position: relative;
+    border-radius: var(--radius-lg);
+    border: 1px solid color-mix(in oklab, var(--color-line) 70%, transparent);
+    background: color-mix(in oklab, var(--color-paper) 28%, transparent);
+    box-shadow:
+      0 1px 0 color-mix(in oklab, var(--color-ink) 4%, transparent),
+      0 12px 32px color-mix(in oklab, var(--color-ink) 7%, transparent),
+      0 28px 64px color-mix(in oklab, var(--color-ink) 9%, transparent);
+    backdrop-filter: blur(16px) saturate(1.05);
+    -webkit-backdrop-filter: blur(16px) saturate(1.05);
+    overflow: hidden;
+  }
+
+  .rd-root.dark .rd-shell-main {
+    background: color-mix(in oklab, var(--color-paper) 22%, transparent);
+  }
+
+  .rd-shell-main > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  .rd-root[data-background='grid'] .rd-shell-main::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    opacity: 0.16;
+    background-image:
+      linear-gradient(to right, color-mix(in oklab, var(--color-ink) 9%, transparent) 1px, transparent 1px),
+      linear-gradient(to bottom, color-mix(in oklab, var(--color-ink) 9%, transparent) 1px, transparent 1px);
+    background-size: 32px 32px;
+    animation: rd-grid-drift 48s linear infinite;
+  }
+
+  /* Soft ocean bloom inside the glass main panel */
+  .rd-shell-main::after {
+    content: '';
+    position: absolute;
+    inset: -8%;
+    z-index: 0;
+    pointer-events: none;
+    opacity: 0.32;
+    background:
+      radial-gradient(50% 44% at 78% 18%, rgba(86, 214, 255, 0.14), transparent 72%),
+      radial-gradient(46% 40% at 18% 82%, rgba(122, 167, 255, 0.1), transparent 70%);
+    filter: blur(6px);
+    animation: rd-mesh-drift-a 12s ease-in-out infinite alternate;
+  }
+
+  .rd-root.dark .rd-shell-main::after {
+    opacity: 0.38;
+  }
+
+  .rd-shell-nav .rd-nav-link {
+    border-radius: calc(var(--radius-md) + 2px);
+  }
+
+  .rd-shell-nav .rd-nav-link-active {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    background: var(--color-paper);
+    box-shadow:
+      0 1px 0 color-mix(in oklab, var(--color-ink) 5%, transparent),
+      0 6px 16px color-mix(in oklab, var(--color-ink) 7%, transparent);
+  }
+
+  .rd-shell-nav .rd-nav-link-active::before {
+    content: '';
+    position: absolute;
+    right: -28%;
+    top: -90%;
+    width: 65%;
+    height: 280%;
+    z-index: -1;
+    border-radius: 999px;
+    background:
+      radial-gradient(circle at 40% 45%, rgba(86, 214, 255, 0.3) 0%, transparent 58%),
+      radial-gradient(circle at 70% 55%, rgba(122, 167, 255, 0.22) 0%, transparent 54%);
+    filter: blur(16px);
+    opacity: 0.22;
+    animation: rd-mesh-drift-a 8s ease-in-out infinite alternate;
+    pointer-events: none;
+  }
+
+  .rd-shell-nav .rd-plan-card {
+    border-radius: calc(var(--radius-md) + 4px);
+    border: 1px solid var(--color-line);
+    background: var(--color-paper);
+    box-shadow:
+      0 1px 0 color-mix(in oklab, var(--color-ink) 4%, transparent),
+      0 10px 24px color-mix(in oklab, var(--color-ink) 7%, transparent);
   }
 }

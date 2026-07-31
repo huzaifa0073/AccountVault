@@ -257,7 +257,7 @@
   on:signout={() => vault.signOutAccount()}
 >
   <header
-    class="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-line)] bg-[var(--color-paper)] px-5 py-4"
+    class="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-line)] bg-[color-mix(in_oklab,var(--color-paper)_35%,transparent)] px-5 py-4 backdrop-blur-md"
   >
     <div class="flex min-w-0 items-center gap-2">
       <IconButton label="Open menu" class="lg:hidden" on:click={() => (sidebarOpen = true)}>
@@ -278,7 +278,7 @@
         <svelte:fragment slot="trigger">
           <button
             type="button"
-            class="flex h-11 items-center gap-2 rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-paper)] px-3.5 text-[13px] text-ink transition-colors duration-150 hover:bg-[var(--color-paper-3)]"
+            class="flex h-11 items-center gap-2 rounded-full border border-[var(--color-line)] bg-[var(--color-paper)] px-4 text-[13px] text-ink transition-colors duration-150 hover:bg-[var(--color-paper-3)]"
             aria-haspopup="menu"
             aria-expanded={sortMenuOpen}
             on:click={() => (sortMenuOpen = !sortMenuOpen)}

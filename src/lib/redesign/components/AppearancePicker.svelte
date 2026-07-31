@@ -14,12 +14,12 @@
 
   /** @type {import('../appearance.js').AppearancePrefs} */
   export let value = {
-    mode: 'system',
-    accent: 'neutral',
-    radius: 'soft',
+    mode: 'light',
+    accent: 'sand',
+    radius: 'round',
     surface: 'solid',
-    background: 'none',
-    cta: 'ink'
+    background: 'grid',
+    cta: 'mesh'
   };
 
   const dispatch = createEventDispatcher();
@@ -62,7 +62,7 @@
       return `background-color:#121212;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36' viewBox='0 0 36 36' fill='none'%3E%3Crect x='12' y='16' width='8' height='6' rx='1' stroke='white' stroke-opacity='.45'/%3E%3Cpath d='M14 16v-2a2 2 0 0 1 4 0v2' stroke='white' stroke-opacity='.45'/%3E%3C/svg%3E");background-size:36px 36px;`;
     }
     if (id === 'mesh') {
-      return `background:radial-gradient(circle at 25% 30%,rgba(179,255,170,.55),transparent 45%),radial-gradient(circle at 80% 20%,rgba(56,189,248,.35),transparent 40%),#121212;`;
+      return `background:radial-gradient(circle at 78% 30%,rgba(86,214,255,.45),transparent 42%),radial-gradient(circle at 90% 60%,rgba(122,167,255,.35),transparent 40%),#f7f7f8;`;
     }
     if (id === 'topo') {
       return `background-color:#101010;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='40' fill='none'%3E%3Cpath d='M0 12c12-8 24-4 36 4s24 8 36 2' stroke='white' stroke-opacity='.28'/%3E%3Cpath d='M0 26c14-8 26-2 38 4s22 6 34 0' stroke='white' stroke-opacity='.2'/%3E%3C/svg%3E");background-size:60px 40px;`;
@@ -89,6 +89,9 @@
     }
     if (id === 'gradient') {
       return 'background:linear-gradient(135deg,var(--color-accent),color-mix(in oklab,var(--color-accent) 40%, var(--color-ink)));color:#0a0a0a;';
+    }
+    if (id === 'mesh') {
+      return 'background:radial-gradient(circle at 78% 50%,rgba(86,214,255,.55) 0%,transparent 42%),radial-gradient(circle at 92% 40%,rgba(122,167,255,.4) 0%,transparent 38%),var(--color-paper);color:var(--color-ink);border:1px solid var(--color-line);';
     }
     return 'background:var(--color-ink);color:var(--color-paper);';
   }

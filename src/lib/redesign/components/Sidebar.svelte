@@ -92,9 +92,11 @@
 {/if}
 
 <aside
-  class="flex h-full shrink-0 flex-col border-r border-[var(--color-line)] bg-[var(--color-paper)] transition-[width] duration-200 lg:static lg:z-auto {collapsed
+  class="flex h-full shrink-0 flex-col transition-[width,box-shadow,transform] duration-200 lg:static lg:z-auto {collapsed
     ? 'lg:w-[72px]'
-    : 'lg:w-[260px]'} {mobileOpen ? 'fixed inset-y-0 left-0 z-40 w-[280px]' : 'max-lg:hidden'} {$$props.class || ''}"
+    : 'lg:w-[260px]'} {mobileOpen
+    ? 'fixed inset-y-0 left-0 z-40 w-[280px] rounded-none border-r border-[var(--color-line)] bg-[var(--color-paper)]'
+    : 'max-lg:hidden'} {$$props.class || ''}"
   aria-label="Vault navigation"
 >
     <div
@@ -142,10 +144,10 @@
             <a
               href={item.href}
               title={collapsed ? item.label : ''}
-              class="flex w-full items-center gap-2.5 rounded-[var(--radius-md)] px-3 py-2 text-[13px] transition-colors duration-150 {navActive(
+              class="rd-nav-link flex w-full items-center gap-2.5 px-3 py-2 text-[13px] transition-[background-color,box-shadow,transform] duration-150 {navActive(
                 item
               )
-                ? 'bg-[var(--color-paper-3)] font-medium text-ink'
+                ? 'rd-nav-link-active font-medium text-ink'
                 : 'text-ink-2 hover:bg-[var(--color-paper-2)]'} {collapsed ? 'justify-center px-0' : ''}"
               on:click={() => (mobileOpen = false)}
             >
@@ -262,22 +264,27 @@
     </nav>
 
     {#if !collapsed}
-      <div class="border-t border-[var(--color-line)] px-4 py-3.5">
-        <ProgressBar
-          value={accountCount}
-          max={accountLimit}
-          tone={nearLimit ? 'warn' : 'ink'}
-          label="Vault capacity"
-          caption="{accountCount} of {accountLimit}"
-        />
-        <button
-          type="button"
-          class="mt-3 flex w-full items-center justify-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--color-line)] px-3 py-2 text-[13px] font-medium text-ink transition-colors duration-150 hover:bg-[var(--color-paper-3)]"
-          on:click={() => dispatch('upgrade')}
-        >
-          <IconSparkles size={15} stroke={1.8} />
-          Upgrade plan
-        </button>
+      <div class="border-t border-[var(--color-line)] px-3 py-3.5">
+        <div class="rd-plan-card relative overflow-hidden px-3.5 py-3.5">
+          <span class="rd-mesh-flare" aria-hidden="true"></span>
+          <div class="relative z-[1]">
+            <ProgressBar
+              value={accountCount}
+              max={accountLimit}
+              tone={nearLimit ? 'warn' : 'ink'}
+              label="Vault capacity"
+              caption="{accountCount} of {accountLimit}"
+            />
+            <button
+              type="button"
+              class="rd-btn-primary mt-3 flex w-full items-center justify-center gap-1.5 rounded-full px-3 py-2 text-[13px] font-medium transition-colors duration-150"
+              on:click={() => dispatch('upgrade')}
+            >
+              <IconSparkles size={15} stroke={1.8} />
+              Upgrade plan
+            </button>
+          </div>
+        </div>
       </div>
     {/if}
 

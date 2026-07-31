@@ -20,7 +20,7 @@
     {placeholder}
     aria-label={ariaLabel}
     autocomplete="off"
-    class="h-11 w-full rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-paper-2)] py-0 pl-10 text-sm leading-none text-ink placeholder:text-mute-2 transition-colors duration-150 focus:border-[var(--color-ink)] focus:outline-none {value ||
+    class="h-11 w-full rounded-full border border-[var(--color-line)] bg-[var(--color-paper-2)] py-0 pl-10 text-sm leading-none text-ink placeholder:text-mute-2 transition-colors duration-150 focus:border-[var(--color-ink)] focus:outline-none {value ||
     !shortcut
       ? 'pr-10'
       : 'pr-14'}"
