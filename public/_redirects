@@ -1,1 +1,5 @@
-/* /index.html 200
+# Never SPA-fallback missing hashed assets as HTML (causes module MIME errors).
+/assets/*  /404.html  404
+
+# Client-side routes
+/*    /index.html  200
