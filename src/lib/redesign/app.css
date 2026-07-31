@@ -250,15 +250,18 @@
     --color-cta-ring: color-mix(in oklab, var(--color-accent) 40%, transparent);
   }
 
-  .rd-btn-primary {
+  .rd-btn-primary,
+  .rd-root a.rd-btn-primary {
     background: var(--color-cta);
     color: var(--color-cta-fg);
     box-shadow: none;
     border: 1px solid transparent;
   }
 
-  .rd-btn-primary:hover {
+  .rd-btn-primary:hover,
+  .rd-root a.rd-btn-primary:hover {
     background: var(--color-cta-hover);
+    color: var(--color-cta-fg);
   }
 
   .rd-root[data-cta='outline'] .rd-btn-primary {
@@ -276,7 +279,8 @@
       0 8px 28px color-mix(in oklab, var(--color-accent) 40%, transparent);
   }
 
-  .rd-root[data-cta='gradient'] .rd-btn-primary {
+  .rd-root[data-cta='gradient'] .rd-btn-primary,
+  .rd-root[data-cta='gradient'] a.rd-btn-primary {
     background: linear-gradient(
       135deg,
       var(--color-accent) 0%,

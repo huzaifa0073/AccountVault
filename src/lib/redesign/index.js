@@ -42,6 +42,8 @@ export { default as ImportVaultDialog } from './panels/ImportVaultDialog.svelte'
 export { default as PaywallDialog } from './panels/PaywallDialog.svelte';
 
 export { default as AuthScreen } from './screens/AuthScreen.svelte';
+export { default as BlogPostScreen } from './screens/BlogPostScreen.svelte';
+export { default as BlogScreen } from './screens/BlogScreen.svelte';
 export { default as BurnerNumberScreen } from './screens/BurnerNumberScreen.svelte';
 export { default as LandingScreen } from './screens/LandingScreen.svelte';
 export { default as LibraryScreen } from './screens/LibraryScreen.svelte';

@@ -1,0 +1,28 @@
+<script>
+  export let title = 'Account Vault';
+  export let url = 'vault.privatesolution.org/app';
+</script>
+
+<div
+  class="overflow-hidden rounded-[18px] border border-[var(--color-line)] bg-[var(--color-paper)] shadow-[0_24px_80px_rgba(0,0,0,0.18)] {$$props.class ||
+    ''}"
+>
+  <div
+    class="flex items-center gap-3 border-b border-[var(--color-line)] bg-[var(--color-paper-2)] px-3 py-2.5"
+  >
+    <div class="flex items-center gap-1.5">
+      <span class="h-2.5 w-2.5 rounded-full bg-[#FF5F57]"></span>
+      <span class="h-2.5 w-2.5 rounded-full bg-[#FEBC2E]"></span>
+      <span class="h-2.5 w-2.5 rounded-full bg-[#28C840]"></span>
+    </div>
+    <div
+      class="min-w-0 flex-1 truncate rounded-full bg-[var(--color-paper)] px-3 py-1 text-center text-[11px] text-mute"
+    >
+      {url}
+    </div>
+    <span class="hidden text-[11px] text-mute sm:inline">{title}</span>
+  </div>
+  <div class="relative min-h-[280px] bg-[var(--color-paper-2)] md:min-h-[360px]">
+    <slot />
+  </div>
+</div>
