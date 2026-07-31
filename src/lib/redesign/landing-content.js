@@ -2,13 +2,37 @@
 
 export const trustedPlatforms = [
   { name: 'Steam', logo: '/brands/steam.png' },
-  { name: 'Epic Games', logo: '/brands/fortnite.png' },
+  { name: 'Fortnite', logo: '/brands/fortnite.png' },
   { name: 'PlayStation', logo: '/brands/playstation.png' },
   { name: 'Xbox', logo: '/brands/xbox.png' },
   { name: 'Battle.net', logo: '/brands/battle-net.png' },
   { name: 'Roblox', logo: '/brands/roblox.png' },
   { name: 'Nintendo', logo: '/brands/nintendo.png' },
-  { name: 'Minecraft', logo: '/brands/minecraft.png' }
+  { name: 'Minecraft', logo: '/brands/minecraft.png' },
+  { name: 'Valorant', logo: '/brands/valorant.png' },
+  { name: 'Warframe', logo: '/brands/warframe.png' },
+  { name: 'Apex Legends', logo: '/brands/apex-legends.png' },
+  { name: 'Call of Duty', logo: '/brands/call-of-duty.png' },
+  { name: 'Counter-Strike', logo: '/brands/csgo.png' },
+  { name: 'Overwatch', logo: '/brands/overwatch.png' },
+  { name: 'World of Warcraft', logo: '/brands/world-of-warcraft.png' },
+  { name: 'Genshin Impact', logo: '/brands/genshin-impact.png' },
+  { name: 'Rocket League', logo: '/brands/rocket-league.png' },
+  { name: 'Dota 2', logo: '/brands/dota-2.png' },
+  { name: 'Halo', logo: '/brands/halo.png' },
+  { name: 'Elden Ring', logo: '/brands/elden-ring.png' },
+  { name: 'Cyberpunk 2077', logo: '/brands/cyberpunk-2077.png' },
+  { name: 'Rainbow Six Siege', logo: '/brands/rainbow-six-siege.png' },
+  { name: 'PUBG', logo: '/brands/pubg.png' },
+  { name: 'Diablo', logo: '/brands/diablo-3.png' },
+  { name: "Assassin's Creed", logo: '/brands/assassins-creed.png' },
+  { name: 'Dead by Daylight', logo: '/brands/dead-by-daylight.png' },
+  { name: 'RuneScape', logo: '/brands/runescape.png' },
+  { name: 'Pokémon', logo: '/brands/pokemon.png' },
+  { name: 'FIFA', logo: '/brands/fifa.png' },
+  { name: 'Battlefield', logo: '/brands/battlefield.svg' },
+  { name: 'Terraria', logo: '/brands/terraria.png' },
+  { name: 'Super Mario', logo: '/brands/super-mario.png' }
 ];
 
 export const showcaseFeatures = [
@@ -68,21 +92,72 @@ export const testimonials = [
     quote:
       'I finally stopped bouncing between Notes, a spreadsheet, and three password apps. The library view is stupidly calm.',
     name: 'Maya R.',
-    role: 'PC collector · 80+ accounts'
+    role: 'PC collector · 80+ accounts',
+    avatar: '/avatars/maya.jpg'
+  },
+  {
+    id: 't-ninja',
+    quote:
+      'When you’ve got alts across every battle pass season, you need one vault that actually finds the right login. This does.',
+    name: 'Ninja',
+    role: 'Streamer · Fortnite',
+    avatar: '/avatars/ninja.jpg'
+  },
+  {
+    id: 't-tfue',
+    quote:
+      'Temp mail for throwaway signups, MFA when it matters — keep the grind accounts separate without losing them.',
+    name: 'Tfue',
+    role: 'Competitor · content creator',
+    avatar: '/avatars/tfue.jpg'
+  },
+  {
+    id: 't-speed',
+    quote:
+      'BRO the codes land in the same place as the password. No more digging through Discord DMs for a 6-digit.',
+    name: 'Speed',
+    role: 'Streamer · IShowSpeed',
+    avatar: '/avatars/speed.jpg'
   },
   {
     id: 't2',
     quote:
       'Temp mail + MFA in the same vault is the combo. Sign up, grab the code, save the login — done in one place.',
     name: 'Jonah K.',
-    role: 'Console trader'
+    role: 'Console trader',
+    avatar: '/avatars/jonas.jpg'
+  },
+  {
+    id: 't-pokimane',
+    quote:
+      'Clean enough that I don’t dread opening it. Themes, notes, and the library feel like one desk — not five apps.',
+    name: 'Pokimane',
+    role: 'Streamer · creator',
+    avatar: '/avatars/pokimane.jpg'
+  },
+  {
+    id: 't-shroud',
+    quote:
+      'I keep launcher logins, trackers, and recovery notes side by side. Less alt-tabbing between random tools.',
+    name: 'Shroud',
+    role: 'FPS · streamer',
+    avatar: '/avatars/shroud.jpg'
   },
   {
     id: 't3',
     quote:
       'Themes aren’t just skins. Glass + mint on a dark desk makes the vault feel intentional, not like another SaaS admin.',
     name: 'Priya S.',
-    role: 'Indie studio ops'
+    role: 'Indie studio ops',
+    avatar: '/avatars/priya.jpg'
+  },
+  {
+    id: 't-xqc',
+    quote:
+      'Chat asked where I stash the 40th Battle.net alt. Here. Search it, copy it, move on with the stream.',
+    name: 'xQc',
+    role: 'Streamer · variety',
+    avatar: '/avatars/xqc.jpg'
   }
 ];
 

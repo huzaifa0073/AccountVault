@@ -21,6 +21,33 @@
     showcaseId = id === 'themes' ? 'themes' : id;
     document.getElementById('product-demo')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
+
+  /** Play muted demos only while they are on screen. */
+  function autoplayInView(node) {
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) return;
+
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          node.currentTime = 0;
+          node.play()?.catch?.(() => {});
+        } else {
+          node.pause();
+        }
+      },
+      { threshold: 0.35 }
+    );
+    io.observe(node);
+    return {
+      destroy() {
+        io.disconnect();
+        node.pause();
+      }
+    };
+  }
 </script>
 
 <div class="lp-root relative min-h-[100dvh] overflow-x-hidden bg-[var(--color-paper)] text-ink">
@@ -78,25 +105,35 @@
     </div>
   </section>
 
-  <section id="trusted" class="relative z-10 border-b border-[var(--color-line)] py-14">
+  <section id="trusted" class="relative z-10 overflow-hidden border-b border-[var(--color-line)] py-14">
     <div class="mx-auto max-w-6xl px-5">
       <p class="text-center text-[12px] font-medium uppercase tracking-[0.14em] text-mute">
         Built for the platforms you already play
       </p>
-      <div
-        class="mt-8 flex flex-wrap items-center justify-center gap-x-10 gap-y-6 opacity-90"
-      >
-        {#each trustedPlatforms as platform (platform.name)}
-          <div class="flex items-center gap-2.5 grayscale transition-[filter] duration-200 hover:grayscale-0">
-            <img
-              src={platform.logo}
-              alt=""
-              width="28"
-              height="28"
-              class="h-7 w-7 rounded-md object-contain"
-              loading="lazy"
-            />
-            <span class="text-[13px] font-medium text-ink-2">{platform.name}</span>
+    </div>
+    <div class="lp-marquee relative mt-8" aria-label="Supported platforms">
+      <div class="lp-marquee-fade pointer-events-none absolute inset-y-0 left-0 z-10 w-16 bg-gradient-to-r from-[var(--color-paper)] to-transparent md:w-28"></div>
+      <div class="lp-marquee-fade pointer-events-none absolute inset-y-0 right-0 z-10 w-16 bg-gradient-to-l from-[var(--color-paper)] to-transparent md:w-28"></div>
+      <div class="lp-marquee-track flex w-max items-center gap-10 md:gap-14">
+        {#each [...trustedPlatforms, ...trustedPlatforms] as platform, i (platform.name + '-' + i)}
+          <div
+            class="flex shrink-0 items-center gap-3 opacity-90 grayscale transition-[filter,opacity] duration-200 hover:opacity-100 hover:grayscale-0"
+          >
+            <span
+              class="flex h-14 w-14 items-center justify-center rounded-[14px] border border-[var(--color-line)] bg-[var(--color-paper-2)] md:h-16 md:w-16"
+            >
+              <img
+                src={platform.logo}
+                alt=""
+                width="40"
+                height="40"
+                class="h-9 w-9 object-contain md:h-10 md:w-10"
+                loading="lazy"
+              />
+            </span>
+            <span class="text-[15px] font-medium tracking-[-0.02em] text-ink-2 md:text-[16px]"
+              >{platform.name}</span
+            >
           </div>
         {/each}
       </div>
@@ -112,7 +149,7 @@
         Library, temp mail, MFA, notes, burner numbers, and themes — desktop-ready tools around the same vault.
       </p>
 
-      <div class="mt-12 grid gap-8 md:gap-10">
+      <div class="mt-12 grid gap-10 md:gap-14">
         {#each showcaseFeatures as feature, i (feature.id)}
           <div
             class="grid items-center gap-6 md:grid-cols-2 md:gap-10 {i % 2 === 1
@@ -123,44 +160,58 @@
               <p class="text-[12px] font-medium uppercase tracking-[0.12em] text-mute">{feature.label}</p>
               <h3 class="mt-2 text-[24px] font-semibold tracking-[-0.04em] text-ink">{feature.title}</h3>
               <p class="mt-3 text-[15px] leading-relaxed text-mute">{feature.body}</p>
-              <a
-                href="/signup"
-                class="mt-5 inline-flex text-[13px] font-medium text-ink underline decoration-[var(--color-line)] underline-offset-4 hover:decoration-ink"
-              >
-                Try it free
-              </a>
+              <div class="mt-5 flex flex-wrap items-center gap-4">
+                <button
+                  type="button"
+                  class="inline-flex text-[13px] font-medium text-ink underline decoration-[var(--color-line)] underline-offset-4 hover:decoration-ink"
+                  on:click={() => focusShowcase(feature.id)}
+                >
+                  Watch in showcase
+                </button>
+                <a
+                  href="/signup"
+                  class="inline-flex text-[13px] font-medium text-mute underline decoration-[var(--color-line)] underline-offset-4 hover:text-ink hover:decoration-ink"
+                >
+                  Try it free
+                </a>
+              </div>
             </div>
             <button
               type="button"
-              class="group overflow-hidden rounded-[18px] border border-[var(--color-line)] bg-[var(--color-paper-2)] text-left shadow-[0_16px_48px_rgba(0,0,0,0.08)] transition-transform duration-200 hover:-translate-y-0.5"
+              class="group overflow-hidden rounded-[18px] border border-[var(--color-line)] bg-[var(--color-paper)] text-left shadow-[0_20px_56px_rgba(0,0,0,0.12)] transition-[transform,box-shadow] duration-200 hover:-translate-y-1 hover:shadow-[0_28px_64px_rgba(0,0,0,0.16)]"
+              aria-label="Play {feature.label} demo in showcase"
               on:click={() => focusShowcase(feature.id)}
             >
-              <div class="border-b border-[var(--color-line)] bg-[var(--color-paper)] px-4 py-2.5">
-                <div class="flex items-center gap-1.5">
-                  <span class="h-2 w-2 rounded-full bg-[#FF5F57]"></span>
-                  <span class="h-2 w-2 rounded-full bg-[#FEBC2E]"></span>
-                  <span class="h-2 w-2 rounded-full bg-[#28C840]"></span>
-                  <span class="ml-2 text-[11px] text-mute"
-                    >/app{feature.id === 'library' ? '' : `/${feature.id === 'themes' ? 'settings' : feature.id}`}</span
-                  >
-                </div>
+              <div class="flex items-center gap-1.5 border-b border-[var(--color-line)] bg-[var(--color-paper-2)] px-4 py-2.5">
+                <span class="h-2 w-2 rounded-full bg-[#FF5F57]"></span>
+                <span class="h-2 w-2 rounded-full bg-[#FEBC2E]"></span>
+                <span class="h-2 w-2 rounded-full bg-[#28C840]"></span>
+                <span class="ml-2 truncate text-[11px] text-mute"
+                  >vault.privatesolution.org{feature.path || '/app'}</span
+                >
               </div>
-              <div
-                class="relative h-44 overflow-hidden md:h-52"
-                style="background:
-                  radial-gradient(400px 180px at 20% 0%, color-mix(in oklab, var(--color-accent) 22%, transparent), transparent),
-                  var(--color-paper-2);"
-              >
-                <div class="absolute inset-4 rounded-[12px] border border-[var(--color-line)] bg-[var(--color-paper)] p-3 shadow-sm">
-                  <div class="h-2 w-1/3 rounded-full bg-[var(--color-paper-3)]"></div>
-                  <div class="mt-3 grid grid-cols-3 gap-2">
-                    <div class="h-16 rounded-md bg-[var(--color-paper-2)]"></div>
-                    <div class="h-16 rounded-md bg-[var(--color-paper-2)]"></div>
-                    <div class="h-16 rounded-md bg-[var(--color-paper-2)]"></div>
+              <div class="relative aspect-[16/10] overflow-hidden bg-[var(--color-paper-2)]">
+                {#if feature.video}
+                  <video
+                    use:autoplayInView
+                    class="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.02]"
+                    src={feature.video}
+                    muted
+                    loop
+                    playsinline
+                    preload="metadata"
+                    aria-hidden="true"
+                  ></video>
+                {:else}
+                  <div class="flex h-full items-center justify-center text-[13px] text-mute">
+                    Demo coming soon
                   </div>
-                  <p class="mt-3 text-[12px] font-medium text-ink">{feature.label} preview</p>
-                  <p class="text-[11px] text-mute">See the live demo above</p>
-                </div>
+                {/if}
+                <span
+                  class="pointer-events-none absolute bottom-3 left-3 rounded-full bg-[color-mix(in_oklab,var(--color-ink)_78%,transparent)] px-2.5 py-1 text-[11px] font-medium text-paper opacity-90 backdrop-blur-sm"
+                >
+                  {feature.label} · live recording
+                </span>
               </div>
             </button>
           </div>
@@ -174,8 +225,10 @@
       <h2 class="text-[clamp(1.8rem,3.5vw,2.6rem)] font-semibold tracking-[-0.045em] text-ink">
         From people who keep a lot of logins
       </h2>
-      <p class="mt-3 max-w-xl text-[15px] text-mute">Collectors, traders, and ops folks who wanted a calmer vault.</p>
-      <div class="mt-10 grid gap-4 md:grid-cols-3">
+      <p class="mt-3 max-w-xl text-[15px] text-mute">
+        Streamers, competitors, collectors, and ops folks who wanted a calmer vault.
+      </p>
+      <div class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {#each testimonials as item (item.id)}
           <figure
             class="flex h-full flex-col rounded-[18px] border border-[var(--color-line)] bg-[var(--color-paper)] p-6"
@@ -183,9 +236,19 @@
             <blockquote class="flex-1 text-[15px] leading-relaxed text-ink">
               “{item.quote}”
             </blockquote>
-            <figcaption class="mt-6 border-t border-[var(--color-line)] pt-4">
-              <p class="text-[13px] font-medium text-ink">{item.name}</p>
-              <p class="text-[12px] text-mute">{item.role}</p>
+            <figcaption class="mt-6 flex items-center gap-3 border-t border-[var(--color-line)] pt-4">
+              <img
+                src={item.avatar}
+                alt=""
+                width="44"
+                height="44"
+                class="h-11 w-11 shrink-0 rounded-full border border-[var(--color-line)] bg-[var(--color-paper-2)] object-cover"
+                loading="lazy"
+              />
+              <div class="min-w-0">
+                <p class="text-[13px] font-medium text-ink">{item.name}</p>
+                <p class="text-[12px] text-mute">{item.role}</p>
+              </div>
             </figcaption>
           </figure>
         {/each}
@@ -321,6 +384,18 @@
     animation-delay: 120ms;
   }
 
+  .lp-marquee {
+    mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+  }
+
+  .lp-marquee-track {
+    animation: lp-marquee 70s linear infinite;
+  }
+
+  .lp-marquee:hover .lp-marquee-track {
+    animation-play-state: paused;
+  }
+
   @keyframes lp-rise {
     from {
       opacity: 0;
@@ -332,10 +407,30 @@
     }
   }
 
+  @keyframes lp-marquee {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(-50%);
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .lp-enter,
     .lp-enter-delay {
       animation: none;
+    }
+
+    .lp-marquee-track {
+      animation: none;
+      flex-wrap: wrap;
+      width: 100%;
+      max-width: 72rem;
+      margin-inline: auto;
+      justify-content: center;
+      padding-inline: 1.25rem;
+      row-gap: 1.25rem;
     }
   }
 </style>
