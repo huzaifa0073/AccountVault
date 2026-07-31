@@ -1046,11 +1046,11 @@
       overflow: visible;
     }
 
-    h1,
-    h2,
-    .service,
-    .section-toggle h3,
-    .section-heading h3 {
+    .add-card h1,
+    .add-card h2,
+    .add-card .service,
+    .add-card .section-toggle h3,
+    .add-card .section-heading h3 {
       color: var(--text);
     }
 

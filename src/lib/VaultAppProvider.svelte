@@ -1,13 +1,13 @@
 <script>
-
+  import '../styles.css';
   import { onMount, tick } from 'svelte';
   import { get, writable } from 'svelte/store';
   import { setVaultContext } from './vault-context.js';
   import { page } from '$app/stores';
   import { goto } from '$app/navigation';
   import { browser } from '$app/environment';
-    import LogRocket from 'logrocket';
-        import { AuthScreen } from '../components/index.js';
+  import LogRocket from 'logrocket';
+  import { AuthScreen } from '../components/index.js';
   import { identifyVaultUser, resetLogRocketSession } from './logrocket.js';
   import { vaultApi } from '../app/vault-service.ts';
   import {
@@ -1169,10 +1169,12 @@
 
 <svelte:window on:keydown={handleAddPanelKeydown} />
 
-{#if appBooting}
-  <AuthScreen appBooting {theme} />
-{:else}
-  <slot />
-{/if}
+<div class="vault-app">
+  {#if appBooting}
+    <AuthScreen appBooting {theme} />
+  {:else}
+    <slot />
+  {/if}
+</div>
 
 <!-- shell styles live in app/+layout.svelte -->

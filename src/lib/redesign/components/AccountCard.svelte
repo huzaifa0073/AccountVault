@@ -1,0 +1,100 @@
+<script>
+  import Badge from './Badge.svelte';
+  import StatusPill from './StatusPill.svelte';
+  import FavoriteButton from './FavoriteButton.svelte';
+  import { IconChevronRight } from '../icons.js';
+
+  export let account = {};
+  export let selected = false;
+  /** @type {'grid' | 'list'} */
+  export let layout = 'grid';
+</script>
+
+{#if layout === 'list'}
+  <div
+    class="group flex cursor-pointer items-center gap-3 rounded-[var(--radius-md)] border bg-[var(--color-paper)] px-3.5 py-3 transition-colors duration-150 {selected
+      ? 'border-[var(--color-ink)]'
+      : 'border-[var(--color-line)] hover:border-[var(--color-mute-2)]'} {$$props.class || ''}"
+    role="button"
+    tabindex="0"
+    on:click
+    on:keydown
+  >
+    <div
+      class="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-[var(--radius-sm)] border border-[var(--color-line)] {account.logo
+        ? 'bg-[var(--color-logo-tile)]'
+        : 'bg-[var(--color-paper-2)]'}"
+    >
+      {#if account.logo}
+        <img src={account.logo} alt="" class="h-6 w-6 object-contain" />
+      {:else}
+        <span class="text-[13px] font-semibold">{(account.title || '?').slice(0, 1)}</span>
+      {/if}
+    </div>
+
+    <div class="min-w-0 flex-1">
+      <h3 class="truncate text-[14px] font-semibold tracking-[-0.02em] text-ink">{account.title}</h3>
+      <p class="truncate text-[12px] text-mute">{account.email || account.username}</p>
+    </div>
+
+    <div class="flex shrink-0 items-center gap-1.5 max-sm:hidden">
+      <StatusPill status={account.status || 'Active'} />
+      {#if account.category}
+        <Badge>{account.category}</Badge>
+      {/if}
+    </div>
+
+    <span class="block w-16 shrink-0 text-right text-[12px] text-mute-2 max-md:hidden">{account.updatedAt || ''}</span>
+
+    <div class="shrink-0" on:click|stopPropagation on:keydown|stopPropagation role="presentation">
+      <FavoriteButton active={Boolean(account.favorite)} on:click />
+    </div>
+
+    <span class="shrink-0 text-mute-2 transition-transform duration-150 group-hover:translate-x-0.5">
+      <IconChevronRight size={16} stroke={1.7} />
+    </span>
+  </div>
+{:else}
+  <div
+    class="group relative flex cursor-pointer flex-col gap-4 rounded-[var(--radius-lg)] border bg-[var(--color-paper)] p-4 transition-colors duration-150 {selected
+      ? 'border-[var(--color-ink)]'
+      : 'border-[var(--color-line)] hover:border-[var(--color-mute-2)]'} {$$props.class || ''}"
+    role="button"
+    tabindex="0"
+    on:click
+    on:keydown
+  >
+    <div class="flex items-start justify-between gap-3">
+      <div class="flex min-w-0 items-center gap-3">
+        <div
+          class="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-line)] {account.logo
+            ? 'bg-[var(--color-logo-tile)]'
+            : 'bg-[var(--color-paper-2)]'}"
+        >
+          {#if account.logo}
+            <img src={account.logo} alt="" class="h-7 w-7 object-contain" />
+          {:else}
+            <span class="text-sm font-semibold">{(account.title || '?').slice(0, 1)}</span>
+          {/if}
+        </div>
+        <div class="min-w-0">
+          <h3 class="truncate text-[15px] font-semibold tracking-[-0.02em] text-ink">{account.title}</h3>
+          <p class="truncate text-[13px] text-mute">{account.email || account.username}</p>
+        </div>
+      </div>
+      <div class="shrink-0" on:click|stopPropagation on:keydown|stopPropagation role="presentation">
+        <FavoriteButton active={Boolean(account.favorite)} on:click />
+      </div>
+    </div>
+
+    <div class="flex items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <StatusPill status={account.status || 'Active'} />
+        {#if account.category}
+          <Badge>{account.category}</Badge>
+        {/if}
+      </div>
+      <span class="text-[12px] text-mute-2">{account.updatedAt || ''}</span>
+    </div>
+  </div>
+{/if}

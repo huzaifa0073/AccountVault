@@ -19,7 +19,8 @@ const config = {
       relative: false
     },
     alias: {
-      $components: 'src/components'
+      $components: 'src/components',
+      $redesign: 'src/lib/redesign'
     }
   }
 };

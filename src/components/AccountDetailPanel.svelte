@@ -1463,7 +1463,7 @@
     .empty,
     .empty-state,
     .panel-header p:last-child,
-    label {
+    .vault-app label {
       color: var(--muted);
     }
 

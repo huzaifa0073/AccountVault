@@ -1,8 +1,14 @@
 <script>
-  import '../styles.css';
+  import { page } from '$app/stores';
   import VaultAppProvider from '$lib/VaultAppProvider.svelte';
+
+  $: isRedesign = $page.url.pathname.startsWith('/redesign');
 </script>
 
-<VaultAppProvider>
+{#if isRedesign}
   <slot />
-</VaultAppProvider>
+{:else}
+  <VaultAppProvider>
+    <slot />
+  </VaultAppProvider>
+{/if}

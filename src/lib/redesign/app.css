@@ -1,0 +1,173 @@
+@import 'tailwindcss';
+
+@font-face {
+  font-family: 'Geist';
+  src: url('/fonts/Geist-Variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Geist Mono';
+  src: url('/fonts/GeistMono-Variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@theme {
+  --font-sans: 'Geist', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, monospace;
+
+  --color-ink: #0a0a0a;
+  --color-ink-2: #171717;
+  --color-mute: #737373;
+  --color-mute-2: #a3a3a3;
+  --color-line: #e5e5e5;
+  --color-line-2: #f0f0f0;
+  --color-paper: #ffffff;
+  --color-paper-2: #fafafa;
+  --color-paper-3: #f5f5f5;
+  --color-focus: #0a0a0a;
+  --color-danger: #dc2626;
+  --color-ok: #16a34a;
+  --color-warn: #b45309;
+  /* Brand logos are mostly dark artwork, so their tile stays light in both themes. */
+  --color-logo-tile: #fafafa;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+}
+
+@layer base {
+  .rd-root {
+    font-family: var(--font-sans);
+    color: var(--color-ink);
+    background: var(--color-paper);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  .rd-root.dark {
+    --color-ink: #fafafa;
+    --color-ink-2: #e5e5e5;
+    --color-mute: #a3a3a3;
+    --color-mute-2: #737373;
+    --color-line: #262626;
+    --color-line-2: #1a1a1a;
+    --color-paper: #0a0a0a;
+    --color-paper-2: #111111;
+    --color-paper-3: #171717;
+    --color-focus: #fafafa;
+    --color-logo-tile: #e8e8e8;
+    color: var(--color-ink);
+    background: var(--color-paper);
+  }
+
+  .rd-root *,
+  .rd-root *::before,
+  .rd-root *::after {
+    box-sizing: border-box;
+  }
+
+  .rd-root a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .rd-root :where(button, input, textarea, select) {
+    font: inherit;
+  }
+
+  .rd-root :where(h1, h2, h3, h4, h5, h6, p) {
+    margin: 0;
+    max-width: none;
+    color: inherit;
+    font-size: inherit;
+    font-weight: inherit;
+    line-height: inherit;
+    letter-spacing: inherit;
+  }
+
+  .rd-root ::selection {
+    background: var(--color-ink);
+    color: var(--color-paper);
+  }
+}
+
+@layer utilities {
+  .rd-hairline {
+    border-color: var(--color-line);
+  }
+
+  .rd-enter {
+    animation: rd-fade-up 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .rd-enter-delay-1 {
+    animation-delay: 60ms;
+  }
+
+  .rd-enter-delay-2 {
+    animation-delay: 120ms;
+  }
+
+  .rd-enter-delay-3 {
+    animation-delay: 180ms;
+  }
+
+  .rd-panel-in {
+    animation: rd-slide-in 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .rd-pop {
+    animation: rd-pop 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  @keyframes rd-fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes rd-slide-in {
+    from {
+      opacity: 0;
+      transform: translateX(12px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  @keyframes rd-pop {
+    0% {
+      transform: scale(1);
+    }
+    40% {
+      transform: scale(1.18);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .rd-enter,
+    .rd-enter-delay-1,
+    .rd-enter-delay-2,
+    .rd-enter-delay-3,
+    .rd-panel-in,
+    .rd-pop {
+      animation: none;
+    }
+  }
+}

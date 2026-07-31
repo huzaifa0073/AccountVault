@@ -1,0 +1,332 @@
+<script>
+  import { createEventDispatcher } from 'svelte';
+  import { browser } from '$app/environment';
+  import { page } from '$app/stores';
+  import { fade } from 'svelte/transition';
+  import Avatar from './Avatar.svelte';
+  import IconButton from './IconButton.svelte';
+  import LogoMark from './LogoMark.svelte';
+  import Menu from './Menu.svelte';
+  import MenuItem from './MenuItem.svelte';
+  import ProgressBar from './ProgressBar.svelte';
+  import ThemeToggle from './ThemeToggle.svelte';
+  import { getRedesignTheme } from '../theme.js';
+  import {
+    IconArchive,
+    IconCategory,
+    IconCrown,
+    IconDeviceGamepad2,
+    IconDownload,
+    IconLayoutSidebar,
+    IconLock,
+    IconLogout,
+    IconMail,
+    IconSettings,
+    IconSparkles,
+    IconUpload,
+    IconX
+  } from '../icons.js';
+
+  /** @type {{ id: string, label: string, count?: number, href?: string, icon?: any }[]} */
+  export let nav = [];
+  /** @type {{ id: string, label: string, count?: number }[]} */
+  export let categories = [];
+  /** @type {{ id: string, label: string, count?: number, logo?: string }[]} */
+  export let platforms = [];
+  export let activeCategory = '';
+  export let activePlatform = '';
+  export let userName = 'Hatchyyyyy';
+  export let planName = 'Free';
+  export let accountCount = 4;
+  export let accountLimit = 5;
+  export let collapsed = false;
+  /** Controls the mobile drawer; desktop ignores it. */
+  export let mobileOpen = false;
+
+  const dispatch = createEventDispatcher();
+  const { theme, toggleTheme } = getRedesignTheme();
+
+  let userMenuOpen = false;
+
+  $: path = $page.url.pathname;
+  // searchParams is unavailable while prerendering, so the view flag is client-only.
+  $: view = browser ? $page.url.searchParams.get('view') : null;
+  $: planLabel = `${planName} plan · ${accountCount} of ${accountLimit}`;
+  $: nearLimit = accountCount / accountLimit >= 0.8;
+
+  function navActive(item) {
+    if (!item.href) return false;
+    if (item.id === 'favorites') return path === '/redesign/app' && view === 'favorites';
+    if (item.id === 'all') return path === '/redesign/app' && view !== 'favorites';
+    return path === item.href || path.startsWith(`${item.href}/`);
+  }
+
+  function filterActive(kind, id) {
+    return kind === 'category' ? activeCategory === id : activePlatform === id;
+  }
+
+  function toggleFilter(kind, id) {
+    if (kind === 'category') {
+      activeCategory = activeCategory === id ? '' : id;
+    } else {
+      activePlatform = activePlatform === id ? '' : id;
+    }
+    dispatch('filter', { kind, id });
+    mobileOpen = false;
+  }
+</script>
+
+{#if mobileOpen}
+  <div
+    class="fixed inset-0 z-40 bg-[color-mix(in_oklab,var(--color-ink)_40%,transparent)] lg:hidden"
+    transition:fade={{ duration: 150 }}
+    on:click={() => (mobileOpen = false)}
+    on:keydown={(e) => e.key === 'Enter' && (mobileOpen = false)}
+    role="presentation"
+  ></div>
+{/if}
+
+<aside
+  class="flex h-full shrink-0 flex-col border-r border-[var(--color-line)] bg-[var(--color-paper)] transition-[width] duration-200 lg:static lg:z-auto {collapsed
+    ? 'lg:w-[72px]'
+    : 'lg:w-[260px]'} {mobileOpen ? 'fixed inset-y-0 left-0 z-40 w-[280px]' : 'max-lg:hidden'} {$$props.class || ''}"
+  aria-label="Vault navigation"
+>
+    <div
+      class="flex gap-2 px-3 py-4 {collapsed
+        ? 'flex-col items-center'
+        : 'items-center justify-between'}"
+    >
+      <a href="/redesign/landing" class="flex min-w-0 items-center gap-2.5 px-1">
+        <LogoMark size={28} />
+        {#if !collapsed}
+          <span class="min-w-0">
+            <span class="block truncate text-[14px] font-semibold tracking-[-0.02em] text-ink">Account Vault</span>
+            <span class="block truncate text-[11px] uppercase tracking-[0.08em] text-mute">Private library</span>
+          </span>
+        {/if}
+      </a>
+      <div class="flex shrink-0 items-center">
+        {#if !collapsed}
+          <ThemeToggle theme={$theme} size="sm" on:click={toggleTheme} />
+        {/if}
+        <IconButton
+          label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          size="sm"
+          class="max-lg:hidden"
+          on:click={() => (collapsed = !collapsed)}
+        >
+          <IconLayoutSidebar size={17} stroke={1.7} />
+        </IconButton>
+        <IconButton label="Close menu" size="sm" class="lg:hidden" on:click={() => (mobileOpen = false)}>
+          <IconX size={17} stroke={1.7} />
+        </IconButton>
+      </div>
+    </div>
+
+    {#if !collapsed}
+      <p class="px-4 pb-3 text-[12px] text-mute">
+        Welcome back, <span class="font-medium text-ink">{userName}</span>
+      </p>
+    {/if}
+
+    <nav class="min-h-0 flex-1 overflow-y-auto px-2 pb-3" aria-label="Library">
+      <ul class="space-y-0.5">
+        {#each nav as item (item.id)}
+          <li>
+            <a
+              href={item.href}
+              title={collapsed ? item.label : ''}
+              class="flex w-full items-center gap-2.5 rounded-[var(--radius-md)] px-3 py-2 text-[13px] transition-colors duration-150 {navActive(
+                item
+              )
+                ? 'bg-[var(--color-paper-3)] font-medium text-ink'
+                : 'text-ink-2 hover:bg-[var(--color-paper-2)]'} {collapsed ? 'justify-center px-0' : ''}"
+              on:click={() => (mobileOpen = false)}
+            >
+              {#if item.icon}
+                <svelte:component this={item.icon} size={17} stroke={1.7} class="shrink-0" />
+              {/if}
+              {#if !collapsed}
+                <span class="min-w-0 flex-1 truncate">{item.label}</span>
+                {#if item.count != null}
+                  <span class="shrink-0 text-[12px] text-mute">{item.count}</span>
+                {/if}
+              {/if}
+            </a>
+          </li>
+        {/each}
+      </ul>
+
+      {#if !collapsed && categories.length}
+        <p class="mt-5 px-3 pb-1.5 text-[11px] font-medium uppercase tracking-[0.08em] text-mute-2">Categories</p>
+        <ul class="space-y-0.5">
+          {#each categories as item (item.id)}
+            <li>
+              <button
+                type="button"
+                class="flex w-full items-center gap-2.5 rounded-[var(--radius-md)] px-3 py-2 text-left text-[13px] transition-colors duration-150 {filterActive(
+                  'category',
+                  item.id
+                )
+                  ? 'bg-[var(--color-paper-3)] font-medium text-ink'
+                  : 'text-ink-2 hover:bg-[var(--color-paper-2)]'}"
+                on:click={() => toggleFilter('category', item.id)}
+              >
+                <IconCategory size={16} stroke={1.7} class="shrink-0 text-mute" />
+                <span class="min-w-0 flex-1 truncate">{item.label}</span>
+                {#if item.count != null}
+                  <span class="shrink-0 text-[12px] text-mute">{item.count}</span>
+                {/if}
+              </button>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+
+      {#if !collapsed && platforms.length}
+        <p class="mt-5 px-3 pb-1.5 text-[11px] font-medium uppercase tracking-[0.08em] text-mute-2">Platforms</p>
+        <ul class="space-y-0.5">
+          {#each platforms as item (item.id)}
+            <li>
+              <button
+                type="button"
+                class="flex w-full items-center gap-2.5 rounded-[var(--radius-md)] px-3 py-2 text-left text-[13px] transition-colors duration-150 {filterActive(
+                  'platform',
+                  item.id
+                )
+                  ? 'bg-[var(--color-paper-3)] font-medium text-ink'
+                  : 'text-ink-2 hover:bg-[var(--color-paper-2)]'}"
+                on:click={() => toggleFilter('platform', item.id)}
+              >
+                {#if item.logo}
+                  <span
+                    class="flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden rounded-[4px] bg-[var(--color-logo-tile)]"
+                  >
+                    <img src={item.logo} alt="" class="h-3.5 w-3.5 object-contain" />
+                  </span>
+                {:else}
+                  <IconDeviceGamepad2 size={16} stroke={1.7} class="shrink-0 text-mute" />
+                {/if}
+                <span class="min-w-0 flex-1 truncate">{item.label}</span>
+                {#if item.count != null}
+                  <span class="shrink-0 text-[12px] text-mute">{item.count}</span>
+                {/if}
+              </button>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+
+      {#if !collapsed}
+        <div class="mt-5 space-y-0.5 border-t border-[var(--color-line)] pt-3">
+          <button
+            type="button"
+            class="flex w-full items-center gap-2.5 rounded-[var(--radius-md)] px-3 py-2 text-left text-[13px] text-ink-2 transition-colors duration-150 hover:bg-[var(--color-paper-2)]"
+            on:click={() => dispatch('export')}
+          >
+            <IconDownload size={16} stroke={1.7} class="shrink-0 text-mute" />
+            Export vault
+          </button>
+          <button
+            type="button"
+            class="flex w-full items-center gap-2.5 rounded-[var(--radius-md)] px-3 py-2 text-left text-[13px] text-ink-2 transition-colors duration-150 hover:bg-[var(--color-paper-2)]"
+            on:click={() => dispatch('import')}
+          >
+            <IconUpload size={16} stroke={1.7} class="shrink-0 text-mute" />
+            Import vault
+          </button>
+          <button
+            type="button"
+            class="flex w-full items-center gap-2.5 rounded-[var(--radius-md)] px-3 py-2 text-left text-[13px] text-ink-2 transition-colors duration-150 hover:bg-[var(--color-paper-2)]"
+            on:click={() => dispatch('lock')}
+          >
+            <IconLock size={16} stroke={1.7} class="shrink-0 text-mute" />
+            Lock vault
+          </button>
+          <a
+            href="/redesign/login"
+            class="flex w-full items-center gap-2.5 rounded-[var(--radius-md)] px-3 py-2 text-left text-[13px] text-ink-2 transition-colors duration-150 hover:bg-[var(--color-paper-2)]"
+          >
+            <IconLogout size={16} stroke={1.7} class="shrink-0 text-mute" />
+            Sign out
+          </a>
+        </div>
+      {/if}
+    </nav>
+
+    {#if !collapsed}
+      <div class="border-t border-[var(--color-line)] px-4 py-3.5">
+        <ProgressBar
+          value={accountCount}
+          max={accountLimit}
+          tone={nearLimit ? 'warn' : 'ink'}
+          label="Vault capacity"
+          caption="{accountCount} of {accountLimit}"
+        />
+        <button
+          type="button"
+          class="mt-3 flex w-full items-center justify-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--color-line)] px-3 py-2 text-[13px] font-medium text-ink transition-colors duration-150 hover:bg-[var(--color-paper-3)]"
+          on:click={() => dispatch('upgrade')}
+        >
+          <IconSparkles size={15} stroke={1.8} />
+          Upgrade plan
+        </button>
+      </div>
+    {/if}
+
+    <div class="border-t border-[var(--color-line)] p-2">
+      <Menu bind:open={userMenuOpen} placement="up" align="start" width="w-[228px]" class="w-full">
+        <svelte:fragment slot="trigger">
+          <button
+            type="button"
+            class="flex w-full items-center gap-2.5 rounded-[var(--radius-md)] px-2 py-2 text-left transition-colors duration-150 hover:bg-[var(--color-paper-2)] {collapsed
+              ? 'justify-center'
+              : ''}"
+            aria-haspopup="menu"
+            aria-expanded={userMenuOpen}
+            on:click={() => (userMenuOpen = !userMenuOpen)}
+          >
+            <Avatar name={userName} size={30} />
+            {#if !collapsed}
+              <span class="min-w-0 flex-1">
+                <span class="block truncate text-[13px] font-medium text-ink">{userName}</span>
+                <span class="block truncate text-[11px] text-mute">{planLabel}</span>
+              </span>
+            {/if}
+          </button>
+        </svelte:fragment>
+
+        <MenuItem href="/redesign/app" label="Library" on:click={() => (userMenuOpen = false)}>
+          <svelte:fragment slot="icon"><IconArchive size={15} stroke={1.7} /></svelte:fragment>
+        </MenuItem>
+        <MenuItem href="/redesign/app/temp-mail" label="Temp mail" on:click={() => (userMenuOpen = false)}>
+          <svelte:fragment slot="icon"><IconMail size={15} stroke={1.7} /></svelte:fragment>
+        </MenuItem>
+        <MenuItem href="/redesign/app/settings" label="Settings" on:click={() => (userMenuOpen = false)}>
+          <svelte:fragment slot="icon"><IconSettings size={15} stroke={1.7} /></svelte:fragment>
+        </MenuItem>
+        <MenuItem
+          label="Upgrade plan"
+          on:click={() => {
+            userMenuOpen = false;
+            dispatch('upgrade');
+          }}
+        >
+          <svelte:fragment slot="icon"><IconCrown size={15} stroke={1.7} /></svelte:fragment>
+        </MenuItem>
+        <MenuItem
+          label="Lock vault"
+          on:click={() => {
+            userMenuOpen = false;
+            dispatch('lock');
+          }}
+        >
+          <svelte:fragment slot="icon"><IconLock size={15} stroke={1.7} /></svelte:fragment>
+        </MenuItem>
+        <MenuItem href="/redesign/login" label="Sign out" danger>
+          <svelte:fragment slot="icon"><IconLogout size={15} stroke={1.7} /></svelte:fragment>
+        </MenuItem>
+      </Menu>
+    </div>
+</aside>
