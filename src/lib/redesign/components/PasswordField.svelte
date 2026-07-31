@@ -25,7 +25,7 @@
     {autocomplete}
     {inputmode}
     {maxlength}
-    class="h-11 w-full rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-paper)] pl-3.5 pr-24 font-mono text-sm tracking-tight text-ink placeholder:font-sans placeholder:text-mute-2 transition-colors duration-150 focus:border-[var(--color-ink)] focus:outline-none"
+    class="h-11 w-full rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-paper-2)] pl-3.5 pr-24 font-mono text-sm tracking-tight text-ink placeholder:font-sans placeholder:text-mute-2 transition-colors duration-150 focus:border-[var(--color-ink)] focus:outline-none"
     on:input
     on:change
     on:keydown

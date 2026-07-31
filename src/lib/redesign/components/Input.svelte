@@ -10,7 +10,7 @@
   export let mono = false;
 
   $: className = [
-    'h-11 w-full rounded-[var(--radius-md)] border bg-[var(--color-paper)] px-3.5 text-sm text-ink placeholder:text-mute-2',
+    'h-11 w-full rounded-[var(--radius-md)] border bg-[var(--color-paper-2)] px-3.5 text-sm text-ink placeholder:text-mute-2',
     'transition-colors duration-150 focus:outline-none focus:border-[var(--color-ink)]',
     error ? 'border-[var(--color-danger)]' : 'border-[var(--color-line)]',
     mono ? 'font-mono tracking-tight' : '',

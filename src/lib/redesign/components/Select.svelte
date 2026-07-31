@@ -44,7 +44,7 @@
   <svelte:fragment slot="trigger">
     <button
       type="button"
-      class="flex h-11 w-full items-center justify-between gap-2 rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-paper)] px-3.5 text-left text-sm transition-colors duration-150 hover:border-[var(--color-mute-2)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)]"
+      class="flex h-11 w-full items-center justify-between gap-2 rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-paper-2)] px-3.5 text-left text-sm transition-colors duration-150 hover:border-[var(--color-mute-2)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)]"
       aria-haspopup="menu"
       aria-expanded={open}
       aria-label={ariaLabel}

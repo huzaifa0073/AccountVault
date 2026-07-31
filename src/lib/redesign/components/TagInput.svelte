@@ -37,7 +37,7 @@
 
 <div class={$$props.class || ''}>
   <div
-    class="flex min-h-11 flex-wrap items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-paper)] px-2 py-1.5 focus-within:border-[var(--color-ink)]"
+    class="flex min-h-11 flex-wrap items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-paper-2)] px-2 py-1.5 focus-within:border-[var(--color-ink)]"
     role="group"
     aria-label="Account tags"
   >

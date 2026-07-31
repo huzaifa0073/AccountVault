@@ -125,7 +125,7 @@
       {placeholder}
       aria-label={ariaLabel}
       autocomplete="off"
-      class="h-11 w-full rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-paper)] pl-10 pr-10 text-sm text-ink placeholder:text-mute-2 transition-colors duration-150 focus:border-[var(--color-ink)] focus:outline-none"
+      class="h-11 w-full rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-paper-2)] pl-10 pr-10 text-sm text-ink placeholder:text-mute-2 transition-colors duration-150 focus:border-[var(--color-ink)] focus:outline-none"
       class:invisible={showChip}
       on:focus={() => (open = true)}
       on:input={() => (open = true)}
@@ -140,7 +140,7 @@
 
     {#if showChip}
       <div
-        class="absolute inset-0 z-20 flex items-center justify-between gap-2 rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-paper)] px-1.5 pl-3 text-sm transition-colors duration-150 hover:border-[var(--color-mute-2)]"
+        class="absolute inset-0 z-20 flex items-center justify-between gap-2 rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-paper-2)] px-1.5 pl-3 text-sm transition-colors duration-150 hover:border-[var(--color-mute-2)]"
       >
         <button
           type="button"
