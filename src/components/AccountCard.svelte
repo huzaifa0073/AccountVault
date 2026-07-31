@@ -13,6 +13,14 @@
 
   const dispatch = createEventDispatcher();
 
+  $: title = (account.gameName || account.service || 'Account').trim();
+  $: label = (() => {
+    const value = String(account.service || '').trim();
+    if (!value) return '';
+    if (value.toLowerCase() === title.toLowerCase()) return '';
+    return value;
+  })();
+
   function handleIconError(event) {
     if (typeof onIconError === 'function') onIconError(event);
   }
