@@ -853,12 +853,9 @@
   }
 
 
-  $: if (browser && !isUnlocked && !appBooting) {
-    if (path === '/signup' && $vaultMode !== 'migrate' && $vaultMode !== 'setup') {
-      setVaultMode('setup');
-    } else if (path === '/login' && $vaultMode !== 'migrate' && $vaultMode !== 'unlock') {
-      setVaultMode('unlock');
-    }
+  $: if (browser && !isUnlocked && !appBooting && $vaultMode !== 'migrate') {
+    if (path === '/signup' && $vaultMode !== 'setup') setVaultMode('setup');
+    else if (path === '/login' && $vaultMode !== 'unlock') setVaultMode('unlock');
   }
 
   $: if (browser && isUnlocked && (path === '/' || path === '/login' || path === '/signup')) {
@@ -918,13 +915,11 @@
     onOpenOnboarding={openOnboarding}
     onSyncAuthLogRocketUser={syncAuthLogRocketUser}
     onSwitchToUnlock={() => {
-      setVaultMode('unlock');
       setForceCloudUnlock(true);
       setAuthError('');
       if (browser) void goto('/login');
     }}
     onSwitchToSetup={() => {
-      setVaultMode('setup');
       setAuthError('');
       if (browser) void goto('/signup');
     }}

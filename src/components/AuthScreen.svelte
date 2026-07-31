@@ -1,5 +1,11 @@
 <script>
-  import { IconLock, IconShieldLock } from '@tabler/icons-svelte';
+  import {
+    IconCloudLock,
+    IconDeviceDesktop,
+    IconLock,
+    IconMail,
+    IconShieldLock
+  } from '@tabler/icons-svelte';
   import AuthWaveBackground from '../AuthWaveBackground.svelte';
   import PinRecovery from '../PinRecovery.svelte';
   import ThemeToggle from './ui/ThemeToggle.svelte';
@@ -33,6 +39,45 @@
   export let onSyncAuthLogRocketUser = () => {};
   export let onSwitchToUnlock = () => {};
   export let onSwitchToSetup = () => {};
+
+  const highlights = [
+    {
+      icon: IconShieldLock,
+      title: 'Encrypted on this device',
+      body: 'Your PIN locks the vault in the browser before anything syncs.'
+    },
+    {
+      icon: IconDeviceDesktop,
+      title: 'Built for account libraries',
+      body: 'Platforms, recovery codes, status, and notes in one place.'
+    },
+    {
+      icon: IconMail,
+      title: 'Temp mail included',
+      body: 'Disposable inboxes for sign-ups, saved next to the account.'
+    },
+    {
+      icon: IconCloudLock,
+      title: 'Optional encrypted sync',
+      body: 'Back up ciphertext to the cloud. Unlock still happens locally.'
+    }
+  ];
+
+  $: isSetup = vaultMode === 'setup';
+  $: isMigrate = vaultMode === 'migrate';
+  $: title = isMigrate
+    ? 'Move your Google vault'
+    : isSetup
+      ? 'Create your account'
+      : 'Welcome back';
+  $: eyebrow = isMigrate ? 'Migration' : isSetup ? 'Sign up' : 'Sign in';
+  $: subtitle = isMigrate
+    ? 'Enter your old PIN once. Your vault is decrypted locally and re-encrypted with your Google-managed key.'
+    : accessEmail
+      ? 'Continue with Google to open your vault.'
+      : isSetup
+        ? 'Choose a username and a 4-digit PIN to get started.'
+        : 'Enter your username and PIN to continue.';
 </script>
 
 {#if appBooting}
@@ -43,192 +88,208 @@
   <main class="auth-shell">
     <AuthWaveBackground {theme} />
 
-    <section class="auth-card">
-      <header class="auth-header">
-        <div class="auth-brand">
-          <span class="auth-brand-mark" aria-hidden="true"><IconLock size={21} stroke={2} /></span>
-          <span class="auth-brand-copy">
+    <div class="auth-stage">
+      <aside class="auth-showcase" aria-label="Product highlights">
+        <div class="auth-showcase-brand">
+          <span class="auth-brand-mark" aria-hidden="true"><IconLock size={22} stroke={2} /></span>
+          <div>
             <strong>Account Vault</strong>
             <small>Private account library</small>
-          </span>
+          </div>
         </div>
 
-        <ThemeToggle class="auth-theme-toggle" {theme} onToggle={onToggleTheme} />
-      </header>
-
-      <div class="auth-title-block">
-        <p class="eyebrow">{vaultMode === 'migrate' ? 'One-time migration' : vaultMode === 'setup' ? 'Create your vault' : 'Secure sign in'}</p>
-        <h1>{vaultMode === 'migrate' ? 'Move your Google vault' : vaultMode === 'setup' ? 'Start your account library' : 'Welcome back'}</h1>
-        <p class="hero-copy">
-          {vaultMode === 'migrate'
-            ? 'Enter your old PIN once. Your vault will be decrypted locally and re-encrypted with your Google-managed key.'
-            : accessEmail
-              ? 'Google sign-in opens your vault without a PIN.'
-              : vaultMode === 'setup'
-                ? 'Choose a username, then protect your vault with a 4-digit PIN.'
-                : 'Enter your username and PIN to unlock your private data.'}
-        </p>
-      </div>
-
-      {#if accessEmail}
-        <div class="connected-account">
-          <span class="google-mark"><img src={GOOGLE_LOGO_URL} alt="" /></span>
-          <span class="connected-account-copy">
-            <small>Signed in with Google</small>
-            <strong>{accessEmail}</strong>
-          </span>
-          <button class="auth-text-action" type="button" on:click={onSignOutGoogle}>Change</button>
+        <div class="auth-showcase-copy">
+          <p class="eyebrow">Private by design</p>
+          <h2>Your accounts. Encrypted on this device.</h2>
+          <p>
+            A PIN-protected library for game logins, recovery codes, and notes — without sending secrets
+            to the server in plaintext.
+          </p>
         </div>
-      {:else if identityLoading}
-        <button class="google-login" type="button" disabled>
-          <span class="google-mark"><img src={GOOGLE_LOGO_URL} alt="" /></span>
-          <span class="google-login-copy">Checking Google sign-in</span>
-        </button>
-      {:else}
-        <button class="google-login" type="button" disabled={googleLoginBusy} on:click={onSignInWithGoogle}>
-          <span class="google-mark"><img src={GOOGLE_LOGO_URL} alt="" /></span>
-          <span class="google-login-copy">{googleLoginBusy ? 'Opening Google...' : 'Sign in with Google'}</span>
-        </button>
 
-        <div class="divider"><span>or use your vault username</span></div>
+        <ul class="auth-highlights">
+          {#each highlights as item}
+            <li>
+              <span class="auth-highlight-icon" aria-hidden="true">
+                <svelte:component this={item.icon} size={18} stroke={1.9} />
+              </span>
+              <div>
+                <strong>{item.title}</strong>
+                <span>{item.body}</span>
+              </div>
+            </li>
+          {/each}
+        </ul>
+      </aside>
 
-        <label class="auth-field">
-          Username
-          <input
-            bind:value={cloudUsername}
-            autocapitalize="none"
-            autocomplete="username"
-            placeholder="your-name"
-            on:blur={onSyncAuthLogRocketUser}
-          />
-        </label>
-      {/if}
-
-      <div class="auth-security-note">
-        <span aria-hidden="true"><IconShieldLock size={19} stroke={1.9} /></span>
-        <p>{accessEmail
-          ? 'Convenience mode: Account Vault manages your encryption key, so Google vaults are not zero-knowledge.'
-          : 'Your username finds your vault. Your PIN encrypts it and never leaves this browser.'}</p>
-      </div>
-
-      {#if vaultMode === 'setup'}
-        {#if hasLegacyData}
-          <div class="auth-notice onboarding-notice">
-            <strong>Your saved entries are ready to move</strong>
-            <span>They will be added after you create this vault.</span>
+      <section class="auth-card" aria-labelledby="auth-title">
+        <header class="auth-header">
+          <div class="auth-brand auth-brand-mobile">
+            <span class="auth-brand-mark" aria-hidden="true"><IconLock size={20} stroke={2} /></span>
+            <span class="auth-brand-copy">
+              <strong>Account Vault</strong>
+              <small>Private account library</small>
+            </span>
           </div>
-        {/if}
+          <ThemeToggle class="auth-theme-toggle" {theme} onToggle={onToggleTheme} />
+        </header>
 
-        {#if !accessEmail}
-          <div class="auth-pin-grid">
-            <label class="auth-field">
-              4-digit PIN
-              <input
-                value={pinCode}
-                inputmode="numeric"
-                maxlength="4"
-                type="password"
-                autocomplete="new-password"
-                placeholder="1234"
-                on:input={(event) => (pinCode = cleanPin(event.currentTarget.value))}
-              />
-            </label>
+        <div class="auth-title-block">
+          <p class="eyebrow">{eyebrow}</p>
+          <h1 id="auth-title">{title}</h1>
+          <p class="hero-copy">{subtitle}</p>
+        </div>
 
-            <label class="auth-field">
-              Confirm PIN
-              <input
-                value={confirmPinCode}
-                inputmode="numeric"
-                maxlength="4"
-                type="password"
-                autocomplete="new-password"
-                placeholder="Type it again"
-                on:input={(event) => (confirmPinCode = cleanPin(event.currentTarget.value))}
-              />
-            </label>
+        {#if accessEmail}
+          <div class="connected-account">
+            <span class="google-mark"><img src={GOOGLE_LOGO_URL} alt="" /></span>
+            <span class="connected-account-copy">
+              <small>Signed in with Google</small>
+              <strong>{accessEmail}</strong>
+            </span>
+            <button class="auth-text-action" type="button" on:click={onSignOutGoogle}>Change</button>
           </div>
-        {/if}
-
-        <button class="primary" type="button" disabled={authBusy} on:click={onSetupVault}>
-          {authBusy ? 'Creating your account...' : accessEmail ? 'Create my Google vault' : 'Create my account library'}
-        </button>
-
-        <button class="auth-tour-link" type="button" on:click={() => onOpenOnboarding(0)}>
-          New to Account Vault? Take the quick tour
-        </button>
-
-        {#if !accessEmail}
-          <button
-            class="ghost auth-switch"
-            type="button"
-            on:click={onSwitchToUnlock}
-          >
-            I already have an account
+        {:else if identityLoading}
+          <button class="google-login" type="button" disabled>
+            <span class="google-mark"><img src={GOOGLE_LOGO_URL} alt="" /></span>
+            <span class="google-login-copy">Checking Google sign-in</span>
           </button>
+        {:else}
+          <button class="google-login" type="button" disabled={googleLoginBusy} on:click={onSignInWithGoogle}>
+            <span class="google-mark"><img src={GOOGLE_LOGO_URL} alt="" /></span>
+            <span class="google-login-copy">{googleLoginBusy ? 'Opening Google...' : 'Continue with Google'}</span>
+          </button>
+
+          <div class="divider"><span>or use username</span></div>
+
+          <label class="auth-field">
+            Username
+            <input
+              bind:value={cloudUsername}
+              autocapitalize="none"
+              autocomplete="username"
+              placeholder="your-name"
+              on:blur={onSyncAuthLogRocketUser}
+            />
+          </label>
         {/if}
-      {:else if accessEmail && vaultMode === 'migrate'}
-        <label class="auth-field">
-          Old 4-digit PIN
-          <input
-            value={pinCode}
-            inputmode="numeric"
-            maxlength="4"
-            type="password"
-            autocomplete="current-password"
-            placeholder="Used by the existing vault"
-            on:input={(event) => (pinCode = cleanPin(event.currentTarget.value))}
-            on:keydown={(event) => event.key === 'Enter' && onMigrateGoogleVault()}
-          />
-        </label>
 
-        <button class="primary" type="button" disabled={authBusy} on:click={onMigrateGoogleVault}>
-          {authBusy ? 'Migrating safely...' : 'Unlock once and migrate'}
-        </button>
+        <div class="auth-security-note">
+          <span aria-hidden="true"><IconShieldLock size={18} stroke={1.9} /></span>
+          <p>
+            {accessEmail
+              ? 'Convenience mode: Account Vault manages your encryption key, so Google vaults are not zero-knowledge.'
+              : 'Your username finds your vault. Your PIN encrypts it and never leaves this browser.'}
+          </p>
+        </div>
 
-        <PinRecovery
-          email={accessEmail}
-          {vaultApi}
-          {getGoogleVaultKey}
-          {encryptVault}
-        />
-      {:else if accessEmail}
-        <button class="primary" type="button" disabled={authBusy} on:click={onOpenGoogleVault}>
-          {authBusy ? 'Opening your Google vault...' : 'Open my Google vault'}
-        </button>
-      {:else}
-        <label class="auth-field">
-          4-digit PIN
-          <input
-            value={pinCode}
-            inputmode="numeric"
-            maxlength="4"
-            type="password"
-            autocomplete="current-password"
-            placeholder="Unlock your vault"
-            on:input={(event) => (pinCode = cleanPin(event.currentTarget.value))}
-            on:keydown={(event) => event.key === 'Enter' && onUnlockVault()}
-          />
-        </label>
+        {#if isSetup}
+          {#if hasLegacyData}
+            <div class="auth-notice">
+              <strong>Your saved entries are ready to move</strong>
+              <span>They will be added after you create this vault.</span>
+            </div>
+          {/if}
 
-        <button class="primary" type="button" disabled={authBusy} on:click={() => onUnlockVault()}>
-          {authBusy ? 'Opening...' : 'Open my account library'}
-        </button>
+          {#if !accessEmail}
+            <div class="auth-pin-grid">
+              <label class="auth-field">
+                4-digit PIN
+                <input
+                  value={pinCode}
+                  inputmode="numeric"
+                  maxlength="4"
+                  type="password"
+                  autocomplete="new-password"
+                  placeholder="1234"
+                  on:input={(event) => (pinCode = cleanPin(event.currentTarget.value))}
+                />
+              </label>
 
-        <button
-          class="ghost auth-switch"
-          type="button"
-          on:click={onSwitchToSetup}
-        >
-          Create a new account
-        </button>
-      {/if}
+              <label class="auth-field">
+                Confirm PIN
+                <input
+                  value={confirmPinCode}
+                  inputmode="numeric"
+                  maxlength="4"
+                  type="password"
+                  autocomplete="new-password"
+                  placeholder="Type it again"
+                  on:input={(event) => (confirmPinCode = cleanPin(event.currentTarget.value))}
+                />
+              </label>
+            </div>
+          {/if}
 
-      {#if authError}
-        <p class="auth-error" role="alert">{authError}</p>
-      {/if}
-    </section>
+          <button class="primary" type="button" disabled={authBusy} on:click={onSetupVault}>
+            {authBusy ? 'Creating account...' : accessEmail ? 'Create Google vault' : 'Sign up'}
+          </button>
+
+          <p class="auth-switch-row">
+            Already have an account?
+            <button class="auth-text-action" type="button" on:click={onSwitchToUnlock}>Log in</button>
+          </p>
+
+          <button class="auth-tour-link" type="button" on:click={() => onOpenOnboarding(0)}>
+            Take the quick tour
+          </button>
+        {:else if accessEmail && isMigrate}
+          <label class="auth-field">
+            Old 4-digit PIN
+            <input
+              value={pinCode}
+              inputmode="numeric"
+              maxlength="4"
+              type="password"
+              autocomplete="current-password"
+              placeholder="Used by the existing vault"
+              on:input={(event) => (pinCode = cleanPin(event.currentTarget.value))}
+              on:keydown={(event) => event.key === 'Enter' && onMigrateGoogleVault()}
+            />
+          </label>
+
+          <button class="primary" type="button" disabled={authBusy} on:click={onMigrateGoogleVault}>
+            {authBusy ? 'Migrating...' : 'Unlock and migrate'}
+          </button>
+
+          <PinRecovery email={accessEmail} {vaultApi} {getGoogleVaultKey} {encryptVault} />
+        {:else if accessEmail}
+          <button class="primary" type="button" disabled={authBusy} on:click={onOpenGoogleVault}>
+            {authBusy ? 'Opening vault...' : 'Continue'}
+          </button>
+        {:else}
+          <label class="auth-field">
+            4-digit PIN
+            <input
+              value={pinCode}
+              inputmode="numeric"
+              maxlength="4"
+              type="password"
+              autocomplete="current-password"
+              placeholder="••••"
+              on:input={(event) => (pinCode = cleanPin(event.currentTarget.value))}
+              on:keydown={(event) => event.key === 'Enter' && onUnlockVault()}
+            />
+          </label>
+
+          <button class="primary" type="button" disabled={authBusy} on:click={() => onUnlockVault()}>
+            {authBusy ? 'Signing in...' : 'Sign in'}
+          </button>
+
+          <p class="auth-switch-row">
+            Don’t have an account?
+            <button class="auth-text-action" type="button" on:click={onSwitchToSetup}>Sign up</button>
+          </p>
+        {/if}
+
+        {#if authError}
+          <p class="auth-error" role="alert">{authError}</p>
+        {/if}
+      </section>
+    </div>
   </main>
 {/if}
+
 <style>
   :global {
     .app-boot {
@@ -264,99 +325,188 @@
       min-height: 100dvh;
       place-items: center;
       isolation: isolate;
-      overflow: hidden;
-      padding: 32px 20px;
+      overflow: auto;
+      padding: 24px 16px;
       background:
-        radial-gradient(circle at 12% 10%, rgba(115, 77, 214, 0.1), transparent 28%),
-        radial-gradient(circle at 88% 82%, rgba(83, 58, 165, 0.08), transparent 26%),
-        #f5f3fb;
+        radial-gradient(circle at 12% 10%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 30%),
+        radial-gradient(circle at 88% 82%, color-mix(in srgb, var(--accent-2) 10%, transparent), transparent 28%),
+        var(--page);
     }
 
-    :root[data-theme="dark"] .auth-shell {
-      background:
-        radial-gradient(circle at 12% 10%, rgba(115, 77, 214, 0.13), transparent 26%),
-        radial-gradient(circle at 88% 82%, rgba(83, 58, 165, 0.1), transparent 25%),
-        #080a0f;
-    }
-
-    .auth-shell .auth-card {
+    .auth-stage {
       position: relative;
       z-index: 1;
       display: grid;
-      width: min(520px, 100%);
-      gap: 15px;
+      width: min(1040px, 100%);
       overflow: hidden;
-      border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--border));
-      border-radius: 22px;
-      padding: 25px;
+      border: 1px solid color-mix(in srgb, var(--border) 90%, transparent);
+      border-radius: 24px;
       background: color-mix(in srgb, var(--panel-strong) 94%, transparent);
       box-shadow:
-        0 28px 70px rgba(38, 78, 138, 0.14),
-        0 1px 2px rgba(15, 23, 42, 0.05),
-        inset 0 1px 0 rgba(255, 255, 255, 0.72);
-      transform: none;
+        0 28px 80px color-mix(in srgb, var(--text) 10%, transparent),
+        inset 0 1px 0 color-mix(in srgb, #fff 40%, transparent);
     }
 
-    .auth-shell .auth-card::before {
+    .auth-showcase {
       display: none;
+      flex-direction: column;
+      gap: 28px;
+      padding: 36px 34px;
+      background:
+        radial-gradient(circle at 0% 0%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 46%),
+        linear-gradient(
+          165deg,
+          color-mix(in srgb, var(--page-soft) 70%, var(--panel-strong)),
+          var(--panel-strong)
+        );
+      border-right: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
     }
 
-    .auth-header,
-    .auth-brand,
-    .connected-account {
+    .auth-showcase-brand,
+    .auth-brand {
       display: flex;
       align-items: center;
-    }
-
-    .auth-header {
-      justify-content: space-between;
-      gap: 16px;
-    }
-
-    .auth-brand {
-      min-width: 0;
-      gap: 11px;
-    }
-
-    .auth-brand-mark {
-      display: grid;
-      width: 38px;
-      height: 38px;
-      flex: 0 0 auto;
-      place-items: center;
-      border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--border));
-      border-radius: 11px;
-      background: var(--accent-soft);
-      color: var(--accent);
-    }
-
-    .auth-brand-copy,
-    .connected-account-copy {
-      display: grid;
+      gap: 12px;
       min-width: 0;
     }
 
-    .auth-brand-copy {
-      gap: 2px;
-    }
-
+    .auth-showcase-brand strong,
     .auth-brand-copy strong {
-      color: var(--text);
-      font-size: 0.98rem;
+      display: block;
+      font-size: 1rem;
       letter-spacing: -0.02em;
     }
 
-    .auth-brand-copy small,
-    .connected-account-copy small {
+    .auth-showcase-brand small,
+    .auth-brand-copy small {
+      display: block;
       color: var(--muted);
       font-size: 0.72rem;
       font-weight: 650;
     }
 
+    .auth-brand-mark {
+      display: grid;
+      width: 40px;
+      height: 40px;
+      flex: 0 0 auto;
+      place-items: center;
+      border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--border));
+      border-radius: 12px;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .auth-showcase-copy .eyebrow {
+      margin: 0 0 10px;
+    }
+
+    .auth-showcase-copy h2 {
+      margin: 0;
+      font-size: clamp(1.7rem, 2.6vw, 2.2rem);
+      font-weight: 780;
+      letter-spacing: -0.035em;
+      line-height: 1.12;
+    }
+
+    .auth-showcase-copy p:last-child {
+      margin: 12px 0 0;
+      max-width: 36ch;
+      color: var(--muted);
+      font-size: 0.95rem;
+      line-height: 1.55;
+    }
+
+    .auth-highlights {
+      list-style: none;
+      margin: auto 0 0;
+      padding: 0;
+      display: grid;
+      gap: 12px;
+    }
+
+    .auth-highlights li {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 12px;
+      align-items: center;
+      padding: 12px 13px;
+      border: 1px solid color-mix(in srgb, var(--border) 88%, transparent);
+      border-radius: 14px;
+      background: color-mix(in srgb, var(--panel-strong) 72%, transparent);
+    }
+
+    .auth-highlight-icon {
+      display: grid;
+      place-items: center;
+      width: 36px;
+      height: 36px;
+      flex: none;
+      border-radius: 10px;
+      color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 12%, transparent);
+      line-height: 0;
+    }
+
+    .auth-highlight-icon :global(svg) {
+      display: block;
+      width: 18px;
+      height: 18px;
+    }
+
+    .auth-highlights li > div {
+      min-width: 0;
+    }
+
+    .auth-highlights li > div strong,
+    .auth-highlights li > div span {
+      display: block;
+    }
+
+    .auth-highlights li > div strong {
+      margin-bottom: 2px;
+      font-size: 0.88rem;
+    }
+
+    .auth-highlights li > div span {
+      color: var(--muted);
+      font-size: 0.78rem;
+      line-height: 1.4;
+    }
+
+    .auth-shell .auth-card {
+      display: grid;
+      gap: 14px;
+      align-content: start;
+      min-width: 0;
+      padding: 28px 22px;
+      background: transparent;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+    }
+
+    .auth-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .auth-brand-mobile {
+      min-width: 0;
+    }
+
+    .auth-brand-copy {
+      display: grid;
+      gap: 2px;
+      min-width: 0;
+    }
+
     .auth-title-block {
       display: grid;
       gap: 6px;
-      padding-top: 3px;
+      padding-top: 2px;
     }
 
     .auth-title-block .eyebrow {
@@ -364,18 +514,18 @@
     }
 
     .auth-card h1 {
-      max-width: none;
       margin: 0;
       color: var(--text);
-      font-size: clamp(2rem, 7vw, 2.55rem);
-      line-height: 1.06;
-      letter-spacing: -0.05em;
+      font-size: clamp(1.85rem, 5vw, 2.2rem);
+      line-height: 1.1;
+      letter-spacing: -0.035em;
     }
 
     .auth-card .hero-copy {
-      max-width: 48ch;
+      margin: 0;
+      max-width: 42ch;
       color: var(--muted);
-      font-size: 0.9rem;
+      font-size: 0.92rem;
       line-height: 1.5;
     }
 
@@ -395,29 +545,22 @@
       align-items: center;
       justify-content: center;
       gap: 11px;
-      min-height: 56px;
+      min-height: 48px;
       border: 1px solid #747775;
-      border-radius: 13px;
+      border-radius: 12px;
       padding: 0 16px;
       background: #ffffff;
       color: #1f1f1f;
-      text-align: center;
       box-shadow: 0 2px 5px rgba(30, 64, 110, 0.08);
       transition:
         background 180ms ease,
         border-color 180ms ease,
-        box-shadow 180ms ease,
-        transform 120ms ease;
+        box-shadow 180ms ease;
     }
 
     .google-login:hover {
       border-color: #5f6368;
       background: #f8fafc;
-      box-shadow: 0 5px 14px rgba(37, 99, 235, 0.12);
-    }
-
-    .google-login:active {
-      transform: scale(0.99);
     }
 
     .google-login:disabled {
@@ -428,36 +571,34 @@
     .google-login:focus-visible,
     .auth-text-action:focus-visible {
       outline: 2px solid var(--accent);
-      outline-offset: 3px;
+      outline-offset: 2px;
     }
 
     .google-login-copy {
-      color: inherit;
-      font-family: Arial, Helvetica, sans-serif;
-      font-size: 0.95rem;
-      font-weight: 600;
-      letter-spacing: 0;
+      font-size: 0.92rem;
+      font-weight: 650;
     }
 
     .google-mark {
       display: grid;
-      width: 24px;
-      height: 24px;
+      width: 22px;
+      height: 22px;
       flex: 0 0 auto;
       place-items: center;
-      background: transparent;
     }
 
     .google-mark img {
       display: block;
-      width: 20px;
-      height: 20px;
+      width: 18px;
+      height: 18px;
       object-fit: contain;
     }
 
     .connected-account {
-      min-width: 0;
+      display: flex;
+      align-items: center;
       gap: 12px;
+      min-width: 0;
       border: 1px solid color-mix(in srgb, var(--active) 30%, var(--border));
       border-radius: 14px;
       padding: 11px 12px;
@@ -465,8 +606,16 @@
     }
 
     .connected-account-copy {
+      display: grid;
       flex: 1;
       gap: 2px;
+      min-width: 0;
+    }
+
+    .connected-account-copy small {
+      color: var(--muted);
+      font-size: 0.72rem;
+      font-weight: 650;
     }
 
     .connected-account-copy strong {
@@ -480,11 +629,11 @@
     .auth-text-action {
       border: 0;
       border-radius: 9px;
-      padding: 8px 9px;
+      padding: 6px 8px;
       background: transparent;
       color: var(--accent);
-      font-size: 0.75rem;
-      font-weight: 800;
+      font-size: 0.84rem;
+      font-weight: 750;
     }
 
     .auth-text-action:hover {
@@ -496,10 +645,10 @@
       align-items: center;
       gap: 12px;
       color: var(--muted);
-      font-size: 0.7rem;
-      font-weight: 800;
+      font-size: 0.68rem;
+      font-weight: 750;
       text-transform: uppercase;
-      letter-spacing: 0.07em;
+      letter-spacing: 0.06em;
     }
 
     .divider::before,
@@ -512,16 +661,15 @@
 
     .auth-security-note {
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       gap: 9px;
-      padding: 2px 1px;
       color: var(--muted);
     }
 
     .auth-security-note > span {
       display: grid;
-      width: 27px;
-      height: 27px;
+      width: 28px;
+      height: 28px;
       flex: 0 0 auto;
       place-items: center;
       border-radius: 8px;
@@ -531,9 +679,9 @@
 
     .auth-security-note p {
       margin: 0;
-      font-size: 0.74rem;
-      font-weight: 650;
-      line-height: 1.4;
+      font-size: 0.76rem;
+      font-weight: 600;
+      line-height: 1.45;
     }
 
     .auth-pin-grid {
@@ -543,6 +691,7 @@
     }
 
     .auth-field {
+      display: grid;
       gap: 7px;
       color: color-mix(in srgb, var(--text) 82%, var(--muted));
       font-size: 0.78rem;
@@ -550,198 +699,134 @@
     }
 
     .auth-field input {
-      height: 50px;
-      border-radius: 13px;
+      height: 48px;
+      border-radius: 12px;
     }
 
     .auth-error {
       margin: 0;
       border: 1px solid color-mix(in srgb, #ef4444 34%, var(--border));
-      border-radius: 13px;
+      border-radius: 12px;
       padding: 12px 14px;
       background: color-mix(in srgb, #ef4444 10%, var(--panel-strong));
       color: color-mix(in srgb, #ef4444 78%, var(--text));
       font-size: 0.82rem;
-      font-weight: 750;
+      font-weight: 700;
       line-height: 1.45;
     }
 
-    .auth-switch {
-      min-height: 46px;
-    }
-
     .auth-card .primary {
-      min-height: 50px;
-      border-radius: 14px;
-      background: #2563eb;
+      min-height: 48px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 72%, var(--accent-2)));
       color: #ffffff;
-      box-shadow: 0 10px 24px rgba(37, 99, 235, 0.22);
+      box-shadow: 0 10px 24px color-mix(in srgb, var(--accent) 24%, transparent);
     }
 
     .auth-card .primary:hover {
-      background: #1d4ed8;
-      box-shadow: 0 12px 28px rgba(37, 99, 235, 0.26);
+      filter: brightness(1.04);
     }
 
-    .auth-card .ghost {
-      min-height: 46px;
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      background: #ffffff;
-      color: var(--text);
+    .auth-switch-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.88rem;
+      font-weight: 600;
     }
 
-    :root[data-theme="dark"] .auth-shell .auth-card {
-      border-color: rgba(168, 132, 241, 0.18);
-      background: rgba(17, 19, 26, 0.94);
-      background-size: auto;
+    .auth-tour-link {
+      justify-self: center;
+      margin-top: -2px;
+    }
+
+    :root[data-theme='dark'] .auth-stage {
+      border-color: rgba(255, 255, 255, 0.08);
+      background: rgba(17, 19, 26, 0.96);
       box-shadow:
         0 28px 80px rgba(0, 0, 0, 0.55),
-        0 0 48px rgba(118, 81, 213, 0.08),
-        inset 0 1px 0 rgba(255, 255, 255, 0.05);
+        inset 0 1px 0 rgba(255, 255, 255, 0.04);
     }
 
-    :root[data-theme="dark"] .google-login {
+    :root[data-theme='dark'] .auth-showcase {
+      background:
+        radial-gradient(circle at 0% 0%, rgba(59, 130, 246, 0.16), transparent 46%),
+        linear-gradient(165deg, #12151d, #0e1117);
+      border-right-color: rgba(255, 255, 255, 0.06);
+    }
+
+    :root[data-theme='dark'] .google-login {
       border-color: #8e918f;
       background: #131314;
       color: #e3e3e3;
       box-shadow: none;
     }
 
-    :root[data-theme="dark"] .google-login:hover {
+    :root[data-theme='dark'] .google-login:hover {
       border-color: #a9aca9;
       background: #1b1c1e;
-      box-shadow: 0 6px 18px rgba(118, 81, 213, 0.14);
     }
 
-    :root[data-theme="dark"] .auth-card .primary {
-      background: #7651d5;
-      color: #faf9ff;
-      box-shadow: 0 10px 26px rgba(118, 81, 213, 0.24);
-    }
-
-    :root[data-theme="dark"] .auth-card .primary:hover {
-      background: #8460e0;
-    }
-
-    :root[data-theme="dark"] .auth-card .ghost {
-      background: #1b1c1e;
-    }
-
-    :root[data-theme="dark"] .auth-brand-mark {
-      border-color: rgba(168, 132, 241, 0.3);
-      background: rgba(118, 81, 213, 0.16);
-      color: #a884f1;
-    }
-
-    :root[data-theme="dark"] .auth-title-block .eyebrow {
-      color: #9a76ee;
-    }
-
-    @media (prefers-reduced-transparency: reduce) {
-      .auth-shell .auth-card {
-        background: var(--panel-strong);
-        -webkit-backdrop-filter: none;
-        backdrop-filter: none;
-      }
-
-      :root[data-theme="dark"] .auth-shell .auth-card {
-        background: #11131a;
-      }
-    }
-  
-
-    @media (max-width: 520px) {
-      .library-editor .copy-field-row:not(.credential-action-row) {
-        max-width: none;
-        grid-template-columns: minmax(0, 1fr) 44px;
-      }
-
-      .library-editor .editor-password-field .password-row:not(.credential-action-row) {
-        max-width: none;
-        grid-template-columns: minmax(0, 1fr) 44px 62px;
-      }
-
-      .library-editor .editor-email-field .credential-action-row {
-        max-width: none;
-        grid-template-columns: minmax(0, 1fr) auto 44px;
-      }
-
-      .library-editor .editor-password-field .credential-action-row {
-        max-width: none;
-        grid-template-columns: minmax(0, 1fr) auto 44px auto;
-      }
+    @media (min-width: 900px) {
       .auth-shell {
-        align-items: start;
-        padding: 10px;
+        padding: 32px 24px;
       }
 
-      .auth-shell .auth-card {
-        gap: 14px;
-        border-radius: 18px;
-        padding: 17px;
+      .auth-stage {
+        grid-template-columns: minmax(0, 1.05fr) minmax(360px, 0.95fr);
+        min-height: min(680px, calc(100dvh - 64px));
       }
 
-      .auth-header {
-        gap: 10px;
+      .auth-showcase {
+        display: flex;
       }
 
-      .auth-brand-copy small {
+      .auth-brand-mobile {
         display: none;
       }
 
-      .auth-card h1 {
-        font-size: clamp(1.85rem, 10vw, 2.25rem);
+      .auth-header {
+        justify-content: flex-end;
+      }
+
+      .auth-shell .auth-card {
+        padding: 36px 34px;
+        align-content: center;
+      }
+    }
+
+    @media (max-width: 899px) {
+      .auth-stage {
+        width: min(460px, 100%);
       }
 
       .auth-pin-grid {
         grid-template-columns: 1fr;
       }
+    }
 
-      .google-login {
-        min-height: 54px;
+    @media (max-width: 520px) {
+      .auth-shell {
+        padding: 10px;
+        align-items: start;
       }
 
-      .connected-account {
-        align-items: center;
+      .auth-stage {
+        border-radius: 18px;
       }
 
-      .auth-security-note {
-        padding: 2px 1px;
+      .auth-shell .auth-card {
+        padding: 18px 16px;
+        gap: 13px;
       }
 
-      .hero h1 {
-        font-size: clamp(1.75rem, 10vw, 2.25rem);
-      }
-
-      .hero-main {
-        grid-template-columns: 1fr;
-        gap: 7px;
-        padding: 12px 14px;
-      }
-
-      .hero-context {
-        border-left: 0;
-        padding-left: 0;
-      }
-
-      .hero-command-center {
-        min-height: 0;
-        padding: 9px 12px 11px;
-      }
-
-      .hero-action-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-
-      .hero-action-grid.has-sign-out {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-
-      .hero-action-grid .sign-out-action {
-        grid-column: 1 / -1;
+      .auth-brand-copy small {
+        display: none;
       }
     }
-  
   }
 </style>

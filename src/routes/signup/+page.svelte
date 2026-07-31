@@ -1,3 +1,3 @@
 <svelte:head>
-  <title>Create vault · Account Vault</title>
+  <title>Sign up · Account Vault</title>
 </svelte:head>
