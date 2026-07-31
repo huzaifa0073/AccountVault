@@ -44,6 +44,13 @@
 
 @layer base {
   .rd-root {
+    --color-cta: var(--color-ink);
+    --color-cta-fg: var(--color-paper);
+    --color-cta-hover: var(--color-ink-2);
+    --color-cta-ring: color-mix(in oklab, var(--color-ink) 28%, transparent);
+
+    position: relative;
+    isolation: isolate;
     font-family: var(--font-sans);
     color: var(--color-ink);
     background: var(--color-paper);
@@ -52,6 +59,242 @@
     transition:
       background-color 200ms ease,
       color 200ms ease;
+  }
+
+  .rd-root > :not(.rd-atmosphere) {
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Decorative atmosphere layer (grids, icons, aurora, etc.) */
+  .rd-atmosphere {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    overflow: hidden;
+    background: var(--color-paper-2);
+  }
+
+  .rd-atmosphere::before,
+  .rd-atmosphere::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .rd-root[data-background='none'] .rd-atmosphere::before,
+  .rd-root[data-background='none'] .rd-atmosphere::after {
+    display: none;
+  }
+
+  .rd-root[data-background='grid'] .rd-atmosphere::before {
+    opacity: 0.55;
+    background-image:
+      linear-gradient(to right, color-mix(in oklab, var(--color-ink) 10%, transparent) 1px, transparent 1px),
+      linear-gradient(to bottom, color-mix(in oklab, var(--color-ink) 10%, transparent) 1px, transparent 1px);
+    background-size: 28px 28px;
+    mask-image: radial-gradient(ellipse 80% 70% at 50% 40%, #000 35%, transparent 80%);
+  }
+
+  .rd-root[data-background='dots'] .rd-atmosphere::before {
+    opacity: 0.7;
+    background-image: radial-gradient(
+      color-mix(in oklab, var(--color-ink) 22%, transparent) 1px,
+      transparent 1px
+    );
+    background-size: 18px 18px;
+    mask-image: radial-gradient(ellipse 85% 75% at 50% 35%, #000 30%, transparent 78%);
+  }
+
+  .rd-root[data-background='icons'] .rd-atmosphere::before {
+    opacity: 0.14;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96' fill='none'%3E%3Cg stroke='%230a0a0a' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='30' y='42' width='20' height='16' rx='2'/%3E%3Cpath d='M34 42v-5a6 6 0 0 1 12 0v5'/%3E%3Ccircle cx='68' cy='28' r='7'/%3E%3Cpath d='M68 35v6M65 41h6'/%3E%3Cpath d='M18 70h12l4 8 4-14 4 10h12'/%3E%3C/g%3E%3C/svg%3E");
+    background-size: 96px 96px;
+  }
+
+  .rd-root.dark[data-background='icons'] .rd-atmosphere::before {
+    opacity: 0.18;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96' fill='none'%3E%3Cg stroke='%23fafafa' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='30' y='42' width='20' height='16' rx='2'/%3E%3Cpath d='M34 42v-5a6 6 0 0 1 12 0v5'/%3E%3Ccircle cx='68' cy='28' r='7'/%3E%3Cpath d='M68 35v6M65 41h6'/%3E%3Cpath d='M18 70h12l4 8 4-14 4 10h12'/%3E%3C/g%3E%3C/svg%3E");
+  }
+
+  .rd-root[data-background='mesh'] .rd-atmosphere::before {
+    background:
+      radial-gradient(
+        42% 36% at 18% 22%,
+        color-mix(in oklab, var(--color-accent) 34%, transparent),
+        transparent 70%
+      ),
+      radial-gradient(
+        38% 32% at 82% 18%,
+        color-mix(in oklab, var(--color-accent) 22%, transparent),
+        transparent 68%
+      ),
+      radial-gradient(
+        46% 40% at 60% 78%,
+        color-mix(in oklab, var(--color-accent) 18%, transparent),
+        transparent 72%
+      );
+  }
+
+  .rd-root[data-background='mesh'] .rd-atmosphere::after {
+    opacity: 0.35;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160' fill='none'%3E%3Cpath d='M20 90C40 40 90 30 120 55C150 80 140 130 100 140C60 150 0 140 20 90Z' stroke='%230a0a0a' stroke-opacity='.12' stroke-width='1'/%3E%3Cpath d='M40 40C70 20 120 35 130 70C140 105 110 130 75 125C40 120 10 60 40 40Z' stroke='%230a0a0a' stroke-opacity='.1' stroke-width='1'/%3E%3C/svg%3E");
+    background-size: 160px 160px;
+  }
+
+  .rd-root.dark[data-background='mesh'] .rd-atmosphere::after {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160' fill='none'%3E%3Cpath d='M20 90C40 40 90 30 120 55C150 80 140 130 100 140C60 150 0 140 20 90Z' stroke='%23fafafa' stroke-opacity='.14' stroke-width='1'/%3E%3Cpath d='M40 40C70 20 120 35 130 70C140 105 110 130 75 125C40 120 10 60 40 40Z' stroke='%23fafafa' stroke-opacity='.12' stroke-width='1'/%3E%3C/svg%3E");
+  }
+
+  .rd-root[data-background='topo'] .rd-atmosphere::before {
+    opacity: 0.55;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200' viewBox='0 0 200 200' fill='none'%3E%3Cpath d='M-10 40C30 20 70 25 110 45C150 65 180 55 210 40' stroke='%230a0a0a' stroke-opacity='.14'/%3E%3Cpath d='M-10 80C40 55 80 70 120 90C160 110 185 95 210 80' stroke='%230a0a0a' stroke-opacity='.12'/%3E%3Cpath d='M-10 120C35 100 85 115 125 135C165 155 190 140 210 120' stroke='%230a0a0a' stroke-opacity='.12'/%3E%3Cpath d='M-10 160C45 140 90 155 135 170C170 180 195 170 210 160' stroke='%230a0a0a' stroke-opacity='.1'/%3E%3C/svg%3E");
+    background-size: 200px 200px;
+  }
+
+  .rd-root.dark[data-background='topo'] .rd-atmosphere::before {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200' viewBox='0 0 200 200' fill='none'%3E%3Cpath d='M-10 40C30 20 70 25 110 45C150 65 180 55 210 40' stroke='%23fafafa' stroke-opacity='.16'/%3E%3Cpath d='M-10 80C40 55 80 70 120 90C160 110 185 95 210 80' stroke='%23fafafa' stroke-opacity='.14'/%3E%3Cpath d='M-10 120C35 100 85 115 125 135C165 155 190 140 210 120' stroke='%23fafafa' stroke-opacity='.14'/%3E%3Cpath d='M-10 160C45 140 90 155 135 170C170 180 195 170 210 160' stroke='%23fafafa' stroke-opacity='.12'/%3E%3C/svg%3E");
+  }
+
+  .rd-root[data-background='aurora'] .rd-atmosphere::before {
+    background:
+      radial-gradient(
+        55% 45% at 20% 20%,
+        color-mix(in oklab, var(--color-accent) 42%, transparent),
+        transparent 70%
+      ),
+      radial-gradient(
+        50% 40% at 80% 30%,
+        color-mix(in oklab, var(--color-accent) 28%, transparent),
+        transparent 68%
+      ),
+      radial-gradient(
+        60% 50% at 50% 85%,
+        color-mix(in oklab, var(--color-focus) 22%, transparent),
+        transparent 72%
+      );
+    filter: saturate(1.15);
+    animation: rd-aurora 14s ease-in-out infinite alternate;
+  }
+
+  .rd-root[data-background='aurora'] .rd-atmosphere::after {
+    opacity: 0.35;
+    background:
+      linear-gradient(
+        115deg,
+        transparent 20%,
+        color-mix(in oklab, var(--color-accent) 18%, transparent) 45%,
+        transparent 70%
+      );
+    animation: rd-aurora-shear 18s linear infinite;
+  }
+
+  .rd-root[data-background='beams'] .rd-atmosphere::before {
+    opacity: 0.55;
+    background:
+      repeating-linear-gradient(
+        -32deg,
+        transparent 0 18px,
+        color-mix(in oklab, var(--color-accent) 14%, transparent) 18px 19px,
+        transparent 19px 46px
+      ),
+      radial-gradient(
+        70% 50% at 70% -10%,
+        color-mix(in oklab, var(--color-accent) 22%, transparent),
+        transparent 65%
+      );
+  }
+
+  /* CTA styles for primary buttons */
+  .rd-root[data-cta='ink'] {
+    --color-cta: var(--color-ink);
+    --color-cta-fg: var(--color-paper);
+    --color-cta-hover: var(--color-ink-2);
+    --color-cta-ring: color-mix(in oklab, var(--color-ink) 28%, transparent);
+  }
+
+  .rd-root[data-cta='accent'] {
+    --color-cta: var(--color-accent);
+    --color-cta-fg: #0a0a0a;
+    --color-cta-hover: color-mix(in oklab, var(--color-accent) 82%, #000);
+    --color-cta-ring: color-mix(in oklab, var(--color-accent) 40%, transparent);
+  }
+
+  .rd-root[data-cta='soft'] {
+    --color-cta: color-mix(in oklab, var(--color-accent) 28%, var(--color-paper));
+    --color-cta-fg: var(--color-ink);
+    --color-cta-hover: color-mix(in oklab, var(--color-accent) 38%, var(--color-paper));
+    --color-cta-ring: color-mix(in oklab, var(--color-accent) 35%, transparent);
+  }
+
+  .rd-root[data-cta='outline'] {
+    --color-cta: transparent;
+    --color-cta-fg: var(--color-ink);
+    --color-cta-hover: color-mix(in oklab, var(--color-accent) 14%, var(--color-paper));
+    --color-cta-ring: color-mix(in oklab, var(--color-accent) 45%, transparent);
+  }
+
+  .rd-root[data-cta='glow'] {
+    --color-cta: var(--color-accent);
+    --color-cta-fg: #0a0a0a;
+    --color-cta-hover: color-mix(in oklab, var(--color-accent) 88%, #fff);
+    --color-cta-ring: color-mix(in oklab, var(--color-accent) 55%, transparent);
+  }
+
+  .rd-root[data-cta='gradient'] {
+    --color-cta: var(--color-accent);
+    --color-cta-fg: #0a0a0a;
+    --color-cta-hover: var(--color-accent);
+    --color-cta-ring: color-mix(in oklab, var(--color-accent) 40%, transparent);
+  }
+
+  .rd-btn-primary {
+    background: var(--color-cta);
+    color: var(--color-cta-fg);
+    box-shadow: none;
+    border: 1px solid transparent;
+  }
+
+  .rd-btn-primary:hover {
+    background: var(--color-cta-hover);
+  }
+
+  .rd-root[data-cta='outline'] .rd-btn-primary {
+    border-color: color-mix(in oklab, var(--color-accent) 70%, var(--color-line));
+    background: transparent;
+  }
+
+  .rd-root[data-cta='outline'] .rd-btn-primary:hover {
+    background: var(--color-cta-hover);
+  }
+
+  .rd-root[data-cta='glow'] .rd-btn-primary {
+    box-shadow:
+      0 0 0 1px color-mix(in oklab, var(--color-accent) 35%, transparent),
+      0 8px 28px color-mix(in oklab, var(--color-accent) 40%, transparent);
+  }
+
+  .rd-root[data-cta='gradient'] .rd-btn-primary {
+    background: linear-gradient(
+      135deg,
+      var(--color-accent) 0%,
+      color-mix(in oklab, var(--color-accent) 45%, var(--color-ink)) 100%
+    );
+    color: #0a0a0a;
+  }
+
+  .rd-root[data-cta='gradient'] .rd-btn-primary:hover {
+    filter: brightness(1.05);
+  }
+
+  .rd-root.dark[data-cta='gradient'] .rd-btn-primary {
+    background: linear-gradient(
+      135deg,
+      var(--color-accent) 0%,
+      color-mix(in oklab, var(--color-accent) 40%, #fff) 100%
+    );
   }
 
   .rd-root.dark {
@@ -249,8 +492,8 @@
     --color-mute: #93a4b8;
   }
 
-  /* Glass surfaces */
-  .rd-root[data-surface='glass'] {
+  /* Glass surfaces — wash lives on the atmosphere layer under panels */
+  .rd-root[data-surface='glass'] .rd-atmosphere {
     background:
       radial-gradient(
         900px 420px at 12% -8%,
@@ -377,13 +620,36 @@
     }
   }
 
+  @keyframes rd-aurora {
+    0% {
+      transform: translate3d(-2%, -1%, 0) scale(1);
+    }
+    50% {
+      transform: translate3d(3%, 2%, 0) scale(1.06);
+    }
+    100% {
+      transform: translate3d(-1%, 3%, 0) scale(1.02);
+    }
+  }
+
+  @keyframes rd-aurora-shear {
+    0% {
+      transform: translate3d(-12%, 0, 0) rotate(0deg);
+    }
+    100% {
+      transform: translate3d(12%, 0, 0) rotate(0deg);
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .rd-enter,
     .rd-enter-delay-1,
     .rd-enter-delay-2,
     .rd-enter-delay-3,
     .rd-panel-in,
-    .rd-pop {
+    .rd-pop,
+    .rd-root[data-background='aurora'] .rd-atmosphere::before,
+    .rd-root[data-background='aurora'] .rd-atmosphere::after {
       animation: none;
     }
   }

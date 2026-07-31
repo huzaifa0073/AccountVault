@@ -13,7 +13,7 @@
   export let sidebarOpen = false;
 </script>
 
-<div class="flex h-[100dvh] w-full overflow-hidden bg-[var(--color-paper-2)] {$$props.class || ''}">
+<div class="flex h-[100dvh] w-full overflow-hidden bg-transparent {$$props.class || ''}">
   <Sidebar
     {nav}
     {categories}

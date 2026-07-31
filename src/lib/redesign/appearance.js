@@ -6,6 +6,8 @@ export const APPEARANCE_KEY = 'account-vault.appearance.v1';
 /** @typedef {'neutral' | 'mint' | 'forest' | 'ocean' | 'sand' | 'rose' | 'violet' | 'slate'} AppearanceAccent */
 /** @typedef {'sharp' | 'soft' | 'round' | 'pill'} AppearanceRadius */
 /** @typedef {'solid' | 'glass'} AppearanceSurface */
+/** @typedef {'none' | 'grid' | 'dots' | 'icons' | 'mesh' | 'topo' | 'aurora' | 'beams'} AppearanceBackground */
+/** @typedef {'ink' | 'accent' | 'soft' | 'outline' | 'glow' | 'gradient'} AppearanceCta */
 
 /**
  * @typedef {object} AppearancePrefs
@@ -13,6 +15,8 @@ export const APPEARANCE_KEY = 'account-vault.appearance.v1';
  * @property {AppearanceAccent} accent
  * @property {AppearanceRadius} radius
  * @property {AppearanceSurface} surface
+ * @property {AppearanceBackground} background
+ * @property {AppearanceCta} cta
  */
 
 /** @type {AppearancePrefs} */
@@ -20,7 +24,9 @@ export const DEFAULT_APPEARANCE = {
   mode: 'system',
   accent: 'neutral',
   radius: 'soft',
-  surface: 'solid'
+  surface: 'solid',
+  background: 'none',
+  cta: 'ink'
 };
 
 export const MODE_OPTIONS = [
@@ -52,67 +58,219 @@ export const SURFACE_OPTIONS = [
   { id: 'glass', label: 'Glass', caption: 'Frosted, translucent' }
 ];
 
+export const BACKGROUND_OPTIONS = [
+  { id: 'none', label: 'None', caption: 'Clean flat wash' },
+  { id: 'grid', label: 'Grid', caption: 'Subtle blueprint lines' },
+  { id: 'dots', label: 'Dots', caption: 'Soft dotted field' },
+  { id: 'icons', label: 'Icons', caption: 'Vault watermark pattern' },
+  { id: 'mesh', label: 'Mesh', caption: 'Soft SVG blobs' },
+  { id: 'topo', label: 'Topo', caption: 'Contour line map' },
+  { id: 'aurora', label: 'Aurora', caption: 'Animated gradients' },
+  { id: 'beams', label: 'Beams', caption: 'Diagonal light streaks' }
+];
+
+export const CTA_OPTIONS = [
+  { id: 'ink', label: 'Ink', caption: 'Solid brand black/white' },
+  { id: 'accent', label: 'Accent', caption: 'Filled with theme color' },
+  { id: 'soft', label: 'Soft', caption: 'Tinted quiet fill' },
+  { id: 'outline', label: 'Outline', caption: 'Bordered emphasis' },
+  { id: 'glow', label: 'Glow', caption: 'Accent with bloom' },
+  { id: 'gradient', label: 'Gradient', caption: 'Two-tone CTA wash' }
+];
+
 /** Curated mixes users can apply in one tap, then tweak. */
 export const THEME_PRESETS = [
   {
     id: 'classic',
     label: 'Classic',
-    prefs: { mode: 'light', accent: 'neutral', radius: 'soft', surface: 'solid' }
+    prefs: {
+      mode: 'light',
+      accent: 'neutral',
+      radius: 'soft',
+      surface: 'solid',
+      background: 'none',
+      cta: 'ink'
+    }
   },
   {
     id: 'midnight',
     label: 'Midnight',
-    prefs: { mode: 'dark', accent: 'slate', radius: 'soft', surface: 'solid' }
+    prefs: {
+      mode: 'dark',
+      accent: 'slate',
+      radius: 'soft',
+      surface: 'solid',
+      background: 'grid',
+      cta: 'ink'
+    }
   },
   {
     id: 'mint-mist',
     label: 'Mint mist',
-    prefs: { mode: 'light', accent: 'mint', radius: 'round', surface: 'glass' }
+    prefs: {
+      mode: 'light',
+      accent: 'mint',
+      radius: 'round',
+      surface: 'glass',
+      background: 'mesh',
+      cta: 'accent'
+    }
   },
   {
     id: 'mint-night',
     label: 'Mint night',
-    prefs: { mode: 'dark', accent: 'mint', radius: 'soft', surface: 'solid' }
+    prefs: {
+      mode: 'dark',
+      accent: 'mint',
+      radius: 'soft',
+      surface: 'solid',
+      background: 'aurora',
+      cta: 'glow'
+    }
   },
   {
     id: 'forest-glass',
     label: 'Forest glass',
-    prefs: { mode: 'dark', accent: 'forest', radius: 'round', surface: 'glass' }
+    prefs: {
+      mode: 'dark',
+      accent: 'forest',
+      radius: 'round',
+      surface: 'glass',
+      background: 'topo',
+      cta: 'soft'
+    }
   },
   {
     id: 'ocean-breeze',
     label: 'Ocean breeze',
-    prefs: { mode: 'light', accent: 'ocean', radius: 'pill', surface: 'glass' }
+    prefs: {
+      mode: 'light',
+      accent: 'ocean',
+      radius: 'pill',
+      surface: 'glass',
+      background: 'dots',
+      cta: 'gradient'
+    }
   },
   {
     id: 'warm-sand',
     label: 'Warm sand',
-    prefs: { mode: 'light', accent: 'sand', radius: 'soft', surface: 'solid' }
+    prefs: {
+      mode: 'light',
+      accent: 'sand',
+      radius: 'soft',
+      surface: 'solid',
+      background: 'icons',
+      cta: 'soft'
+    }
   },
   {
     id: 'rose-soft',
     label: 'Rose soft',
-    prefs: { mode: 'light', accent: 'rose', radius: 'pill', surface: 'solid' }
+    prefs: {
+      mode: 'light',
+      accent: 'rose',
+      radius: 'pill',
+      surface: 'solid',
+      background: 'mesh',
+      cta: 'accent'
+    }
   },
   {
     id: 'violet-glow',
     label: 'Violet glow',
-    prefs: { mode: 'dark', accent: 'violet', radius: 'round', surface: 'glass' }
+    prefs: {
+      mode: 'dark',
+      accent: 'violet',
+      radius: 'round',
+      surface: 'glass',
+      background: 'aurora',
+      cta: 'glow'
+    }
   },
   {
     id: 'sharp-mono',
     label: 'Sharp mono',
-    prefs: { mode: 'dark', accent: 'neutral', radius: 'sharp', surface: 'solid' }
+    prefs: {
+      mode: 'dark',
+      accent: 'neutral',
+      radius: 'sharp',
+      surface: 'solid',
+      background: 'grid',
+      cta: 'outline'
+    }
   },
   {
     id: 'system-mint',
     label: 'System mint',
-    prefs: { mode: 'system', accent: 'mint', radius: 'soft', surface: 'solid' }
+    prefs: {
+      mode: 'system',
+      accent: 'mint',
+      radius: 'soft',
+      surface: 'solid',
+      background: 'beams',
+      cta: 'accent'
+    }
   },
   {
     id: 'slate-glass',
     label: 'Slate glass',
-    prefs: { mode: 'system', accent: 'slate', radius: 'round', surface: 'glass' }
+    prefs: {
+      mode: 'system',
+      accent: 'slate',
+      radius: 'round',
+      surface: 'glass',
+      background: 'icons',
+      cta: 'gradient'
+    }
+  },
+  {
+    id: 'blueprint',
+    label: 'Blueprint',
+    prefs: {
+      mode: 'dark',
+      accent: 'ocean',
+      radius: 'sharp',
+      surface: 'solid',
+      background: 'grid',
+      cta: 'outline'
+    }
+  },
+  {
+    id: 'aurora-mint',
+    label: 'Aurora mint',
+    prefs: {
+      mode: 'dark',
+      accent: 'mint',
+      radius: 'pill',
+      surface: 'glass',
+      background: 'aurora',
+      cta: 'gradient'
+    }
+  },
+  {
+    id: 'icon-vault',
+    label: 'Icon vault',
+    prefs: {
+      mode: 'light',
+      accent: 'neutral',
+      radius: 'soft',
+      surface: 'solid',
+      background: 'icons',
+      cta: 'ink'
+    }
+  },
+  {
+    id: 'beam-rose',
+    label: 'Beam rose',
+    prefs: {
+      mode: 'dark',
+      accent: 'rose',
+      radius: 'round',
+      surface: 'glass',
+      background: 'beams',
+      cta: 'glow'
+    }
   }
 ];
 
@@ -128,7 +286,11 @@ export function normalizeAppearance(value) {
   const surface = SURFACE_OPTIONS.some((o) => o.id === value?.surface)
     ? value.surface
     : DEFAULT_APPEARANCE.surface;
-  return { mode, accent, radius, surface };
+  const background = BACKGROUND_OPTIONS.some((o) => o.id === value?.background)
+    ? value.background
+    : DEFAULT_APPEARANCE.background;
+  const cta = CTA_OPTIONS.some((o) => o.id === value?.cta) ? value.cta : DEFAULT_APPEARANCE.cta;
+  return { mode, accent, radius, surface, background, cta };
 }
 
 export function prefersDarkScheme() {
@@ -184,6 +346,8 @@ export function applyAppearanceToElement(el, prefs) {
   el.dataset.accent = next.accent;
   el.dataset.radius = next.radius;
   el.dataset.surface = next.surface;
+  el.dataset.background = next.background;
+  el.dataset.cta = next.cta;
   el.dataset.mode = next.mode;
   if (typeof document !== 'undefined') {
     document.documentElement.dataset.theme = resolved;
@@ -199,7 +363,9 @@ export function matchingPresetId(prefs) {
         preset.prefs.mode === next.mode &&
         preset.prefs.accent === next.accent &&
         preset.prefs.radius === next.radius &&
-        preset.prefs.surface === next.surface
+        preset.prefs.surface === next.surface &&
+        preset.prefs.background === next.background &&
+        preset.prefs.cta === next.cta
     )?.id || ''
   );
 }

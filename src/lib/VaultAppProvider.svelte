@@ -1230,10 +1230,13 @@
   data-accent={appearance.accent}
   data-radius={appearance.radius}
   data-surface={appearance.surface}
+  data-background={appearance.background}
+  data-cta={appearance.cta}
   data-mode={appearance.mode}
 >
+  <div class="rd-atmosphere" aria-hidden="true"></div>
   {#if appBooting}
-    <main class="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-[var(--color-paper-2)] px-6">
+    <main class="flex min-h-[100dvh] flex-col items-center justify-center gap-4 px-6">
       <LogoMark size={40} />
       <p class="text-[14px] text-mute">Opening your vault…</p>
     </main>

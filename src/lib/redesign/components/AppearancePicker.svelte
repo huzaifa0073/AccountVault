@@ -2,6 +2,8 @@
   import { createEventDispatcher } from 'svelte';
   import {
     ACCENT_OPTIONS,
+    BACKGROUND_OPTIONS,
+    CTA_OPTIONS,
     MODE_OPTIONS,
     RADIUS_OPTIONS,
     SURFACE_OPTIONS,
@@ -15,7 +17,9 @@
     mode: 'system',
     accent: 'neutral',
     radius: 'soft',
-    surface: 'solid'
+    surface: 'solid',
+    background: 'none',
+    cta: 'ink'
   };
 
   const dispatch = createEventDispatcher();
@@ -46,12 +50,56 @@
     if (modeId === 'dark') return 'background:#111;border-color:#333;';
     return 'background: linear-gradient(90deg,#111 0%,#111 50%,#fff 50%,#fff 100%);border-color:#666;';
   }
+
+  function bgPreviewStyle(id) {
+    if (id === 'grid') {
+      return `background-color:#111;background-image:linear-gradient(to right,rgba(255,255,255,.12) 1px,transparent 1px),linear-gradient(to bottom,rgba(255,255,255,.12) 1px,transparent 1px);background-size:12px 12px;`;
+    }
+    if (id === 'dots') {
+      return `background-color:#151515;background-image:radial-gradient(rgba(255,255,255,.35) 1px,transparent 1px);background-size:10px 10px;`;
+    }
+    if (id === 'icons') {
+      return `background-color:#121212;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36' viewBox='0 0 36 36' fill='none'%3E%3Crect x='12' y='16' width='8' height='6' rx='1' stroke='white' stroke-opacity='.45'/%3E%3Cpath d='M14 16v-2a2 2 0 0 1 4 0v2' stroke='white' stroke-opacity='.45'/%3E%3C/svg%3E");background-size:36px 36px;`;
+    }
+    if (id === 'mesh') {
+      return `background:radial-gradient(circle at 25% 30%,rgba(179,255,170,.55),transparent 45%),radial-gradient(circle at 80% 20%,rgba(56,189,248,.35),transparent 40%),#121212;`;
+    }
+    if (id === 'topo') {
+      return `background-color:#101010;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='40' fill='none'%3E%3Cpath d='M0 12c12-8 24-4 36 4s24 8 36 2' stroke='white' stroke-opacity='.28'/%3E%3Cpath d='M0 26c14-8 26-2 38 4s22 6 34 0' stroke='white' stroke-opacity='.2'/%3E%3C/svg%3E");background-size:60px 40px;`;
+    }
+    if (id === 'aurora') {
+      return `background:linear-gradient(120deg,#1a1030,#0d2218 45%,#102238);`;
+    }
+    if (id === 'beams') {
+      return `background:repeating-linear-gradient(-32deg,transparent 0 8px,rgba(179,255,170,.18) 8px 9px,transparent 9px 20px),#121212;`;
+    }
+    return 'background:#171717;';
+  }
+
+  function ctaPreviewStyle(id) {
+    if (id === 'accent') return 'background:var(--color-accent);color:#0a0a0a;';
+    if (id === 'soft') {
+      return 'background:color-mix(in oklab, var(--color-accent) 30%, var(--color-paper));color:var(--color-ink);';
+    }
+    if (id === 'outline') {
+      return 'background:transparent;color:var(--color-ink);border:1px solid color-mix(in oklab, var(--color-accent) 70%, var(--color-line));';
+    }
+    if (id === 'glow') {
+      return 'background:var(--color-accent);color:#0a0a0a;box-shadow:0 0 16px color-mix(in oklab, var(--color-accent) 55%, transparent);';
+    }
+    if (id === 'gradient') {
+      return 'background:linear-gradient(135deg,var(--color-accent),color-mix(in oklab,var(--color-accent) 40%, var(--color-ink)));color:#0a0a0a;';
+    }
+    return 'background:var(--color-ink);color:var(--color-paper);';
+  }
 </script>
 
 <section class="grid gap-6">
   <div>
     <h3 class="text-[13px] font-medium text-ink">Quick themes</h3>
-    <p class="mt-0.5 text-[12px] text-mute">One-tap mixes — then tweak colors, shape, and glass below.</p>
+    <p class="mt-0.5 text-[12px] text-mute">
+      One-tap mixes — then tweak color, shape, glass, background, and buttons.
+    </p>
     <div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
       {#each THEME_PRESETS as preset (preset.id)}
         <button
@@ -64,8 +112,7 @@
         >
           <span class="block text-[13px] font-medium text-ink">{preset.label}</span>
           <span class="mt-0.5 block truncate text-[11px] text-mute">
-            {preset.prefs.mode} · {preset.prefs.accent} · {preset.prefs.radius}
-            {preset.prefs.surface === 'glass' ? ' · glass' : ''}
+            {preset.prefs.accent} · {preset.prefs.background} · {preset.prefs.cta}
           </span>
         </button>
       {/each}
@@ -146,6 +193,57 @@
             <span class="block truncate text-[13px] font-medium text-ink">{option.label}</span>
             <span class="block font-mono text-[10px] text-mute">{option.swatch}</span>
           </span>
+        </button>
+      {/each}
+    </div>
+  </div>
+
+  <div>
+    <h3 class="text-[13px] font-medium text-ink">Background</h3>
+    <p class="mt-0.5 text-[12px] text-mute">SVG grids, icon watermarks, mesh, topo, and animated aurora.</p>
+    <div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+      {#each BACKGROUND_OPTIONS as option (option.id)}
+        <button
+          type="button"
+          class="overflow-hidden rounded-[var(--radius-md)] border-2 text-left transition-colors duration-150 {value.background ===
+          option.id
+            ? 'border-[var(--color-ink)]'
+            : 'border-[var(--color-line)] hover:border-[var(--color-mute-2)]'}"
+          aria-pressed={value.background === option.id}
+          on:click={() => patch({ background: option.id })}
+        >
+          <div class="h-16" style={bgPreviewStyle(option.id)}></div>
+          <div class="border-t border-[var(--color-line)] bg-[var(--color-paper)] px-2.5 py-2">
+            <span class="block text-[13px] font-medium text-ink">{option.label}</span>
+            <span class="block text-[11px] text-mute">{option.caption}</span>
+          </div>
+        </button>
+      {/each}
+    </div>
+  </div>
+
+  <div>
+    <h3 class="text-[13px] font-medium text-ink">Buttons</h3>
+    <p class="mt-0.5 text-[12px] text-mute">Primary CTA style across the app.</p>
+    <div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+      {#each CTA_OPTIONS as option (option.id)}
+        <button
+          type="button"
+          class="rounded-[var(--radius-md)] border px-3 py-3 text-left transition-colors duration-150 {value.cta ===
+          option.id
+            ? 'border-[var(--color-ink)] bg-[var(--color-paper-3)]'
+            : 'border-[var(--color-line)] bg-[var(--color-paper)] hover:bg-[var(--color-paper-2)]'}"
+          aria-pressed={value.cta === option.id}
+          on:click={() => patch({ cta: option.id })}
+        >
+          <span
+            class="mb-2 inline-flex h-8 items-center rounded-[var(--radius-sm)] px-3 text-[12px] font-medium"
+            style={ctaPreviewStyle(option.id)}
+          >
+            Save
+          </span>
+          <span class="block text-[13px] font-medium text-ink">{option.label}</span>
+          <span class="block text-[11px] text-mute">{option.caption}</span>
         </button>
       {/each}
     </div>
