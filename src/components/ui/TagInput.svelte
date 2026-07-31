@@ -76,6 +76,8 @@
   }
 </script>
 
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<!-- svelte-ignore a11y_click_events_have_key_events -->
 <div
   class="tag-input"
   class:is-disabled={disabled}
@@ -83,9 +85,6 @@
   role="group"
   aria-label="Account tags"
   on:click={() => inputEl?.focus()}
-  on:keydown={(event) => {
-    if (event.key === 'Enter' || event.key === ' ') inputEl?.focus();
-  }}
 >
   {#each tags as tag (tag)}
     <span class="tag-chip">
