@@ -269,26 +269,36 @@
         {#each blogPosts as post (post.slug)}
           <a
             href="/blog/{post.slug}"
-            class="group rounded-[18px] border border-[var(--color-line)] bg-[var(--color-paper)] p-5 transition-colors duration-150 hover:bg-[var(--color-paper-2)]"
+            class="group overflow-hidden rounded-[18px] border border-[var(--color-line)] bg-[var(--color-paper)] transition-[border-color,transform] duration-200 hover:-translate-y-0.5 hover:border-[var(--color-mute-2)]"
           >
-            <div class="flex items-center gap-2 text-[12px] text-mute">
-              <span class="font-medium text-ink-2">{post.tag}</span>
-              <span>·</span>
-              <span>{post.readTime}</span>
-              <span
-                >{new Date(post.date).toLocaleDateString(undefined, {
-                  month: 'short',
-                  day: 'numeric',
-                  year: 'numeric'
-                })}</span
-              >
+            <div class="aspect-[16/9] overflow-hidden bg-[var(--color-paper-2)]">
+              <img
+                src={post.image}
+                alt={post.imageAlt || ''}
+                width="640"
+                height="360"
+                class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                loading="lazy"
+              />
             </div>
-            <h3
-              class="mt-3 text-[18px] font-semibold tracking-[-0.03em] text-ink transition-colors group-hover:text-ink"
-            >
-              {post.title}
-            </h3>
-            <p class="mt-2 text-[14px] leading-relaxed text-mute">{post.excerpt}</p>
+            <div class="p-5">
+              <div class="flex items-center gap-2 text-[12px] text-mute">
+                <span class="font-medium text-ink-2">{post.tag}</span>
+                <span>·</span>
+                <span>{post.readTime}</span>
+                <span
+                  >{new Date(post.date).toLocaleDateString(undefined, {
+                    month: 'short',
+                    day: 'numeric',
+                    year: 'numeric'
+                  })}</span
+                >
+              </div>
+              <h3 class="mt-3 text-[18px] font-semibold tracking-[-0.03em] text-ink">
+                {post.title}
+              </h3>
+              <p class="mt-2 text-[14px] leading-relaxed text-mute">{post.excerpt}</p>
+            </div>
           </a>
         {/each}
       </div>

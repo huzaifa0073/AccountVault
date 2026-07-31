@@ -32,27 +32,44 @@
       Guides on organizing logins, disposable mail, MFA migrations, and encryption basics.
     </p>
 
-    <div class="mt-12 grid gap-4">
+    <div class="mt-12 grid gap-5 md:grid-cols-2">
       {#each blogPosts as post (post.slug)}
         <a
           href="/blog/{post.slug}"
-          class="rounded-[18px] border border-[var(--color-line)] bg-[var(--color-paper)] p-6 transition-colors duration-150 hover:bg-[var(--color-paper-2)]"
+          class="group overflow-hidden rounded-[18px] border border-[var(--color-line)] bg-[var(--color-paper)] transition-[border-color,transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-[var(--color-mute-2)] hover:shadow-[0_18px_48px_rgba(0,0,0,0.08)]"
         >
-          <div class="flex flex-wrap items-center gap-2 text-[12px] text-mute">
-            <span class="font-medium text-ink-2">{post.tag}</span>
-            <span>·</span>
-            <span>{post.readTime}</span>
-            <span>·</span>
+          <div class="relative aspect-[16/9] overflow-hidden bg-[var(--color-paper-2)]">
+            <img
+              src={post.image}
+              alt={post.imageAlt || ''}
+              width="800"
+              height="450"
+              class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+              loading="lazy"
+            />
             <span
-              >{new Date(post.date).toLocaleDateString(undefined, {
-                month: 'short',
-                day: 'numeric',
-                year: 'numeric'
-              })}</span
+              class="absolute left-3 top-3 rounded-full bg-[color-mix(in_oklab,var(--color-ink)_72%,transparent)] px-2.5 py-1 text-[11px] font-medium text-paper backdrop-blur-sm"
             >
+              {post.tag}
+            </span>
           </div>
-          <h2 class="mt-3 text-[22px] font-semibold tracking-[-0.035em] text-ink">{post.title}</h2>
-          <p class="mt-2 max-w-3xl text-[15px] leading-relaxed text-mute">{post.excerpt}</p>
+          <div class="p-5 md:p-6">
+            <div class="flex flex-wrap items-center gap-2 text-[12px] text-mute">
+              <span>{post.readTime}</span>
+              <span>·</span>
+              <span
+                >{new Date(post.date).toLocaleDateString(undefined, {
+                  month: 'short',
+                  day: 'numeric',
+                  year: 'numeric'
+                })}</span
+              >
+            </div>
+            <h2 class="mt-2 text-[20px] font-semibold tracking-[-0.035em] text-ink md:text-[22px]">
+              {post.title}
+            </h2>
+            <p class="mt-2 text-[14px] leading-relaxed text-mute md:text-[15px]">{post.excerpt}</p>
+          </div>
         </a>
       {/each}
     </div>

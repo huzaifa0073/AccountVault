@@ -170,7 +170,8 @@ export const blogPosts = [
     date: '2026-07-12',
     readTime: '5 min',
     tag: 'Guides',
-    cover: 'library'
+    image: '/blog/organize-gaming-logins.jpg',
+    imageAlt: 'Laptop on a desk showing an organized gaming account library'
   },
   {
     slug: 'temp-mail-for-signups',
@@ -180,7 +181,8 @@ export const blogPosts = [
     date: '2026-07-18',
     readTime: '4 min',
     tag: 'Product',
-    cover: 'mail'
+    image: '/blog/temp-mail-for-signups.jpg',
+    imageAlt: 'Phone and laptop with a clean disposable inbox interface'
   },
   {
     slug: 'local-encryption-basics',
@@ -190,7 +192,8 @@ export const blogPosts = [
     date: '2026-07-24',
     readTime: '6 min',
     tag: 'Security',
-    cover: 'lock'
+    image: '/blog/local-encryption-basics.jpg',
+    imageAlt: 'Lock and key beside a laptop representing on-device encryption'
   },
   {
     slug: 'mfa-import-checklist',
@@ -200,7 +203,8 @@ export const blogPosts = [
     date: '2026-07-28',
     readTime: '5 min',
     tag: 'Guides',
-    cover: 'mfa'
+    image: '/blog/mfa-import-checklist.jpg',
+    imageAlt: 'Phone showing an authenticator code on a dark desk'
   }
 ];
 
