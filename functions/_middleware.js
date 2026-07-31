@@ -5,6 +5,7 @@
  * marks it immutable — browsers then refuse the module (MIME text/html).
  *
  * Convert those mistaken HTML responses into real 404s that must not be cached.
+ * Also keep HTML documents uncacheable so tabs pick up new chunk hashes quickly.
  */
 export async function onRequest(context) {
   const response = await context.next();
@@ -19,14 +20,26 @@ export async function onRequest(context) {
       pathname.endsWith('.wasm') ||
       pathname.endsWith('.map'));
 
-  if (isAppAsset && contentType.includes('text/html')) {
+  if (isAppAsset && (contentType.includes('text/html') || response.status === 404)) {
     return new Response('Not found', {
       status: 404,
       headers: {
         'content-type': 'text/plain; charset=utf-8',
-        'cache-control': 'no-store',
+        'cache-control': 'no-store, max-age=0',
         'x-content-type-options': 'nosniff'
       }
+    });
+  }
+
+  // Document shells must always revalidate after deploys.
+  if (contentType.includes('text/html')) {
+    const headers = new Headers(response.headers);
+    headers.set('cache-control', 'no-store, no-cache, must-revalidate');
+    headers.set('pragma', 'no-cache');
+    return new Response(response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers
     });
   }
 

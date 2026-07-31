@@ -6,7 +6,7 @@
   const { state } = vault;
   $: snap = $state ?? {};
   // Keep a build-visible string so hashed landing chunks change after cache incidents.
-  const assetEpoch = '2026-07-31c';
+  const assetEpoch = '2026-07-31d';
 </script>
 
 <svelte:head>
