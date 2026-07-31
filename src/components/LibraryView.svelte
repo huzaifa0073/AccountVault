@@ -8,6 +8,7 @@
     IconChevronDown,
     IconClock,
     IconMenu2,
+    IconPlus,
     IconSearch,
     IconSortAscendingLetters,
     IconX
@@ -117,10 +118,17 @@
           >
             <IconX size={14} stroke={2.2} aria-hidden="true" />
           </button>
+        {:else}
+          <kbd class="library-search-shortcut" aria-hidden="true" title="Press Control or Command K to search">⌘K</kbd>
         {/if}
       </label>
-      <button class="primary library-add-button" type="button" on:click={openAddAccountPanel}>
-        <span aria-hidden="true">+</span>
+      <button
+        class="primary library-add-button"
+        type="button"
+        aria-label="Add account"
+        on:click={openAddAccountPanel}
+      >
+        <IconPlus size={18} stroke={2.2} aria-hidden="true" />
         <span>Add account</span>
       </button>
     </header>

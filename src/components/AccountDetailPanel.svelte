@@ -227,49 +227,37 @@
             <IconX size={16} stroke={2} aria-hidden="true" />
             <span>Close</span>
           </button>
-
-          <button
-            class="panel-header-action danger-action"
-            type="button"
-            aria-label="Delete account"
-            title="Delete"
-            on:click={() => {
-              accountPanelMenuOpen = false;
-              deleteAccount(selectedAccount.id);
-            }}
-          >
-            <IconTrash size={16} stroke={1.9} aria-hidden="true" />
-            <span>Delete</span>
-          </button>
         </div>
       </div>
 
       <div class="account-meta-row">
-        {#if selectedAccount.category}
-          <span class="account-category-chip" title={selectedAccount.category}>{selectedAccount.category}</span>
-        {/if}
-        <span
-          class="account-status-text"
-          class:active-status={effectiveStatus(selectedAccount) === 'Active'}
-          class:expired={effectiveStatus(selectedAccount) === 'Expired'}
-          class:obsolete={effectiveStatus(selectedAccount) === 'Obsolete'}
-        >
-          {effectiveStatus(selectedAccount)}
-        </span>
-        {#if selectedAccount.expiresAt && effectiveStatus(selectedAccount) === 'Expired'}
-          <span class="account-meta-sep" aria-hidden="true">·</span>
-          <span class="account-updated">Expired {selectedAccount.expiresAt}</span>
-        {:else}
-          <span class="account-meta-sep" aria-hidden="true">·</span>
-          <span class="account-updated">Updated {formatDate(selectedAccount.updatedAt)}</span>
-        {/if}
-        {#if accountPanelEditing && accountEditDirty}
-          <span class="editor-save-status unsaved" aria-live="polite">Unsaved</span>
-        {:else if editorSaveStatus}
-          <span class="editor-save-status" class:saving={editorSaveStatus === 'saving'} aria-live="polite">
-            {editorSaveStatus === 'saving' ? 'Saving…' : 'Saved'}
+        <div class="account-meta-primary">
+          {#if selectedAccount.category}
+            <span class="account-category-chip" title={selectedAccount.category}>{selectedAccount.category}</span>
+          {/if}
+          <span
+            class="account-status-text"
+            class:active-status={effectiveStatus(selectedAccount) === 'Active'}
+            class:expired={effectiveStatus(selectedAccount) === 'Expired'}
+            class:obsolete={effectiveStatus(selectedAccount) === 'Obsolete'}
+          >
+            {effectiveStatus(selectedAccount)}
           </span>
-        {/if}
+        </div>
+        <div class="account-meta-trailing">
+          {#if selectedAccount.expiresAt && effectiveStatus(selectedAccount) === 'Expired'}
+            <span class="account-updated">Expired {selectedAccount.expiresAt}</span>
+          {:else}
+            <span class="account-updated">Updated {formatDate(selectedAccount.updatedAt)}</span>
+          {/if}
+          {#if accountPanelEditing && accountEditDirty}
+            <span class="editor-save-status unsaved" aria-live="polite">Unsaved</span>
+          {:else if editorSaveStatus}
+            <span class="editor-save-status" class:saving={editorSaveStatus === 'saving'} aria-live="polite">
+              {editorSaveStatus === 'saving' ? 'Saving…' : 'Saved'}
+            </span>
+          {/if}
+        </div>
       </div>
 
       {#if logoUploadError}
@@ -364,25 +352,12 @@
 
         <div class="account-edit-rows">
           <div class="account-edit-row credential-row editor-email-field">
-            <label class="account-edit-label" for={`account-email-${selectedAccount.id}`}>
-              Email
-              <small>(required)</small>
-            </label>
-            <div class="account-edit-control-row">
-              <div class="account-edit-control">
-                <input
-                  id={`account-email-${selectedAccount.id}`}
-                  type="email"
-                  required
-                  autocomplete="username"
-                  title={selectedAccount.loginEmail || 'Email'}
-                  value={selectedAccount.loginEmail}
-                  placeholder="account@gmail.com"
-                  on:input={(event) => updateAccount(selectedAccount.id, 'loginEmail', event.currentTarget.value)}
-                  on:keydown={handleCredentialKeydown}
-                />
-              </div>
-              <div class="account-edit-actions">
+            <div class="account-edit-field-heading">
+              <label class="account-edit-label" for={`account-email-${selectedAccount.id}`}>
+                Email
+                <small>(required)</small>
+              </label>
+              <div class="account-edit-actions account-edit-inline-actions" aria-label="Email actions">
                 <button
                   class="read-copy-button field-copy-button field-generate-button"
                   type="button"
@@ -403,6 +378,19 @@
                   on:click={(event) => copyEditorValue(event, 'email', selectedAccount.loginEmail)}
                 />
               </div>
+            </div>
+            <div class="account-edit-control">
+              <input
+                id={`account-email-${selectedAccount.id}`}
+                type="email"
+                required
+                autocomplete="username"
+                title={selectedAccount.loginEmail || 'Email'}
+                value={selectedAccount.loginEmail}
+                placeholder="account@gmail.com"
+                on:input={(event) => updateAccount(selectedAccount.id, 'loginEmail', event.currentTarget.value)}
+                on:keydown={handleCredentialKeydown}
+              />
             </div>
           </div>
 
@@ -428,26 +416,12 @@
           {/if}
 
           <div class="account-edit-row credential-row editor-password-field">
-            <label class="account-edit-label" for={`account-password-${selectedAccount.id}`}>
-              Password
-              <small>(required)</small>
-            </label>
-            <div class="account-edit-control-row">
-              <div class="account-edit-control">
-                <PasswordInput
-                  id={`account-password-${selectedAccount.id}`}
-                  value={selectedAccount.password}
-                  required
-                  autocomplete="current-password"
-                  placeholder="Saved password"
-                  enableGenerate={true}
-                  toggleDisabled={!selectedAccount.password}
-                  onGenerate={(password) => updateAccount(selectedAccount.id, 'password', password)}
-                  on:input={(event) => updateAccount(selectedAccount.id, 'password', event.currentTarget.value)}
-                  on:keydown={handleCredentialKeydown}
-                />
-              </div>
-              <div class="account-edit-actions">
+            <div class="account-edit-field-heading">
+              <label class="account-edit-label" for={`account-password-${selectedAccount.id}`}>
+                Password
+                <small>(required)</small>
+              </label>
+              <div class="account-edit-actions account-edit-inline-actions" aria-label="Password actions">
                 <FieldCopyButton
                   copied={copiedEditorField === 'password'}
                   disabled={!selectedAccount.password}
@@ -457,22 +431,29 @@
                 />
               </div>
             </div>
+            <div class="account-edit-control">
+              <PasswordInput
+                id={`account-password-${selectedAccount.id}`}
+                value={selectedAccount.password}
+                required
+                autocomplete="current-password"
+                placeholder="Saved password"
+                enableGenerate={true}
+                toggleDisabled={!selectedAccount.password}
+                onGenerate={(password) => updateAccount(selectedAccount.id, 'password', password)}
+                on:input={(event) => updateAccount(selectedAccount.id, 'password', event.currentTarget.value)}
+                on:keydown={handleCredentialKeydown}
+              />
+            </div>
           </div>
 
-          <label class="account-edit-row editor-account-id-field optional-field">
-            <span class="account-edit-label">
-              Username / ID
-              <small>(optional)</small>
-            </span>
-            <div class="account-edit-control-row">
-              <div class="account-edit-control">
-                <input
-                  value={selectedAccount.username}
-                  placeholder="Username or ID"
-                  on:input={(event) => updateAccount(selectedAccount.id, 'username', event.currentTarget.value)}
-                />
-              </div>
-              <div class="account-edit-actions">
+          <div class="account-edit-row editor-account-id-field optional-field">
+            <div class="account-edit-field-heading">
+              <label class="account-edit-label" for={`account-username-${selectedAccount.id}`}>
+                Username / ID
+                <small>(optional)</small>
+              </label>
+              <div class="account-edit-actions account-edit-inline-actions" aria-label="Username actions">
                 <FieldCopyButton
                   copied={copiedEditorField === 'account-id'}
                   disabled={!selectedAccount.username}
@@ -482,7 +463,15 @@
                 />
               </div>
             </div>
-          </label>
+            <div class="account-edit-control">
+              <input
+                id={`account-username-${selectedAccount.id}`}
+                value={selectedAccount.username}
+                placeholder="Username or ID"
+                on:input={(event) => updateAccount(selectedAccount.id, 'username', event.currentTarget.value)}
+              />
+            </div>
+          </div>
         </div>
         {#if editorCredentialError}
           <p class="editor-credential-error account-edit-error" role="alert">{editorCredentialError}</p>
@@ -1047,6 +1036,24 @@
       {/if}
     </div>
     {/if}
+
+      <section class="account-danger-zone">
+        <div class="account-danger-zone-copy">
+          <h3>Delete account</h3>
+          <p>This permanently removes the account and its saved credentials.</p>
+        </div>
+        <button
+          class="account-delete-button"
+          type="button"
+          on:click={() => {
+            accountPanelMenuOpen = false;
+            deleteAccount(selectedAccount.id);
+          }}
+        >
+          <IconTrash size={16} stroke={1.9} aria-hidden="true" />
+          <span>Delete account</span>
+        </button>
+      </section>
     </div>
 </section>
 {/if}

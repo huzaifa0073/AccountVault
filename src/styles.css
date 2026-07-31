@@ -4789,6 +4789,29 @@ input:-webkit-autofill:focus {
   transform: scale(1.04);
 }
 
+.library-search-shortcut {
+  display: inline-flex;
+  min-width: 36px;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid color-mix(in srgb, var(--border) 82%, #64748b 18%);
+  border-radius: 8px;
+  padding: 0 7px;
+  background: color-mix(in srgb, var(--panel-soft) 78%, transparent);
+  color: color-mix(in srgb, var(--muted) 88%, var(--text));
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 720;
+  line-height: 1;
+  pointer-events: none;
+  box-shadow: inset 0 1px color-mix(in srgb, white 5%, transparent);
+}
+
+.library-add-button svg {
+  flex: 0 0 auto;
+}
+
 .library-account-count {
   display: inline-flex;
   align-items: center;
@@ -10262,6 +10285,141 @@ textarea:not(:placeholder-shown) {
   white-space: normal;
 }
 
+.details.library-editor.library-side-panel .account-meta-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 12px;
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in srgb, #475569 42%, transparent);
+  border-top-color: var(--editor-line, color-mix(in srgb, #475569 42%, transparent));
+  color: var(--editor-muted, #94a3b8);
+}
+
+.details.library-editor.library-side-panel .account-meta-primary,
+.details.library-editor.library-side-panel .account-meta-trailing {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 7px;
+}
+
+.details.library-editor.library-side-panel .account-meta-primary {
+  flex-wrap: wrap;
+}
+
+.details.library-editor.library-side-panel .account-meta-trailing {
+  justify-content: flex-end;
+  color: var(--editor-muted, #94a3b8);
+}
+
+.details.library-editor.library-side-panel .account-meta-trailing,
+.details.library-editor.library-side-panel .account-edit-label,
+.details.library-editor.library-side-panel .temp-mail-open-copy small {
+  color: var(--editor-muted, #94a3b8);
+}
+
+.details.library-editor.library-side-panel .credential-row > .account-edit-control,
+.details.library-editor.library-side-panel .editor-account-id-field > .account-edit-control {
+  width: 100%;
+}
+
+.details.library-editor.library-side-panel .editor-email-field .account-edit-control input {
+  min-height: 44px;
+  height: 44px;
+  padding-inline: 13px;
+}
+
+.details.library-editor.library-side-panel .account-edit-field-heading {
+  display: flex;
+  min-width: 0;
+  min-height: 30px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.details.library-editor.library-side-panel .account-edit-inline-actions {
+  align-self: auto;
+  display: inline-flex;
+  gap: 4px;
+}
+
+.details.library-editor.library-side-panel .account-edit-inline-actions button,
+.details.library-editor.library-side-panel .account-edit-inline-actions .field-copy-button {
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  min-height: 30px;
+  border-radius: 8px;
+}
+
+.details.library-editor.library-side-panel .account-danger-zone {
+  display: grid;
+  gap: 12px;
+  margin: 16px 12px 0;
+  padding: 16px 0 4px;
+  border-top: 1px solid var(--editor-line, color-mix(in srgb, var(--border) 88%, transparent));
+}
+
+.details.library-editor.library-side-panel .account-danger-zone-copy h3 {
+  margin: 0;
+  color: var(--editor-text, var(--text));
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.details.library-editor.library-side-panel .account-danger-zone-copy p {
+  margin: 4px 0 0;
+  color: var(--editor-muted, #94a3b8);
+  font-size: 0.69rem;
+  line-height: 1.45;
+}
+
+.details.library-editor.library-side-panel .account-delete-button {
+  display: inline-flex;
+  width: 100%;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid rgba(239, 68, 68, 0.34);
+  border-radius: 10px;
+  background: #7f1d1d1a;
+  color: #f2a3a3;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition:
+    border-color 0.14s ease,
+    background-color 0.14s ease,
+    color 0.14s ease,
+    transform 0.14s ease;
+}
+
+.details.library-editor.library-side-panel .account-delete-button:hover {
+  border-color: #f871719e;
+  background: #7f1d1d33;
+  color: #fecaca;
+}
+
+.details.library-editor.library-side-panel .account-delete-button:focus-visible {
+  outline: 3px solid rgba(248, 113, 113, 0.18);
+  outline-offset: 2px;
+}
+
+.details.library-editor.library-side-panel .account-delete-button:active {
+  transform: translateY(1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .details.library-editor.library-side-panel .account-delete-button {
+    transition: none;
+  }
+}
+
 .details.library-editor.library-side-panel .account-meta-row .account-status-text,
 .details.library-editor.library-side-panel .account-meta-row .active-status,
 .details.library-editor.library-side-panel .account-meta-row .expired,
@@ -10707,6 +10865,37 @@ textarea:not(:placeholder-shown) {
 }
 
 @media (max-width: 520px) {
+  .library-toolbar {
+    gap: 8px;
+  }
+
+  .library-search {
+    min-height: 48px;
+    border-radius: 14px;
+    padding: 0 10px 0 12px;
+  }
+
+  .library-search input {
+    min-height: 46px;
+    font-size: 0.86rem;
+  }
+
+  .library-search-shortcut {
+    display: none;
+  }
+
+  .library-toolbar .library-add-button {
+    width: 48px;
+    min-width: 48px;
+    min-height: 48px;
+    border-radius: 14px;
+    padding: 0;
+  }
+
+  .library-toolbar .library-add-button span {
+    display: none;
+  }
+
   .details.library-editor.library-side-panel > .panel-header {
     padding: 10px 12px;
   }
@@ -10733,5 +10922,16 @@ textarea:not(:placeholder-shown) {
   .details.library-editor.library-side-panel .account-edit-view > .account-edit-section {
     padding: 12px;
     border-radius: 14px;
+  }
+}
+
+@media (max-width: 390px) {
+  .details.library-editor.library-side-panel .account-meta-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 7px;
+  }
+
+  .details.library-editor.library-side-panel .account-meta-trailing {
+    justify-content: flex-start;
   }
 }
