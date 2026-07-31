@@ -2,6 +2,7 @@
   import { createEventDispatcher } from 'svelte';
   import { IconBrandOpenai } from '@tabler/icons-svelte';
   import SimpleBrandIcon from '../SimpleBrandIcon.svelte';
+  import { formatTagLabel, parseAccountTags } from '../app/tags.js';
 
   export let account;
   export let layout = 'grid';
@@ -13,13 +14,10 @@
 
   const dispatch = createEventDispatcher();
 
-  $: title = (account.gameName || account.service || 'Account').trim();
-  $: label = (() => {
-    const value = String(account.service || '').trim();
-    if (!value) return '';
-    if (value.toLowerCase() === title.toLowerCase()) return '';
-    return value;
-  })();
+  $: title = (account.gameName || 'Account').trim();
+  $: tags = parseAccountTags(account.service);
+  $: tagTitle = tags.map((tag) => formatTagLabel(tag)).join(' ');
+  $: identity = account.loginEmail || account.username || 'No login saved';
 
   function handleIconError(event) {
     if (typeof onIconError === 'function') onIconError(event);
@@ -52,22 +50,36 @@
           {/if}
         </span>
         <span class="library-card-title">
-          <strong>{title}</strong>
-          {#if label}
-            <span class="library-card-tag">{label}</span>
+          <strong title={title}>{title}</strong>
+          {#if tags.length}
+            {#if layout === 'list'}
+              <span class="library-card-subtitle library-card-tags" title={tagTitle}>
+                {#each tags as tag (tag)}
+                  <span class="library-card-tag-chip">{formatTagLabel(tag)}</span>
+                {/each}
+              </span>
+            {:else}
+              <span class="library-card-tags" title={tagTitle}>
+                {#each tags as tag (tag)}
+                  <span class="library-card-tag">{formatTagLabel(tag)}</span>
+                {/each}
+              </span>
+            {/if}
           {/if}
         </span>
       </span>
-      <span class="library-card-identity">{account.loginEmail || account.username || 'No login saved'}</span>
+      <span class="library-card-identity" title={identity}>{identity}</span>
       <span class="library-card-footer">
         <span
+          class="library-card-status"
           class:active-status={status === 'Active'}
           class:expired={status === 'Expired'}
           class:obsolete={status === 'Obsolete'}
         >
+          <span class="status-dot" aria-hidden="true"></span>
           {status}
         </span>
-        <span>Updated {updatedLabel}</span>
+        <span class="library-card-updated" title={`Updated ${updatedLabel}`}>Updated {updatedLabel}</span>
       </span>
     </button>
     <button

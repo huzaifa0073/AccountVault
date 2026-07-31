@@ -2,10 +2,21 @@
   import {
     IconAt,
     IconBrandOpenai,
+    IconCategory,
     IconCheck,
+    IconCircleCheck,
     IconCopy,
-    IconDotsVertical,
+    IconDeviceGamepad2,
     IconExternalLink,
+    IconKey,
+    IconLink,
+    IconMail,
+    IconNotes,
+    IconPencil,
+    IconShieldLock,
+    IconStar,
+    IconTag,
+    IconTrash,
     IconUpload,
     IconX
   } from '@tabler/icons-svelte';
@@ -13,6 +24,7 @@
   import SimpleBrandIcon from '../SimpleBrandIcon.svelte';
   import FieldCopyButton from './ui/FieldCopyButton.svelte';
   import PasswordInput from './ui/PasswordInput.svelte';
+  import TagInput from './ui/TagInput.svelte';
   import {
     accountIconFor,
     categoryOptions,
@@ -24,6 +36,7 @@
     statusOptions
   } from '../app/catalog.js';
   import { generateVaultEmail } from '../app/credentials.js';
+  import { formatTagLabel, parseAccountTags } from '../app/tags.js';
 
   export let selectedAccount;
   export let accountPanelMenuOpen = false;
@@ -109,13 +122,8 @@
 
 {#if selectedAccount}
 {@const selectedIcon = accountIconFor(selectedAccount)}
-{@const selectedTitle = (selectedAccount.gameName || selectedAccount.service || 'Account').trim()}
-{@const selectedLabel = (() => {
-  const value = String(selectedAccount.service || '').trim();
-  if (!value) return '';
-  if (value.toLocaleLowerCase() === selectedTitle.toLocaleLowerCase()) return '';
-  return value;
-})()}
+{@const selectedTitle = (selectedAccount.gameName || 'Account').trim()}
+{@const selectedTags = parseAccountTags(selectedAccount.service)}
 <section
   class="details library-editor library-side-panel"
   class:advanced-panel-editing={accountPanelEditing}
@@ -142,13 +150,12 @@
             {#if accountPanelEditing}
               <button
                 type="button"
-                class="account-logo-upload-trigger"
+                class="account-logo-badge"
                 aria-label="Upload a custom account image"
                 title="Upload custom image"
                 on:click={openLogoUpload}
               >
-                <IconUpload size={16} stroke={2.1} aria-hidden="true" />
-                <span>Change</span>
+                <IconUpload size={13} stroke={2.2} aria-hidden="true" />
               </button>
               <input
                 class="account-logo-file-input"
@@ -163,129 +170,111 @@
           </div>
 
           <div class="account-hero-copy">
-            <div class="account-context-row">
-              <span class="account-category-chip">{selectedAccount.category}</span>
-              {#if selectedAccount.gameName}
-                <span class="account-platform-label">{selectedAccount.gameName}</span>
-              {/if}
-            </div>
-            <h2 title={selectedLabel || selectedTitle}>{selectedLabel || selectedTitle}</h2>
-            {#if selectedLabel && selectedTitle && selectedLabel !== selectedTitle}
-              <p class="account-hero-subtitle" title={selectedTitle}>{selectedTitle}</p>
-            {/if}
-            <div class="account-meta-row">
-              <span
-                class:active-status={effectiveStatus(selectedAccount) === 'Active'}
-                class:expired={effectiveStatus(selectedAccount) === 'Expired'}
-                class:obsolete={effectiveStatus(selectedAccount) === 'Obsolete'}
-              >
-                {effectiveStatus(selectedAccount)}
-              </span>
-              {#if selectedAccount.expiresAt && effectiveStatus(selectedAccount) === 'Expired'}
-                <span>Expired {selectedAccount.expiresAt}</span>
-              {/if}
-              <span>Updated {formatDate(selectedAccount.updatedAt)}</span>
-              {#if accountPanelEditing && accountEditDirty}
-                <span class="editor-save-status unsaved" aria-live="polite">Unsaved changes</span>
-              {:else if editorSaveStatus}
-                <span class="editor-save-status" class:saving={editorSaveStatus === 'saving'} aria-live="polite">
-                  {editorSaveStatus === 'saving' ? 'Saving…' : 'Auto-saved'}
-                </span>
-              {/if}
-            </div>
-          </div>
-        </div>
-        {#if logoUploadError}
-          <p class="account-logo-upload-error" role="alert">{logoUploadError}</p>
-        {/if}
-
-        <div class="panel-header-controls">
-          <div
-            class:open={accountPanelMenuOpen}
-            class="panel-header-menu"
-            bind:this={accountPanelMenu}
-          >
-            <button
-              class:open={accountPanelMenuOpen}
-              class="panel-menu-trigger drawer-close"
-              type="button"
-              aria-haspopup="menu"
-              aria-expanded={accountPanelMenuOpen}
-              aria-controls="account-panel-menu"
-              aria-label="Account actions"
-              on:click={() => (accountPanelMenuOpen = !accountPanelMenuOpen)}
-            >
-              <IconDotsVertical size={18} stroke={2} aria-hidden="true" />
-            </button>
-
-            {#if accountPanelMenuOpen}
-              <div
-                id="account-panel-menu"
-                class="panel-header-dropdown"
-                role="menu"
-                aria-label="Account actions"
-                tabindex="-1"
-                on:focusout={(event) => {
-                  if (!event.currentTarget.contains(event.relatedTarget)) accountPanelMenuOpen = false;
-                }}
-              >
-                <button
-                  class:favorite={selectedAccount.favorite}
-                  type="button"
-                  role="menuitem"
-                  on:click={(event) => {
-                    toggleFavorite(selectedAccount.id, event);
-                    accountPanelMenuOpen = false;
-                  }}
-                >
-                  {selectedAccount.favorite ? '★ Remove favorite' : '☆ Add favorite'}
-                </button>
-                {#if !accountPanelEditing}
-                  <button
-                    type="button"
-                    role="menuitem"
-                    on:click={() => {
-                      setAccountPanelEditing(true);
-                      accountPanelMenuOpen = false;
-                    }}
-                  >
-                    Edit account
-                  </button>
-                {/if}
-                <button
-                  type="button"
-                  role="menuitem"
-                  on:click={() => {
-                    closeAccountEditor();
-                  }}
-                >
-                  Close panel
-                </button>
-                <button
-                  class="danger"
-                  type="button"
-                  role="menuitem"
-                  on:click={() => {
-                    accountPanelMenuOpen = false;
-                    deleteAccount(selectedAccount.id);
-                  }}
-                >
-                  Delete account
-                </button>
+            <h2 title={selectedTitle}>{selectedTitle}</h2>
+            {#if selectedTags.length}
+              <div class="account-hero-tags" title={selectedTags.map((tag) => formatTagLabel(tag)).join(' ')}>
+                {#each selectedTags as tag (tag)}
+                  <span class="account-hero-tag">{formatTagLabel(tag)}</span>
+                {/each}
               </div>
             {/if}
           </div>
+        </div>
+
+        <div class="panel-header-controls" bind:this={accountPanelMenu}>
+          <button
+            class="panel-header-action favorite-action"
+            class:favorite={selectedAccount.favorite}
+            type="button"
+            aria-pressed={selectedAccount.favorite}
+            aria-label={selectedAccount.favorite ? 'Remove from favorites' : 'Add to favorites'}
+            title={selectedAccount.favorite ? 'Favorited' : 'Favorite'}
+            on:click={(event) => {
+              accountPanelMenuOpen = false;
+              toggleFavorite(selectedAccount.id, event);
+            }}
+          >
+            <IconStar size={16} stroke={1.9} aria-hidden="true" />
+            <span>{selectedAccount.favorite ? 'Favorited' : 'Favorite'}</span>
+          </button>
+
+          {#if !accountPanelEditing}
+            <button
+              class="panel-header-action edit-action"
+              type="button"
+              aria-label="Edit account"
+              title="Edit account"
+              on:click={() => {
+                accountPanelMenuOpen = false;
+                setAccountPanelEditing(true);
+              }}
+            >
+              <IconPencil size={16} stroke={1.9} aria-hidden="true" />
+              <span>Edit</span>
+            </button>
+          {/if}
 
           <button
-            class="drawer-close panel-header-close"
+            class="panel-header-action close-action"
             type="button"
             aria-label="Close account details"
-            on:click={closeAccountEditor}
+            title="Close"
+            on:click={() => {
+              accountPanelMenuOpen = false;
+              closeAccountEditor();
+            }}
           >
-            <IconX size={18} stroke={2} aria-hidden="true" />
+            <IconX size={16} stroke={2} aria-hidden="true" />
+            <span>Close</span>
+          </button>
+
+          <button
+            class="panel-header-action danger-action"
+            type="button"
+            aria-label="Delete account"
+            title="Delete"
+            on:click={() => {
+              accountPanelMenuOpen = false;
+              deleteAccount(selectedAccount.id);
+            }}
+          >
+            <IconTrash size={16} stroke={1.9} aria-hidden="true" />
+            <span>Delete</span>
           </button>
         </div>
       </div>
+
+      <div class="account-meta-row">
+        {#if selectedAccount.category}
+          <span class="account-category-chip" title={selectedAccount.category}>{selectedAccount.category}</span>
+        {/if}
+        <span
+          class="account-status-text"
+          class:active-status={effectiveStatus(selectedAccount) === 'Active'}
+          class:expired={effectiveStatus(selectedAccount) === 'Expired'}
+          class:obsolete={effectiveStatus(selectedAccount) === 'Obsolete'}
+        >
+          {effectiveStatus(selectedAccount)}
+        </span>
+        {#if selectedAccount.expiresAt && effectiveStatus(selectedAccount) === 'Expired'}
+          <span class="account-meta-sep" aria-hidden="true">·</span>
+          <span class="account-updated">Expired {selectedAccount.expiresAt}</span>
+        {:else}
+          <span class="account-meta-sep" aria-hidden="true">·</span>
+          <span class="account-updated">Updated {formatDate(selectedAccount.updatedAt)}</span>
+        {/if}
+        {#if accountPanelEditing && accountEditDirty}
+          <span class="editor-save-status unsaved" aria-live="polite">Unsaved</span>
+        {:else if editorSaveStatus}
+          <span class="editor-save-status" class:saving={editorSaveStatus === 'saving'} aria-live="polite">
+            {editorSaveStatus === 'saving' ? 'Saving…' : 'Saved'}
+          </span>
+        {/if}
+      </div>
+
+      {#if logoUploadError}
+        <p class="account-logo-upload-error" role="alert">{logoUploadError}</p>
+      {/if}
 
       {#if accountPanelEditing}
         <div class="panel-header-edit-actions">
@@ -312,17 +301,23 @@
     <div class="panel-scroll">
     {#if accountPanelEditing}
     <div class="account-edit-view">
-      <section class="account-read-section account-edit-section" aria-labelledby={`edit-overview-${selectedAccount.id}`}>
-        <header class="account-read-section-heading">
+      <section class="account-read-section account-edit-section editor-icon-card editor-overview-card" aria-labelledby={`edit-overview-${selectedAccount.id}`}>
+        <header class="editor-card-heading">
+          <span class="editor-card-icon" aria-hidden="true"><IconDeviceGamepad2 size={16} stroke={1.9} /></span>
           <div>
             <p class="eyebrow">Overview</p>
-            <h3 id={`edit-overview-${selectedAccount.id}`}>Account details</h3>
+            <h3 id={`edit-overview-${selectedAccount.id}`}>Platform & category</h3>
           </div>
         </header>
 
-        <div class="account-edit-rows">
+        <div class="account-edit-rows editor-overview-rows">
           <div class="account-edit-row editor-platform-field">
-            <span class="account-edit-label">Game / platform</span>
+            <span class="account-edit-label">
+              <span class="account-edit-label-with-icon">
+                <IconDeviceGamepad2 size={14} stroke={1.9} aria-hidden="true" />
+                Game / platform
+              </span>
+            </span>
             <div class="account-edit-control">
               <ChoiceSelect
                 id={`account-platform-${selectedAccount.id}`}
@@ -338,7 +333,12 @@
           </div>
 
           <div class="account-edit-row editor-category-field">
-            <span class="account-edit-label">Category</span>
+            <span class="account-edit-label">
+              <span class="account-edit-label-with-icon">
+                <IconCategory size={14} stroke={1.9} aria-hidden="true" />
+                Category
+              </span>
+            </span>
             <div class="account-edit-control">
               <ChoiceSelect
                 id={`account-category-${selectedAccount.id}`}
@@ -350,12 +350,12 @@
               />
             </div>
           </div>
-
         </div>
       </section>
 
-      <section class="account-read-section account-edit-section" aria-labelledby={`edit-credentials-${selectedAccount.id}`}>
-        <header class="account-read-section-heading">
+      <section class="account-read-section account-edit-section editor-icon-card" aria-labelledby={`edit-credentials-${selectedAccount.id}`}>
+        <header class="editor-card-heading">
+          <span class="editor-card-icon" aria-hidden="true"><IconKey size={16} stroke={1.9} /></span>
           <div>
             <p class="eyebrow">Credentials</p>
             <h3 id={`edit-credentials-${selectedAccount.id}`}>Login details</h3>
@@ -375,6 +375,7 @@
                   type="email"
                   required
                   autocomplete="username"
+                  title={selectedAccount.loginEmail || 'Email'}
                   value={selectedAccount.loginEmail}
                   placeholder="account@gmail.com"
                   on:input={(event) => updateAccount(selectedAccount.id, 'loginEmail', event.currentTarget.value)}
@@ -407,16 +408,22 @@
 
           {#if accountUsesTempMail}
             <div class="account-edit-row temp-mail-account-row">
-              <div class="account-edit-label">Temp inbox</div>
-              <div class="account-temp-mail-actions">
-                <button
-                  class="ghost"
-                  type="button"
-                  on:click={() => onOpenTempMail(selectedAccount.loginEmail)}
-                >
-                  Open mailbox
-                </button>
-              </div>
+              <button
+                class="temp-mail-open-button"
+                type="button"
+                on:click={() => onOpenTempMail(selectedAccount.loginEmail)}
+              >
+                <span class="temp-mail-open-icon" aria-hidden="true">
+                  <IconMail size={16} stroke={1.9} />
+                </span>
+                <span class="temp-mail-open-copy">
+                  <strong>Open mailbox</strong>
+                  <small>Read codes from this temp inbox</small>
+                </span>
+                <span class="temp-mail-open-arrow" aria-hidden="true">
+                  <IconExternalLink size={15} stroke={1.9} />
+                </span>
+              </button>
             </div>
           {/if}
 
@@ -426,18 +433,20 @@
               <small>(required)</small>
             </label>
             <div class="account-edit-control-row">
-              <PasswordInput
-                id={`account-password-${selectedAccount.id}`}
-                value={selectedAccount.password}
-                required
-                autocomplete="current-password"
-                placeholder="Saved password"
-                enableGenerate={true}
-                toggleDisabled={!selectedAccount.password}
-                onGenerate={(password) => updateAccount(selectedAccount.id, 'password', password)}
-                on:input={(event) => updateAccount(selectedAccount.id, 'password', event.currentTarget.value)}
-                on:keydown={handleCredentialKeydown}
-              />
+              <div class="account-edit-control">
+                <PasswordInput
+                  id={`account-password-${selectedAccount.id}`}
+                  value={selectedAccount.password}
+                  required
+                  autocomplete="current-password"
+                  placeholder="Saved password"
+                  enableGenerate={true}
+                  toggleDisabled={!selectedAccount.password}
+                  onGenerate={(password) => updateAccount(selectedAccount.id, 'password', password)}
+                  on:input={(event) => updateAccount(selectedAccount.id, 'password', event.currentTarget.value)}
+                  on:keydown={handleCredentialKeydown}
+                />
+              </div>
               <div class="account-edit-actions">
                 <FieldCopyButton
                   copied={copiedEditorField === 'password'}
@@ -481,45 +490,39 @@
       </section>
 
       <section
-        class="account-read-section account-edit-section account-description-section"
-        aria-labelledby={`edit-description-${selectedAccount.id}`}
+        class="account-read-section account-edit-section account-description-section account-status-section editor-icon-card editor-meta-card"
+        aria-labelledby={`edit-meta-${selectedAccount.id}`}
       >
-        <header class="account-read-section-heading">
+        <header class="editor-card-heading">
+          <span class="editor-card-icon" aria-hidden="true"><IconTag size={16} stroke={1.9} /></span>
           <div>
-            <p class="eyebrow">Label</p>
-            <h3 id={`edit-description-${selectedAccount.id}`}>Label / tag</h3>
+            <p class="eyebrow">Details</p>
+            <h3 id={`edit-meta-${selectedAccount.id}`}>Label & status</h3>
           </div>
         </header>
-        <label class="account-edit-row editor-description-field optional-field">
-          <span class="account-edit-label">
-            Tag
-            <small>(optional)</small>
-          </span>
-          <div class="account-edit-control">
-            <input
-              value={selectedAccount.service}
-              placeholder="Main, alt, ranked, smurf..."
-              maxlength="48"
-              on:input={(event) => updateAccount(selectedAccount.id, 'service', event.currentTarget.value)}
-            />
-            <small class="account-label-hint">Shown on the account card under the platform name.</small>
+        <div class="account-edit-rows editor-meta-rows">
+          <div class="account-edit-row editor-description-field optional-field">
+            <span class="account-edit-label">
+              Labels / tags
+              <small>(optional)</small>
+            </span>
+            <div class="account-edit-control">
+              <TagInput
+                id={`account-tags-${selectedAccount.id}`}
+                value={selectedAccount.service}
+                placeholder="main, alt, ranked"
+                onChange={(tags) => updateAccount(selectedAccount.id, 'service', tags)}
+              />
+            </div>
           </div>
-        </label>
-      </section>
 
-      <section
-        class="account-read-section account-edit-section account-status-section"
-        aria-labelledby={`edit-status-${selectedAccount.id}`}
-      >
-        <header class="account-read-section-heading">
-          <div>
-            <p class="eyebrow">Account status</p>
-            <h3 id={`edit-status-${selectedAccount.id}`}>Availability</h3>
-          </div>
-        </header>
-        <div class="account-edit-rows">
           <div class="account-edit-row editor-status-field">
-            <span class="account-edit-label">Status</span>
+            <span class="account-edit-label">
+              <span class="account-edit-label-with-icon">
+                <IconCircleCheck size={14} stroke={1.9} aria-hidden="true" />
+                Status
+              </span>
+            </span>
             <div class="account-edit-control">
               <ChoiceSelect
                 id={`account-status-${selectedAccount.id}`}
@@ -547,17 +550,20 @@
         </div>
       </section>
 
-      <section class="linked-section account-info-section account-read-section account-edit-section full">
-        <div class="account-section-header">
-          <div>
-            <p class="eyebrow">Linked accounts</p>
-            <div class="account-section-title-row">
-              <h3>Connected accounts</h3>
-              {#if filledLinkedAccounts(selectedAccount).length}
-                <span class="account-section-count">{filledLinkedAccounts(selectedAccount).length}</span>
-              {/if}
+      <div class="editor-utility-stack">
+      <section class="linked-section account-info-section account-read-section account-edit-section editor-utility-row full">
+        <div class="account-section-header editor-utility-header">
+          <div class="editor-utility-copy">
+            <span class="editor-card-icon" aria-hidden="true"><IconLink size={15} stroke={1.9} /></span>
+            <div>
+              <p class="eyebrow">Linked accounts</p>
+              <div class="account-section-title-row">
+                <h3>Connected accounts</h3>
+                {#if filledLinkedAccounts(selectedAccount).length}
+                  <span class="account-section-count">{filledLinkedAccounts(selectedAccount).length}</span>
+                {/if}
+              </div>
             </div>
-            <p class="account-section-description">Other accounts used with this login, such as Discord, Gmail, Xbox, or Steam.</p>
           </div>
           <button
             class="section-manage-button"
@@ -642,17 +648,19 @@
         {/if}
       </section>
 
-      <section class="quick-links-section account-info-section account-read-section account-edit-section full">
-        <div class="account-section-header">
-          <div>
-            <p class="eyebrow">Quick links</p>
-            <div class="account-section-title-row">
-              <h3>Trackers and account pages</h3>
-              {#if filledQuickLinks(selectedAccount).length}
-                <span class="account-section-count">{filledQuickLinks(selectedAccount).length}</span>
-              {/if}
+      <section class="quick-links-section account-info-section account-read-section account-edit-section editor-utility-row full">
+        <div class="account-section-header editor-utility-header">
+          <div class="editor-utility-copy">
+            <span class="editor-card-icon" aria-hidden="true"><IconExternalLink size={15} stroke={1.9} /></span>
+            <div>
+              <p class="eyebrow">Quick links</p>
+              <div class="account-section-title-row">
+                <h3>Trackers and pages</h3>
+                {#if filledQuickLinks(selectedAccount).length}
+                  <span class="account-section-count">{filledQuickLinks(selectedAccount).length}</span>
+                {/if}
+              </div>
             </div>
-            <p class="account-section-description">Open saved websites for this account without searching for them again.</p>
           </div>
           <button
             class="section-manage-button"
@@ -736,12 +744,14 @@
         {/if}
       </section>
 
-      <section class="quick-links-section account-info-section account-read-section account-edit-section recovery-info-section full">
-        <div class="account-section-header">
-          <div>
-            <p class="eyebrow">Recovery</p>
-            <h3>Recovery details</h3>
-            <p class="account-section-description">Keep a recovery email, backup-code location, or security reminder here.</p>
+      <section class="quick-links-section account-info-section account-read-section account-edit-section recovery-info-section editor-utility-row full">
+        <div class="account-section-header editor-utility-header">
+          <div class="editor-utility-copy">
+            <span class="editor-card-icon" aria-hidden="true"><IconShieldLock size={15} stroke={1.9} /></span>
+            <div>
+              <p class="eyebrow">Recovery</p>
+              <h3>Recovery details</h3>
+            </div>
           </div>
           <button
             class="section-manage-button"
@@ -766,9 +776,11 @@
           </div>
         {/if}
       </section>
+      </div>
 
-      <section class="notes-section account-read-section account-edit-section full">
-        <header class="account-read-section-heading">
+      <section class="notes-section account-read-section account-edit-section editor-icon-card full">
+        <header class="editor-card-heading">
+          <span class="editor-card-icon" aria-hidden="true"><IconNotes size={16} stroke={1.9} /></span>
           <div>
             <p class="eyebrow">Notes</p>
             <h3>Account notes</h3>
@@ -826,10 +838,12 @@
               <span class="account-read-actions-spacer" aria-hidden="true"></span>
             </div>
           {/if}
-          {#if selectedAccount.service}
+          {#if selectedTags.length}
             <div class="account-read-row">
-              <span class="account-read-label">Description</span>
-              <strong class="account-read-value">{selectedAccount.service}</strong>
+              <span class="account-read-label">Tags</span>
+              <strong class="account-read-value account-read-tags">
+                {selectedTags.map((tag) => formatTagLabel(tag)).join(' ')}
+              </strong>
               <span class="account-read-actions-spacer" aria-hidden="true"></span>
             </div>
           {/if}

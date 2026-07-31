@@ -9,6 +9,7 @@
   } from '@tabler/icons-svelte';
   import ChoiceSelect from '../ChoiceSelect.svelte';
   import PasswordInput from './ui/PasswordInput.svelte';
+  import TagInput from './ui/TagInput.svelte';
   import TempMailHelper from './TempMailHelper.svelte';
   import {
     categoryOptions,
@@ -379,13 +380,19 @@
       </div>
     </section>
 
-    <label class="description-field optional-field">
+    <div class="description-field optional-field">
       <span class="field-label-row">
-        <span>Label / tag</span>
+        <span>Labels / tags</span>
         <small>(optional)</small>
       </span>
-      <input bind:value={form.service} maxlength="48" placeholder="Main, alt, ranked, smurf..." />
-    </label>
+      <TagInput
+        value={form.service}
+        placeholder="main, alt, ranked"
+        onChange={(tags) => {
+          form.service = tags;
+        }}
+      />
+    </div>
 
     {#if form.status === 'Expired'}
       <label class="add-panel-field-half">
