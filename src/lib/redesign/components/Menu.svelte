@@ -60,7 +60,9 @@
 
   async function focusFirst() {
     await tick();
-    items()[0]?.focus();
+    const list = items();
+    const selected = list.find((el) => el.getAttribute('aria-selected') === 'true');
+    (selected || list[0])?.focus();
   }
 
   /** Escape should hand focus back to the control that opened the menu. */
@@ -78,7 +80,7 @@
   {#if open}
     <div
       bind:this={panel}
-      class="absolute z-40 {width} overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-paper)] py-1 {placement ===
+      class="absolute z-50 {width} overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-paper)] py-1 shadow-[0_12px_40px_color-mix(in_oklab,var(--color-ink)_18%,transparent)] {placement ===
       'up'
         ? 'bottom-full mb-2'
         : 'top-full mt-2'} {align === 'end' ? 'right-0' : 'left-0'}"

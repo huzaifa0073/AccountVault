@@ -871,6 +871,11 @@
     z-index: 1;
   }
 
+  /* Keep header menus above the scrolling content (same stacking sibling). */
+  .rd-shell-main > header {
+    z-index: 30;
+  }
+
   .rd-root[data-background='grid'] .rd-shell-main::before {
     content: '';
     position: absolute;

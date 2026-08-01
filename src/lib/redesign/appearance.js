@@ -21,15 +21,15 @@ export const APPEARANCE_KEY = 'account-vault.appearance.v1';
 
 /** @type {AppearancePrefs} */
 export const DEFAULT_APPEARANCE = {
-  mode: 'light',
-  accent: 'sand',
-  radius: 'round',
+  mode: 'dark',
+  accent: 'ocean',
+  radius: 'soft',
   surface: 'solid',
-  background: 'grid',
-  cta: 'mesh'
+  background: 'mesh',
+  cta: 'ink'
 };
 
-/** Previous shipped defaults — upgrade installs to the new shell look. */
+/** Previous shipped defaults — upgrade installs to the current default theme. */
 const LEGACY_FLAT_DEFAULT = {
   mode: 'system',
   accent: 'neutral',
@@ -46,6 +46,15 @@ const LEGACY_SHELL_DEFAULT = {
   surface: 'solid',
   background: 'grid',
   cta: 'soft'
+};
+
+const LEGACY_MESH_SHELL_DEFAULT = {
+  mode: 'light',
+  accent: 'sand',
+  radius: 'round',
+  surface: 'solid',
+  background: 'grid',
+  cta: 'mesh'
 };
 
 /** @param {AppearancePrefs} prefs */
@@ -114,7 +123,7 @@ export const CTA_OPTIONS = [
 export const THEME_PRESETS = [
   {
     id: 'classic',
-    label: 'Classic',
+    label: 'Ocean night',
     prefs: { ...DEFAULT_APPEARANCE }
   },
   {
@@ -346,8 +355,12 @@ export function readAppearancePrefs() {
     const raw = localStorage.getItem(APPEARANCE_KEY);
     if (raw) {
       const parsed = normalizeAppearance(JSON.parse(raw));
-      // Users still on older shipped defaults get the new mesh shell.
-      if (matchesPrefs(parsed, LEGACY_FLAT_DEFAULT) || matchesPrefs(parsed, LEGACY_SHELL_DEFAULT)) {
+      // Users still on older shipped defaults get the current ocean dark default.
+      if (
+        matchesPrefs(parsed, LEGACY_FLAT_DEFAULT) ||
+        matchesPrefs(parsed, LEGACY_SHELL_DEFAULT) ||
+        matchesPrefs(parsed, LEGACY_MESH_SHELL_DEFAULT)
+      ) {
         const upgraded = { ...DEFAULT_APPEARANCE };
         try {
           localStorage.setItem(APPEARANCE_KEY, JSON.stringify(upgraded));

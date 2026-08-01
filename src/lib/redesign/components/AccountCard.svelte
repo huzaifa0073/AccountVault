@@ -41,7 +41,7 @@
       <p class="truncate text-[12px] text-mute">{account.email || account.username}</p>
     </div>
 
-    <div class="flex shrink-0 items-center gap-1.5 max-sm:hidden">
+    <div class="flex h-5 shrink-0 items-center gap-1.5 max-sm:hidden">
       <StatusPill status={account.status || 'Active'} />
       {#if account.category}
         <Badge>{account.category}</Badge>

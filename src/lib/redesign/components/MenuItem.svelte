@@ -13,7 +13,9 @@
     'focus-visible:outline-none focus-visible:bg-[var(--color-paper-3)]',
     danger
       ? 'text-danger hover:bg-[color-mix(in_oklab,var(--color-danger)_10%,transparent)]'
-      : 'text-ink hover:bg-[var(--color-paper-3)]',
+      : selected
+        ? 'bg-[var(--color-paper-3)] font-medium text-ink'
+        : 'text-ink hover:bg-[var(--color-paper-3)]',
     disabled ? 'pointer-events-none opacity-40' : '',
     $$props.class || ''
   ]
@@ -22,7 +24,7 @@
 </script>
 
 {#if href}
-  <a {href} role="menuitem" class={className} on:click>
+  <a {href} role="menuitem" aria-selected={selected} class={className} on:click>
     <slot name="icon" />
     <span class="min-w-0 flex-1">
       <span class="block truncate">{label}<slot /></span>
@@ -31,11 +33,11 @@
       {/if}
     </span>
     {#if selected}
-      <IconCheck size={15} stroke={1.8} />
+      <IconCheck size={15} stroke={1.8} class="shrink-0 text-ink" />
     {/if}
   </a>
 {:else}
-  <button type="button" role="menuitem" class={className} {disabled} on:click>
+  <button type="button" role="menuitem" aria-selected={selected} class={className} {disabled} on:click>
     <slot name="icon" />
     <span class="min-w-0 flex-1">
       <span class="block truncate">{label}<slot /></span>
@@ -44,7 +46,7 @@
       {/if}
     </span>
     {#if selected}
-      <IconCheck size={15} stroke={1.8} />
+      <IconCheck size={15} stroke={1.8} class="shrink-0 text-ink" />
     {/if}
   </button>
 {/if}

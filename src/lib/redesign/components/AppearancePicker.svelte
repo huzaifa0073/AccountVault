@@ -14,12 +14,12 @@
 
   /** @type {import('../appearance.js').AppearancePrefs} */
   export let value = {
-    mode: 'light',
-    accent: 'sand',
-    radius: 'round',
+    mode: 'dark',
+    accent: 'ocean',
+    radius: 'soft',
     surface: 'solid',
-    background: 'grid',
-    cta: 'mesh'
+    background: 'mesh',
+    cta: 'ink'
   };
 
   const dispatch = createEventDispatcher();

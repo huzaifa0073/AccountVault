@@ -15,9 +15,9 @@
 </script>
 
 <span
-  class="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium {tones[status] ||
+  class="inline-flex h-5 w-[4.75rem] shrink-0 items-center justify-center gap-1 rounded-full px-2 text-[11px] font-medium leading-none {tones[status] ||
     tones.Obsolete} {$$props.class || ''}"
 >
-  <span class="h-1.5 w-1.5 rounded-full" style="background:{dots[status] || dots.Obsolete}"></span>
-  {status}
+  <span class="h-1.5 w-1.5 shrink-0 rounded-full" style="background:{dots[status] || dots.Obsolete}"></span>
+  <span class="truncate">{status}</span>
 </span>

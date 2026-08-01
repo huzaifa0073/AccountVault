@@ -257,7 +257,7 @@
   on:signout={() => vault.signOutAccount()}
 >
   <header
-    class="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-line)] bg-[color-mix(in_oklab,var(--color-paper)_35%,transparent)] px-5 py-4 backdrop-blur-md"
+    class="relative z-30 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-line)] bg-[color-mix(in_oklab,var(--color-paper)_35%,transparent)] px-5 py-4 backdrop-blur-md"
   >
     <div class="flex min-w-0 items-center gap-2">
       <IconButton label="Open menu" class="lg:hidden" on:click={() => (sidebarOpen = true)}>
