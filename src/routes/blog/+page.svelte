@@ -3,7 +3,7 @@
 </script>
 
 <svelte:head>
-  <title>Blog · Account Vault</title>
+  <title>Blog · Login Scout</title>
   <meta
     name="description"
     content="Guides on organizing gaming logins, temp mail, MFA, and local encryption."

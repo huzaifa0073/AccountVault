@@ -120,7 +120,7 @@
     href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Outfit:wght@600;700;800&display=swap"
     rel="stylesheet"
   />
-  <title>Account Vault — Private account library</title>
+  <title>Login Scout — Private account library</title>
 </svelte:head>
 
 <svelte:window on:scroll={onScroll} />
@@ -137,7 +137,7 @@
       <a class="lp-brand" href="#top" on:click|preventDefault={() => go('#top')}>
         <img class="lp-brand-mark" src="/vault-icon.svg" alt="" width="36" height="36" />
         <span class="lp-brand-text">
-          <strong>Account Vault</strong>
+          <strong>Login Scout</strong>
           <small>Private account library</small>
         </span>
       </a>
@@ -186,7 +186,7 @@
           <IconLock size={15} stroke={2.2} />
           Private by design
         </p>
-        <h1 class="lp-brand-hero">Account Vault</h1>
+        <h1 class="lp-brand-hero">Login Scout</h1>
         <p class="lp-headline">Your accounts. Encrypted on this device.</p>
         <p class="lp-lede">
           Store game logins, recovery codes, and notes in a PIN-protected library that never sends your
@@ -210,7 +210,7 @@
         <div class="lp-mock">
           <div class="lp-mock-chrome">
             <span></span><span></span><span></span>
-            <em>library · account vault</em>
+            <em>library · login scout</em>
           </div>
           <div class="lp-mock-body">
             <aside class="lp-mock-side">
@@ -243,7 +243,7 @@
 
     <section class="lp-section" id="features">
       <div class="lp-section-head">
-        <p class="lp-kicker">Why Account Vault</p>
+        <p class="lp-kicker">Why Login Scout</p>
         <h2>A private library for every login you keep.</h2>
         <p>Built for gamers and power users who need more than a password field.</p>
       </div>
@@ -357,7 +357,7 @@
       <div class="lp-footer-brand">
         <img src="/vault-icon.svg" alt="" width="32" height="32" />
         <div>
-          <strong>Account Vault</strong>
+          <strong>Login Scout</strong>
           <p>PIN-protected account library with local encryption.</p>
         </div>
       </div>
@@ -381,7 +381,7 @@
       </div>
     </div>
     <div class="lp-footer-bottom">
-      <span>© {new Date().getFullYear()} Account Vault</span>
+      <span>© {new Date().getFullYear()} Login Scout</span>
       <span>privatesolution.org</span>
     </div>
   </footer>

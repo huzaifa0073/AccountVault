@@ -110,7 +110,7 @@ export function parseOtpAuthUri(uri) {
  * @param {{ issuer?: string, label?: string, secret: string }} entry
  */
 export function toOtpAuthUri(entry) {
-  const issuer = encodeURIComponent(entry.issuer || 'Account Vault');
+  const issuer = encodeURIComponent(entry.issuer || 'Login Scout');
   const label = encodeURIComponent(entry.label || 'Account');
   const secret = encodeURIComponent(entry.secret);
   return `otpauth://totp/${issuer}:${label}?secret=${secret}&issuer=${issuer}&algorithm=SHA1&digits=6&period=30`;

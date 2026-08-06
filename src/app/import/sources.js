@@ -165,7 +165,7 @@ export const IMPORT_SOURCES = [
   },
   {
     id: 'vault',
-    label: 'Account Vault backup',
+    label: 'Login Scout backup',
     blurb: 'Encrypted JSON backup from this app',
     accent: '#0a0a0a',
     logo: '/import-brands/account-vault.svg',
@@ -173,7 +173,7 @@ export const IMPORT_SOURCES = [
     kind: 'json',
     accept: 'application/json,.json',
     steps: [
-      'Choose an Account Vault backup file (account-vault-backup-….json).',
+      'Choose a Login Scout backup file (account-vault-backup-….json).',
       'Import replaces the encrypted vault on this device.',
       'You’ll unlock with the PIN that was used when that backup was created.'
     ],
