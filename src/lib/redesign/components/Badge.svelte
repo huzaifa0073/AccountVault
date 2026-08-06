@@ -11,7 +11,7 @@
 </script>
 
 <span
-  class="inline-flex h-5 w-[4.75rem] shrink-0 items-center justify-center overflow-hidden rounded-full px-2 text-[11px] font-medium leading-none tracking-wide {tones[tone]} {$$props.class || ''}"
+  class="inline-flex h-5 min-w-[4.75rem] w-max max-w-full shrink-0 items-center justify-center gap-1 rounded-full px-2.5 text-[11px] font-medium leading-none tracking-wide {tones[tone]} {$$props.class || ''}"
 >
-  <span class="truncate"><slot /></span>
+  <slot />
 </span>
