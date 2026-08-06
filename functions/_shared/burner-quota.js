@@ -1,3 +1,4 @@
+import { normalizeUsername } from './auth.js';
 import { getEntitlement } from './billing.js';
 
 /** Monthly burner number buys included per plan. */
@@ -7,10 +8,31 @@ export const BURNER_MONTHLY_LIMITS = Object.freeze({
   pro: 1
 });
 
+/** Always-allowed test accounts (still subject to monthly quota). */
+const DEFAULT_BURNER_ALLOWLIST = Object.freeze(['hatchenberg']);
+
 export function burnerPeriodKey(date = new Date()) {
   const year = date.getUTCFullYear();
   const month = String(date.getUTCMonth() + 1).padStart(2, '0');
   return `${year}-${month}`;
+}
+
+export function burnerAllowlist(env) {
+  const fromEnv = String(env?.BURNER_ALLOWLIST || '')
+    .split(',')
+    .map((value) => normalizeUsername(value))
+    .filter(Boolean);
+  return new Set([...DEFAULT_BURNER_ALLOWLIST, ...fromEnv]);
+}
+
+export function isBurnerAllowlisted(env, userId) {
+  const id = normalizeUsername(userId);
+  if (!id) return false;
+  const allowed = burnerAllowlist(env);
+  if (allowed.has(id)) return true;
+  // Google sessions use email; match local-part too (hatchenberg@...).
+  const localPart = id.includes('@') ? id.split('@')[0] : '';
+  return Boolean(localPart && allowed.has(localPart));
 }
 
 export async function ensureBurnerTables(env) {
@@ -40,7 +62,11 @@ export function isPaidBurnerPlan(plan) {
 
 export async function getBurnerAccess(env, userId) {
   const entitlement = await getEntitlement(env, userId);
-  const plan = entitlement.plan || 'free';
+  const allowlisted = isBurnerAllowlisted(env, userId);
+  // Test allowlist users get Premium burner access without a Stripe sub.
+  const plan = allowlisted && !isPaidBurnerPlan(entitlement.plan)
+    ? 'premium'
+    : entitlement.plan || 'free';
   const limit = Number(BURNER_MONTHLY_LIMITS[plan] ?? 0);
   const period = burnerPeriodKey();
 
@@ -61,6 +87,7 @@ export async function getBurnerAccess(env, userId) {
   return {
     plan,
     paid,
+    allowlisted,
     period,
     limit,
     used,
