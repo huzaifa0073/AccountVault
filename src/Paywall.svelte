@@ -19,7 +19,13 @@
     name: 'Plus',
     monthly: 4.99,
     yearly: 49,
-    features: ['Store up to 100 accounts', 'Encrypted cloud sync', 'Quick links and reminders']
+    features: [
+      'Store up to 100 accounts',
+      'Encrypted cloud sync',
+      'Unlimited temporary mailbox addresses',
+      'Burner number access',
+      'Quick links and reminders'
+    ]
   };
 
   $: yearlyMonthly = plan.yearly / 12;

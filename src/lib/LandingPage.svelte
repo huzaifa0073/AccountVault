@@ -74,8 +74,8 @@
       features: [
         'Up to 100 accounts',
         'Encrypted cloud sync',
-        'Quick links & reminders',
-        'Priority vault features'
+        'Unlimited temporary mailboxes',
+        'Burner number access'
       ],
       cta: 'Start with Premium',
       featured: true

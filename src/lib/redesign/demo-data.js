@@ -194,7 +194,12 @@ export const demoPlans = [
     price: '$4.99',
     period: '/month',
     note: 'or $49/year',
-    features: ['Up to 100 accounts', 'Encrypted cloud sync', 'Quick links', 'Priority features'],
+    features: [
+      'Up to 100 accounts',
+      'Encrypted cloud sync',
+      'Unlimited temporary mailboxes',
+      'Burner number access'
+    ],
     featured: true
   }
 ];
@@ -219,6 +224,8 @@ export const billingOptions = [
 export const paywallFeatures = [
   'Store up to 100 accounts',
   'Encrypted cloud sync',
+  'Unlimited temporary mailbox addresses',
+  'Burner number access',
   'Quick links and reminders'
 ];
 
