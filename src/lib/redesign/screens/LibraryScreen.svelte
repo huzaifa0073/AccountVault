@@ -84,6 +84,7 @@
   $: accountLimit = Number.isFinite(snap.accountLimit) ? snap.accountLimit : 100;
   $: planName = snap.currentPlan?.name || 'Free';
   $: userName = snap.currentProfileName || 'Vault';
+  $: userAvatar = snap.currentProfileAvatar || '';
   $: atLimit = Boolean(snap.atAccountLimit);
   $: scoped = accounts
     .filter((a) => (favoritesView ? a.favorite : true))
@@ -245,6 +246,7 @@
   bind:activePlatform
   bind:sidebarOpen
   {userName}
+  {userAvatar}
   {planName}
   accountCount={vaultAccounts.length}
   {accountLimit}

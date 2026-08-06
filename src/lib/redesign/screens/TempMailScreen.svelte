@@ -44,6 +44,7 @@
   $: accountLimit = Number.isFinite(snap.accountLimit) ? snap.accountLimit : 100;
   $: planName = snap.currentPlan?.name || 'Free';
   $: userName = snap.currentProfileName || 'Vault';
+  $: userAvatar = snap.currentProfileAvatar || '';
   $: credentials = snap.mailCredentials || { username: '', authHash: '' };
   $: preferredAddress = $tempMailPreferredAddress || '';
   $: messages = mailbox?.messages || [];
@@ -203,6 +204,7 @@
   platforms={platformGroups(vaultAccounts)}
   bind:sidebarOpen
   {userName}
+  {userAvatar}
   {planName}
   {accountCount}
   {accountLimit}

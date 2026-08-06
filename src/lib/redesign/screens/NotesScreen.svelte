@@ -49,6 +49,7 @@
   $: accountLimit = Number.isFinite(snap.accountLimit) ? snap.accountLimit : 100;
   $: planName = snap.currentPlan?.name || 'Free';
   $: userName = snap.currentProfileName || 'Vault';
+  $: userAvatar = snap.currentProfileAvatar || '';
   $: ordered = [...notes].sort((a, b) => {
     if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
     return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
@@ -158,6 +159,7 @@
   platforms={platformGroups(vaultAccounts)}
   bind:sidebarOpen
   {userName}
+  {userAvatar}
   {planName}
   {accountCount}
   {accountLimit}
