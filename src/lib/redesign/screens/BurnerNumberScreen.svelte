@@ -40,8 +40,8 @@
   let busy = false;
   let buying = false;
   let error = '';
-  /** @type {null | { balance?: number, email?: string }} */
-  let profile = null;
+  /** @type {null | { plan?: string, period?: string, limit?: number, used?: number, remaining?: number, canBuy?: boolean, canBrowse?: boolean, reason?: string }} */
+  let quota = null;
   /** @type {{ slug: string, name: string, operators?: string[] }[]} */
   let countries = [];
   /** @type {{ slug: string, price?: number, qty?: number }[]} */
@@ -66,6 +66,13 @@
   $: userName = snap.currentProfileName || 'Vault';
   $: credentials = snap.mailCredentials || { username: '', authHash: '' };
   $: if (snap.upgradeOpen) paywallOpen = true;
+  $: canBuy = Boolean(quota?.canBuy) && Boolean(product) && !buying && !busy;
+  $: quotaLabel =
+    quota == null
+      ? '—'
+      : !quota.canBrowse
+        ? 'Premium'
+        : `${Number(quota.remaining || 0)} / ${Number(quota.limit || 0)} left`;
   $: selected = orders.find((n) => String(n.id) === String(selectedId)) || orders[0] || null;
   $: selectedCountry = countries.find((row) => row.slug === country) || null;
   $: operatorOptions = [
@@ -103,7 +110,9 @@
     if (orders[0]) selectedId = String(orders[0].id);
     startSession();
     pollTimer = window.setInterval(() => {
-      if (waitingForSms && selected?.id) void checkOrder(selected.id, { silent: true });
+      if (waitingForSms && selected?.id && quota?.canBrowse) {
+        void checkOrder(selected.id, { silent: true });
+      }
     }, 3500);
     return () => stopPolling();
   });
@@ -179,6 +188,10 @@
     persist();
   }
 
+  function applyQuota(data) {
+    if (data?.quota) quota = data.quota;
+  }
+
   async function burnerApi(action, payload = {}) {
     const response = await fetch('/api/phone/burner', {
       method: 'POST',
@@ -186,10 +199,19 @@
       body: JSON.stringify({ action, ...credentials, ...payload })
     });
     const data = await response.json().catch(() => ({}));
+    applyQuota(data);
     if (!response.ok) {
-      throw new Error(data.error || 'Burner numbers are unavailable.');
+      if (data.code === 'premium_required') paywallOpen = true;
+      const nextError = new Error(data.error || 'Burner numbers are unavailable.');
+      nextError.code = data.code || '';
+      throw nextError;
     }
     return data;
+  }
+
+  function openUpgrade() {
+    vault.openUpgrade();
+    paywallOpen = true;
   }
 
   function syncOperatorForCountry() {
@@ -206,9 +228,12 @@
     error = '';
     try {
       const data = await burnerApi('bootstrap', { country, operator });
-      profile = data.profile || null;
       countries = Array.isArray(data.countries) ? data.countries : [];
       products = Array.isArray(data.products) ? data.products : [];
+      if (data.premiumRequired) {
+        bootstrapped = false;
+        return;
+      }
       if (!countries.some((row) => row.slug === country) && countries[0]) {
         country = countries.find((row) => row.slug === DEFAULT_COUNTRY)?.slug || countries[0].slug;
       }
@@ -221,6 +246,10 @@
       bootstrapped = true;
       if (selected?.id) await checkOrder(selected.id, { silent: true });
     } catch (err) {
+      if (err.code === 'premium_required') {
+        error = '';
+        return;
+      }
       error = err.message || 'Could not load burner numbers.';
     } finally {
       busy = false;
@@ -237,6 +266,7 @@
   }
 
   async function reloadProducts() {
+    if (!quota?.canBrowse) return;
     const requestedCountry = country;
     const requestedOperator = operator;
     try {
@@ -250,34 +280,45 @@
         product = products[0]?.slug || product;
       }
     } catch (err) {
+      if (err.code === 'premium_required') return;
       error = err.message || 'Could not load services for that country.';
     }
   }
 
-  async function refreshProfile() {
+  async function refreshQuota() {
     busy = true;
     error = '';
     try {
-      const data = await burnerApi('profile');
-      profile = data.profile || null;
-      if (selected?.id) await checkOrder(selected.id, { silent: true });
-      flash('Balance refreshed');
+      await burnerApi('quota');
+      if (selected?.id && quota?.canBrowse) await checkOrder(selected.id, { silent: true });
+      flash('Quota refreshed');
     } catch (err) {
-      error = err.message || 'Could not refresh balance.';
+      if (err.code === 'premium_required') {
+        error = '';
+        return;
+      }
+      error = err.message || 'Could not refresh quota.';
     } finally {
       busy = false;
     }
   }
 
   async function buyNumber() {
+    if (!quota?.canBrowse) {
+      openUpgrade();
+      return;
+    }
+    if (!canBuy) {
+      error = quota?.reason || 'Monthly burner quota reached.';
+      return;
+    }
     if (!country || !operator || !product || buying) return;
     buying = true;
     error = '';
     try {
       const data = await burnerApi('buy', { country, operator, product });
-      if (data.profile) profile = data.profile;
       upsertOrder(data.order);
-      flash('Number purchased');
+      flash(data.warning || 'Number purchased');
     } catch (err) {
       error = err.message || 'Could not buy a number.';
     } finally {
@@ -314,7 +355,6 @@
     error = '';
     try {
       const data = await burnerApi('cancel', { id: orderId });
-      if (data.profile) profile = data.profile;
       if (data.order) upsertOrder(data.order);
       flash('Order canceled');
     } catch (err) {
@@ -330,7 +370,6 @@
     error = '';
     try {
       const data = await burnerApi('finish', { id: orderId });
-      if (data.profile) profile = data.profile;
       if (data.order) upsertOrder(data.order);
       flash('Order finished');
     } catch (err) {
@@ -376,30 +415,52 @@
       <div class="min-w-0">
         <h1 class="truncate text-[20px] font-semibold tracking-[-0.03em] text-ink">Burner number</h1>
         <p class="truncate text-[13px] text-mute">
-          Buy a disposable number via 5sim and catch the verification SMS here.
+          Premium includes 1 disposable number per month for SMS verification.
         </p>
       </div>
     </div>
     <div class="flex flex-wrap items-center gap-2">
       <div
         class="rounded-full border border-[var(--color-line)] bg-[var(--color-paper-2)] px-3.5 py-2 text-right"
-        title="5sim account balance"
+        title="Premium monthly burner quota"
       >
-        <p class="text-[10px] font-medium uppercase tracking-[0.08em] text-mute-2">Balance</p>
-        <p class="text-[13px] font-semibold text-ink">
-          {profile ? formatMoney(profile.balance) : '—'}
-        </p>
+        <p class="text-[10px] font-medium uppercase tracking-[0.08em] text-mute-2">This month</p>
+        <p class="text-[13px] font-semibold text-ink">{quotaLabel}</p>
       </div>
-      <Button variant="secondary" disabled={busy || buying} on:click={refreshProfile}>
+      <Button variant="secondary" disabled={busy || buying} on:click={refreshQuota}>
         <IconRefresh size={16} stroke={1.7} />
         Refresh
       </Button>
-      <Button disabled={busy || buying || !product} on:click={buyNumber}>
-        <IconPlus size={16} stroke={1.9} />
-        {buying ? 'Buying…' : 'Buy number'}
-      </Button>
+      {#if !quota?.canBrowse}
+        <Button on:click={openUpgrade}>
+          <IconPlus size={16} stroke={1.9} />
+          Upgrade to Premium
+        </Button>
+      {:else}
+        <Button disabled={!canBuy} on:click={buyNumber}>
+          <IconPlus size={16} stroke={1.9} />
+          {buying ? 'Buying…' : quota?.remaining > 0 ? 'Buy number' : 'Quota used'}
+        </Button>
+      {/if}
     </div>
   </header>
+
+  {#if !quota?.canBrowse}
+    <div
+      class="border-b border-[var(--color-line)] bg-[color-mix(in_oklab,var(--color-warn)_10%,transparent)] px-5 py-2 text-[12px] text-ink-2"
+    >
+      Burner numbers are a Premium perk — 1 number each calendar month.
+      <button type="button" class="ml-1 font-medium text-ink underline" on:click={openUpgrade}>
+        Upgrade
+      </button>
+    </div>
+  {:else if quota && quota.remaining <= 0}
+    <div
+      class="border-b border-[var(--color-line)] bg-[color-mix(in_oklab,var(--color-warn)_10%,transparent)] px-5 py-2 text-[12px] text-ink-2"
+    >
+      You’ve used your 1 burner number for {quota.period}. Quota resets next month.
+    </div>
+  {/if}
 
   {#if error}
     <div
@@ -458,10 +519,17 @@
           </p>
         {/if}
 
-        <Button block disabled={busy || buying || !product} on:click={buyNumber}>
-          <IconPlus size={16} stroke={1.9} />
-          {buying ? 'Buying…' : 'Buy number'}
-        </Button>
+        {#if !quota?.canBrowse}
+          <Button block on:click={openUpgrade}>Upgrade to Premium</Button>
+        {:else}
+          <Button block disabled={!canBuy} on:click={buyNumber}>
+            <IconPlus size={16} stroke={1.9} />
+            {buying ? 'Buying…' : quota?.remaining > 0 ? 'Buy number' : 'Quota used'}
+          </Button>
+        {/if}
+        <p class="text-[11px] text-mute">
+          Premium includes 1 number / month. Unused quota does not roll over.
+        </p>
       </section>
 
       <div>
@@ -664,14 +732,22 @@
         </div>
       {:else}
         <EmptyState
-          title="Get a burner number"
-          body="Choose a country and service, then buy a disposable number to receive verification texts."
+          title={!quota?.canBrowse ? 'Premium feature' : 'Get a burner number'}
+          body={!quota?.canBrowse
+            ? 'Upgrade to Premium to unlock 1 disposable SMS number each month.'
+            : quota?.remaining <= 0
+              ? 'You’ve used this month’s burner number. Come back next month for another.'
+              : 'Choose a country and service, then buy a disposable number to receive verification texts.'}
         >
           <svelte:fragment slot="icon"><IconPhone size={20} stroke={1.6} /></svelte:fragment>
-          <Button disabled={busy || buying || !product} on:click={buyNumber}>
-            <IconPlus size={16} stroke={1.9} />
-            Buy number
-          </Button>
+          {#if !quota?.canBrowse}
+            <Button on:click={openUpgrade}>Upgrade to Premium</Button>
+          {:else if quota?.remaining > 0}
+            <Button disabled={!canBuy} on:click={buyNumber}>
+              <IconPlus size={16} stroke={1.9} />
+              Buy number
+            </Button>
+          {/if}
         </EmptyState>
       {/if}
     </div>
