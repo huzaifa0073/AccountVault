@@ -1,13 +1,17 @@
 import { json } from '../../_shared/auth.js';
 import { resolveBillingUser } from '../../_shared/billing.js';
 import {
+  consumeBurnerBuy,
+  getBurnerAccess,
+  publicQuotaView
+} from '../../_shared/burner-quota.js';
+import {
   fivesimFetch,
   normalizeCountries,
   normalizeProducts,
   POPULAR_COUNTRIES,
   POPULAR_PRODUCTS,
   publicOrderView,
-  publicProfileView,
   sanitizeCountry,
   sanitizeOperator,
   sanitizeOrderId,
@@ -19,9 +23,26 @@ function errorResponse(err) {
   return json({ error: err?.message || 'Burner numbers are temporarily unavailable.' }, status);
 }
 
-async function loadProfile(env) {
-  const profile = await fivesimFetch(env, '/user/profile');
-  return publicProfileView(profile);
+function premiumRequired(access) {
+  return json(
+    {
+      error: access.reason || 'Burner numbers are included with Premium.',
+      code: 'premium_required',
+      quota: publicQuotaView(access)
+    },
+    403
+  );
+}
+
+function quotaExceeded(access) {
+  return json(
+    {
+      error: access.reason || 'Monthly burner quota reached.',
+      code: 'quota_exceeded',
+      quota: publicQuotaView(access)
+    },
+    403
+  );
 }
 
 async function loadCountries(env) {
@@ -85,23 +106,29 @@ export async function onRequestPost({ request, env }) {
   }
 
   const action = String(body.action || 'profile').toLowerCase();
+  const access = await getBurnerAccess(env, user.userId);
+  const quota = publicQuotaView(access);
 
   try {
-    if (action === 'profile') {
-      const profile = await loadProfile(env);
-      return json({ ready: true, profile });
+    if (action === 'quota' || action === 'profile') {
+      // Never expose the shared 5sim wallet balance to end users.
+      return json({ ready: true, quota });
+    }
+
+    if (!access.paid) {
+      return premiumRequired(access);
     }
 
     if (action === 'countries') {
       const countries = await loadCountries(env);
-      return json({ ready: true, countries });
+      return json({ ready: true, countries, quota });
     }
 
     if (action === 'products') {
       const country = sanitizeCountry(body.country || 'usa');
       const operator = sanitizeOperator(body.operator || 'any');
       const products = await loadProducts(env, country, operator);
-      return json({ ready: true, country, operator, products });
+      return json({ ready: true, country, operator, products, quota });
     }
 
     if (action === 'prices') {
@@ -109,10 +136,12 @@ export async function onRequestPost({ request, env }) {
         country: body.country || '',
         product: body.product || ''
       });
-      return json({ ready: true, prices });
+      return json({ ready: true, prices, quota });
     }
 
     if (action === 'buy') {
+      if (!access.canBuy) return quotaExceeded(access);
+
       const country = sanitizeCountry(body.country || 'usa');
       const operator = sanitizeOperator(body.operator || 'any');
       const product = sanitizeProduct(body.product || body.service);
@@ -120,48 +149,77 @@ export async function onRequestPost({ request, env }) {
         env,
         `/user/buy/activation/${country}/${operator}/${product}`
       );
-      const profile = await loadProfile(env).catch(() => null);
+      const publicOrder = publicOrderView(order);
+
+      const consumed = await consumeBurnerBuy(env, user.userId, {
+        orderId: publicOrder?.id || '',
+        product: publicOrder?.product || product,
+        country: publicOrder?.country || country,
+        price: publicOrder?.price,
+        limit: access.limit
+      });
+
+      const nextAccess = await getBurnerAccess(env, user.userId);
+      if (!consumed) {
+        // Extremely rare race: 5sim succeeded but quota was already used.
+        // Still return the number so the user is not charged twice without value.
+        return json({
+          ready: true,
+          order: publicOrder,
+          quota: publicQuotaView(nextAccess),
+          warning: 'Monthly quota was already used; this purchase still succeeded.'
+        });
+      }
+
       return json({
         ready: true,
-        order: publicOrderView(order),
-        profile
+        order: publicOrder,
+        quota: publicQuotaView(nextAccess)
       });
     }
 
     if (action === 'check') {
       const id = sanitizeOrderId(body.id || body.orderId);
       const order = await fivesimFetch(env, `/user/check/${id}`);
-      return json({ ready: true, order: publicOrderView(order) });
+      return json({ ready: true, order: publicOrderView(order), quota });
     }
 
     if (action === 'cancel') {
       const id = sanitizeOrderId(body.id || body.orderId);
       const order = await fivesimFetch(env, `/user/cancel/${id}`);
-      const profile = await loadProfile(env).catch(() => null);
-      return json({ ready: true, order: publicOrderView(order), profile });
+      return json({ ready: true, order: publicOrderView(order), quota });
     }
 
     if (action === 'finish') {
       const id = sanitizeOrderId(body.id || body.orderId);
       const order = await fivesimFetch(env, `/user/finish/${id}`);
-      const profile = await loadProfile(env).catch(() => null);
-      return json({ ready: true, order: publicOrderView(order), profile });
+      return json({ ready: true, order: publicOrderView(order), quota });
     }
 
     if (action === 'bootstrap') {
+      if (!access.paid) {
+        return json({
+          ready: true,
+          premiumRequired: true,
+          quota,
+          countries: [],
+          products: [],
+          country: sanitizeCountry(body.country || 'usa'),
+          operator: sanitizeOperator(body.operator || 'any')
+        });
+      }
+
       const country = sanitizeCountry(body.country || 'usa');
       const operator = sanitizeOperator(body.operator || 'any');
-      const [profileResult, countriesResult, productsResult] = await Promise.allSettled([
-        loadProfile(env),
+      const [countriesResult, productsResult] = await Promise.allSettled([
         loadCountries(env),
         loadProducts(env, country, operator)
       ]);
 
-      if (profileResult.status === 'rejected') throw profileResult.reason;
-
       return json({
         ready: true,
-        profile: profileResult.value,
+        premiumRequired: false,
+        quota,
         countries:
           countriesResult.status === 'fulfilled'
             ? countriesResult.value
