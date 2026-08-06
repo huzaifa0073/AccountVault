@@ -1,0 +1,293 @@
+import {
+  adminUnauthorized,
+  complimentarySubscriptionId,
+  isComplimentarySubscriptionId,
+  requireAdmin
+} from '../_shared/admin.js';
+import { json, normalizeUsername, readSession } from '../_shared/auth.js';
+import { ensureBillingTables, PLAN_LIMITS } from '../_shared/billing.js';
+import { burnerPeriodKey, ensureBurnerTables } from '../_shared/burner-quota.js';
+import { ensureTempMailTables } from '../_shared/temp-mail.js';
+
+function normalizePlan(plan) {
+  const value = String(plan || '').trim().toLowerCase();
+  if (value === 'premium' || value === 'pro' || value === 'free') return value;
+  return '';
+}
+
+async function loadStats(env) {
+  const period = burnerPeriodKey();
+  const [users, paid, usage, burner, mailboxes] = await Promise.all([
+    env.DB.prepare('SELECT COUNT(*) AS count FROM vault_users').first(),
+    env.DB.prepare(
+      `SELECT COUNT(*) AS count FROM vault_subscriptions
+       WHERE status IN ('active', 'trialing') AND plan IN ('premium', 'pro')`
+    ).first(),
+    env.DB.prepare('SELECT COALESCE(SUM(account_count), 0) AS total FROM vault_usage').first(),
+    env.DB
+      .prepare(
+        `SELECT COALESCE(SUM(buy_count), 0) AS total FROM burner_usage WHERE period = ?`
+      )
+      .bind(period)
+      .first()
+      .catch(() => ({ total: 0 })),
+    env.DB
+      .prepare('SELECT COUNT(*) AS count FROM temp_mailboxes')
+      .first()
+      .catch(() => ({ count: 0 }))
+  ]);
+
+  return {
+    users: Number(users?.count || 0),
+    paidSubscriptions: Number(paid?.count || 0),
+    totalAccounts: Number(usage?.total || 0),
+    burnerBuysThisMonth: Number(burner?.total || 0),
+    tempMailboxes: Number(mailboxes?.count || 0),
+    burnerPeriod: period
+  };
+}
+
+async function listUsers(env, { query = '', limit = 100, offset = 0 } = {}) {
+  const q = String(query || '').trim().toLowerCase();
+  const take = Math.min(Math.max(Number(limit) || 100, 1), 250);
+  const skip = Math.max(Number(offset) || 0, 0);
+  const period = burnerPeriodKey();
+
+  const params = [];
+  let where = '';
+  if (q) {
+    where = 'WHERE lower(u.username) LIKE ?';
+    params.push(`%${q}%`);
+  }
+
+  const rows = await env.DB.prepare(
+    `SELECT
+        u.username AS user_id,
+        u.auth_hash AS auth_hash,
+        u.created_at AS created_at,
+        u.updated_at AS updated_at,
+        s.plan AS plan,
+        s.status AS status,
+        s.stripe_customer_id AS stripe_customer_id,
+        s.stripe_subscription_id AS stripe_subscription_id,
+        s.current_period_end AS current_period_end,
+        s.cancel_at_period_end AS cancel_at_period_end,
+        s.updated_at AS subscription_updated_at,
+        COALESCE(g.account_count, 0) AS account_count,
+        COALESCE(b.buy_count, 0) AS burner_buys,
+        COALESCE(m.mailbox_count, 0) AS mailbox_count
+      FROM vault_users u
+      LEFT JOIN vault_subscriptions s ON s.user_id = u.username
+      LEFT JOIN vault_usage g ON g.user_id = u.username
+      LEFT JOIN burner_usage b ON b.user_id = u.username AND b.period = ?
+      LEFT JOIN (
+        SELECT user_id, COUNT(*) AS mailbox_count
+        FROM temp_mailboxes
+        GROUP BY user_id
+      ) m ON m.user_id = u.username
+      ${where}
+      ORDER BY u.created_at DESC
+      LIMIT ? OFFSET ?`
+  )
+    .bind(period, ...params, take, skip)
+    .all();
+
+  const countRow = await env.DB.prepare(
+    `SELECT COUNT(*) AS count FROM vault_users u ${where}`
+  )
+    .bind(...params)
+    .first();
+
+  return {
+    users: (rows?.results || []).map((row) => {
+      const plan = row.plan || 'free';
+      const status = row.status || 'inactive';
+      const paid = ['active', 'trialing'].includes(status) && (plan === 'premium' || plan === 'pro');
+      const complimentary = isComplimentarySubscriptionId(row.stripe_subscription_id);
+      const authKind = row.auth_hash === 'google-managed' || String(row.user_id).includes('@')
+        ? 'google'
+        : 'username';
+      return {
+        userId: row.user_id,
+        authKind,
+        createdAt: row.created_at,
+        updatedAt: row.updated_at,
+        plan,
+        status,
+        paid,
+        complimentary,
+        accountCount: Number(row.account_count || 0),
+        accountLimit: PLAN_LIMITS[paid ? plan : 'free'],
+        burnerBuysThisMonth: Number(row.burner_buys || 0),
+        mailboxCount: Number(row.mailbox_count || 0),
+        stripeCustomerId: row.stripe_customer_id || null,
+        stripeSubscriptionId: row.stripe_subscription_id || null,
+        currentPeriodEnd: row.current_period_end || null,
+        cancelAtPeriodEnd: Boolean(row.cancel_at_period_end),
+        subscriptionUpdatedAt: row.subscription_updated_at || null
+      };
+    }),
+    total: Number(countRow?.count || 0),
+    limit: take,
+    offset: skip,
+    query: q
+  };
+}
+
+async function grantComplimentary(env, userId, plan) {
+  const id = normalizeUsername(userId);
+  if (!id) {
+    const error = new Error('Enter a username or email to grant.');
+    error.status = 400;
+    throw error;
+  }
+  const nextPlan = normalizePlan(plan) || 'premium';
+  if (nextPlan === 'free') {
+    const error = new Error('Use revoke for free plan.');
+    error.status = 400;
+    throw error;
+  }
+
+  await ensureBillingTables(env);
+  const existing = await env.DB.prepare(
+    'SELECT stripe_customer_id, stripe_subscription_id FROM vault_subscriptions WHERE user_id = ?'
+  )
+    .bind(id)
+    .first();
+
+  const keepStripeId =
+    existing?.stripe_subscription_id && !isComplimentarySubscriptionId(existing.stripe_subscription_id)
+      ? existing.stripe_subscription_id
+      : complimentarySubscriptionId(id);
+
+  const now = new Date().toISOString();
+  await env.DB.prepare(
+    `INSERT INTO vault_subscriptions (
+      user_id, stripe_customer_id, stripe_subscription_id, plan, status,
+      current_period_end, cancel_at_period_end, updated_at
+    ) VALUES (?, ?, ?, ?, 'active', NULL, 0, ?)
+    ON CONFLICT(user_id) DO UPDATE SET
+      stripe_subscription_id = excluded.stripe_subscription_id,
+      plan = excluded.plan,
+      status = 'active',
+      cancel_at_period_end = 0,
+      updated_at = excluded.updated_at`
+  )
+    .bind(id, existing?.stripe_customer_id || null, keepStripeId, nextPlan, now)
+    .run();
+
+  return { userId: id, plan: nextPlan, status: 'active', complimentary: isComplimentarySubscriptionId(keepStripeId) };
+}
+
+async function revokeComplimentary(env, userId) {
+  const id = normalizeUsername(userId);
+  if (!id) {
+    const error = new Error('Enter a username or email to revoke.');
+    error.status = 400;
+    throw error;
+  }
+
+  await ensureBillingTables(env);
+  const existing = await env.DB.prepare(
+    'SELECT stripe_subscription_id, stripe_customer_id FROM vault_subscriptions WHERE user_id = ?'
+  )
+    .bind(id)
+    .first();
+
+  if (!existing) {
+    return { userId: id, plan: 'free', status: 'inactive', complimentary: false };
+  }
+
+  const now = new Date().toISOString();
+  const clearCompId = isComplimentarySubscriptionId(existing.stripe_subscription_id);
+
+  // For Stripe-backed rows, mark inactive/free but keep Stripe ids for history.
+  await env.DB.prepare(
+    `UPDATE vault_subscriptions
+     SET plan = 'free',
+         status = 'inactive',
+         cancel_at_period_end = 0,
+         current_period_end = NULL,
+         stripe_subscription_id = CASE WHEN ? = 1 THEN NULL ELSE stripe_subscription_id END,
+         updated_at = ?
+     WHERE user_id = ?`
+  )
+    .bind(clearCompId ? 1 : 0, now, id)
+    .run();
+
+  return { userId: id, plan: 'free', status: 'inactive', complimentary: false };
+}
+
+export async function onRequestGet({ request, env }) {
+  const admin = await requireAdmin(request, env);
+  if (!admin) {
+    const session = await readSession(request, env);
+    return adminUnauthorized(Boolean(session?.email));
+  }
+  return json({
+    ok: true,
+    email: admin.email,
+    name: admin.name || null,
+    picture: admin.picture || null
+  });
+}
+
+export async function onRequestPost({ request, env }) {
+  if (!env.DB) return json({ error: 'D1 database binding DB is not configured.' }, 500);
+
+  const admin = await requireAdmin(request, env);
+  if (!admin) {
+    const session = await readSession(request, env);
+    return adminUnauthorized(Boolean(session?.email));
+  }
+
+  let body = {};
+  try {
+    body = await request.json();
+  } catch {
+    body = {};
+  }
+
+  const action = String(body.action || 'listUsers').trim();
+
+  try {
+    await ensureBillingTables(env);
+    await ensureBurnerTables(env).catch(() => {});
+    await ensureTempMailTables(env).catch(() => {});
+
+    if (action === 'me') {
+      return json({ ok: true, email: admin.email, name: admin.name || null, picture: admin.picture || null });
+    }
+
+    if (action === 'stats') {
+      return json({ ok: true, stats: await loadStats(env) });
+    }
+
+    if (action === 'listUsers') {
+      const listing = await listUsers(env, {
+        query: body.query,
+        limit: body.limit,
+        offset: body.offset
+      });
+      const stats = await loadStats(env);
+      return json({ ok: true, stats, ...listing });
+    }
+
+    if (action === 'grant') {
+      const granted = await grantComplimentary(env, body.userId || body.username, body.plan || 'premium');
+      return json({ ok: true, grant: granted });
+    }
+
+    if (action === 'revoke') {
+      const revoked = await revokeComplimentary(env, body.userId || body.username);
+      return json({ ok: true, grant: revoked });
+    }
+
+    return json({ error: 'Unknown admin action.' }, 400);
+  } catch (error) {
+    return json(
+      { error: error?.message || 'Admin request failed.' },
+      Number(error?.status) || 500
+    );
+  }
+}
