@@ -18,3 +18,8 @@ STRIPE_PRICE_PRO_YEARLY=
 # Optional: Burner numbers via 5sim.net (server-side only)
 # API key from https://5sim.net → Settings → API
 FIVESIM_API_KEY=
+
+# Optional: comma-separated usernames/emails that get Premium burner access for testing
+# (still limited to 1 number/month). "hatchenberg" is allowlisted by default in code.
+# BURNER_ALLOWLIST=hatchenberg,you@example.com
+
