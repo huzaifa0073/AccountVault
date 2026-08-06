@@ -51,38 +51,43 @@
 
   let userMenuOpen = false;
 
-  // Keep a local copy of the URL. Query-only navigations (/app ↔ /app?view=favorites)
-  // are synced via afterNavigate so the active highlight always updates.
-  let path = $page.url.pathname;
-  let search = $page.url.search;
+  // Track active nav in local state. Query-only library navigations
+  // (/app ↔ /app?view=favorites) keep this page mounted, so we update
+  // the highlight from afterNavigate + optimistic clicks instead of
+  // relying on $page invalidating class bindings inside {#each}.
+  let activeNavId = 'all';
 
-  function syncLocation(url) {
-    if (!url) return;
-    path = url.pathname;
-    search = url.search;
-  }
-
-  afterNavigate(({ to }) => {
-    syncLocation(to?.url);
-  });
-
-  $: syncLocation($page.url);
-  $: view = new URLSearchParams(search).get('view');
-  $: planLabel = `${planName} plan · ${accountCount} of ${accountLimit}`;
-  $: nearLimit = accountLimit > 0 && accountCount / accountLimit >= 0.8;
-  $: libraryPath = path === '/app' || path === '/redesign/app';
-  $: activeNavId = (() => {
-    if (libraryPath) return view === 'favorites' ? 'favorites' : 'all';
+  function navIdFromUrl(url) {
+    if (!url) return activeNavId;
+    const nextPath = url.pathname;
+    const nextView = url.searchParams.get('view');
+    if (nextPath === '/app' || nextPath === '/redesign/app') {
+      return nextView === 'favorites' ? 'favorites' : 'all';
+    }
     for (const item of nav) {
       if (!item?.href || item.id === 'all' || item.id === 'favorites') continue;
       const hrefPath = item.href.split('?')[0];
-      if (path === hrefPath || path.startsWith(`${hrefPath}/`)) return item.id;
+      if (nextPath === hrefPath || nextPath.startsWith(`${hrefPath}/`)) return item.id;
     }
     return '';
-  })();
+  }
 
-  function navActive(item) {
-    return Boolean(item?.id) && item.id === activeNavId;
+  afterNavigate(({ to }) => {
+    if (to?.url) activeNavId = navIdFromUrl(to.url);
+  });
+
+  // Direct assignment so Svelte invalidates class bindings on query changes.
+  $: activeNavId = navIdFromUrl($page.url);
+  $: planLabel = `${planName} plan · ${accountCount} of ${accountLimit}`;
+  $: nearLimit = accountLimit > 0 && accountCount / accountLimit >= 0.8;
+
+  function onNavClick(item) {
+    if (item?.id === 'all' || item?.id === 'favorites') {
+      activeNavId = item.id;
+    } else if (item?.id) {
+      activeNavId = item.id;
+    }
+    mobileOpen = false;
   }
 
   function filterActive(kind, id) {
@@ -163,12 +168,12 @@
             <a
               href={item.href}
               title={collapsed ? item.label : ''}
-              class="rd-nav-link flex w-full items-center gap-2.5 px-3 py-2 text-[13px] transition-[background-color,box-shadow,color,transform] duration-150 {navActive(
-                item
-              )
+              class="rd-nav-link flex w-full items-center gap-2.5 px-3 py-2 text-[13px] transition-[background-color,box-shadow,color,transform] duration-150 {item.id ===
+              activeNavId
                 ? 'rd-nav-link-active font-medium'
                 : 'text-mute hover:bg-[var(--color-paper-2)] hover:text-ink-2'} {collapsed ? 'justify-center px-0' : ''}"
-              on:click={() => (mobileOpen = false)}
+              aria-current={item.id === activeNavId ? 'page' : undefined}
+              on:click={() => onNavClick(item)}
             >
               {#if item.icon}
                 <svelte:component this={item.icon} size={17} stroke={1.7} class="shrink-0" />
