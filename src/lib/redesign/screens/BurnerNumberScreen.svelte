@@ -64,6 +64,7 @@
   $: accountLimit = Number.isFinite(snap.accountLimit) ? snap.accountLimit : 100;
   $: planName = snap.currentPlan?.name || 'Free';
   $: userName = snap.currentProfileName || 'Vault';
+  $: userAvatar = snap.currentProfileAvatar || '';
   $: credentials = snap.mailCredentials || { username: '', authHash: '' };
   $: if (snap.upgradeOpen) paywallOpen = true;
   $: canBuy = Boolean(quota?.canBuy) && Boolean(product) && !buying && !busy;
@@ -393,6 +394,7 @@
   platforms={platformGroups(vaultAccounts)}
   bind:sidebarOpen
   {userName}
+  {userAvatar}
   {planName}
   {accountCount}
   {accountLimit}

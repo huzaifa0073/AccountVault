@@ -78,6 +78,7 @@
   $: accountLimit = Number.isFinite(snap.accountLimit) ? snap.accountLimit : 100;
   $: planName = snap.currentPlan?.name || 'Free';
   $: userName = snap.currentProfileName || 'Vault';
+  $: userAvatar = avatarPreview || avatarUrl || snap.currentProfileAvatar || '';
   $: appearancePrefs = $appearance || DEFAULT_APPEARANCE;
   $: identity = snap.currentProfileIdentity || vault.normalizedCloudUsername?.() || '—';
   $: signInMethod = snap.accessEmail ? 'Google' : 'Username + PIN';
@@ -138,6 +139,7 @@
   platforms={platformGroups(vaultAccounts)}
   bind:sidebarOpen
   {userName}
+  {userAvatar}
   {planName}
   {accountCount}
   {accountLimit}

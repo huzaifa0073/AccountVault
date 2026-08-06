@@ -7,6 +7,7 @@
   export let activeCategory = '';
   export let activePlatform = '';
   export let userName = 'Hatchyyyyy';
+  export let userAvatar = '';
   export let planName = 'Free';
   export let accountCount = 4;
   export let accountLimit = 5;
@@ -23,6 +24,7 @@
     bind:activePlatform
     bind:mobileOpen={sidebarOpen}
     {userName}
+    {userAvatar}
     {planName}
     {accountCount}
     {accountLimit}

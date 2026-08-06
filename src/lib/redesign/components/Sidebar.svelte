@@ -39,6 +39,7 @@
   export let activeCategory = '';
   export let activePlatform = '';
   export let userName = 'Hatchyyyyy';
+  export let userAvatar = '';
   export let planName = 'Free';
   export let accountCount = 4;
   export let accountLimit = 5;
@@ -324,7 +325,7 @@
             aria-expanded={userMenuOpen}
             on:click={() => (userMenuOpen = !userMenuOpen)}
           >
-            <Avatar name={userName} size={30} />
+            <Avatar name={userName} src={userAvatar} size={30} />
             {#if !collapsed}
               <span class="min-w-0 flex-1">
                 <span class="block truncate text-[13px] font-medium text-ink">{userName}</span>
