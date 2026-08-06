@@ -48,6 +48,9 @@ export function mergeCachedProfile(nextProfile, { accessProfileName = '', userna
       cached.displayName ||
       accessProfileName ||
       displayNameFromIdentity(usernameForDisplay),
-    avatarUrl: normalized.avatarUrl || cached.avatarUrl
+    avatarUrl: normalized.avatarUrl || cached.avatarUrl,
+    appearance: normalized.appearance || cached.appearance,
+    appearanceUpdatedAt:
+      normalized.appearanceUpdatedAt || cached.appearanceUpdatedAt || ''
   });
 }
