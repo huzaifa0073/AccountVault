@@ -56,11 +56,13 @@
   let importOpen = false;
   let toast = '';
   let avatarPreview = '';
+  /** Remote https image link only — never put data: URLs in this field. */
   let avatarUrl = '';
   let displayName = '';
   let currentPin = '';
   let newPin = '';
   let confirmPin = '';
+  let profileHydrated = false;
 
   const tabs = [
     { id: 'general', label: 'General', icon: IconSettings },
@@ -72,6 +74,15 @@
     { id: 'session', label: 'Session', icon: IconLock }
   ];
 
+  function isDataAvatar(value) {
+    return String(value || '').trim().startsWith('data:image/');
+  }
+
+  function isRemoteAvatar(value) {
+    const src = String(value || '').trim();
+    return /^https?:\/\//i.test(src);
+  }
+
   $: snap = $state ?? {};
   $: vaultAccounts = snap.accounts ?? [];
   $: nav = appNav(vaultAccounts);
@@ -80,16 +91,34 @@
   $: planName = snap.currentPlan?.name || 'Free';
   $: userName = snap.currentProfileName || 'Vault';
   $: userAvatar = avatarPreview || avatarUrl || snap.currentProfileAvatar || '';
+  $: hasUploadedAvatar = Boolean(avatarPreview) || isDataAvatar(snap.currentProfileAvatar);
   $: appearancePrefs = $appearance || DEFAULT_APPEARANCE;
   $: identity = snap.currentProfileIdentity || vault.normalizedCloudUsername?.() || '—';
   $: signInMethod = snap.accessEmail ? 'Google' : 'Username + PIN';
   $: backupLabel = snap.cloudBackupSummary?.label || snap.syncStatus || 'Local';
   $: activeMeta = tabs.find((tab) => tab.id === activeTab) || tabs[0];
-  $: if ($profileStore) {
+  $: if ($profileStore && !profileHydrated) {
     displayName = $profileStore.displayName || displayName;
-    if ($profileStore.avatarUrl && !avatarPreview) {
-      avatarUrl = $profileStore.avatarUrl;
+    const stored = String($profileStore.avatarUrl || '').trim();
+    if (isDataAvatar(stored)) {
+      avatarPreview = stored;
+      avatarUrl = '';
+    } else if (isRemoteAvatar(stored)) {
+      avatarUrl = stored;
+      avatarPreview = '';
+    } else {
+      avatarUrl = '';
     }
+    profileHydrated = true;
+  }
+  // Keep the link field clean if a pasted value is accidentally a data URL.
+  $: if (isDataAvatar(avatarUrl)) {
+    avatarPreview = avatarUrl;
+    avatarUrl = '';
+  }
+  // Choosing a remote link replaces an uploaded image.
+  $: if (profileHydrated && isRemoteAvatar(avatarUrl) && avatarPreview) {
+    avatarPreview = '';
   }
   $: if (snap.upgradeOpen) paywallOpen = true;
 
@@ -113,12 +142,16 @@
   }
 
   async function saveProfile() {
-    const rawAvatar = avatarPreview || avatarUrl || '';
+    const link = isRemoteAvatar(avatarUrl) ? avatarUrl.trim() : '';
+    const rawAvatar = avatarPreview || link || '';
     // Re-compress oversized data URLs from older uploads so cloud sync succeeds.
     const compactAvatar = await compressAvatarDataUrl(rawAvatar);
-    if (compactAvatar && compactAvatar !== rawAvatar) {
-      if (avatarPreview) avatarPreview = compactAvatar;
-      else avatarUrl = compactAvatar;
+    if (compactAvatar && isDataAvatar(compactAvatar)) {
+      avatarPreview = compactAvatar;
+      avatarUrl = '';
+    } else if (isRemoteAvatar(compactAvatar)) {
+      avatarUrl = compactAvatar;
+      avatarPreview = '';
     }
     const next = {
       ...($profileStore || {}),
@@ -127,6 +160,13 @@
     };
     await vault.saveProfile(next, 'Profile saved.');
     flash($state?.profileMessage || 'Profile saved');
+  }
+
+  function clearAvatar() {
+    avatarPreview = '';
+    avatarUrl = '';
+    vault.clearProfilePicture();
+    flash('Profile picture cleared');
   }
 
   async function changePin() {
@@ -340,9 +380,17 @@
                     </div>
 
                     <FileDrop bind:preview={avatarPreview} label="Upload profile picture" />
+                    {#if hasUploadedAvatar}
+                      <p
+                        class="rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-paper-2)] px-3 py-2 text-[12px] text-mute"
+                      >
+                        Using an uploaded image. It stays private in your encrypted vault — not shown as a
+                        raw link below.
+                      </p>
+                    {/if}
 
                     <div>
-                      <Label forId="rd-settings-avatar-url" hint="Optional">
+                      <Label forId="rd-settings-avatar-url" hint="Optional https link">
                         <span class="inline-flex items-center gap-1.5"
                           ><IconPhoto size={14} stroke={1.7} /> Image link</span
                         >
@@ -354,17 +402,7 @@
                           placeholder="https://example.com/avatar.png"
                           bind:value={avatarUrl}
                         />
-                        <Button
-                          variant="secondary"
-                          on:click={() => {
-                            avatarPreview = '';
-                            avatarUrl = '';
-                            vault.clearProfilePicture();
-                            flash('Profile picture cleared');
-                          }}
-                        >
-                          Clear
-                        </Button>
+                        <Button variant="secondary" on:click={clearAvatar}>Clear</Button>
                       </div>
                     </div>
 
