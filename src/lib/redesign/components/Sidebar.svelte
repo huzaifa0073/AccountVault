@@ -51,9 +51,11 @@
 
   let userMenuOpen = false;
 
+  // Depend on pathname + search strings (not URLSearchParams) so All/Favorites
+  // highlight updates when only the query string changes.
   $: path = $page.url.pathname;
-  // searchParams is unavailable while prerendering, so the view flag is client-only.
-  $: view = browser ? $page.url.searchParams.get('view') : null;
+  $: search = $page.url.search;
+  $: view = browser ? new URLSearchParams(search).get('view') : null;
   $: planLabel = `${planName} plan · ${accountCount} of ${accountLimit}`;
   $: nearLimit = accountLimit > 0 && accountCount / accountLimit >= 0.8;
   $: libraryPath = path === '/app' || path === '/redesign/app';

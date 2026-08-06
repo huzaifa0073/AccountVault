@@ -76,7 +76,8 @@
   $: nav = appNav(vaultAccounts);
   $: categories = categoryGroups(vaultAccounts);
   $: platforms = platformGroups(vaultAccounts);
-  $: favoritesView = browser && $page.url.searchParams.get('view') === 'favorites';
+  // Read from search string so switching /app ↔ /app?view=favorites stays reactive.
+  $: favoritesView = browser && new URLSearchParams($page.url.search).get('view') === 'favorites';
   $: query = String($search ?? '').trim();
   $: layout = $libraryLayout === 'list' ? 'list' : 'grid';
   $: sort = $sortMode === 'name' ? 'name' : 'recent';
