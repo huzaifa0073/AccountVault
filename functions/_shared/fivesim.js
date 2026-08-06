@@ -1,0 +1,259 @@
+const FIVESIM_BASE = 'https://5sim.net/v1';
+
+export function fivesimApiKey(env) {
+  return String(env.FIVESIM_API_KEY || '').trim();
+}
+
+export function assertFivesimConfigured(env) {
+  const key = fivesimApiKey(env);
+  if (!key) {
+    const error = new Error(
+      'Burner numbers are not configured. Set FIVESIM_API_KEY in Cloudflare Pages secrets (or .dev.vars locally).'
+    );
+    error.status = 503;
+    throw error;
+  }
+  return key;
+}
+
+function sanitizePathSegment(value, label) {
+  const clean = String(value ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]/g, '');
+  if (!clean) {
+    const error = new Error(`${label} is required.`);
+    error.status = 400;
+    throw error;
+  }
+  return clean;
+}
+
+export function sanitizeCountry(value) {
+  return sanitizePathSegment(value, 'Country');
+}
+
+export function sanitizeOperator(value) {
+  return sanitizePathSegment(value || 'any', 'Operator');
+}
+
+export function sanitizeProduct(value) {
+  return sanitizePathSegment(value, 'Service');
+}
+
+export function sanitizeOrderId(value) {
+  const id = String(value ?? '').trim();
+  if (!/^\d{1,20}$/.test(id)) {
+    const error = new Error('A valid order id is required.');
+    error.status = 400;
+    throw error;
+  }
+  return id;
+}
+
+function extractErrorMessage(payload, fallback) {
+  if (payload == null) return fallback;
+  if (typeof payload === 'string') {
+    const text = payload.trim();
+    return text || fallback;
+  }
+  if (typeof payload === 'object') {
+    if (typeof payload.message === 'string' && payload.message.trim()) return payload.message.trim();
+    if (typeof payload.error === 'string' && payload.error.trim()) return payload.error.trim();
+    if (typeof payload.detail === 'string' && payload.detail.trim()) return payload.detail.trim();
+  }
+  return fallback;
+}
+
+export async function fivesimFetch(env, path, { auth = true, searchParams } = {}) {
+  const url = new URL(`${FIVESIM_BASE}${path.startsWith('/') ? path : `/${path}`}`);
+  if (searchParams && typeof searchParams === 'object') {
+    for (const [key, value] of Object.entries(searchParams)) {
+      if (value == null || value === '') continue;
+      url.searchParams.set(key, String(value));
+    }
+  }
+
+  const headers = { Accept: 'application/json' };
+  if (auth) {
+    headers.Authorization = `Bearer ${assertFivesimConfigured(env)}`;
+  }
+
+  let response;
+  try {
+    response = await fetch(url.toString(), {
+      method: 'GET',
+      headers
+    });
+  } catch (err) {
+    const error = new Error(err?.message || 'Could not reach 5sim.');
+    error.status = 502;
+    throw error;
+  }
+
+  const raw = await response.text();
+  let data = null;
+  if (raw) {
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      data = raw;
+    }
+  }
+
+  if (!response.ok) {
+    const error = new Error(
+      extractErrorMessage(data, `5sim request failed (${response.status}).`)
+    );
+    error.status = response.status >= 400 && response.status < 600 ? response.status : 502;
+    error.payload = data;
+    throw error;
+  }
+
+  if (typeof data === 'string') {
+    const message = data.trim();
+    if (message && !message.startsWith('{') && !message.startsWith('[')) {
+      const error = new Error(message);
+      error.status = 400;
+      throw error;
+    }
+  }
+
+  return data;
+}
+
+export function publicOrderView(order) {
+  if (!order || typeof order !== 'object') return null;
+  const sms = Array.isArray(order.sms)
+    ? order.sms.map((item) => ({
+        createdAt: item?.created_at || item?.date || '',
+        sender: item?.sender || item?.phone_from || '',
+        text: item?.text || item?.code || '',
+        code: item?.code || extractCodeFromText(item?.text || '') || ''
+      }))
+    : [];
+
+  const latestSms = sms[0] || null;
+  return {
+    id: order.id != null ? String(order.id) : '',
+    phone: order.phone || '',
+    operator: order.operator || '',
+    product: order.product || '',
+    price: order.price ?? null,
+    status: order.status || '',
+    expires: order.expires || '',
+    country: order.country || '',
+    createdAt: order.created_at || '',
+    sms,
+    latestCode: latestSms?.code || extractCodeFromText(latestSms?.text || '') || '',
+    latestSms
+  };
+}
+
+export function extractCodeFromText(text) {
+  const value = String(text || '');
+  const match =
+    value.match(/\b(\d{4,8})\b/) ||
+    value.match(/code[:\s]+(\d{4,8})/i) ||
+    value.match(/(\d{3}-\d{3})/);
+  return match?.[1] || '';
+}
+
+export function publicProfileView(profile) {
+  if (!profile || typeof profile !== 'object') return null;
+  return {
+    email: profile.email || '',
+    balance: Number(profile.balance ?? 0),
+    rating: Number(profile.rating ?? 0),
+    currency: 'RUB'
+  };
+}
+
+function operatorsFromCountryInfo(info) {
+  if (!info || typeof info !== 'object') return [];
+  return Object.keys(info)
+    .filter((key) => key.startsWith('virtual') || key === 'any')
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+}
+
+export function normalizeCountries(payload) {
+  if (!payload || typeof payload !== 'object') return [];
+  const entries = Object.entries(payload);
+  return entries
+    .map(([slug, info]) => {
+      const text =
+        (info && (info.text_en || info.eng || info.name || info.country)) ||
+        slug.replace(/_/g, ' ');
+      const isoObject = info?.iso && typeof info.iso === 'object' ? info.iso : null;
+      const iso = isoObject
+        ? Object.keys(isoObject)[0] || ''
+        : typeof info?.iso === 'string'
+          ? info.iso
+          : info?.iso2 || '';
+      return {
+        slug,
+        name: String(text).trim(),
+        iso,
+        operators: operatorsFromCountryInfo(info)
+      };
+    })
+    .filter((row) => row.slug)
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export function normalizeProducts(payload) {
+  if (!payload || typeof payload !== 'object') return [];
+  return Object.entries(payload)
+    .map(([slug, info]) => ({
+      slug,
+      category: info?.Category || info?.category || '',
+      qty: Number(info?.Qty ?? info?.qty ?? 0),
+      price: Number(info?.Price ?? info?.price ?? 0)
+    }))
+    .filter((row) => row.slug && (!row.category || String(row.category).toLowerCase() === 'activation'))
+    .sort((a, b) => {
+      if ((b.qty > 0) !== (a.qty > 0)) return b.qty > 0 ? 1 : -1;
+      return a.slug.localeCompare(b.slug);
+    });
+}
+
+export const POPULAR_PRODUCTS = [
+  'telegram',
+  'whatsapp',
+  'google',
+  'facebook',
+  'discord',
+  'microsoft',
+  'twitter',
+  'instagram',
+  'tiktok',
+  'amazon',
+  'apple',
+  'steam',
+  'yahoo',
+  'openai',
+  'other'
+];
+
+export const POPULAR_COUNTRIES = [
+  'usa',
+  'england',
+  'canada',
+  'netherlands',
+  'germany',
+  'france',
+  'india',
+  'indonesia',
+  'philippines',
+  'ukraine',
+  'russia',
+  'kazakhstan',
+  'poland',
+  'spain',
+  'italy',
+  'brazil',
+  'mexico',
+  'vietnam',
+  'china',
+  'hongkong'
+];

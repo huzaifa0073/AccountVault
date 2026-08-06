@@ -14,3 +14,7 @@ STRIPE_PRICE_PREMIUM_MONTHLY=
 STRIPE_PRICE_PREMIUM_YEARLY=
 STRIPE_PRICE_PRO_MONTHLY=
 STRIPE_PRICE_PRO_YEARLY=
+
+# Optional: Burner numbers via 5sim.net (server-side only)
+# API key from https://5sim.net → Settings → API
+FIVESIM_API_KEY=

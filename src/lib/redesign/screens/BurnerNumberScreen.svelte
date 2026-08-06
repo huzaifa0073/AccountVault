@@ -7,6 +7,8 @@
   import CopyButton from '../components/CopyButton.svelte';
   import EmptyState from '../components/EmptyState.svelte';
   import IconButton from '../components/IconButton.svelte';
+  import Label from '../components/Label.svelte';
+  import Select from '../components/Select.svelte';
   import Toast from '../components/Toast.svelte';
   import ImportVaultDialog from '../panels/ImportVaultDialog.svelte';
   import PaywallDialog from '../panels/PaywallDialog.svelte';
@@ -19,11 +21,14 @@
     IconPhone,
     IconPlus,
     IconRefresh,
-    IconTrash
+    IconTrash,
+    IconX
   } from '../icons.js';
 
-  const STORE_KEY = 'account-vault.burner.v1';
-  const AREAS = ['201', '212', '310', '415', '512', '617', '702', '718', '818', '917'];
+  const STORE_KEY = 'account-vault.burner.orders.v1';
+  const DEFAULT_COUNTRY = 'usa';
+  const DEFAULT_OPERATOR = 'any';
+  const DEFAULT_PRODUCT = 'telegram';
 
   const vault = getVaultContext();
   const { state } = vault;
@@ -33,10 +38,24 @@
   let importOpen = false;
   let toast = '';
   let busy = false;
-  /** @type {{ id: string, number: string, region: string, createdAt: string, active: boolean, messages: { id: string, from: string, body: string, code: string, at: string }[] }[]} */
-  let numbers = [];
+  let buying = false;
+  let error = '';
+  /** @type {null | { balance?: number, email?: string }} */
+  let profile = null;
+  /** @type {{ slug: string, name: string, operators?: string[] }[]} */
+  let countries = [];
+  /** @type {{ slug: string, price?: number, qty?: number }[]} */
+  let products = [];
+  let country = DEFAULT_COUNTRY;
+  let operator = DEFAULT_OPERATOR;
+  let product = DEFAULT_PRODUCT;
+  /** @type {any[]} */
+  let orders = [];
   let selectedId = '';
   let pollTimer;
+  let productsTimer;
+  let lastProductQuery = '';
+  let bootstrapped = false;
 
   $: snap = $state ?? {};
   $: vaultAccounts = snap.accounts ?? [];
@@ -45,23 +64,64 @@
   $: accountLimit = Number.isFinite(snap.accountLimit) ? snap.accountLimit : 100;
   $: planName = snap.currentPlan?.name || 'Free';
   $: userName = snap.currentProfileName || 'Vault';
-  $: selected = numbers.find((n) => n.id === selectedId) || numbers[0] || null;
+  $: credentials = snap.mailCredentials || { username: '', authHash: '' };
+  $: if (snap.upgradeOpen) paywallOpen = true;
+  $: selected = orders.find((n) => String(n.id) === String(selectedId)) || orders[0] || null;
+  $: selectedCountry = countries.find((row) => row.slug === country) || null;
+  $: operatorOptions = [
+    { value: 'any', label: 'Any (recommended)' },
+    ...((selectedCountry?.operators?.length
+      ? selectedCountry.operators
+      : ['virtual51', 'virtual21', 'virtual8', 'virtual40', 'virtual60', 'virtual4']
+    ).map((op) => ({ value: op, label: op })))
+  ];
+  $: countryOptions = countries.map((row) => ({ value: row.slug, label: row.name }));
+  $: productOptions = products.map((row) => ({
+    value: row.slug,
+    label: productLabel(row.slug),
+    detail:
+      row.price > 0
+        ? `${formatMoney(row.price)}${row.qty > 0 ? ` · ${row.qty} left` : ''}`
+        : row.qty > 0
+          ? `${row.qty} left`
+          : ''
+  }));
+  $: selectedProduct = products.find((row) => row.slug === product) || null;
+  $: waitingForSms =
+    Boolean(selected?.id) &&
+    !selected?.latestCode &&
+    !isTerminalStatus(selected?.status);
+  $: productQuery = `${country}::${operator}`;
+  $: if (bootstrapped && productQuery && productQuery !== lastProductQuery) {
+    lastProductQuery = productQuery;
+    scheduleProductsReload();
+  }
 
   onMount(() => {
-    const saved = readToolStore(STORE_KEY, { numbers: [] });
-    numbers = Array.isArray(saved.numbers) ? saved.numbers : [];
-    if (numbers[0]) selectedId = numbers[0].id;
+    const saved = readToolStore(STORE_KEY, { orders: [] });
+    orders = Array.isArray(saved.orders) ? saved.orders.filter((row) => row?.id) : [];
+    if (orders[0]) selectedId = String(orders[0].id);
+    startSession();
     pollTimer = window.setInterval(() => {
-      if (selected?.active) maybeFakeSms(false);
-    }, 18000);
+      if (waitingForSms && selected?.id) void checkOrder(selected.id, { silent: true });
+    }, 3500);
+    return () => stopPolling();
   });
 
   onDestroy(() => {
-    if (pollTimer) clearInterval(pollTimer);
+    stopPolling();
+    if (productsTimer) window.clearTimeout(productsTimer);
   });
 
+  function stopPolling() {
+    if (pollTimer) {
+      window.clearInterval(pollTimer);
+      pollTimer = null;
+    }
+  }
+
   function persist() {
-    writeToolStore(STORE_KEY, { numbers });
+    writeToolStore(STORE_KEY, { orders: orders.slice(0, 20) });
   }
 
   function flash(message) {
@@ -69,73 +129,222 @@
     setTimeout(() => (toast = ''), 2200);
   }
 
-  function randomDigits(n) {
-    let out = '';
-    for (let i = 0; i < n; i += 1) out += Math.floor(Math.random() * 10);
-    return out;
-  }
-
-  function formatNumber(area, line) {
-    return `+1 (${area}) ${line.slice(0, 3)}-${line.slice(3)}`;
-  }
-
-  async function generateNumber() {
-    busy = true;
-    await new Promise((r) => setTimeout(r, 650));
-    const area = AREAS[Math.floor(Math.random() * AREAS.length)];
-    const line = randomDigits(7);
-    const next = {
-      id: crypto.randomUUID(),
-      number: formatNumber(area, line),
-      region: 'United States · Demo',
-      createdAt: new Date().toISOString(),
-      active: true,
-      messages: []
-    };
-    numbers = [next, ...numbers];
-    selectedId = next.id;
-    persist();
-    busy = false;
-    flash('Burner number ready (demo)');
-    setTimeout(() => maybeFakeSms(true), 1200);
-  }
-
-  function maybeFakeSms(force) {
-    if (!selected?.active) return;
-    if (!force && Math.random() > 0.45) return;
-    const senders = ['Uber', 'Discord', 'Steam', 'Google', 'WhatsApp', 'Bank of Demo'];
-    const from = senders[Math.floor(Math.random() * senders.length)];
-    const code = randomDigits(6);
-    const bodies = [
-      `Your verification code is ${code}. Do not share it.`,
-      `${code} is your ${from} security code.`,
-      `Use code ${code} to finish signing in.`
-    ];
-    const msg = {
-      id: crypto.randomUUID(),
-      from,
-      body: bodies[Math.floor(Math.random() * bodies.length)],
-      code,
-      at: new Date().toISOString()
-    };
-    numbers = numbers.map((n) =>
-      n.id === selected.id ? { ...n, messages: [msg, ...n.messages].slice(0, 40) } : n
+  function isTerminalStatus(status) {
+    return ['CANCELED', 'CANCELLED', 'TIMEOUT', 'BANNED', 'FINISHED'].includes(
+      String(status || '').toUpperCase()
     );
-    persist();
-    if (force) flash('New SMS received (demo)');
   }
 
-  function releaseNumber(id) {
-    numbers = numbers.filter((n) => n.id !== id);
-    if (selectedId === id) selectedId = numbers[0]?.id || '';
-    persist();
-    flash('Number released');
+  function formatMoney(value) {
+    const amount = Number(value);
+    if (!Number.isFinite(amount)) return '—';
+    return `${amount.toFixed(2)} ₽`;
+  }
+
+  function productLabel(slug) {
+    return String(slug || '')
+      .replace(/_/g, ' ')
+      .replace(/\b\w/g, (char) => char.toUpperCase());
+  }
+
+  function formatStatus(status) {
+    return String(status || 'PENDING')
+      .replace(/_/g, ' ')
+      .toLowerCase()
+      .replace(/\b\w/g, (char) => char.toUpperCase());
+  }
+
+  function statusTone(status) {
+    const value = String(status || '').toUpperCase();
+    if (value === 'RECEIVED' || value === 'FINISHED') return 'ok';
+    if (value === 'CANCELED' || value === 'CANCELLED' || value === 'TIMEOUT' || value === 'BANNED') {
+      return 'danger';
+    }
+    return 'neutral';
   }
 
   function formatTime(value) {
+    if (!value) return '';
     const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return '';
+    if (Number.isNaN(date.getTime())) return String(value);
     return date.toLocaleString();
+  }
+
+  function upsertOrder(nextOrder) {
+    if (!nextOrder?.id) return;
+    const id = String(nextOrder.id);
+    const others = orders.filter((row) => String(row.id) !== id);
+    orders = [nextOrder, ...others].slice(0, 20);
+    selectedId = id;
+    persist();
+  }
+
+  async function burnerApi(action, payload = {}) {
+    const response = await fetch('/api/phone/burner', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action, ...credentials, ...payload })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.error || 'Burner numbers are unavailable.');
+    }
+    return data;
+  }
+
+  function syncOperatorForCountry() {
+    const available = countries.find((row) => row.slug === country)?.operators || [];
+    if (!available.length) {
+      operator = 'any';
+      return;
+    }
+    if (operator !== 'any' && !available.includes(operator)) operator = 'any';
+  }
+
+  async function startSession() {
+    busy = true;
+    error = '';
+    try {
+      const data = await burnerApi('bootstrap', { country, operator });
+      profile = data.profile || null;
+      countries = Array.isArray(data.countries) ? data.countries : [];
+      products = Array.isArray(data.products) ? data.products : [];
+      if (!countries.some((row) => row.slug === country) && countries[0]) {
+        country = countries.find((row) => row.slug === DEFAULT_COUNTRY)?.slug || countries[0].slug;
+      }
+      syncOperatorForCountry();
+      if (!products.some((row) => row.slug === product)) {
+        product =
+          products.find((row) => row.slug === DEFAULT_PRODUCT)?.slug || products[0]?.slug || product;
+      }
+      lastProductQuery = `${country}::${operator}`;
+      bootstrapped = true;
+      if (selected?.id) await checkOrder(selected.id, { silent: true });
+    } catch (err) {
+      error = err.message || 'Could not load burner numbers.';
+    } finally {
+      busy = false;
+    }
+  }
+
+  function scheduleProductsReload() {
+    syncOperatorForCountry();
+    if (productsTimer) window.clearTimeout(productsTimer);
+    productsTimer = window.setTimeout(() => {
+      productsTimer = null;
+      void reloadProducts();
+    }, 220);
+  }
+
+  async function reloadProducts() {
+    const requestedCountry = country;
+    const requestedOperator = operator;
+    try {
+      const data = await burnerApi('products', {
+        country: requestedCountry,
+        operator: requestedOperator
+      });
+      if (country !== requestedCountry || operator !== requestedOperator) return;
+      products = Array.isArray(data.products) ? data.products : [];
+      if (!products.some((row) => row.slug === product)) {
+        product = products[0]?.slug || product;
+      }
+    } catch (err) {
+      error = err.message || 'Could not load services for that country.';
+    }
+  }
+
+  async function refreshProfile() {
+    busy = true;
+    error = '';
+    try {
+      const data = await burnerApi('profile');
+      profile = data.profile || null;
+      if (selected?.id) await checkOrder(selected.id, { silent: true });
+      flash('Balance refreshed');
+    } catch (err) {
+      error = err.message || 'Could not refresh balance.';
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function buyNumber() {
+    if (!country || !operator || !product || buying) return;
+    buying = true;
+    error = '';
+    try {
+      const data = await burnerApi('buy', { country, operator, product });
+      if (data.profile) profile = data.profile;
+      upsertOrder(data.order);
+      flash('Number purchased');
+    } catch (err) {
+      error = err.message || 'Could not buy a number.';
+    } finally {
+      buying = false;
+    }
+  }
+
+  async function checkOrder(orderId, { silent = false } = {}) {
+    if (!orderId) return;
+    if (!silent) {
+      busy = true;
+      error = '';
+    }
+    try {
+      const data = await burnerApi('check', { id: orderId });
+      if (data.order) {
+        const hadCode = Boolean(
+          orders.find((row) => String(row.id) === String(orderId))?.latestCode
+        );
+        upsertOrder(data.order);
+        if (!silent) flash('Checked for SMS');
+        else if (!hadCode && data.order.latestCode) flash('New SMS received');
+      }
+    } catch (err) {
+      if (!silent) error = err.message || 'Could not check order status.';
+    } finally {
+      if (!silent) busy = false;
+    }
+  }
+
+  async function cancelOrder(orderId) {
+    if (!orderId) return;
+    busy = true;
+    error = '';
+    try {
+      const data = await burnerApi('cancel', { id: orderId });
+      if (data.profile) profile = data.profile;
+      if (data.order) upsertOrder(data.order);
+      flash('Order canceled');
+    } catch (err) {
+      error = err.message || 'Could not cancel this number.';
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function finishOrder(orderId) {
+    if (!orderId) return;
+    busy = true;
+    error = '';
+    try {
+      const data = await burnerApi('finish', { id: orderId });
+      if (data.profile) profile = data.profile;
+      if (data.order) upsertOrder(data.order);
+      flash('Order finished');
+    } catch (err) {
+      error = err.message || 'Could not finish this order.';
+    } finally {
+      busy = false;
+    }
+  }
+
+  function forgetOrder(orderId) {
+    orders = orders.filter((row) => String(row.id) !== String(orderId));
+    if (String(selectedId) === String(orderId)) selectedId = orders[0] ? String(orders[0].id) : '';
+    persist();
+    flash('Removed from history');
   }
 </script>
 
@@ -167,62 +376,135 @@
       <div class="min-w-0">
         <h1 class="truncate text-[20px] font-semibold tracking-[-0.03em] text-ink">Burner number</h1>
         <p class="truncate text-[13px] text-mute">
-          Disposable phones for SMS codes — demo UI for now.
+          Buy a disposable number via 5sim and catch the verification SMS here.
         </p>
       </div>
     </div>
-    <div class="flex items-center gap-2">
-      <Button
-        variant="secondary"
-        disabled={busy || !selected?.active}
-        on:click={() => maybeFakeSms(true)}
+    <div class="flex flex-wrap items-center gap-2">
+      <div
+        class="rounded-full border border-[var(--color-line)] bg-[var(--color-paper-2)] px-3.5 py-2 text-right"
+        title="5sim account balance"
       >
+        <p class="text-[10px] font-medium uppercase tracking-[0.08em] text-mute-2">Balance</p>
+        <p class="text-[13px] font-semibold text-ink">
+          {profile ? formatMoney(profile.balance) : '—'}
+        </p>
+      </div>
+      <Button variant="secondary" disabled={busy || buying} on:click={refreshProfile}>
         <IconRefresh size={16} stroke={1.7} />
-        Check SMS
+        Refresh
       </Button>
-      <Button disabled={busy} on:click={generateNumber}>
+      <Button disabled={busy || buying || !product} on:click={buyNumber}>
         <IconPlus size={16} stroke={1.9} />
-        {busy ? 'Generating…' : 'Generate number'}
+        {buying ? 'Buying…' : 'Buy number'}
       </Button>
     </div>
   </header>
 
-  <div
-    class="border-b border-[var(--color-line)] bg-[color-mix(in_oklab,var(--color-warn)_10%,transparent)] px-5 py-2 text-[12px] text-ink-2"
-  >
-    Demo mode — numbers and texts are simulated locally. No real carrier connection yet.
-  </div>
+  {#if error}
+    <div
+      class="border-b border-[color-mix(in_oklab,var(--color-danger)_35%,var(--color-line))] bg-[color-mix(in_oklab,var(--color-danger)_10%,transparent)] px-5 py-2 text-[12px] text-danger"
+      role="alert"
+    >
+      {error}
+    </div>
+  {/if}
 
-  <div class="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[280px_minmax(0,1fr)]">
-    <aside class="flex min-h-0 flex-col overflow-y-auto border-r border-[var(--color-line)] bg-[var(--color-paper)] p-3 max-lg:border-b lg:max-lg:hidden">
-      <p class="px-2 pb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-mute-2">Numbers</p>
-      {#if numbers.length}
-        <ul class="grid gap-1">
-          {#each numbers as item (item.id)}
-            <li>
-              <button
-                type="button"
-                class="w-full rounded-[var(--radius-md)] px-3 py-2.5 text-left transition-colors duration-150 {item.id ===
-                selected?.id
-                  ? 'bg-[var(--color-paper-3)]'
-                  : 'hover:bg-[var(--color-paper-2)]'}"
-                on:click={() => (selectedId = item.id)}
-              >
-                <span class="flex items-center gap-1.5">
-                  <IconPhone size={14} stroke={1.7} class="shrink-0 text-mute" />
-                  <span class="min-w-0 flex-1 truncate text-[13px] font-medium text-ink">{item.number}</span>
-                </span>
-                <span class="mt-1 flex items-center gap-1.5">
-                  <Badge tone={item.active ? 'ok' : 'neutral'}>{item.active ? 'Active' : 'Idle'}</Badge>
-                  <span class="text-[11px] text-mute">{item.messages.length} SMS</span>
-                </span>
-              </button>
-            </li>
-          {/each}
-        </ul>
-      {:else}
-        <p class="px-2 py-6 text-[13px] text-mute">No burner numbers yet.</p>
-      {/if}
+  <div class="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[300px_minmax(0,1fr)]">
+    <aside
+      class="flex min-h-0 flex-col gap-4 overflow-y-auto border-r border-[var(--color-line)] bg-[var(--color-paper)] p-3 max-lg:border-b"
+    >
+      <section class="grid gap-3 rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-paper-2)] p-3">
+        <p class="text-[11px] font-medium uppercase tracking-[0.08em] text-mute-2">Buy a number</p>
+
+        <div>
+          <Label>Country</Label>
+          <Select
+            bind:value={country}
+            options={countryOptions}
+            searchable
+            placeholder="Choose country"
+            ariaLabel="Country"
+          />
+        </div>
+
+        <div>
+          <Label>Operator</Label>
+          <Select
+            bind:value={operator}
+            options={operatorOptions}
+            placeholder="Any"
+            ariaLabel="Operator"
+          />
+        </div>
+
+        <div>
+          <Label>Service</Label>
+          <Select
+            bind:value={product}
+            options={productOptions}
+            searchable
+            placeholder="Choose service"
+            ariaLabel="Service"
+          />
+        </div>
+
+        {#if selectedProduct}
+          <p class="text-[12px] text-mute">
+            Approx. {formatMoney(selectedProduct.price)}
+            {#if selectedProduct.qty > 0}
+              · {selectedProduct.qty} available
+            {/if}
+          </p>
+        {/if}
+
+        <Button block disabled={busy || buying || !product} on:click={buyNumber}>
+          <IconPlus size={16} stroke={1.9} />
+          {buying ? 'Buying…' : 'Buy number'}
+        </Button>
+      </section>
+
+      <div>
+        <p class="px-2 pb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-mute-2">
+          Recent
+        </p>
+        {#if orders.length}
+          <ul class="grid gap-1">
+            {#each orders as item (item.id)}
+              <li>
+                <button
+                  type="button"
+                  class="w-full rounded-[var(--radius-md)] px-3 py-2.5 text-left transition-colors duration-150 {String(
+                    item.id
+                  ) === String(selected?.id)
+                    ? 'bg-[var(--color-paper-3)]'
+                    : 'hover:bg-[var(--color-paper-2)]'}"
+                  on:click={() => {
+                    selectedId = String(item.id);
+                    void checkOrder(item.id, { silent: true });
+                  }}
+                >
+                  <span class="flex items-center gap-1.5">
+                    <IconPhone size={14} stroke={1.7} class="shrink-0 text-mute" />
+                    <span class="min-w-0 flex-1 truncate text-[13px] font-medium text-ink">
+                      {item.phone || `Order ${item.id}`}
+                    </span>
+                  </span>
+                  <span class="mt-1 flex flex-wrap items-center gap-1.5">
+                    <Badge tone={statusTone(item.status)}>{formatStatus(item.status)}</Badge>
+                    <span class="text-[11px] text-mute">{productLabel(item.product)}</span>
+                    {#if item.latestCode}
+                      <span class="text-[11px] text-mute">Code {item.latestCode}</span>
+                    {/if}
+                  </span>
+                </button>
+              </li>
+            {/each}
+          </ul>
+        {:else}
+          <p class="px-2 py-6 text-[13px] text-mute">No burner numbers yet.</p>
+        {/if}
+      </div>
     </aside>
 
     <div class="min-h-0 flex-1 overflow-y-auto px-5 py-5">
@@ -237,38 +519,125 @@
                   <IconFlame size={16} stroke={1.7} />
                   <span class="text-[12px] uppercase tracking-[0.08em]">Active line</span>
                 </div>
-                <p class="mt-2 text-[28px] font-semibold tracking-[-0.04em] text-ink">{selected.number}</p>
-                <p class="mt-1 text-[13px] text-mute">{selected.region}</p>
+                <p class="mt-2 text-[28px] font-semibold tracking-[-0.04em] text-ink">
+                  {selected.phone || 'Waiting for assignment…'}
+                </p>
+                <p class="mt-1 text-[13px] text-mute">
+                  {productLabel(selected.product)}
+                  {#if selected.country}
+                    · {productLabel(selected.country)}
+                  {/if}
+                  {#if selected.price != null}
+                    · {formatMoney(selected.price)}
+                  {/if}
+                </p>
+                <div class="mt-2 flex flex-wrap items-center gap-2">
+                  <Badge tone={statusTone(selected.status)}>{formatStatus(selected.status)}</Badge>
+                  {#if selected.expires}
+                    <span class="text-[12px] text-mute">Expires {selected.expires}</span>
+                  {/if}
+                </div>
               </div>
               <div class="flex flex-wrap gap-2">
-                <CopyButton value={selected.number} label="Copy number" />
-                <Button variant="danger" size="sm" on:click={() => releaseNumber(selected.id)}>
-                  <IconTrash size={15} stroke={1.7} />
-                  Release
+                <CopyButton value={selected.phone || ''} label="Copy number" />
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={busy || buying}
+                  on:click={() => checkOrder(selected.id)}
+                >
+                  <IconRefresh size={15} stroke={1.7} />
+                  Check SMS
                 </Button>
+                {#if waitingForSms}
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    disabled={busy || buying}
+                    on:click={() => cancelOrder(selected.id)}
+                  >
+                    <IconX size={15} stroke={1.7} />
+                    Cancel
+                  </Button>
+                {:else}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={busy || buying}
+                    on:click={() => forgetOrder(selected.id)}
+                  >
+                    <IconTrash size={15} stroke={1.7} />
+                    Remove
+                  </Button>
+                {/if}
               </div>
             </div>
+
+            {#if selected.latestCode}
+              <div
+                class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-paper-2)] px-4 py-3"
+              >
+                <div>
+                  <p class="text-[11px] font-medium uppercase tracking-[0.08em] text-mute-2">
+                    Latest code
+                  </p>
+                  <p class="mt-1 font-mono text-[22px] tracking-[0.18em] text-ink">
+                    {selected.latestCode}
+                  </p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <CopyButton value={selected.latestCode} label="Copy code" />
+                  {#if String(selected.status || '').toUpperCase() !== 'FINISHED'}
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={busy || buying}
+                      on:click={() => finishOrder(selected.id)}
+                    >
+                      Mark finished
+                    </Button>
+                  {/if}
+                </div>
+              </div>
+            {:else if waitingForSms}
+              <div
+                class="mt-4 rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[color-mix(in_oklab,var(--color-warn)_10%,transparent)] px-4 py-3"
+              >
+                <p class="text-[13px] font-medium text-ink">Waiting for SMS…</p>
+                <p class="mt-1 text-[12px] text-mute">
+                  Use this number on the service, then keep this page open. Codes usually arrive within
+                  a minute.
+                </p>
+              </div>
+            {/if}
           </div>
 
           <div>
             <div class="mb-2 flex items-center justify-between gap-2">
               <h2 class="text-[14px] font-medium text-ink">Inbox</h2>
-              <Button variant="ghost" size="sm" on:click={() => maybeFakeSms(true)}>
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={busy || buying}
+                on:click={() => checkOrder(selected.id)}
+              >
                 <IconMessage size={15} stroke={1.7} />
                 Pull SMS
               </Button>
             </div>
-            {#if selected.messages.length}
+            {#if selected.sms?.length}
               <ul class="grid gap-2">
-                {#each selected.messages as msg (msg.id)}
+                {#each selected.sms as msg, index (`${selected.id}-${index}-${msg.code || ''}-${msg.createdAt || ''}`)}
                   <li
                     class="rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-paper)] px-4 py-3"
                   >
                     <div class="flex flex-wrap items-center justify-between gap-2">
-                      <span class="text-[13px] font-medium text-ink">{msg.from}</span>
-                      <span class="text-[11px] text-mute">{formatTime(msg.at)}</span>
+                      <span class="text-[13px] font-medium text-ink">{msg.sender || 'SMS'}</span>
+                      <span class="text-[11px] text-mute">{formatTime(msg.createdAt)}</span>
                     </div>
-                    <p class="mt-1.5 text-[13px] leading-relaxed text-ink-2">{msg.body}</p>
+                    <p class="mt-1.5 text-[13px] leading-relaxed text-ink-2">
+                      {msg.text || 'No message text.'}
+                    </p>
                     {#if msg.code}
                       <div class="mt-2 flex items-center gap-2">
                         <span
@@ -284,7 +653,9 @@
             {:else}
               <EmptyState
                 title="Waiting for SMS"
-                body="Generate a number, then tap Check SMS. Demo messages appear automatically."
+                body={waitingForSms
+                  ? 'Polling every few seconds. Tap Pull SMS anytime.'
+                  : 'No SMS on this order.'}
               >
                 <svelte:fragment slot="icon"><IconMessage size={20} stroke={1.6} /></svelte:fragment>
               </EmptyState>
@@ -294,12 +665,12 @@
       {:else}
         <EmptyState
           title="Get a burner number"
-          body="Generate a disposable US number to receive verification texts. This screen is a preview with fake data."
+          body="Choose a country and service, then buy a disposable number to receive verification texts."
         >
           <svelte:fragment slot="icon"><IconPhone size={20} stroke={1.6} /></svelte:fragment>
-          <Button on:click={generateNumber}>
+          <Button disabled={busy || buying || !product} on:click={buyNumber}>
             <IconPlus size={16} stroke={1.9} />
-            Generate number
+            Buy number
           </Button>
         </EmptyState>
       {/if}

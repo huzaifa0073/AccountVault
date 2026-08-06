@@ -72,7 +72,7 @@ export const showcaseFeatures = [
     id: 'burner',
     label: 'Burner',
     title: 'Burner numbers for SMS checks',
-    body: 'Generate a disposable line when a site wants a phone — preview UI ready for real carriers.',
+    body: 'Buy a disposable line via 5sim when a site wants a phone, then catch the verification SMS in Vault.',
     video: '/demos/burner.mp4',
     path: '/app/burner'
   },
