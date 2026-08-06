@@ -1,6 +1,6 @@
 <script>
   import { createEventDispatcher } from 'svelte';
-  import { browser } from '$app/environment';
+  import { afterNavigate } from '$app/navigation';
   import { page } from '$app/stores';
   import { fade } from 'svelte/transition';
   import Avatar from './Avatar.svelte';
@@ -51,21 +51,38 @@
 
   let userMenuOpen = false;
 
-  // Depend on pathname + search strings (not URLSearchParams) so All/Favorites
-  // highlight updates when only the query string changes.
-  $: path = $page.url.pathname;
-  $: search = $page.url.search;
-  $: view = browser ? new URLSearchParams(search).get('view') : null;
+  // Keep a local copy of the URL. Query-only navigations (/app ↔ /app?view=favorites)
+  // are synced via afterNavigate so the active highlight always updates.
+  let path = $page.url.pathname;
+  let search = $page.url.search;
+
+  function syncLocation(url) {
+    if (!url) return;
+    path = url.pathname;
+    search = url.search;
+  }
+
+  afterNavigate(({ to }) => {
+    syncLocation(to?.url);
+  });
+
+  $: syncLocation($page.url);
+  $: view = new URLSearchParams(search).get('view');
   $: planLabel = `${planName} plan · ${accountCount} of ${accountLimit}`;
   $: nearLimit = accountLimit > 0 && accountCount / accountLimit >= 0.8;
   $: libraryPath = path === '/app' || path === '/redesign/app';
+  $: activeNavId = (() => {
+    if (libraryPath) return view === 'favorites' ? 'favorites' : 'all';
+    for (const item of nav) {
+      if (!item?.href || item.id === 'all' || item.id === 'favorites') continue;
+      const hrefPath = item.href.split('?')[0];
+      if (path === hrefPath || path.startsWith(`${hrefPath}/`)) return item.id;
+    }
+    return '';
+  })();
 
   function navActive(item) {
-    if (!item.href) return false;
-    if (item.id === 'favorites') return libraryPath && view === 'favorites';
-    if (item.id === 'all') return libraryPath && view !== 'favorites';
-    const hrefPath = item.href.split('?')[0];
-    return path === hrefPath || path.startsWith(`${hrefPath}/`);
+    return Boolean(item?.id) && item.id === activeNavId;
   }
 
   function filterActive(kind, id) {

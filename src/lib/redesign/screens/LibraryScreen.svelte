@@ -1,5 +1,6 @@
 <script>
   import { browser } from '$app/environment';
+  import { afterNavigate } from '$app/navigation';
   import { page } from '$app/stores';
   import { onDestroy, onMount } from 'svelte';
   import { get } from 'svelte/store';
@@ -76,8 +77,13 @@
   $: nav = appNav(vaultAccounts);
   $: categories = categoryGroups(vaultAccounts);
   $: platforms = platformGroups(vaultAccounts);
-  // Read from search string so switching /app ↔ /app?view=favorites stays reactive.
-  $: favoritesView = browser && new URLSearchParams($page.url.search).get('view') === 'favorites';
+  // Keep favorites filter in sync on query-only navigations.
+  let librarySearch = $page.url.search;
+  afterNavigate(({ to }) => {
+    if (to?.url) librarySearch = to.url.search;
+  });
+  $: librarySearch = $page.url.search;
+  $: favoritesView = new URLSearchParams(librarySearch).get('view') === 'favorites';
   $: query = String($search ?? '').trim();
   $: layout = $libraryLayout === 'list' ? 'list' : 'grid';
   $: sort = $sortMode === 'name' ? 'name' : 'recent';
