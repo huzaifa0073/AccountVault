@@ -728,7 +728,19 @@ export function createVaultSession(hooks = {}) {
   }
 
   async function saveProfile(nextProfile, successMessage = 'Profile saved.') {
-    const normalized = normalizeProfile(nextProfile);
+    let normalized = normalizeProfile(nextProfile);
+    // Keep vault payloads small enough for encrypt + D1 sync across browsers.
+    if (typeof normalized.avatarUrl === 'string' && normalized.avatarUrl.startsWith('data:image/')) {
+      try {
+        const { compressAvatarDataUrl } = await import('../ui/profile-image.js');
+        normalized = normalizeProfile({
+          ...normalized,
+          avatarUrl: await compressAvatarDataUrl(normalized.avatarUrl)
+        });
+      } catch {
+        /* keep original avatar if compression fails */
+      }
+    }
     profile.set(normalized);
     cacheProfile(normalized);
     patch({ profileSaving: true, profileMessage: 'Saving profile...' });
@@ -740,8 +752,10 @@ export function createVaultSession(hooks = {}) {
           ? successMessage
           : 'Profile saved here. Cloud sync will retry automatically.'
       });
+      return synced;
     } catch {
       patch({ profileMessage: 'Could not save profile. Try again.' });
+      return false;
     } finally {
       patch({ profileSaving: false });
     }

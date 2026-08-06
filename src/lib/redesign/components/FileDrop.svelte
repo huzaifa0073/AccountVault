@@ -1,33 +1,36 @@
 <script>
+  import { profileImageFileToDataUrl } from '../../../app/ui/profile-image.js';
   import { IconPhoto, IconUpload } from '../icons.js';
 
   export let label = 'Upload picture';
-  export let hint = 'PNG, JPG, WEBP or SVG under 2 MB';
+  export let hint = 'PNG, JPG, WEBP or SVG — resized for cloud sync';
   export let preview = '';
   export let accept = 'image/png,image/jpeg,image/webp,image/svg+xml';
 
   let over = false;
   let error = '';
+  let reading = false;
 
-  function readFile(file) {
+  async function readFile(file) {
     error = '';
     if (!file) return;
     if (!file.type.startsWith('image/')) {
       error = 'Choose a PNG, JPG, WEBP, or SVG image.';
       return;
     }
-    if (file.size > 2 * 1024 * 1024) {
-      error = 'Use an image smaller than 2 MB.';
+    if (file.size > 8 * 1024 * 1024) {
+      error = 'Use an image smaller than 8 MB.';
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      preview = String(reader.result || '');
-    };
-    reader.onerror = () => {
+    reading = true;
+    try {
+      // Resize to a small WebP so the encrypted vault can sync across browsers.
+      preview = await profileImageFileToDataUrl(file);
+    } catch {
       error = 'That image could not be loaded. Try another file.';
-    };
-    reader.readAsDataURL(file);
+    } finally {
+      reading = false;
+    }
   }
 </script>
 
@@ -57,7 +60,7 @@
         <IconUpload size={15} stroke={1.7} />
         {label}
       </span>
-      <span class="mt-0.5 block text-[12px] text-mute">{hint}</span>
+      <span class="mt-0.5 block text-[12px] text-mute">{reading ? 'Optimizing image…' : hint}</span>
     </span>
     <input
       type="file"

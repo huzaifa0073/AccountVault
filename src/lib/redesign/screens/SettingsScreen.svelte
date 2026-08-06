@@ -17,6 +17,7 @@
   import Toast from '../components/Toast.svelte';
   import ImportVaultDialog from '../panels/ImportVaultDialog.svelte';
   import PaywallDialog from '../panels/PaywallDialog.svelte';
+  import { compressAvatarDataUrl } from '../../../app/ui/profile-image.js';
   import { DEFAULT_APPEARANCE } from '../appearance.js';
   import { appNav, categoryGroups, platformGroups } from '../nav.js';
   import {
@@ -112,13 +113,20 @@
   }
 
   async function saveProfile() {
+    const rawAvatar = avatarPreview || avatarUrl || '';
+    // Re-compress oversized data URLs from older uploads so cloud sync succeeds.
+    const compactAvatar = await compressAvatarDataUrl(rawAvatar);
+    if (compactAvatar && compactAvatar !== rawAvatar) {
+      if (avatarPreview) avatarPreview = compactAvatar;
+      else avatarUrl = compactAvatar;
+    }
     const next = {
       ...($profileStore || {}),
       displayName: displayName.trim(),
-      avatarUrl: avatarPreview || avatarUrl || ''
+      avatarUrl: compactAvatar
     };
     await vault.saveProfile(next, 'Profile saved.');
-    flash('Profile saved');
+    flash($state?.profileMessage || 'Profile saved');
   }
 
   async function changePin() {

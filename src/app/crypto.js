@@ -1,7 +1,14 @@
 import { normalizeVaultPayload } from './accounts.js';
 
 export function bytesToBase64(bytes) {
-  return btoa(String.fromCharCode(...bytes));
+  // Chunked encode — spreading large ciphertexts into fromCharCode blows the stack.
+  const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  const chunkSize = 0x8000;
+  let binary = '';
+  for (let i = 0; i < view.length; i += chunkSize) {
+    binary += String.fromCharCode(...view.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
 }
 
 export function base64ToBytes(base64) {

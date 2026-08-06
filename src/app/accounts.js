@@ -94,11 +94,15 @@ export function mergeVaultPayloads(cloudVault, localVault) {
     }
   }
 
+  const cloudProfile = normalizeProfile(cloudVault.profile);
+  const localProfile = normalizeProfile(localVault.profile);
+  // Prefer non-empty local fields, but never let a blank local avatar wipe a
+  // cloud picture that hasn't been synced to this browser yet.
   return normalizeVaultPayload({
     accounts: [...mergedAccounts.values()],
     profile: {
-      ...normalizeProfile(cloudVault.profile),
-      ...normalizeProfile(localVault.profile)
+      displayName: localProfile.displayName || cloudProfile.displayName,
+      avatarUrl: localProfile.avatarUrl || cloudProfile.avatarUrl
     }
   });
 }
