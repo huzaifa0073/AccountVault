@@ -1009,7 +1009,7 @@
     isolation: isolate;
     justify-content: flex-start;
     gap: 0;
-    padding: 3rem clamp(2.8rem, 3.6vw, 4rem) 2.75rem;
+    padding: 2.25rem clamp(2.3rem, 3vw, 3.25rem) 2.1rem;
     border: 0;
     border-right: 1px solid var(--auth-border);
     border-radius: 0;
@@ -1050,10 +1050,10 @@
   }
 
   .auth-brand-mark {
-    width: 4.1rem;
-    height: 4.1rem;
+    width: 3.5rem;
+    height: 3.5rem;
     border: 1px solid rgba(126, 164, 255, 0.54);
-    border-radius: 16px;
+    border-radius: 14px;
     background:
       linear-gradient(145deg, rgba(115, 150, 255, 0.24), rgba(66, 91, 201, 0.14)),
       #111d4b;
@@ -1064,7 +1064,7 @@
   }
 
   .auth-brand-name {
-    font-size: 1.8rem;
+    font-size: 1.55rem;
     font-weight: 640;
     letter-spacing: -0.045em;
   }
@@ -1080,7 +1080,7 @@
   .auth-hero-copy {
     align-self: auto;
     max-width: 37rem;
-    margin-top: clamp(3.25rem, 7vh, 5rem);
+    margin-top: clamp(2rem, 4vh, 3rem);
   }
 
   .auth-badge {
@@ -1095,10 +1095,10 @@
   }
 
   .auth-hero-copy h2 {
-    max-width: 15ch;
-    margin-top: 1.05rem;
+    max-width: 20ch;
+    margin-top: 0.8rem;
     color: var(--auth-text);
-    font-size: clamp(2.45rem, 3.55vw, 3.45rem);
+    font-size: clamp(2.15rem, 3vw, 2.85rem);
     font-weight: 640;
     line-height: 1.06;
     letter-spacing: -0.06em;
@@ -1106,29 +1106,29 @@
 
   .auth-hero-description {
     max-width: 38ch;
-    margin: 1.15rem 0 0;
+    margin: 0.85rem 0 0;
     color: var(--auth-muted);
-    font-size: 0.96rem;
-    line-height: 1.55;
+    font-size: 0.92rem;
+    line-height: 1.5;
   }
 
   .auth-features {
-    gap: 0.8rem;
-    margin-top: 2.65rem;
+    gap: 0.65rem;
+    margin-top: 1.75rem;
   }
 
   .auth-features li {
-    gap: 0.85rem;
-    min-height: 5.7rem;
-    padding: 0.85rem;
+    gap: 0.7rem;
+    min-height: 5.05rem;
+    padding: 0.75rem;
     border-color: rgba(81, 109, 150, 0.52);
     border-radius: 12px;
     background: rgba(11, 28, 49, 0.62);
   }
 
   .auth-feature-icon {
-    width: 2.35rem;
-    height: 2.35rem;
+    width: 2.1rem;
+    height: 2.1rem;
     border: 1px solid rgba(111, 150, 255, 0.32);
     border-radius: 10px;
     background: rgba(72, 114, 222, 0.14);
@@ -1138,22 +1138,22 @@
 
   .auth-features strong {
     color: var(--auth-text);
-    font-size: 0.86rem;
+    font-size: 0.82rem;
     font-weight: 620;
   }
 
   .auth-features small {
-    margin-top: 0.24rem;
+    margin-top: 0.18rem;
     color: var(--auth-muted);
-    font-size: 0.76rem;
-    line-height: 1.42;
+    font-size: 0.72rem;
+    line-height: 1.36;
   }
 
   .auth-panel {
     align-self: center;
-    gap: 1.3rem;
-    margin: 2rem;
-    padding: clamp(1.6rem, 3.2vw, 2.75rem);
+    gap: 0.75rem;
+    margin: 1rem 1.25rem;
+    padding: clamp(1.25rem, 2vw, 1.6rem);
     border: 1px solid var(--auth-border);
     border-radius: 24px;
     background:
@@ -1182,21 +1182,21 @@
   }
 
   .auth-panel-copy h1 {
-    max-width: 10ch;
-    margin-top: 1rem;
+    max-width: 15ch;
+    margin-top: 0.65rem;
     color: var(--auth-text);
-    font-size: clamp(2.15rem, 3.2vw, 3rem);
+    font-size: clamp(2rem, 2.65vw, 2.55rem);
     font-weight: 640;
-    line-height: 1.08;
+    line-height: 1.05;
     letter-spacing: -0.055em;
   }
 
   .auth-sub {
     max-width: 42ch;
-    margin-top: 1rem;
+    margin-top: 0.75rem;
     color: var(--auth-muted);
-    font-size: 0.98rem;
-    line-height: 1.6;
+    font-size: 0.92rem;
+    line-height: 1.5;
   }
 
   .auth-google,
@@ -1206,20 +1206,20 @@
   }
 
   .auth-google {
-    height: 3.45rem;
-    gap: 0.78rem;
+    height: 3rem;
+    gap: 0.65rem;
     border-color: var(--auth-border-strong);
     border-radius: 13px;
     background: rgba(10, 22, 38, 0.76);
     color: var(--auth-text);
-    font-size: 1rem;
+    font-size: 0.92rem;
     font-weight: 610;
     box-shadow: inset 0 1px 0 rgba(236, 242, 255, 0.04);
   }
 
   .auth-google-logo {
-    width: 1.45rem;
-    height: 1.45rem;
+    width: 1.25rem;
+    height: 1.25rem;
     object-fit: contain;
   }
 
@@ -1240,9 +1240,9 @@
   }
 
   .auth-divider {
-    gap: 1rem;
+    gap: 0.8rem;
     color: var(--auth-muted);
-    font-size: 0.84rem;
+    font-size: 0.78rem;
   }
 
   .auth-divider::before,
@@ -1251,22 +1251,22 @@
   }
 
   .auth-form {
-    gap: 1.2rem;
+    gap: 0.8rem;
   }
 
   .auth-label-row {
-    margin-bottom: 0.55rem;
+    margin-bottom: 0.35rem;
   }
 
   .auth-label-row label {
     color: var(--auth-text);
-    font-size: 0.92rem;
+    font-size: 0.85rem;
     font-weight: 620;
   }
 
   .auth-label-row span {
     color: var(--auth-muted);
-    font-size: 0.84rem;
+    font-size: 0.78rem;
   }
 
   .auth-input-shell {
@@ -1279,18 +1279,18 @@
   }
 
   .auth-leading {
-    left: 1rem;
+    left: 0.85rem;
     color: var(--auth-muted);
   }
 
   .auth-input {
-    height: 3.5rem;
+    height: 3.05rem;
     border-color: var(--auth-border-strong);
     border-radius: 13px;
     background: var(--auth-field);
     color: var(--auth-text);
-    padding-left: 3rem;
-    font-size: 1rem;
+    padding-left: 2.65rem;
+    font-size: 0.92rem;
   }
 
   .auth-input::placeholder {
@@ -1311,7 +1311,7 @@
   }
 
   .auth-input-pin {
-    font-size: 1.05rem;
+    font-size: 0.96rem;
     letter-spacing: 0.42em;
   }
 
@@ -1327,13 +1327,13 @@
   }
 
   .auth-pin-dots {
-    gap: 0.5rem;
-    margin-top: 0.65rem;
+    gap: 0.45rem;
+    margin-top: 0.45rem;
   }
 
   .auth-pin-dots span {
-    width: 0.55rem;
-    height: 0.55rem;
+    width: 0.48rem;
+    height: 0.48rem;
     background: #627695;
   }
 
@@ -1348,14 +1348,14 @@
   }
 
   .auth-secure-note {
-    gap: 0.75rem;
-    padding: 0.95rem 1rem;
+    gap: 0.6rem;
+    padding: 0.7rem 0.8rem;
     border-color: var(--auth-border);
     border-radius: 13px;
     background: rgba(13, 28, 49, 0.76);
     color: var(--auth-muted);
-    font-size: 0.84rem;
-    line-height: 1.5;
+    font-size: 0.78rem;
+    line-height: 1.42;
   }
 
   .auth-secure-note :global(svg) {
@@ -1370,12 +1370,12 @@
   }
 
   :global(.rd-root) .auth-page .auth-cta {
-    height: 3.55rem;
+    height: 3.1rem;
     border: 1px solid #c4d6ff;
     border-radius: 13px;
     background: var(--auth-cta);
     color: var(--auth-cta-text);
-    font-size: 1rem;
+    font-size: 0.94rem;
     font-weight: 700;
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.76),
@@ -1389,9 +1389,9 @@
   }
 
   .auth-switch {
-    margin: 0.1rem 0 0;
+    margin: 0;
     color: var(--auth-muted);
-    font-size: 0.9rem;
+    font-size: 0.82rem;
   }
 
   .auth-switch a,
@@ -1406,10 +1406,10 @@
   }
 
   .auth-legal {
-    gap: 0.7rem;
-    margin-top: 0.2rem;
+    gap: 0.55rem;
+    margin-top: 0;
     color: var(--auth-subtle);
-    font-size: 0.78rem;
+    font-size: 0.72rem;
   }
 
   .auth-legal a {
