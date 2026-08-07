@@ -1,6 +1,8 @@
 <script>
   import { createEventDispatcher } from 'svelte';
   import LogoMark from '../components/LogoMark.svelte';
+  import ThemeToggle from '../components/ThemeToggle.svelte';
+  import { getRedesignTheme } from '../theme.js';
   import {
     IconAlertTriangle,
     IconCloud,
@@ -26,6 +28,7 @@
   export let googleEmail = '';
 
   const dispatch = createEventDispatcher();
+  const { theme, toggleTheme } = getRedesignTheme();
 
   let usernameFocused = false;
   let pinFocused = false;
@@ -128,6 +131,10 @@
   <div class="auth-glow" aria-hidden="true"></div>
 
   <div class="auth-shell-page">
+    <div class="auth-shell-controls">
+      <ThemeToggle theme={$theme} size="sm" on:click={toggleTheme} />
+    </div>
+
     <aside class="auth-hero" aria-label="Product highlights">
       <a href="/" class="auth-brand">
         <span class="auth-brand-mark">
@@ -950,9 +957,9 @@
     }
   }
   /*
-   * Login Scout authentication is intentionally a dark, trust-first surface.
-   * The page uses one calm cobalt accent and a single framed layout so the
-   * form remains the focal point on every desktop size.
+   * Login Scout authentication uses a restrained, trust-first palette in both
+   * themes. One calm cobalt accent and a single framed layout keep the form as
+   * the focal point on every desktop size.
    */
   .auth-page {
     --auth-canvas: #07101d;
@@ -979,6 +986,27 @@
       var(--auth-canvas);
   }
 
+  :global(.rd-root:not(.dark)) .auth-page {
+    --auth-canvas: #eef3f9;
+    --auth-frame: #e4ebf4;
+    --auth-panel: #f8faff;
+    --auth-field: #f2f6fb;
+    --auth-border: #b9c7d9;
+    --auth-border-strong: #95a9c2;
+    --auth-text: #14243a;
+    --auth-muted: #4e627d;
+    --auth-subtle: #667b96;
+    --auth-accent: #315fae;
+    --auth-accent-soft: #244f98;
+    --auth-cta: #173b6d;
+    --auth-cta-text: #f5f8ff;
+
+    background:
+      radial-gradient(860px 480px at 8% 4%, rgba(58, 104, 177, 0.12), transparent 64%),
+      radial-gradient(780px 500px at 92% 98%, rgba(83, 125, 191, 0.1), transparent 66%),
+      var(--auth-canvas);
+  }
+
   .auth-glow {
     display: none;
   }
@@ -994,6 +1022,27 @@
     box-shadow:
       0 32px 92px rgba(1, 8, 19, 0.42),
       inset 0 1px 0 rgba(229, 238, 255, 0.06);
+  }
+
+  .auth-shell-controls {
+    position: absolute;
+    z-index: 4;
+    top: 1.55rem;
+    right: 2rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .auth-shell-controls :global(button) {
+    border-color: var(--auth-border);
+    background: color-mix(in srgb, var(--auth-panel) 88%, transparent);
+    color: var(--auth-text);
+    box-shadow: inset 0 1px 0 rgba(235, 242, 255, 0.08);
+  }
+
+  .auth-shell-controls :global(button:hover) {
+    border-color: var(--auth-border-strong);
   }
 
   @media (min-width: 1024px) {
@@ -1401,7 +1450,7 @@
 
   .auth-switch a:hover,
   .auth-legal a:hover {
-    color: #ffffff;
+    color: var(--auth-text);
   }
 
   .auth-legal {
@@ -1462,7 +1511,119 @@
     color: var(--auth-accent-soft);
   }
 
+  :global(.rd-root:not(.dark)) .auth-shell-page {
+    box-shadow:
+      0 28px 72px rgba(36, 55, 82, 0.18),
+      inset 0 1px 0 rgba(250, 252, 255, 0.9);
+  }
+
+  :global(.rd-root:not(.dark)) .auth-hero {
+    background:
+      radial-gradient(600px 380px at 20% 16%, rgba(71, 119, 192, 0.12), transparent 68%),
+      linear-gradient(145deg, #f8faff 0%, #edf3fa 100%);
+  }
+
+  :global(.rd-root:not(.dark)) .auth-hero::after {
+    opacity: 0.58;
+    background:
+      repeating-radial-gradient(
+        ellipse 96% 46% at 44% 106%,
+        transparent 0 21px,
+        rgba(57, 98, 164, 0.075) 22px 23px,
+        transparent 24px 43px
+      );
+  }
+
+  :global(.rd-root:not(.dark)) .auth-brand-mark {
+    border-color: rgba(49, 95, 174, 0.34);
+    background:
+      linear-gradient(145deg, rgba(79, 124, 208, 0.16), rgba(71, 101, 184, 0.08)),
+      #eef3ff;
+    color: #294f96;
+    box-shadow:
+      inset 0 1px 0 rgba(250, 252, 255, 0.92),
+      0 12px 26px rgba(65, 94, 146, 0.14);
+  }
+
+  :global(.rd-root:not(.dark)) .auth-brand-tag {
+    color: #526c97;
+  }
+
+  :global(.rd-root:not(.dark)) .auth-features li {
+    border-color: rgba(103, 129, 164, 0.42);
+    background: rgba(248, 251, 255, 0.7);
+  }
+
+  :global(.rd-root:not(.dark)) .auth-feature-icon {
+    border-color: rgba(49, 95, 174, 0.24);
+    background: rgba(74, 119, 201, 0.1);
+    box-shadow: inset 0 1px 0 rgba(250, 252, 255, 0.9);
+  }
+
+  :global(.rd-root:not(.dark)) .auth-panel {
+    background:
+      linear-gradient(150deg, rgba(250, 252, 255, 0.98), rgba(240, 245, 252, 0.98)),
+      var(--auth-panel);
+    box-shadow:
+      0 20px 48px rgba(48, 70, 103, 0.16),
+      inset 0 1px 0 rgba(250, 252, 255, 0.96);
+  }
+
+  :global(.rd-root:not(.dark)) .auth-google {
+    background: rgba(248, 251, 255, 0.82);
+    box-shadow: inset 0 1px 0 rgba(250, 252, 255, 0.96);
+  }
+
+  :global(.rd-root:not(.dark)) .auth-google:hover:not(:disabled) {
+    border-color: #6e86a5;
+    background: #edf3fa;
+  }
+
+  :global(.rd-root:not(.dark)) .auth-input:focus {
+    border-color: #4c78be;
+    background: #f8faff;
+  }
+
+  :global(.rd-root:not(.dark)) .auth-reveal:hover {
+    background: rgba(68, 103, 160, 0.1);
+  }
+
+  :global(.rd-root:not(.dark)) .auth-pin-dots span {
+    background: #8394aa;
+  }
+
+  :global(.rd-root:not(.dark)) .auth-pin-dots span.on,
+  :global(.rd-root:not(.dark)) .auth-pin-dots span.active {
+    background: #244f98;
+  }
+
+  :global(.rd-root:not(.dark)) .auth-secure-note {
+    background: rgba(237, 243, 250, 0.82);
+  }
+
+  :global(.rd-root:not(.dark)) .auth-error {
+    border-color: rgba(177, 66, 66, 0.42);
+    background: rgba(177, 66, 66, 0.08);
+    color: #8d2929;
+  }
+
+  :global(.rd-root:not(.dark)) .auth-page .auth-cta {
+    border-color: #173b6d;
+    box-shadow:
+      inset 0 1px 0 rgba(245, 248, 255, 0.2),
+      0 10px 24px rgba(27, 60, 107, 0.2);
+  }
+
+  :global(.rd-root:not(.dark)) .auth-page .auth-cta:hover:not(:disabled) {
+    background: #214a82;
+  }
+
   @media (max-width: 1023px) {
+    .auth-shell-controls {
+      top: 1.55rem;
+      right: 1.4rem;
+    }
+
     .auth-shell-page {
       max-width: 640px;
       min-height: 0;
@@ -1499,6 +1660,11 @@
 
     .auth-shell-page {
       border-radius: 18px;
+    }
+
+    .auth-shell-controls {
+      top: 1.3rem;
+      right: 1.2rem;
     }
 
     .auth-panel {
