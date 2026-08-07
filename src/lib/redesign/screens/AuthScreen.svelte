@@ -216,7 +216,6 @@
           <div class="auth-field" class:focused={usernameFocused} class:filled={Boolean(username)}>
             <div class="auth-label-row">
               <label for="rd-auth-username">Username</label>
-              <span>Vault name</span>
             </div>
             <div class="auth-input-shell" data-pulse={usernamePulse}>
               <span class="auth-leading" aria-hidden="true">
