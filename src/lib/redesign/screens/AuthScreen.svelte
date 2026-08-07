@@ -2,16 +2,15 @@
   import { createEventDispatcher } from 'svelte';
   import Button from '../components/Button.svelte';
   import Divider from '../components/Divider.svelte';
-  import Field from '../components/Field.svelte';
-  import Label from '../components/Label.svelte';
   import LogoMark from '../components/LogoMark.svelte';
-  import PasswordField from '../components/PasswordField.svelte';
   import ThemeToggle from '../components/ThemeToggle.svelte';
   import { getRedesignTheme } from '../theme.js';
   import {
     IconAlertTriangle,
     IconBrandGoogle,
     IconDeviceGamepad2,
+    IconEye,
+    IconEyeOff,
     IconMail,
     IconShieldLock,
     IconWorld
@@ -31,6 +30,31 @@
 
   const dispatch = createEventDispatcher();
   const { theme, toggleTheme } = getRedesignTheme();
+
+  let usernameFocused = false;
+  let pinFocused = false;
+  let confirmFocused = false;
+  let pinRevealed = false;
+  let confirmRevealed = false;
+  let usernamePulse = 0;
+  let pinPulse = 0;
+  let confirmPulse = 0;
+
+  function onUsernameInput(event) {
+    username = event.currentTarget.value;
+    usernamePulse += 1;
+  }
+
+  function onPinInput(event, which) {
+    const next = digitsOnly(event.currentTarget.value);
+    if (which === 'pin') {
+      password = next;
+      pinPulse += 1;
+    } else {
+      confirmPassword = next;
+      confirmPulse += 1;
+    }
+  }
 
   const highlights = [
     {
@@ -205,42 +229,109 @@
 
         <Divider label="or continue with username" />
 
-        <form class="grid gap-3.5" on:submit|preventDefault={submit}>
-          <Field
-            id="rd-auth-username"
-            label="Login Scout username"
-            placeholder="your-name"
-            bind:value={username}
-            hint="Your Login Scout vault name — not a Google/Steam password"
-          />
+        <form class="grid gap-4" on:submit|preventDefault={submit}>
+          <div class="auth-field" class:focused={usernameFocused} class:filled={Boolean(username)}>
+            <div class="mb-1.5 flex items-baseline justify-between gap-3">
+              <label for="rd-auth-username" class="text-[13px] font-medium text-ink">Username</label>
+              <span class="text-[12px] text-mute">Vault name</span>
+            </div>
+            <div class="auth-shell" data-pulse={usernamePulse}>
+              <input
+                id="rd-auth-username"
+                class="auth-input"
+                type="text"
+                placeholder="username"
+                autocomplete="username"
+                spellcheck="false"
+                bind:value={username}
+                on:input={onUsernameInput}
+                on:focus={() => (usernameFocused = true)}
+                on:blur={() => (usernameFocused = false)}
+              />
+            </div>
+          </div>
 
-          <div>
-            <Label forId="rd-auth-password" hint="4 digits">Vault PIN</Label>
-            <PasswordField
-              id="rd-auth-password"
-              bind:value={password}
-              placeholder="••••"
-              inputmode="numeric"
-              autocomplete={isSignup ? 'new-password' : 'current-password'}
-              maxlength={4}
-              showGenerate={false}
-              showCopy={false}
-            />
+          <div class="auth-field" class:focused={pinFocused} class:filled={password.length > 0}>
+            <div class="mb-1.5 flex items-baseline justify-between gap-3">
+              <label for="rd-auth-password" class="text-[13px] font-medium text-ink">Vault PIN</label>
+              <span class="text-[12px] text-mute">4 digits</span>
+            </div>
+            <div class="auth-shell auth-shell-pin" data-pulse={pinPulse}>
+              <input
+                id="rd-auth-password"
+                class="auth-input auth-input-pin"
+                type={pinRevealed ? 'text' : 'password'}
+                placeholder="••••"
+                inputmode="numeric"
+                autocomplete={isSignup ? 'new-password' : 'current-password'}
+                maxlength="4"
+                value={password}
+                on:input={(e) => onPinInput(e, 'pin')}
+                on:focus={() => (pinFocused = true)}
+                on:blur={() => (pinFocused = false)}
+              />
+              <button
+                type="button"
+                class="auth-reveal"
+                aria-label={pinRevealed ? 'Hide PIN' : 'Show PIN'}
+                on:click={() => (pinRevealed = !pinRevealed)}
+              >
+                {#if pinRevealed}
+                  <IconEyeOff size={15} stroke={1.7} />
+                {:else}
+                  <IconEye size={15} stroke={1.7} />
+                {/if}
+              </button>
+            </div>
+            <div class="auth-pin-dots" aria-hidden="true">
+              {#each [0, 1, 2, 3] as i}
+                <span class:on={password.length > i} class:active={pinFocused && password.length === i}></span>
+              {/each}
+            </div>
           </div>
 
           {#if isSignup}
-            <div>
-              <Label forId="rd-auth-confirm">Confirm vault PIN</Label>
-              <PasswordField
-                id="rd-auth-confirm"
-                bind:value={confirmPassword}
-                placeholder="••••"
-                inputmode="numeric"
-                autocomplete="new-password"
-                maxlength={4}
-                showGenerate={false}
-                showCopy={false}
-              />
+            <div class="auth-field" class:focused={confirmFocused} class:filled={confirmPassword.length > 0}>
+              <div class="mb-1.5 flex items-baseline justify-between gap-3">
+                <label for="rd-auth-confirm" class="text-[13px] font-medium text-ink">Confirm PIN</label>
+                <span class="text-[12px] text-mute">Match both</span>
+              </div>
+              <div class="auth-shell auth-shell-pin" data-pulse={confirmPulse}>
+                <input
+                  id="rd-auth-confirm"
+                  class="auth-input auth-input-pin"
+                  type={confirmRevealed ? 'text' : 'password'}
+                  placeholder="••••"
+                  inputmode="numeric"
+                  autocomplete="new-password"
+                  maxlength="4"
+                  value={confirmPassword}
+                  on:input={(e) => onPinInput(e, 'confirm')}
+                  on:focus={() => (confirmFocused = true)}
+                  on:blur={() => (confirmFocused = false)}
+                />
+                <button
+                  type="button"
+                  class="auth-reveal"
+                  aria-label={confirmRevealed ? 'Hide PIN' : 'Show PIN'}
+                  on:click={() => (confirmRevealed = !confirmRevealed)}
+                >
+                  {#if confirmRevealed}
+                    <IconEyeOff size={15} stroke={1.7} />
+                  {:else}
+                    <IconEye size={15} stroke={1.7} />
+                  {/if}
+                </button>
+              </div>
+              <div class="auth-pin-dots" aria-hidden="true">
+                {#each [0, 1, 2, 3] as i}
+                  <span
+                    class:on={confirmPassword.length > i}
+                    class:active={confirmFocused && confirmPassword.length === i}
+                    class:mismatch={confirmPassword.length === 4 && confirmPassword !== password}
+                  ></span>
+                {/each}
+              </div>
             </div>
           {/if}
 
@@ -252,8 +343,7 @@
               <IconShieldLock size={15} stroke={1.8} />
             </span>
             <p class="text-[12px] leading-relaxed">
-              This form unlocks <strong class="font-medium text-ink">your Login Scout vault</strong> only. Your PIN
-              encrypts it locally and never leaves this browser.
+              Your PIN encrypts the vault on this device and never leaves the browser.
             </p>
           </div>
 
@@ -296,3 +386,157 @@
     </section>
   </div>
 </main>
+
+<style>
+  .auth-shell {
+    position: relative;
+    border-radius: calc(var(--radius-md) + 2px);
+    transition:
+      transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 220ms ease;
+  }
+
+  .auth-field.focused .auth-shell {
+    transform: translateY(-1px);
+    box-shadow:
+      0 0 0 1px color-mix(in oklab, var(--color-ink) 28%, transparent),
+      0 10px 28px -18px color-mix(in oklab, var(--color-ink) 55%, transparent),
+      0 0 0 6px color-mix(in oklab, var(--color-accent, #7c6af5) 12%, transparent);
+  }
+
+  .auth-input {
+    width: 100%;
+    height: 2.85rem;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--color-line);
+    background: var(--color-paper-2);
+    color: var(--color-ink);
+    padding: 0 0.95rem;
+    font-size: 0.925rem;
+    letter-spacing: -0.01em;
+    transition:
+      border-color 180ms ease,
+      background-color 180ms ease,
+      letter-spacing 160ms ease,
+      box-shadow 180ms ease;
+  }
+
+  .auth-input::placeholder {
+    color: var(--color-mute-2);
+    letter-spacing: 0;
+  }
+
+  .auth-input:focus {
+    outline: none;
+    border-color: var(--color-ink);
+    background: color-mix(in oklab, var(--color-paper-2) 86%, var(--color-paper));
+    letter-spacing: 0.02em;
+  }
+
+  .auth-field.filled .auth-input {
+    letter-spacing: 0.015em;
+  }
+
+  .auth-shell-pin .auth-input {
+    padding-right: 2.75rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 1.15rem;
+    letter-spacing: 0.42em;
+    text-indent: 0.12em;
+  }
+
+  .auth-shell-pin .auth-input:focus {
+    letter-spacing: 0.52em;
+  }
+
+  .auth-reveal {
+    position: absolute;
+    top: 50%;
+    right: 0.45rem;
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--color-mute);
+    transform: translateY(-50%);
+    cursor: pointer;
+    transition:
+      background-color 150ms ease,
+      color 150ms ease,
+      transform 150ms ease;
+  }
+
+  .auth-reveal:hover {
+    background: var(--color-paper-3);
+    color: var(--color-ink);
+  }
+
+  .auth-reveal:active {
+    transform: translateY(-50%) scale(0.94);
+  }
+
+  .auth-pin-dots {
+    display: flex;
+    gap: 0.4rem;
+    margin-top: 0.55rem;
+    padding-left: 0.1rem;
+  }
+
+  .auth-pin-dots span {
+    width: 0.48rem;
+    height: 0.48rem;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--color-mute-2) 70%, transparent);
+    transform: scale(0.85);
+    transition:
+      background-color 160ms ease,
+      transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 180ms ease;
+  }
+
+  .auth-pin-dots span.on {
+    background: var(--color-ink);
+    transform: scale(1);
+  }
+
+  .auth-pin-dots span.active {
+    background: color-mix(in oklab, var(--color-accent, #7c6af5) 70%, var(--color-ink));
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-accent, #7c6af5) 18%, transparent);
+    transform: scale(1.15);
+  }
+
+  .auth-pin-dots span.mismatch {
+    background: var(--color-danger);
+  }
+
+  .auth-shell[data-pulse] {
+    animation: auth-key-tap 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @keyframes auth-key-tap {
+    0% {
+      transform: scale(1);
+    }
+    35% {
+      transform: scale(0.991);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .auth-shell,
+    .auth-input,
+    .auth-pin-dots span,
+    .auth-reveal {
+      transition: none;
+    }
+    .auth-shell[data-pulse] {
+      animation: none;
+    }
+  }
+</style>
