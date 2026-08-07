@@ -985,7 +985,7 @@
 
   .auth-shell-page {
     width: min(1380px, 100%);
-    min-height: min(860px, calc(100dvh - clamp(2rem, 6vw, 5rem)));
+    min-height: 0;
     gap: 0;
     overflow: hidden;
     border: 1px solid var(--auth-border);
@@ -1006,7 +1006,7 @@
   .auth-hero {
     position: relative;
     isolation: isolate;
-    justify-content: flex-start;
+    justify-content: center;
     gap: 0;
     padding: 2.25rem clamp(2.3rem, 3vw, 3.25rem) 2.1rem;
     border: 0;
@@ -1079,7 +1079,7 @@
   .auth-hero-copy {
     align-self: auto;
     max-width: 37rem;
-    margin-top: clamp(2rem, 4vh, 3rem);
+    margin-top: clamp(1.6rem, 3vh, 2.25rem);
   }
 
   .auth-badge {
@@ -1113,7 +1113,7 @@
 
   .auth-features {
     gap: 0.65rem;
-    margin-top: 1.75rem;
+    margin-top: 1.5rem;
   }
 
   .auth-features li {
