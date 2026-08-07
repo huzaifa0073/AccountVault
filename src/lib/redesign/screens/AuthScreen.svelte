@@ -1007,8 +1007,9 @@
   .auth-hero {
     position: relative;
     isolation: isolate;
+    justify-content: flex-start;
     gap: 0;
-    padding: 4.4rem clamp(2.8rem, 4.2vw, 4.8rem) 4rem;
+    padding: 3rem clamp(2.8rem, 3.6vw, 4rem) 2.75rem;
     border: 0;
     border-right: 1px solid var(--auth-border);
     border-radius: 0;
@@ -1077,8 +1078,9 @@
   }
 
   .auth-hero-copy {
-    align-self: center;
+    align-self: auto;
     max-width: 37rem;
+    margin-top: clamp(3.25rem, 7vh, 5rem);
   }
 
   .auth-badge {
@@ -1093,40 +1095,40 @@
   }
 
   .auth-hero-copy h2 {
-    max-width: 12ch;
-    margin-top: 1.35rem;
+    max-width: 15ch;
+    margin-top: 1.05rem;
     color: var(--auth-text);
-    font-size: clamp(2.75rem, 4.2vw, 4.1rem);
+    font-size: clamp(2.45rem, 3.55vw, 3.45rem);
     font-weight: 640;
-    line-height: 1.04;
+    line-height: 1.06;
     letter-spacing: -0.06em;
   }
 
   .auth-hero-description {
     max-width: 38ch;
-    margin: 1.5rem 0 0;
+    margin: 1.15rem 0 0;
     color: var(--auth-muted);
-    font-size: 1.04rem;
-    line-height: 1.62;
+    font-size: 0.96rem;
+    line-height: 1.55;
   }
 
   .auth-features {
     gap: 0.8rem;
-    margin-top: 4rem;
+    margin-top: 2.65rem;
   }
 
   .auth-features li {
     gap: 0.85rem;
-    min-height: 6.85rem;
-    padding: 1rem;
+    min-height: 5.7rem;
+    padding: 0.85rem;
     border-color: rgba(81, 109, 150, 0.52);
     border-radius: 12px;
     background: rgba(11, 28, 49, 0.62);
   }
 
   .auth-feature-icon {
-    width: 2.6rem;
-    height: 2.6rem;
+    width: 2.35rem;
+    height: 2.35rem;
     border: 1px solid rgba(111, 150, 255, 0.32);
     border-radius: 10px;
     background: rgba(72, 114, 222, 0.14);
