@@ -25,6 +25,10 @@
 
 <svelte:head>
   <title>Sign up · Login Scout</title>
+  <meta
+    name="description"
+    content="Create a Login Scout vault for your own accounts. Encrypted on this device. Google sign-in uses Google’s official OAuth pages only."
+  />
 </svelte:head>
 
 {#if !snap.appBooting && !snap.isUnlocked}

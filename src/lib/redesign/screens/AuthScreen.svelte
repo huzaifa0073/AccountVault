@@ -57,12 +57,12 @@
 
   $: isSignup = mode === 'signup';
   $: eyebrow = isSignup ? 'Sign up' : 'Sign in';
-  $: title = isSignup ? 'Create your account' : 'Welcome back';
+  $: title = isSignup ? 'Create your Login Scout vault' : 'Unlock your Login Scout vault';
   $: subtitle = googleEmail
-    ? 'Continue with Google to open your vault.'
+    ? 'Continue with your Google account to open this Login Scout vault.'
     : isSignup
-      ? 'Choose a username and a 4-digit PIN to get started.'
-      : 'Enter your username and 4-digit PIN to continue.';
+      ? 'Choose a Login Scout username and a 4-digit vault PIN. This is not a Google, Steam, or bank login.'
+      : 'Enter your Login Scout username and vault PIN. This page only unlocks Login Scout — not other websites.';
   $: submitLabel = busy
     ? isSignup
       ? 'Creating vault…'
@@ -202,20 +202,24 @@
           <IconBrandGoogle size={18} stroke={2} />
           {googleBusy ? 'Opening Google…' : 'Continue with Google'}
         </Button>
+        <p class="text-center text-[12px] leading-relaxed text-mute">
+          Opens Google’s official sign-in (<span class="text-ink">accounts.google.com</span>). Login Scout never asks
+          for your Google password.
+        </p>
 
         <Divider label="or continue with username" />
 
         <form class="grid gap-3.5" on:submit|preventDefault={submit}>
           <Field
             id="rd-auth-username"
-            label="Username"
+            label="Login Scout username"
             placeholder="your-name"
             bind:value={username}
-            hint="Finds your vault"
+            hint="Your Login Scout vault name — not a Google/Steam password"
           />
 
           <div>
-            <Label forId="rd-auth-password" hint="4 digits">PIN</Label>
+            <Label forId="rd-auth-password" hint="4 digits">Vault PIN</Label>
             <PasswordField
               id="rd-auth-password"
               bind:value={password}
@@ -230,7 +234,7 @@
 
           {#if isSignup}
             <div>
-              <Label forId="rd-auth-confirm">Confirm PIN</Label>
+              <Label forId="rd-auth-confirm">Confirm vault PIN</Label>
               <PasswordField
                 id="rd-auth-confirm"
                 bind:value={confirmPassword}
@@ -252,7 +256,8 @@
               <IconShieldLock size={15} stroke={1.8} />
             </span>
             <p class="text-[12px] leading-relaxed">
-              Your username finds your vault. Your PIN encrypts it and never leaves this browser.
+              This form unlocks <strong class="font-medium text-ink">your Login Scout vault</strong> only. Your PIN
+              encrypts it locally and never leaves this browser.
             </p>
           </div>
 
@@ -281,12 +286,17 @@
         </a>
       </p>
 
-      <a
-        href="/onboarding"
-        class="text-center text-[13px] text-mute underline decoration-[var(--color-line)] underline-offset-4 transition-colors duration-150 hover:text-ink"
-      >
-        Take the quick tour
-      </a>
+      <div class="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[12px] text-mute">
+        <a href="/privacy" class="underline decoration-[var(--color-line)] underline-offset-4 hover:text-ink"
+          >Privacy</a
+        >
+        <a href="/terms" class="underline decoration-[var(--color-line)] underline-offset-4 hover:text-ink">Terms</a>
+        <a
+          href="/onboarding"
+          class="underline decoration-[var(--color-line)] underline-offset-4 hover:text-ink"
+          >Product tour</a
+        >
+      </div>
     </section>
   </div>
 </main>

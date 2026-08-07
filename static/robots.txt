@@ -1,0 +1,15 @@
+# Login Scout — https://loginscout.com
+User-agent: *
+Allow: /
+Allow: /login
+Allow: /signup
+Allow: /blog
+Allow: /privacy.html
+Allow: /terms.html
+Allow: /onboarding
+
+# App shell + APIs are private product surfaces
+Disallow: /app
+Disallow: /api/
+
+Sitemap: https://loginscout.com/sitemap.xml

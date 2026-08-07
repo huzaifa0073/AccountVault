@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Privacy Policy · Login Scout</title>
+    <meta
+      name="description"
+      content="Privacy Policy for Login Scout — a private encrypted account library. We do not impersonate other brands or ask for third-party passwords."
+    />
+    <link rel="icon" type="image/svg+xml" href="/vault-icon.svg" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #fafafa;
+        --ink: #111827;
+        --mute: #6b7280;
+        --line: #e5e7eb;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0b1220;
+          --ink: #e5e7eb;
+          --mute: #9ca3af;
+          --line: #1f2937;
+        }
+      }
+      body {
+        margin: 0;
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+        line-height: 1.6;
+      }
+      header,
+      main {
+        max-width: 720px;
+        margin: 0 auto;
+        padding: 1.25rem;
+      }
+      header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 1px solid var(--line);
+      }
+      a {
+        color: var(--ink);
+      }
+      nav a {
+        margin-left: 1rem;
+        color: var(--mute);
+        text-decoration: none;
+      }
+      h1 {
+        letter-spacing: -0.04em;
+        margin: 0.35rem 0;
+      }
+      h2 {
+        margin: 1.6rem 0 0.5rem;
+        font-size: 1.05rem;
+      }
+      p,
+      li {
+        color: var(--mute);
+      }
+      ul {
+        padding-left: 1.2rem;
+      }
+      .brand {
+        font-weight: 600;
+        text-decoration: none;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="/">Login Scout</a>
+      <nav>
+        <a href="/privacy.html">Privacy</a>
+        <a href="/terms.html">Terms</a>
+        <a href="/login">Sign in</a>
+      </nav>
+    </header>
+    <main>
+      <p style="color: var(--mute); font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase">
+        Login Scout
+      </p>
+      <h1>Privacy Policy</h1>
+      <p>Last updated August 7, 2026</p>
+
+      <h2>Who we are</h2>
+      <p>
+        Login Scout (<a href="https://loginscout.com">loginscout.com</a>) is a private account library for
+        storing your own game logins, recovery notes, temporary mail addresses, and related account metadata.
+        We are not Google, Steam, Discord, a bank, or any other third party. We never ask for another company’s
+        passwords on a fake login page.
+      </p>
+
+      <h2>What we collect</h2>
+      <ul>
+        <li>
+          <strong>Account identity:</strong> email/name from Google sign-in (via Google’s official OAuth flow),
+          or a username you choose.
+        </li>
+        <li>
+          <strong>Encrypted vault ciphertext:</strong> when cloud sync is enabled, we store only encrypted
+          blobs. Your PIN stays on your device and is used to decrypt locally.
+        </li>
+        <li>
+          <strong>Billing data:</strong> handled by Stripe when you upgrade. We do not store full card numbers.
+        </li>
+        <li>
+          <strong>Product usage:</strong> basic operational logs needed to run the service (for example API
+          errors and rate limits).
+        </li>
+      </ul>
+
+      <h2>What we do not do</h2>
+      <ul>
+        <li>We do not sell personal data.</li>
+        <li>We do not ask you to type Google, bank, or platform passwords into Login Scout forms.</li>
+        <li>We do not install software through misleading download prompts.</li>
+        <li>We do not impersonate other brands or operating-system warning screens.</li>
+      </ul>
+
+      <h2>Google sign-in</h2>
+      <p>
+        “Continue with Google” sends you to Google’s real sign-in pages (<code>accounts.google.com</code>).
+        Login Scout only receives a verified email/profile after you approve access. We never see your Google
+        password.
+      </p>
+
+      <h2>Contact</h2>
+      <p>Privacy or security questions: <a href="mailto:security@loginscout.com">security@loginscout.com</a></p>
+    </main>
+  </body>
+</html>

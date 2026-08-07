@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Terms of Service · Login Scout</title>
+    <meta
+      name="description"
+      content="Terms of Service for Login Scout, a personal encrypted account vault for organizing your own logins."
+    />
+    <link rel="icon" type="image/svg+xml" href="/vault-icon.svg" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #fafafa;
+        --ink: #111827;
+        --mute: #6b7280;
+        --line: #e5e7eb;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0b1220;
+          --ink: #e5e7eb;
+          --mute: #9ca3af;
+          --line: #1f2937;
+        }
+      }
+      body {
+        margin: 0;
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+        line-height: 1.6;
+      }
+      header,
+      main {
+        max-width: 720px;
+        margin: 0 auto;
+        padding: 1.25rem;
+      }
+      header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 1px solid var(--line);
+      }
+      a {
+        color: var(--ink);
+      }
+      nav a {
+        margin-left: 1rem;
+        color: var(--mute);
+        text-decoration: none;
+      }
+      h1 {
+        letter-spacing: -0.04em;
+        margin: 0.35rem 0;
+      }
+      h2 {
+        margin: 1.6rem 0 0.5rem;
+        font-size: 1.05rem;
+      }
+      p,
+      li {
+        color: var(--mute);
+      }
+      ul {
+        padding-left: 1.2rem;
+      }
+      .brand {
+        font-weight: 600;
+        text-decoration: none;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="/">Login Scout</a>
+      <nav>
+        <a href="/privacy.html">Privacy</a>
+        <a href="/terms.html">Terms</a>
+        <a href="/login">Sign in</a>
+      </nav>
+    </header>
+    <main>
+      <p style="color: var(--mute); font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase">
+        Login Scout
+      </p>
+      <h1>Terms of Service</h1>
+      <p>Last updated August 7, 2026</p>
+
+      <h2>The service</h2>
+      <p>
+        Login Scout provides a personal encrypted vault for organizing accounts you already own. You are
+        responsible for the credentials and notes you store, and for complying with the terms of the platforms
+        those accounts belong to.
+      </p>
+
+      <h2>Acceptable use</h2>
+      <ul>
+        <li>Do not use Login Scout to phish, steal, or traffic accounts that are not yours.</li>
+        <li>Do not attempt to break encryption, abuse APIs, or disrupt the service.</li>
+        <li>Do not use temp mail / burner features for fraud, spam, or illegal activity.</li>
+      </ul>
+
+      <h2>Accounts and billing</h2>
+      <p>
+        Free and paid plans are described in the product. Paid subscriptions are billed through Stripe. You can
+        cancel according to the options shown in billing settings.
+      </p>
+
+      <h2>No warranty</h2>
+      <p>
+        The service is provided as-is. Keep your own backups of critical credentials. If you forget your vault
+        PIN, we cannot recover plaintext secrets.
+      </p>
+
+      <h2>Contact</h2>
+      <p>Questions: <a href="mailto:security@loginscout.com">security@loginscout.com</a></p>
+    </main>
+  </body>
+</html>

@@ -3,3 +3,6 @@
 # and causes ERR_TOO_MANY_REDIRECTS.
 #
 # All app routes are prerendered; Cloudflare serves `foo.html` at `/foo`.
+
+/privacy /privacy.html 302
+/terms /terms.html 302

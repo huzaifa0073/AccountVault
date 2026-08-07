@@ -351,6 +351,8 @@
       <div class="flex flex-wrap gap-5">
         <a href="/blog" class="hover:text-ink">Blog</a>
         <a href="/onboarding" class="hover:text-ink">Tour</a>
+        <a href="/privacy" class="hover:text-ink">Privacy</a>
+        <a href="/terms" class="hover:text-ink">Terms</a>
         <a href="/login" class="hover:text-ink">Sign in</a>
         <a href="/signup" class="hover:text-ink">Create vault</a>
       </div>

@@ -1,0 +1,7 @@
+Contact: mailto:security@loginscout.com
+Contact: https://loginscout.com/privacy
+Expires: 2027-08-07T00:00:00.000Z
+Preferred-Languages: en
+Canonical: https://loginscout.com/.well-known/security.txt
+Policy: https://loginscout.com/privacy
+Hiring: https://loginscout.com/
