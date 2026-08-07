@@ -202,10 +202,6 @@
           <IconBrandGoogle size={18} stroke={2} />
           {googleBusy ? 'Opening Google…' : 'Continue with Google'}
         </Button>
-        <p class="text-center text-[12px] leading-relaxed text-mute">
-          Opens Google’s official sign-in (<span class="text-ink">accounts.google.com</span>). Login Scout never asks
-          for your Google password.
-        </p>
 
         <Divider label="or continue with username" />
 
