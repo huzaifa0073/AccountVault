@@ -10,7 +10,11 @@
 </script>
 
 <svelte:head>
-  <title>Account Vault</title>
+  <title>Login Scout — Private encrypted account library</title>
+  <meta
+    name="description"
+    content="Login Scout is a private encrypted vault for your own game and service logins. Device-side encryption, optional cloud sync, temp mail, and burner numbers. We never impersonate other brands."
+  />
   <meta name="av-asset-epoch" content={assetEpoch} />
 </svelte:head>
 

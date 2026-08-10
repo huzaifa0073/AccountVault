@@ -1,6 +1,10 @@
 # HTML / SPA shells must never be cached across deploys — hashed JS chunks change every build.
 /*
   Cache-Control: no-cache
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
 
 # Fingerprinted build assets are safe to cache forever when they are real
 # JS/CSS. Missing hashes must NOT inherit this (see functions/_middleware.js) —

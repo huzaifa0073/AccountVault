@@ -23,7 +23,11 @@
 </script>
 
 <svelte:head>
-  <title>Sign in · Account Vault</title>
+  <title>Sign in · Login Scout</title>
+  <meta
+    name="description"
+    content="Sign in to your Login Scout vault. Continue with Google’s official OAuth or unlock with your Login Scout username and PIN. We never ask for third-party passwords."
+  />
 </svelte:head>
 
 {#if !snap.appBooting && !snap.isUnlocked}

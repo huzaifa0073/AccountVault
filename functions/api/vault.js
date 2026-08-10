@@ -43,7 +43,7 @@ function randomKeyBase64() {
 }
 
 // Google-only mode intentionally trades zero-knowledge encryption for convenience:
-// Account Vault stores a random 256-bit AES key in D1 and returns it only to the
+// Login Scout stores a random 256-bit AES key in D1 and returns it only to the
 // authenticated Google session on this origin. Username/PIN vaults remain local-only.
 async function googleKeyFor(env, userId) {
   await ensureGoogleKeyTable(env);

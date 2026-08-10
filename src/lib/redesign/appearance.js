@@ -339,6 +339,24 @@ export function normalizeAppearance(value) {
   return { mode, accent, radius, surface, background, cta };
 }
 
+/** @param {unknown} value */
+export function coerceAppearance(value) {
+  if (!value || typeof value !== 'object') return null;
+  return normalizeAppearance(/** @type {Partial<AppearancePrefs>} */ (value));
+}
+
+/** @param {AppearancePrefs} a @param {AppearancePrefs} b */
+export function sameAppearance(a, b) {
+  return (
+    a?.mode === b?.mode &&
+    a?.accent === b?.accent &&
+    a?.radius === b?.radius &&
+    a?.surface === b?.surface &&
+    a?.background === b?.background &&
+    a?.cta === b?.cta
+  );
+}
+
 export function prefersDarkScheme() {
   if (typeof window === 'undefined' || !window.matchMedia) return false;
   return window.matchMedia('(prefers-color-scheme: dark)').matches;

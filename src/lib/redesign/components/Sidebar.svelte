@@ -133,7 +133,7 @@
         <LogoMark size={28} />
         {#if !collapsed}
           <span class="min-w-0">
-            <span class="block truncate text-[14px] font-semibold tracking-[-0.02em] text-ink">Account Vault</span>
+            <span class="block truncate text-[14px] font-semibold tracking-[-0.02em] text-ink">Login Scout</span>
             <span class="block truncate text-[11px] uppercase tracking-[0.08em] text-mute">Private library</span>
           </span>
         {/if}

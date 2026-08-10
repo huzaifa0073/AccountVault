@@ -224,7 +224,7 @@
         {#if accessEmail}
           <div class="auth-security-note">
             <span aria-hidden="true"><IconShieldLock size={19} stroke={1.9} /></span>
-            <p>This convenience mode is not zero-knowledge: Account Vault stores the random key needed to decrypt your vault and releases it only to your authenticated Google session.</p>
+            <p>This convenience mode is not zero-knowledge: Login Scout stores the random key needed to decrypt your vault and releases it only to your authenticated Google session.</p>
           </div>
         {:else}
           <div class="current-pin-panel">
@@ -292,7 +292,7 @@
         <div class="settings-section-heading">
           <div>
             <h3 id="appearance-settings-title">Appearance</h3>
-            <p>Select the theme used across your account vault.</p>
+            <p>Select the theme used across your Login Scout.</p>
           </div>
         </div>
         <div class="theme-choice" role="group" aria-label="Vault theme">

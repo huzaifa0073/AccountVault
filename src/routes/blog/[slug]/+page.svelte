@@ -7,7 +7,7 @@
 </script>
 
 <svelte:head>
-  <title>{post ? `${post.title} · Account Vault` : 'Post · Account Vault'}</title>
+  <title>{post ? `${post.title} · Login Scout` : 'Post · Login Scout'}</title>
   {#if post}
     <meta name="description" content={post.excerpt} />
   {/if}
