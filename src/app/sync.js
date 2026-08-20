@@ -21,7 +21,7 @@ export function parseEncryptedBackupText(text) {
     if (!parsed?.ciphertext || !parsed?.iv || !parsed?.salt) {
       return {
         ok: false,
-        error: 'That backup file does not look like an Account Vault backup.'
+        error: 'That backup file does not look like a Login Scout backup.'
       };
     }
     return { ok: true, vault: parsed };

@@ -73,10 +73,10 @@
 </script>
 
 <svelte:head>
-  <title>Welcome to Account Vault</title>
+  <title>Welcome to Login Scout</title>
   <meta
     name="description"
-    content="Set up your private Account Vault and keep every login organized in one secure place."
+    content="Set up your private Login Scout and keep every login organized in one secure place."
   />
 </svelte:head>
 
@@ -89,7 +89,7 @@
   <header class="onboarding-header">
     <a class="onboarding-brand" href="/">
       <span><IconLock size={19} stroke={2.1} /></span>
-      <strong>Account Vault</strong>
+      <strong>Login Scout</strong>
     </a>
     <div class="onboarding-progress" aria-label={`Onboarding step ${step + 1} of ${totalSteps}`}>
       {#each Array(totalSteps) as _, index}
@@ -179,7 +179,7 @@
             <div class="step-copy">
               <p class="step-kicker">Security you control</p>
               <h1>Your vault is encrypted before it syncs.</h1>
-              <p>Account Vault protects your library with device-side encryption and a PIN only you know.</p>
+              <p>Login Scout protects your library with device-side encryption and a PIN only you know.</p>
               <div class="security-points">
                 <span><IconCheck size={17} stroke={2.5} /> AES-GCM encryption</span>
                 <span><IconCheck size={17} stroke={2.5} /> PIN-derived vault key</span>

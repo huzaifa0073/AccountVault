@@ -1,5 +1,5 @@
 /**
- * Cloudflare Email Worker for Account Vault temp mail.
+ * Cloudflare Email Worker for Login Scout temp mail.
  * Bind this Worker as the Email Routing catch-all destination for TEMP_MAIL_DOMAIN.
  */
 import {

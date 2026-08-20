@@ -1,6 +1,6 @@
 <script>
-  export let title = 'Account Vault';
-  export let url = 'vault.privatesolution.org/app';
+  export let title = 'Login Scout';
+  export let url = 'loginscout.com/app';
 </script>
 
 <div

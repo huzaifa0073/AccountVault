@@ -10,7 +10,7 @@
 </script>
 
 <svelte:head>
-  <title>Account Vault</title>
+  <title>Login Scout</title>
   <meta name="av-asset-epoch" content={assetEpoch} />
 </svelte:head>
 
