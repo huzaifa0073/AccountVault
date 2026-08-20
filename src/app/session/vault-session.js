@@ -87,7 +87,13 @@ export function bindableField(store, key) {
 
 /**
  * Vault auth/sync orchestration.
- * @param {{ onUnlocked?: () => void, onResumeOnboarding?: () => void, onLocked?: () => void, hasPendingEdits?: () => boolean }} hooks
+ * @param {{
+ *   onUnlocked?: () => void,
+ *   onResumeOnboarding?: () => void,
+ *   onLocked?: () => void,
+ *   hasPendingEdits?: () => boolean,
+ *   onProfileHydrated?: (profile: ReturnType<typeof normalizeProfile>) => void
+ * }} hooks
  */
 export function createVaultSession(hooks = {}) {
   const accounts = writable([]);
@@ -155,7 +161,9 @@ export function createVaultSession(hooks = {}) {
     let nextProfile = mergeProfileWithCache(decryptedVault.profile);
     accounts.set(nextAccounts);
     profile.set(nextProfile);
-    if (nextProfile.avatarUrl || nextProfile.displayName) cacheProfile(nextProfile);
+    if (nextProfile.avatarUrl || nextProfile.displayName || nextProfile.appearance) {
+      cacheProfile(nextProfile);
+    }
     selectedId.set(nextAccounts[0]?.id ?? null);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
     localStorage.setItem(USERNAME_KEY, normalizedCloudUsername());
@@ -169,6 +177,7 @@ export function createVaultSession(hooks = {}) {
       forceCloudUnlock: false,
       syncStatus: status
     });
+    hooks.onProfileHydrated?.(nextProfile);
     hooks.onUnlocked?.();
   }
 
@@ -484,7 +493,7 @@ export function createVaultSession(hooks = {}) {
       let nextProfile = mergeProfileWithCache(decryptedVault.profile);
       accounts.set(nextAccounts);
       profile.set(nextProfile);
-      if (nextProfile.avatarUrl || nextProfile.displayName) {
+      if (nextProfile.avatarUrl || nextProfile.displayName || nextProfile.appearance) {
         cacheProfile(nextProfile);
       }
       selectedId.set(nextAccounts[0]?.id ?? null);
@@ -507,6 +516,7 @@ export function createVaultSession(hooks = {}) {
         forceCloudUnlock: false,
         pinCode: ''
       });
+      hooks.onProfileHydrated?.(nextProfile);
       hooks.onUnlocked?.();
       if (loadedFromCloud && localNeedsCloudMerge) {
         await syncCloudVault(stored, nextAccounts.length);
@@ -761,6 +771,26 @@ export function createVaultSession(hooks = {}) {
     }
   }
 
+  /** Quietly persist appearance prefs into the encrypted vault for cross-browser sync. */
+  async function saveAppearance(prefs) {
+    const { isUnlocked } = snapshot();
+    if (!isUnlocked) return false;
+
+    const normalized = normalizeProfile({
+      ...get(profile),
+      appearance: prefs,
+      appearanceUpdatedAt: new Date().toISOString()
+    });
+    profile.set(normalized);
+    cacheProfile(normalized);
+
+    try {
+      return await queueVaultWrite(get(accounts), normalized);
+    } catch {
+      return false;
+    }
+  }
+
   function clearProfilePicture() {
     removeCachedProfilePicture(cachedProfileKey());
     return saveProfile({ ...get(profile), avatarUrl: '' }, 'Profile picture removed.');
@@ -858,6 +888,7 @@ export function createVaultSession(hooks = {}) {
       const currentSelected = get(selectedId);
       accounts.set(nextAccounts);
       profile.set(nextProfile);
+      cacheProfile(nextProfile);
       selectedId.set(
         nextAccounts.some((account) => account.id === currentSelected)
           ? currentSelected
@@ -867,6 +898,7 @@ export function createVaultSession(hooks = {}) {
         vaultKey: latestKey,
         cloudRevision: latestRevision ?? ''
       });
+      hooks.onProfileHydrated?.(nextProfile);
 
       const result = await vaultApi('save', {
         username,
@@ -1003,6 +1035,7 @@ export function createVaultSession(hooks = {}) {
         cloudRevision: cloudVault.revision ?? '',
         syncStatus: 'Updated from cloud.'
       });
+      hooks.onProfileHydrated?.(nextProfile);
     } catch (error) {
       if (!error.status) patch({ syncStatus: 'Offline. Your saved copy is still available.' });
     } finally {
@@ -1088,6 +1121,7 @@ export function createVaultSession(hooks = {}) {
     flushPendingAccountSave,
     saveAccounts,
     saveProfile,
+    saveAppearance,
     clearProfilePicture,
     changePin,
     resolveVaultConflict,

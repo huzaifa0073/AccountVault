@@ -1,6 +1,7 @@
 import { EMAIL_PATTERN } from './constants.js';
 import { defaultGameIcon, normalizeIconUrl } from './catalog.js';
 import { parseAccountTags, serializeAccountTags } from './tags.js';
+import { coerceAppearance } from '../lib/redesign/appearance.js';
 
 export function blankForm() {
   return {
@@ -35,10 +36,56 @@ export function blankProfile() {
 }
 
 export function normalizeProfile(nextProfile = {}) {
-  return {
+  const profile = {
     displayName: nextProfile.displayName ?? '',
     avatarUrl: nextProfile.avatarUrl ?? ''
   };
+
+  // Appearance syncs inside the encrypted vault so themes follow the account.
+  const appearance = coerceAppearance(nextProfile.appearance);
+  if (appearance) {
+    profile.appearance = appearance;
+    profile.appearanceUpdatedAt =
+      typeof nextProfile.appearanceUpdatedAt === 'string' ? nextProfile.appearanceUpdatedAt : '';
+  }
+
+  return profile;
+}
+
+function appearanceTimestamp(profile) {
+  const raw = profile?.appearanceUpdatedAt;
+  if (typeof raw !== 'string' || !raw) return 0;
+  const ms = Date.parse(raw);
+  return Number.isFinite(ms) ? ms : 0;
+}
+
+function pickSyncedAppearance(cloudProfile, localProfile) {
+  const cloudAppearance = coerceAppearance(cloudProfile?.appearance);
+  const localAppearance = coerceAppearance(localProfile?.appearance);
+  if (cloudAppearance && localAppearance) {
+    return appearanceTimestamp(localProfile) > appearanceTimestamp(cloudProfile)
+      ? {
+          appearance: localAppearance,
+          appearanceUpdatedAt: localProfile.appearanceUpdatedAt || ''
+        }
+      : {
+          appearance: cloudAppearance,
+          appearanceUpdatedAt: cloudProfile.appearanceUpdatedAt || ''
+        };
+  }
+  if (localAppearance) {
+    return {
+      appearance: localAppearance,
+      appearanceUpdatedAt: localProfile.appearanceUpdatedAt || ''
+    };
+  }
+  if (cloudAppearance) {
+    return {
+      appearance: cloudAppearance,
+      appearanceUpdatedAt: cloudProfile.appearanceUpdatedAt || ''
+    };
+  }
+  return {};
 }
 
 export function normalizeAccount(account) {
@@ -102,7 +149,8 @@ export function mergeVaultPayloads(cloudVault, localVault) {
     accounts: [...mergedAccounts.values()],
     profile: {
       displayName: localProfile.displayName || cloudProfile.displayName,
-      avatarUrl: localProfile.avatarUrl || cloudProfile.avatarUrl
+      avatarUrl: localProfile.avatarUrl || cloudProfile.avatarUrl,
+      ...pickSyncedAppearance(cloudProfile, localProfile)
     }
   });
 }

@@ -19,7 +19,13 @@
     name: 'Plus',
     monthly: 4.99,
     yearly: 49,
-    features: ['Store up to 100 accounts', 'Encrypted cloud sync', 'Quick links and reminders']
+    features: [
+      'Store up to 100 accounts',
+      'Encrypted cloud sync',
+      'Unlimited temporary mailbox addresses',
+      'Burner number access',
+      'Quick links and reminders'
+    ]
   };
 
   $: yearlyMonthly = plan.yearly / 12;
@@ -34,10 +40,10 @@
 
 <section class:embedded class="paywall" aria-labelledby="paywall-title">
   <header class="paywall-topbar">
-    <div class="paywall-brand" aria-label="Account Vault Premium">
+    <div class="paywall-brand" aria-label="Login Scout Premium">
       <span class="paywall-brand-icon"><IconLock size={18} stroke={2.1} /></span>
       <span class="paywall-brand-copy">
-        <strong>Account Vault</strong>
+        <strong>Login Scout</strong>
         <small>Premium</small>
       </span>
     </div>

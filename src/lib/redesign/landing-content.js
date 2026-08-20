@@ -217,7 +217,7 @@ export function getBlogPost(slug) {
 export const blogBodies = {
   'organize-gaming-logins': [
     'Most collectors start with a notes app, then a sheet, then a password manager that was never designed for linked consoles and recovery emails.',
-    'Account Vault treats every login as a library card: platform, credentials, status, and the links that matter — tracker pages, Discord tags, recovery inboxes.',
+    'Login Scout treats every login as a library card: platform, credentials, status, and the links that matter — tracker pages, Discord tags, recovery inboxes.',
     'Start with three categories you already use (Gaming, Email, Social). Tag the rest later. Favorites should be the five accounts you open every week, not everything you own.',
     'When a season pass expires, mark the account Expired instead of deleting it. Future-you will thank present-you when the store email still matters.'
   ],
@@ -235,7 +235,7 @@ export const blogBodies = {
   ],
   'mfa-import-checklist': [
     'Before you leave an authenticator app, export or photograph every otpauth secret you still need. Codes stop working the moment the old app is wiped.',
-    'In Account Vault MFA, paste otpauth:// URIs or import a JSON export. Confirm each 6-digit code matches the old app before you remove anything.',
+    'In Login Scout MFA, paste otpauth:// URIs or import a JSON export. Confirm each 6-digit code matches the old app before you remove anything.',
     'Keep a printed or offline backup of recovery codes from the original services. TOTP apps fail; recovery codes are the spare key.',
     'When migration checks out, retire the old authenticator. One source of truth beats two half-updated lists.'
   ]

@@ -81,7 +81,7 @@
 </script>
 
 {#if appBooting}
-  <main class="app-boot" aria-busy="true" aria-label="Restoring your account vault">
+  <main class="app-boot" aria-busy="true" aria-label="Restoring your Login Scout">
     <span class="app-boot-mark" aria-hidden="true"><IconLock size={21} stroke={2.2} /></span>
   </main>
 {:else}
@@ -93,7 +93,7 @@
         <div class="auth-showcase-brand">
           <span class="auth-brand-mark" aria-hidden="true"><IconLock size={22} stroke={2} /></span>
           <div>
-            <strong>Account Vault</strong>
+            <strong>Login Scout</strong>
             <small>Private account library</small>
           </div>
         </div>
@@ -127,7 +127,7 @@
           <div class="auth-brand auth-brand-mobile">
             <span class="auth-brand-mark" aria-hidden="true"><IconLock size={20} stroke={2} /></span>
             <span class="auth-brand-copy">
-              <strong>Account Vault</strong>
+              <strong>Login Scout</strong>
               <small>Private account library</small>
             </span>
           </div>
@@ -178,7 +178,7 @@
           <span aria-hidden="true"><IconShieldLock size={18} stroke={1.9} /></span>
           <p>
             {accessEmail
-              ? 'Convenience mode: Account Vault manages your encryption key, so Google vaults are not zero-knowledge.'
+              ? 'Convenience mode: Login Scout manages your encryption key, so Google vaults are not zero-knowledge.'
               : 'Your username finds your vault. Your PIN encrypts it and never leaves this browser.'}
           </p>
         </div>

@@ -11,10 +11,13 @@
   import LogoMark from './redesign/components/LogoMark.svelte';
   import {
     applyAppearanceToElement,
+    coerceAppearance,
     DEFAULT_APPEARANCE,
+    normalizeAppearance,
     persistAppearancePrefs,
     readAppearancePrefs,
-    resolveAppearanceMode
+    resolveAppearanceMode,
+    sameAppearance
   } from './redesign/appearance.js';
   import { vaultApi } from '../app/vault-service.ts';
   import {
@@ -131,11 +134,15 @@
   let accountEditor;
   let accountsManager;
 
+  let appearanceSyncTimer = null;
+  let applyingCloudAppearance = false;
+
   const vaultSession = createVaultSession({
     onUnlocked: () => billingController.loadBillingStatus(),
     onResumeOnboarding: () => resumeOnboardingIfNeeded(openOnboarding),
     onLocked: () => resetUiAfterLock(),
-    hasPendingEdits: () => accountEditor.getPendingEdits().size > 0
+    hasPendingEdits: () => accountEditor.getPendingEdits().size > 0,
+    onProfileHydrated: (nextProfile) => hydrateAppearanceFromProfile(nextProfile)
   });
 
   const {
@@ -158,6 +165,7 @@
     loadCloudIdentity,
     saveAccounts,
     saveProfile,
+    saveAppearance,
     clearProfilePicture: clearProfilePictureSession,
     changePin: changePinSession,
     flushPendingAccountSave,
@@ -842,7 +850,7 @@
   }
 
   function applyAppearance() {
-    appearance = persistAppearancePrefs(appearance);
+    appearance = persistAppearancePrefs(normalizeAppearance(appearance));
     theme = resolveAppearanceMode(appearance);
     appearanceStore.set(appearance);
     applyAppearanceToElement(rootEl, appearance);
@@ -850,9 +858,35 @@
     syncSystemThemeListener();
   }
 
+  function queueAppearanceCloudSync(prefs) {
+    if (!browser || applyingCloudAppearance) return;
+    if (!get(sessionStore).isUnlocked) return;
+    if (appearanceSyncTimer) window.clearTimeout(appearanceSyncTimer);
+    appearanceSyncTimer = window.setTimeout(() => {
+      appearanceSyncTimer = null;
+      void saveAppearance(prefs);
+    }, 450);
+  }
+
+  function hydrateAppearanceFromProfile(nextProfile) {
+    const cloudAppearance = coerceAppearance(nextProfile?.appearance);
+    if (cloudAppearance) {
+      if (sameAppearance(cloudAppearance, appearance)) return;
+      applyingCloudAppearance = true;
+      appearance = cloudAppearance;
+      applyAppearance();
+      applyingCloudAppearance = false;
+      return;
+    }
+
+    // First sync: push this browser's theme into the vault so other devices inherit it.
+    queueAppearanceCloudSync(appearance);
+  }
+
   function setAppearance(next) {
-    appearance = { ...appearance, ...next };
+    appearance = normalizeAppearance({ ...appearance, ...next });
     applyAppearance();
+    queueAppearanceCloudSync(appearance);
   }
 
   /**
@@ -919,6 +953,10 @@
 
   onDestroy(() => {
     systemThemeMq = null;
+    if (appearanceSyncTimer) {
+      window.clearTimeout(appearanceSyncTimer);
+      appearanceSyncTimer = null;
+    }
   });
 
   function deleteAccount(id, options = { confirmDelete: true }) {

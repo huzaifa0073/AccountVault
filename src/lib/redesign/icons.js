@@ -16,6 +16,7 @@ export {
   IconChevronUp,
   IconCamera,
   IconClock,
+  IconCloud,
   IconCopy,
   IconCreditCard,
   IconCrown,
