@@ -11,7 +11,7 @@
     trustedPlatforms
   } from '../landing-content.js';
   import { getRedesignTheme } from '../theme.js';
-  import { IconCheck } from '../icons.js';
+  import { IconBrandInstagram, IconCheck } from '../icons.js';
 
   const { theme, toggleTheme } = getRedesignTheme();
   let showcaseId = 'library';
@@ -358,13 +358,22 @@
         <LogoMark size={22} />
         <span class="font-medium">LoginScout</span>
       </div>
-      <div class="flex flex-wrap gap-5">
+      <div class="flex flex-wrap items-center gap-5">
         <a href="/blog" class="hover:text-ink">Blog</a>
         <a href="/onboarding" class="hover:text-ink">Tour</a>
         <a href="/login" class="hover:text-ink">Sign in</a>
         <a href="/signup" class="hover:text-ink">Create vault</a>
+        <a
+          href="https://www.instagram.com/login_scout"
+          class="inline-flex items-center gap-1.5 hover:text-ink"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <IconBrandInstagram size={16} stroke={1.7} />
+          Instagram
+        </a>
       </div>
-      <span>Encrypted on device. Optional cloud sync.</span>
+      <span>Made in Texas, USA with ❤️</span>
     </div>
   </footer>
 </div>

@@ -7,6 +7,7 @@ export {
   IconAt,
   IconBookmark,
   IconBrandGoogle,
+  IconBrandInstagram,
   IconCalendar,
   IconCategory,
   IconCheck,
