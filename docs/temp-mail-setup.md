@@ -1,6 +1,6 @@
 # Temp mail setup (Cloudflare)
 
-Account Vault can create disposable addresses on your domain and show verification codes in **New entry**.
+LoginScout can create disposable addresses on your domain and show verification codes in **New entry**.
 
 ## Current default
 

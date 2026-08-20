@@ -78,7 +78,7 @@
       {#if sidebarOpen}
         <div class="vault-brand-copy">
           <span>Private library</span>
-          <strong>Account Vault</strong>
+          <strong>LoginScout</strong>
         </div>
       {/if}
     </div>

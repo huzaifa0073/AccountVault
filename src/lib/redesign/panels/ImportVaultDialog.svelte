@@ -41,7 +41,7 @@
   $: duplicateCount = items.filter((i) => i.duplicate).length;
   $: title =
     step === 'select'
-      ? 'Import into Account Vault'
+      ? 'Import into LoginScout'
       : step === 'guide'
         ? `Import from ${source?.label || 'source'}`
         : step === 'preview'

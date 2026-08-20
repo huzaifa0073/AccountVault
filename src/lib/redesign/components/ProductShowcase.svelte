@@ -78,7 +78,7 @@
   </div>
 
   <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px] lg:items-end">
-    <DesktopFrame title="Account Vault" url="vault.privatesolution.org{urlPath}">
+    <DesktopFrame title="LoginScout" url="vault.privatesolution.org{urlPath}">
       {#key activeId}
         <div class="relative h-full min-h-[280px] md:min-h-[420px]" in:fade={{ duration: 220 }}>
           {#if active.video}

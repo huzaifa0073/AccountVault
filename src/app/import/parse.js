@@ -66,7 +66,7 @@ function sourceLabel(sourceId) {
     lastpass: 'LastPass',
     keepass: 'KeePass',
     csv: 'CSV',
-    vault: 'Account Vault'
+    vault: 'LoginScout'
   };
   return labels[sourceId] || 'password manager';
 }

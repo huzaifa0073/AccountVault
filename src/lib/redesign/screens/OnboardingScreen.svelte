@@ -54,7 +54,7 @@
   <header class="flex items-center justify-between gap-3 px-5 py-4 sm:px-8">
     <a href="/" class="flex items-center gap-2.5">
       <LogoMark size={30} />
-      <span class="text-[14px] font-semibold tracking-[-0.02em] text-ink">Account Vault</span>
+      <span class="text-[14px] font-semibold tracking-[-0.02em] text-ink">LoginScout</span>
     </a>
     <div class="flex items-center gap-1">
       <ThemeToggle theme={$theme} on:click={toggleTheme} />

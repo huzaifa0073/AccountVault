@@ -34,10 +34,10 @@
 
 <section class:embedded class="paywall" aria-labelledby="paywall-title">
   <header class="paywall-topbar">
-    <div class="paywall-brand" aria-label="Account Vault Premium">
+    <div class="paywall-brand" aria-label="LoginScout Premium">
       <span class="paywall-brand-icon"><img src="/login-scout-mark.png" alt="" width="30" height="30" /></span>
       <span class="paywall-brand-copy">
-        <strong>Account Vault</strong>
+        <strong>LoginScout</strong>
         <small>Premium</small>
       </span>
     </div>

@@ -50,7 +50,7 @@ export function vaultEmailLocalPart(vaultIdentity = '') {
 }
 
 /**
- * Suggest a login email from the Account Vault username.
+ * Suggest a login email from the LoginScout username.
  * Uses Gmail plus-addressing so each generate stays unique.
  */
 export function generateVaultEmail(vaultIdentity = '', { domain = 'gmail.com' } = {}) {

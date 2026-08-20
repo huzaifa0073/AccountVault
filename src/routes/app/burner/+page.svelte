@@ -3,7 +3,7 @@
 </script>
 
 <svelte:head>
-  <title>Burner number · Account Vault</title>
+  <title>Burner number · LoginScout</title>
 </svelte:head>
 
 <BurnerNumberScreen />

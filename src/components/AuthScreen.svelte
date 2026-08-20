@@ -96,7 +96,7 @@
             <img src="/login-scout-mark.png" alt="" width="40" height="40" />
           </span>
           <div>
-            <strong>Account Vault</strong>
+            <strong>LoginScout</strong>
             <small>Private account library</small>
           </div>
         </div>
@@ -132,7 +132,7 @@
               <img src="/login-scout-mark.png" alt="" width="40" height="40" />
             </span>
             <span class="auth-brand-copy">
-              <strong>Account Vault</strong>
+              <strong>LoginScout</strong>
               <small>Private account library</small>
             </span>
           </div>
@@ -183,7 +183,7 @@
           <span aria-hidden="true"><IconShieldLock size={18} stroke={1.9} /></span>
           <p>
             {accessEmail
-              ? 'Convenience mode: Account Vault manages your encryption key, so Google vaults are not zero-knowledge.'
+              ? 'Convenience mode: LoginScout manages your encryption key, so Google vaults are not zero-knowledge.'
               : 'Your username finds your vault. Your PIN encrypts it and never leaves this browser.'}
           </p>
         </div>

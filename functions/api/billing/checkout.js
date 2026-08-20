@@ -15,7 +15,7 @@ export async function onRequestPost({ request, env }) {
 
     const plan = body.plan === 'pro' ? 'pro' : body.plan === 'premium' ? 'premium' : '';
     const interval = body.interval === 'yearly' ? 'yearly' : 'monthly';
-    if (!plan) return json({ error: 'Choose a valid Account Vault plan.' }, 400);
+    if (!plan) return json({ error: 'Choose a valid LoginScout plan.' }, 400);
 
     const priceId = priceIdFor(plan, interval, env);
     if (!priceId) return json({ error: `The ${plan} ${interval} Stripe price is not configured.` }, 503);

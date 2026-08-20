@@ -3,7 +3,7 @@
 </script>
 
 <svelte:head>
-  <title>Notes · Account Vault</title>
+  <title>Notes · LoginScout</title>
 </svelte:head>
 
 <NotesScreen />

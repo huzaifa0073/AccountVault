@@ -20,7 +20,7 @@
 </script>
 
 <svelte:head>
-  <title>Redesign · Account Vault</title>
+  <title>Redesign · LoginScout</title>
 </svelte:head>
 
 <div class="mx-auto max-w-3xl px-5 py-12">
@@ -29,7 +29,7 @@
       <div class="flex items-center gap-2.5">
         <LogoMark size={32} />
         <div>
-          <p class="text-[15px] font-semibold tracking-[-0.02em]">Account Vault</p>
+          <p class="text-[15px] font-semibold tracking-[-0.02em]">LoginScout</p>
           <p class="text-[12px] uppercase tracking-[0.1em] text-mute">Redesign lab</p>
         </div>
       </div>

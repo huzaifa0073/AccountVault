@@ -3,7 +3,7 @@
 </script>
 
 <svelte:head>
-  <title>Temp mail · Account Vault</title>
+  <title>Temp mail · LoginScout</title>
 </svelte:head>
 
 <TempMailScreen />

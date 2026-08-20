@@ -298,7 +298,7 @@
     notice = '';
     try {
       const data = await loadPermanent(true);
-      notice = `Seeded ${data.seeded || 0} Login Scout address(es).`;
+      notice = `Seeded ${data.seeded || 0} LoginScout address(es).`;
     } catch (err) {
       error = err?.message || 'Could not seed permanent mailboxes.';
     } finally {
@@ -758,7 +758,7 @@
 </script>
 
 <svelte:head>
-  <title>Admin · Login Scout</title>
+  <title>Admin · LoginScout</title>
 </svelte:head>
 
 <main class="rd-root min-h-[100dvh] bg-[var(--color-paper-2)] text-ink">
@@ -769,7 +769,7 @@
       <div class="flex min-w-0 items-center gap-3">
         <LogoMark size={34} />
         <div class="min-w-0">
-          <p class="text-[11px] uppercase tracking-[0.08em] text-mute">Login Scout</p>
+          <p class="text-[11px] uppercase tracking-[0.08em] text-mute">LoginScout</p>
           <h1 class="truncate text-[18px] font-semibold tracking-[-0.02em]">Admin dashboard</h1>
         </div>
       </div>
@@ -1042,9 +1042,9 @@
           <div class="flex min-w-0 items-center gap-2">
             <IconKey size={16} stroke={1.7} />
             <div class="min-w-0">
-              <h2 class="text-[15px] font-semibold">Login Scout accounts</h2>
+              <h2 class="text-[15px] font-semibold">LoginScout accounts</h2>
               <p class="text-[12px] text-mute">
-                Shared logins for the team — Instagram, Discord, Gmail, and anything else Login Scout uses.
+                Shared logins for the team — Instagram, Discord, Gmail, and anything else LoginScout uses.
               </p>
             </div>
           </div>
@@ -1060,7 +1060,7 @@
               <p class="text-[13px] font-medium text-ink">{editingId ? 'Edit login' : 'New shared login'}</p>
             </div>
             <div class="grid gap-3 sm:grid-cols-2">
-              <Field label="Title" bind:value={formTitle} placeholder="Login Scout Instagram" />
+              <Field label="Title" bind:value={formTitle} placeholder="LoginScout Instagram" />
               <div>
                 <p class="mb-1.5 text-[12px] font-medium text-mute">Platform</p>
                 <Select options={platformOptions} bind:value={formPlatform} />
@@ -1135,7 +1135,7 @@
             </div>
           {:else}
             <p class="px-3 py-8 text-center text-[13px] text-mute">
-              No shared accounts yet. Save Instagram, Discord, or any Login Scout login here.
+              No shared accounts yet. Save Instagram, Discord, or any LoginScout login here.
             </p>
           {/each}
         </div>

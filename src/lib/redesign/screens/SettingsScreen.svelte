@@ -535,7 +535,7 @@
                     <div>
                       <p class="text-[14px] font-medium text-ink">Import vault</p>
                       <p class="mt-0.5 text-[13px] text-mute">
-                        Password managers, CSV, or encrypted Account Vault backup
+                        Password managers, CSV, or encrypted LoginScout backup
                       </p>
                     </div>
                     <Button variant="secondary" size="sm" on:click={() => (importOpen = true)}>

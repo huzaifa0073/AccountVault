@@ -256,7 +256,7 @@ export const onboardingSteps = [
     id: 'security',
     kicker: 'Security you control',
     title: 'Your vault is encrypted before it syncs.',
-    body: 'Account Vault protects your library with device-side encryption and a password only you know.',
+    body: 'LoginScout protects your library with device-side encryption and a password only you know.',
     bullets: ['AES-GCM encryption', 'Password-derived vault key', 'Encrypted cloud backup']
   },
   {

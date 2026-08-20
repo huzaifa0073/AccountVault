@@ -18,7 +18,7 @@
     <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5">
       <a href="/" class="flex items-center gap-2.5">
         <LogoMark size={28} />
-        <span class="text-[15px] font-semibold tracking-[-0.02em]">Account Vault</span>
+        <span class="text-[15px] font-semibold tracking-[-0.02em]">LoginScout</span>
       </a>
       <div class="flex items-center gap-2">
         <ThemeToggle theme={$theme} on:click={toggleTheme} />

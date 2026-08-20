@@ -59,7 +59,7 @@
     <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5">
       <a href="/" class="flex items-center gap-2.5">
         <LogoMark size={30} />
-        <span class="text-[15px] font-semibold tracking-[-0.02em]">Account Vault</span>
+        <span class="text-[15px] font-semibold tracking-[-0.02em]">LoginScout</span>
       </a>
       <nav class="hidden items-center gap-6 text-[13px] text-mute md:flex">
         <a href="/#product" class="transition-colors hover:text-ink">Product</a>
@@ -83,7 +83,7 @@
         <h1
           class="max-w-none text-[clamp(2.75rem,8vw,5.5rem)] font-semibold leading-[0.95] tracking-[-0.06em] text-ink"
         >
-          Account Vault
+          LoginScout
         </h1>
         <p class="mt-5 max-w-xl text-[18px] leading-relaxed text-mute md:text-[19px]">
           The private library for gaming and service logins — encrypted on this device, ready when you are.
@@ -346,7 +346,7 @@
     <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 text-[13px] text-mute">
       <div class="flex items-center gap-2.5 text-ink">
         <LogoMark size={22} />
-        <span class="font-medium">Account Vault</span>
+        <span class="font-medium">LoginScout</span>
       </div>
       <div class="flex flex-wrap gap-5">
         <a href="/blog" class="hover:text-ink">Blog</a>

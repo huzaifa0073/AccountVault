@@ -115,7 +115,7 @@
       <a href="/" class="flex items-center gap-2.5">
         <LogoMark size={34} />
         <span>
-          <span class="block text-[15px] font-semibold tracking-[-0.02em] text-ink">Account Vault</span>
+          <span class="block text-[15px] font-semibold tracking-[-0.02em] text-ink">LoginScout</span>
           <span class="block text-[11px] uppercase tracking-[0.1em] text-mute">Private account library</span>
         </span>
       </a>
@@ -155,7 +155,7 @@
       <header class="flex items-center justify-between gap-3">
         <a href="/" class="flex items-center gap-2.5 lg:invisible">
           <LogoMark size={30} />
-          <span class="text-[14px] font-semibold tracking-[-0.02em] text-ink">Account Vault</span>
+          <span class="text-[14px] font-semibold tracking-[-0.02em] text-ink">LoginScout</span>
         </a>
         <ThemeToggle theme={$theme} on:click={toggleTheme} />
       </header>

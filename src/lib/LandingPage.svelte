@@ -120,7 +120,7 @@
     href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Outfit:wght@600;700;800&display=swap"
     rel="stylesheet"
   />
-  <title>Account Vault — Private account library</title>
+  <title>LoginScout — Private account library</title>
 </svelte:head>
 
 <svelte:window on:scroll={onScroll} />
@@ -137,7 +137,7 @@
       <a class="lp-brand" href="#top" on:click|preventDefault={() => go('#top')}>
         <img class="lp-brand-mark" src="/login-scout-mark.png" alt="" width="36" height="36" />
         <span class="lp-brand-text">
-          <strong>Account Vault</strong>
+          <strong>LoginScout</strong>
           <small>Private account library</small>
         </span>
       </a>
@@ -186,7 +186,7 @@
           <IconLock size={15} stroke={2.2} />
           Private by design
         </p>
-        <h1 class="lp-brand-hero">Account Vault</h1>
+        <h1 class="lp-brand-hero">LoginScout</h1>
         <p class="lp-headline">Your accounts. Encrypted on this device.</p>
         <p class="lp-lede">
           Store game logins, recovery codes, and notes in a PIN-protected library that never sends your
@@ -243,7 +243,7 @@
 
     <section class="lp-section" id="features">
       <div class="lp-section-head">
-        <p class="lp-kicker">Why Account Vault</p>
+        <p class="lp-kicker">Why LoginScout</p>
         <h2>A private library for every login you keep.</h2>
         <p>Built for gamers and power users who need more than a password field.</p>
       </div>
@@ -357,7 +357,7 @@
       <div class="lp-footer-brand">
         <img class="lp-footer-mark" src="/login-scout-mark.png" alt="" width="32" height="32" />
         <div>
-          <strong>Account Vault</strong>
+          <strong>LoginScout</strong>
           <p>PIN-protected account library with local encryption.</p>
         </div>
       </div>
@@ -381,7 +381,7 @@
       </div>
     </div>
     <div class="lp-footer-bottom">
-      <span>© {new Date().getFullYear()} Account Vault</span>
+      <span>© {new Date().getFullYear()} LoginScout</span>
       <span>privatesolution.org</span>
     </div>
   </footer>

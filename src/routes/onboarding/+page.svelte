@@ -9,7 +9,7 @@
 </script>
 
 <svelte:head>
-  <title>Tour · Account Vault</title>
+  <title>Tour · LoginScout</title>
 </svelte:head>
 
 {#if !snap.appBooting}
