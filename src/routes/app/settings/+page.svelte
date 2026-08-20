@@ -3,7 +3,7 @@
 </script>
 
 <svelte:head>
-  <title>Settings · Account Vault</title>
+  <title>Settings · Login Scout</title>
 </svelte:head>
 
 <SettingsScreen />

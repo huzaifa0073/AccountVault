@@ -3,7 +3,7 @@
 </script>
 
 <svelte:head>
-  <title>MFA · Account Vault</title>
+  <title>MFA · Login Scout</title>
 </svelte:head>
 
 <MfaScreen />

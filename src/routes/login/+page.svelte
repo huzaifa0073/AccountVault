@@ -23,7 +23,7 @@
 </script>
 
 <svelte:head>
-  <title>Sign in · Account Vault</title>
+  <title>Sign in · Login Scout</title>
 </svelte:head>
 
 {#if !snap.appBooting && !snap.isUnlocked}

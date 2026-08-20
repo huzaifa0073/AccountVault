@@ -1,3 +1,3 @@
-# Account Vault
+# Login Scout
 
-An account vault for keeping game accounts, Gmail accounts, VPN accounts, recovery reminders, and notes in one searchable place.
+Login Scout is a private account library for game logins, Gmail accounts, VPN accounts, recovery reminders, and notes in one searchable place.
