@@ -1,0 +1,25 @@
+{
+  "name": "Login Scout",
+  "short_name": "Login Scout",
+  "icons": [
+    {
+      "src": "/favicon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "/login-scout-mark.png",
+      "sizes": "256x256",
+      "type": "image/png"
+    }
+  ],
+  "theme_color": "#111827",
+  "background_color": "#065c2f",
+  "display": "standalone",
+  "start_url": "/"
+}

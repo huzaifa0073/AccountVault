@@ -135,7 +135,7 @@
   <header class="lp-nav" class:scrolled>
     <div class="lp-nav-inner">
       <a class="lp-brand" href="#top" on:click|preventDefault={() => go('#top')}>
-        <img class="lp-brand-mark" src="/vault-icon.svg" alt="" width="36" height="36" />
+        <img class="lp-brand-mark" src="/login-scout-mark.png" alt="" width="36" height="36" />
         <span class="lp-brand-text">
           <strong>Account Vault</strong>
           <small>Private account library</small>
@@ -355,7 +355,7 @@
   <footer class="lp-footer">
     <div class="lp-footer-inner">
       <div class="lp-footer-brand">
-        <img src="/vault-icon.svg" alt="" width="32" height="32" />
+        <img class="lp-footer-mark" src="/login-scout-mark.png" alt="" width="32" height="32" />
         <div>
           <strong>Account Vault</strong>
           <p>PIN-protected account library with local encryption.</p>
@@ -491,6 +491,7 @@
   .lp-brand-mark {
     border-radius: 11px;
     flex: none;
+    object-fit: cover;
   }
 
   .lp-brand-text {
@@ -1112,6 +1113,7 @@
 
   .lp-footer-brand img {
     border-radius: 10px;
+    object-fit: cover;
   }
 
   .lp-footer-brand strong {

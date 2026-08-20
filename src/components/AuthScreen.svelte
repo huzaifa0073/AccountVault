@@ -2,7 +2,6 @@
   import {
     IconCloudLock,
     IconDeviceDesktop,
-    IconLock,
     IconMail,
     IconShieldLock
   } from '@tabler/icons-svelte';
@@ -82,7 +81,9 @@
 
 {#if appBooting}
   <main class="app-boot" aria-busy="true" aria-label="Restoring your account vault">
-    <span class="app-boot-mark" aria-hidden="true"><IconLock size={21} stroke={2.2} /></span>
+    <span class="app-boot-mark" aria-hidden="true">
+      <img src="/login-scout-mark.png" alt="" width="42" height="42" />
+    </span>
   </main>
 {:else}
   <main class="auth-shell">
@@ -91,7 +92,9 @@
     <div class="auth-stage">
       <aside class="auth-showcase" aria-label="Product highlights">
         <div class="auth-showcase-brand">
-          <span class="auth-brand-mark" aria-hidden="true"><IconLock size={22} stroke={2} /></span>
+          <span class="auth-brand-mark" aria-hidden="true">
+            <img src="/login-scout-mark.png" alt="" width="40" height="40" />
+          </span>
           <div>
             <strong>Account Vault</strong>
             <small>Private account library</small>
@@ -125,7 +128,9 @@
       <section class="auth-card" aria-labelledby="auth-title">
         <header class="auth-header">
           <div class="auth-brand auth-brand-mobile">
-            <span class="auth-brand-mark" aria-hidden="true"><IconLock size={20} stroke={2} /></span>
+            <span class="auth-brand-mark" aria-hidden="true">
+              <img src="/login-scout-mark.png" alt="" width="40" height="40" />
+            </span>
             <span class="auth-brand-copy">
               <strong>Account Vault</strong>
               <small>Private account library</small>
@@ -300,16 +305,19 @@
     }
 
     .app-boot-mark {
-      display: grid;
+      display: block;
       width: 42px;
       height: 42px;
-      place-items: center;
-      border: 1px solid color-mix(in srgb, var(--accent) 42%, var(--border));
+      overflow: hidden;
       border-radius: 14px;
-      color: var(--accent);
-      background: color-mix(in srgb, var(--panel-strong) 88%, transparent);
-      box-shadow: 0 8px 28px color-mix(in srgb, var(--accent) 16%, transparent);
       animation: app-boot-pulse 1.2s ease-in-out infinite;
+    }
+
+    .app-boot-mark img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
     }
 
     @keyframes app-boot-pulse {
@@ -386,15 +394,19 @@
     }
 
     .auth-brand-mark {
-      display: grid;
+      display: block;
       width: 40px;
       height: 40px;
       flex: 0 0 auto;
-      place-items: center;
-      border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--border));
+      overflow: hidden;
       border-radius: 12px;
-      background: var(--accent-soft);
-      color: var(--accent);
+    }
+
+    .auth-brand-mark img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
     }
 
     .auth-showcase-copy .eyebrow {

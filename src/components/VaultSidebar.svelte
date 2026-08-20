@@ -73,7 +73,7 @@
         title="Go to home"
         on:click={onOpenHome}
       >
-        <img class="vault-brand-icon" src="/vault-icon.svg" alt="" width="34" height="34" />
+        <img class="vault-brand-icon" src="/login-scout-mark.png" alt="" width="34" height="34" />
       </button>
       {#if sidebarOpen}
         <div class="vault-brand-copy">
@@ -600,6 +600,7 @@
     .vault-brand-icon {
       flex: 0 0 auto;
       border-radius: 11px;
+      object-fit: cover;
     }
 
     .vault-brand-copy {

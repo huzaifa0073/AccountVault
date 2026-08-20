@@ -168,7 +168,7 @@ export const IMPORT_SOURCES = [
     label: 'Account Vault backup',
     blurb: 'Encrypted JSON backup from this app',
     accent: '#0a0a0a',
-    logo: '/import-brands/account-vault.svg',
+    logo: '/login-scout-mark.png',
     logoBg: '#f4f4f5',
     kind: 'json',
     accept: 'application/json,.json',

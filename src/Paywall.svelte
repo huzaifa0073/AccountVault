@@ -35,7 +35,7 @@
 <section class:embedded class="paywall" aria-labelledby="paywall-title">
   <header class="paywall-topbar">
     <div class="paywall-brand" aria-label="Account Vault Premium">
-      <span class="paywall-brand-icon"><IconLock size={18} stroke={2.1} /></span>
+      <span class="paywall-brand-icon"><img src="/login-scout-mark.png" alt="" width="30" height="30" /></span>
       <span class="paywall-brand-copy">
         <strong>Account Vault</strong>
         <small>Premium</small>
@@ -154,13 +154,18 @@
   }
 
   .paywall-brand-icon {
-    display: grid;
+    display: block;
     width: 30px;
     height: 30px;
-    place-items: center;
+    overflow: hidden;
     border-radius: 10px;
-    background: var(--accent);
-    color: #f8fbff;
+  }
+
+  .paywall-brand-icon img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
 
   .paywall-brand-copy {
