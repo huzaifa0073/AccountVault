@@ -127,8 +127,6 @@
 
 <div class="lp" data-theme={theme}>
   <div class="lp-atmosphere" aria-hidden="true">
-    <span class="lp-glow lp-glow-a"></span>
-    <span class="lp-glow lp-glow-b"></span>
     <span class="lp-grid"></span>
   </div>
 
@@ -406,31 +404,6 @@
     z-index: 0;
     pointer-events: none;
     overflow: hidden;
-  }
-
-  .lp-glow {
-    position: absolute;
-    border-radius: 50%;
-    filter: blur(80px);
-    opacity: 0.45;
-  }
-
-  .lp-glow-a {
-    top: -12%;
-    left: -8%;
-    width: min(52vw, 520px);
-    height: min(52vw, 520px);
-    background: color-mix(in srgb, var(--accent) 34%, transparent);
-    animation: lp-drift 16s ease-in-out infinite;
-  }
-
-  .lp-glow-b {
-    top: 8%;
-    right: -10%;
-    width: min(44vw, 440px);
-    height: min(44vw, 440px);
-    background: color-mix(in srgb, var(--accent-2) 22%, transparent);
-    animation: lp-drift 20s ease-in-out infinite reverse;
   }
 
   .lp-grid {
@@ -1187,16 +1160,6 @@
     }
   }
 
-  @keyframes lp-drift {
-    0%,
-    100% {
-      transform: translate3d(0, 0, 0);
-    }
-    50% {
-      transform: translate3d(18px, 24px, 0);
-    }
-  }
-
   @media (min-width: 720px) {
     .lp-menu-btn,
     .lp-mobile-menu {
@@ -1303,7 +1266,6 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .lp-glow,
     .lp-hero-copy,
     .lp-hero-visual,
     .lp-mock-card,

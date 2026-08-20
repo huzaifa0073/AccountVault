@@ -20,20 +20,20 @@
   --font-sans: 'Geist', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'Geist Mono', ui-monospace, monospace;
 
-  --color-ink: #0a0a0a;
-  --color-ink-2: #171717;
-  --color-mute: #737373;
-  --color-mute-2: #a3a3a3;
-  --color-line: #e5e5e5;
-  --color-line-2: #f0f0f0;
-  --color-paper: #ffffff;
-  --color-paper-2: #fafafa;
-  --color-paper-3: #f5f5f5;
-  --color-focus: #0a0a0a;
+  --color-ink: #0a1404;
+  --color-ink-2: #1a2a12;
+  --color-mute: #5f6f55;
+  --color-mute-2: #8a9a80;
+  --color-line: #d5e0c6;
+  --color-line-2: #e8efdc;
+  --color-paper: #fcfff7;
+  --color-paper-2: #f2f8ea;
+  --color-paper-3: #e6efd9;
+  --color-focus: #37bb3d;
   --color-danger: #dc2626;
-  --color-ok: #16a34a;
+  --color-ok: #37bb3d;
   --color-warn: #b45309;
-  --color-accent: #a3a3a3;
+  --color-accent: #37bb3d;
   /* Brand logos are mostly dark artwork, so their tile stays light in both themes. */
   --color-logo-tile: #fafafa;
 
@@ -44,10 +44,10 @@
 
 @layer base {
   .rd-root {
-    --color-cta: var(--color-ink);
-    --color-cta-fg: var(--color-paper);
-    --color-cta-hover: var(--color-ink-2);
-    --color-cta-ring: color-mix(in oklab, var(--color-ink) 28%, transparent);
+    --color-cta: #37bb3d;
+    --color-cta-fg: #040b01;
+    --color-cta-hover: #2ea334;
+    --color-cta-ring: color-mix(in oklab, #37bb3d 40%, transparent);
 
     position: relative;
     isolation: isolate;
@@ -98,21 +98,6 @@
     background-position: 0 0;
     mask-image: radial-gradient(ellipse 85% 75% at 55% 40%, #000 30%, transparent 82%);
     animation: rd-grid-drift 48s linear infinite;
-  }
-
-  .rd-root[data-background='grid'] .rd-atmosphere::after {
-    opacity: 0.4;
-    background:
-      radial-gradient(48% 42% at 72% 22%, rgba(86, 214, 255, 0.16), transparent 72%),
-      radial-gradient(44% 40% at 88% 62%, rgba(122, 167, 255, 0.12), transparent 70%),
-      radial-gradient(46% 38% at 22% 78%, rgba(184, 240, 255, 0.1), transparent 72%),
-      radial-gradient(40% 34% at 48% 48%, rgba(86, 214, 255, 0.06), transparent 74%);
-    filter: blur(8px);
-    animation: rd-mesh-drift-a 14s ease-in-out infinite alternate;
-  }
-
-  .rd-root.dark[data-background='grid'] .rd-atmosphere::after {
-    opacity: 0.5;
   }
 
   @keyframes rd-grid-drift {
@@ -229,7 +214,7 @@
 
   .rd-root[data-cta='accent'] {
     --color-cta: var(--color-accent);
-    --color-cta-fg: #0a0a0a;
+    --color-cta-fg: #040b01;
     --color-cta-hover: color-mix(in oklab, var(--color-accent) 82%, #000);
     --color-cta-ring: color-mix(in oklab, var(--color-accent) 40%, transparent);
   }
@@ -250,14 +235,14 @@
 
   .rd-root[data-cta='glow'] {
     --color-cta: var(--color-accent);
-    --color-cta-fg: #0a0a0a;
+    --color-cta-fg: #040b01;
     --color-cta-hover: color-mix(in oklab, var(--color-accent) 88%, #fff);
     --color-cta-ring: color-mix(in oklab, var(--color-accent) 55%, transparent);
   }
 
   .rd-root[data-cta='gradient'] {
     --color-cta: var(--color-accent);
-    --color-cta-fg: #0a0a0a;
+    --color-cta-fg: #040b01;
     --color-cta-hover: var(--color-accent);
     --color-cta-ring: color-mix(in oklab, var(--color-accent) 40%, transparent);
   }
@@ -418,17 +403,17 @@
 
   .rd-root.dark {
 
-    --color-ink: #fafafa;
-    --color-ink-2: #e5e5e5;
-    --color-mute: #a3a3a3;
-    --color-mute-2: #737373;
-    --color-line: #262626;
-    --color-line-2: #1a1a1a;
-    --color-paper: #0a0a0a;
-    --color-paper-2: #111111;
-    --color-paper-3: #171717;
-    --color-focus: #fafafa;
-    --color-accent: #a3a3a3;
+    --color-ink: #f3faee;
+    --color-ink-2: #d7e8cc;
+    --color-mute: #8aa07c;
+    --color-mute-2: #61705a;
+    --color-line: #1e2c14;
+    --color-line-2: #121c0c;
+    --color-paper: #040b01;
+    --color-paper-2: #0a1506;
+    --color-paper-3: #121e0c;
+    --color-focus: #37bb3d;
+    --color-accent: #37bb3d;
     --color-logo-tile: #e8e8e8;
     color: var(--color-ink);
     background: var(--color-paper);
@@ -470,14 +455,14 @@
     --color-ink-2: #1c3323;
   }
   .rd-root[data-accent='forest'] {
-    --color-accent: #4ade80;
-    --color-focus: #15803d;
-    --color-ok: #15803d;
-    --color-paper: #f3faf5;
-    --color-paper-2: #e8f6ec;
-    --color-paper-3: #dcefe3;
-    --color-line: #c5ddce;
-    --color-ink: #102418;
+    --color-accent: #37bb3d;
+    --color-focus: #2ea334;
+    --color-ok: #37bb3d;
+    --color-paper: #fcfff7;
+    --color-paper-2: #f2f8ea;
+    --color-paper-3: #e6efd9;
+    --color-line: #d5e0c6;
+    --color-ink: #0a1404;
   }
   .rd-root[data-accent='ocean'] {
     --color-accent: #38bdf8;
@@ -546,15 +531,15 @@
     --color-mute-2: #6a8a70;
   }
   .rd-root.dark[data-accent='forest'] {
-    --color-accent: #4ade80;
-    --color-focus: #4ade80;
-    --color-ok: #4ade80;
-    --color-paper: #0a130e;
-    --color-paper-2: #101a13;
-    --color-paper-3: #162219;
-    --color-line: #24352a;
-    --color-ink: #e8ffef;
-    --color-mute: #8fba9a;
+    --color-accent: #37bb3d;
+    --color-focus: #37bb3d;
+    --color-ok: #37bb3d;
+    --color-paper: #040b01;
+    --color-paper-2: #0a1506;
+    --color-paper-3: #121e0c;
+    --color-line: #1e2c14;
+    --color-ink: #f3faee;
+    --color-mute: #8aa07c;
   }
   .rd-root.dark[data-accent='ocean'] {
     --color-accent: #38bdf8;
@@ -628,14 +613,14 @@
       var(--color-paper-2);
   }
   .rd-root[data-surface='glass']:not(.dark) {
-    --color-paper: color-mix(in oklab, #ffffff 72%, transparent);
-    --color-paper-2: color-mix(in oklab, #ffffff 55%, transparent);
-    --color-paper-3: color-mix(in oklab, #ffffff 42%, transparent);
+    --color-paper: color-mix(in oklab, #fcfff7 72%, transparent);
+    --color-paper-2: color-mix(in oklab, #fcfff7 55%, transparent);
+    --color-paper-3: color-mix(in oklab, #fcfff7 42%, transparent);
   }
   .rd-root.dark[data-surface='glass'] {
-    --color-paper: color-mix(in oklab, #0a0a0a 62%, transparent);
-    --color-paper-2: color-mix(in oklab, #111111 52%, transparent);
-    --color-paper-3: color-mix(in oklab, #171717 42%, transparent);
+    --color-paper: color-mix(in oklab, #040b01 62%, transparent);
+    --color-paper-2: color-mix(in oklab, #0a1506 52%, transparent);
+    --color-paper-3: color-mix(in oklab, #121e0c 42%, transparent);
   }
   .rd-root[data-surface='glass'] aside,
   .rd-root[data-surface='glass'] header,
@@ -821,9 +806,7 @@
     .rd-mesh-flare::after,
     .rd-shell-nav .rd-nav-link-active::before,
     .rd-root[data-background='grid'] .rd-atmosphere::before,
-    .rd-root[data-background='grid'] .rd-atmosphere::after,
     .rd-root[data-background='grid'] .rd-shell-main::before,
-    .rd-shell-main::after,
     .rd-root[data-background='mesh'] .rd-atmosphere::before,
     .rd-root[data-background='mesh'] .rd-atmosphere::after,
     .rd-root[data-cta='mesh'] .rd-btn-primary::before,
@@ -888,25 +871,6 @@
       linear-gradient(to bottom, color-mix(in oklab, var(--color-ink) 9%, transparent) 1px, transparent 1px);
     background-size: 32px 32px;
     animation: rd-grid-drift 48s linear infinite;
-  }
-
-  /* Soft ocean bloom inside the glass main panel */
-  .rd-shell-main::after {
-    content: '';
-    position: absolute;
-    inset: -8%;
-    z-index: 0;
-    pointer-events: none;
-    opacity: 0.32;
-    background:
-      radial-gradient(50% 44% at 78% 18%, rgba(86, 214, 255, 0.14), transparent 72%),
-      radial-gradient(46% 40% at 18% 82%, rgba(122, 167, 255, 0.1), transparent 70%);
-    filter: blur(6px);
-    animation: rd-mesh-drift-a 12s ease-in-out infinite alternate;
-  }
-
-  .rd-root.dark .rd-shell-main::after {
-    opacity: 0.38;
   }
 
   .rd-shell-nav .rd-nav-link {

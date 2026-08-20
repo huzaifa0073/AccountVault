@@ -22,6 +22,24 @@ export const APPEARANCE_KEY = 'account-vault.appearance.v1';
 /** @type {AppearancePrefs} */
 export const DEFAULT_APPEARANCE = {
   mode: 'dark',
+  accent: 'forest',
+  radius: 'soft',
+  surface: 'solid',
+  background: 'none',
+  cta: 'accent'
+};
+
+const LEGACY_OCEAN_FLAT_DEFAULT = {
+  mode: 'dark',
+  accent: 'ocean',
+  radius: 'soft',
+  surface: 'solid',
+  background: 'none',
+  cta: 'ink'
+};
+
+const LEGACY_OCEAN_MESH_DEFAULT = {
+  mode: 'dark',
   accent: 'ocean',
   radius: 'soft',
   surface: 'solid',
@@ -78,7 +96,7 @@ export const MODE_OPTIONS = [
 export const ACCENT_OPTIONS = [
   { id: 'neutral', label: 'Neutral', swatch: '#a3a3a3', tint: '#f5f5f5' },
   { id: 'mint', label: 'Mint', swatch: '#B3FFAA', tint: '#e9ffe4' },
-  { id: 'forest', label: 'Forest', swatch: '#4ade80', tint: '#e8f8ee' },
+  { id: 'forest', label: 'Forest', swatch: '#37BB3D', tint: '#e8efdc' },
   { id: 'ocean', label: 'Ocean', swatch: '#38bdf8', tint: '#e7f6fe' },
   { id: 'sand', label: 'Sand', swatch: '#d6b28a', tint: '#f7f0e7' },
   { id: 'rose', label: 'Rose', swatch: '#fb7185', tint: '#fdecef' },
@@ -123,7 +141,7 @@ export const CTA_OPTIONS = [
 export const THEME_PRESETS = [
   {
     id: 'classic',
-    label: 'Ocean night',
+    label: 'Scout green',
     prefs: { ...DEFAULT_APPEARANCE }
   },
   {
@@ -355,11 +373,13 @@ export function readAppearancePrefs() {
     const raw = localStorage.getItem(APPEARANCE_KEY);
     if (raw) {
       const parsed = normalizeAppearance(JSON.parse(raw));
-      // Users still on older shipped defaults get the current ocean dark default.
+      // Users still on older shipped defaults get the current scout green theme.
       if (
         matchesPrefs(parsed, LEGACY_FLAT_DEFAULT) ||
         matchesPrefs(parsed, LEGACY_SHELL_DEFAULT) ||
-        matchesPrefs(parsed, LEGACY_MESH_SHELL_DEFAULT)
+        matchesPrefs(parsed, LEGACY_MESH_SHELL_DEFAULT) ||
+        matchesPrefs(parsed, LEGACY_OCEAN_MESH_DEFAULT) ||
+        matchesPrefs(parsed, LEGACY_OCEAN_FLAT_DEFAULT)
       ) {
         const upgraded = { ...DEFAULT_APPEARANCE };
         try {

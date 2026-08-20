@@ -15,11 +15,11 @@
   /** @type {import('../appearance.js').AppearancePrefs} */
   export let value = {
     mode: 'dark',
-    accent: 'ocean',
+    accent: 'forest',
     radius: 'soft',
     surface: 'solid',
-    background: 'mesh',
-    cta: 'ink'
+    background: 'none',
+    cta: 'accent'
   };
 
   const dispatch = createEventDispatcher();
@@ -37,10 +37,10 @@
   /** Preview card background for a mode option */
   function modePreviewStyle(modeId) {
     if (modeId === 'light') {
-      return 'background: linear-gradient(145deg, #f4f4f5 0%, #e4e4e7 55%, #fafafa 100%);';
+      return 'background: linear-gradient(145deg, #fcfff7 0%, #e6efd9 55%, #f2f8ea 100%);';
     }
     if (modeId === 'dark') {
-      return 'background: linear-gradient(145deg, #171717 0%, #0a0a0a 55%, #262626 100%);';
+      return 'background: linear-gradient(145deg, #121e0c 0%, #040b01 55%, #0a1506 100%);';
     }
     return 'background: linear-gradient(90deg, #171717 0%, #171717 50%, #f4f4f5 50%, #f4f4f5 100%);';
   }

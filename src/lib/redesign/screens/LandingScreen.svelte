@@ -51,8 +51,6 @@
 </script>
 
 <div class="lp-root relative min-h-[100dvh] overflow-x-hidden bg-[var(--color-paper)] text-ink">
-  <div class="lp-atmosphere" aria-hidden="true"></div>
-
   <header
     class="relative z-20 border-b border-[var(--color-line)]/80 bg-[var(--color-paper)]/80 backdrop-blur-md"
   >
@@ -79,19 +77,31 @@
   <!-- Hero: brand + one line + CTAs + full-bleed product plane -->
   <section class="relative z-10">
     <div class="mx-auto max-w-6xl px-5 pb-10 pt-14 md:pb-14 md:pt-20">
-      <div class="lp-enter max-w-3xl">
-        <h1
-          class="max-w-none text-[clamp(2.75rem,8vw,5.5rem)] font-semibold leading-[0.95] tracking-[-0.06em] text-ink"
-        >
-          LoginScout
-        </h1>
-        <p class="mt-5 max-w-xl text-[18px] leading-relaxed text-mute md:text-[19px]">
-          The private library for gaming and service logins — encrypted on this device, ready when you are.
-        </p>
-        <div class="mt-8 flex flex-wrap items-center gap-3">
-          <Button size="lg" href="/signup">Create free vault</Button>
-          <Button variant="secondary" size="lg" href="/login">Sign in</Button>
+      <div class="lp-enter grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_auto] md:gap-10">
+        <div class="max-w-3xl">
+          <h1
+            class="max-w-none text-[clamp(2.75rem,8vw,5.5rem)] font-semibold leading-[0.95] tracking-[-0.06em] text-ink"
+          >
+            LoginScout
+          </h1>
+          <p class="mt-5 max-w-xl text-[18px] leading-relaxed text-mute md:text-[19px]">
+            The private library for gaming and service logins — encrypted on this device, ready when you are.
+          </p>
+          <div class="mt-8 flex flex-wrap items-center gap-3">
+            <Button size="lg" href="/signup">Create free vault</Button>
+            <Button variant="secondary" size="lg" href="/login">Sign in</Button>
+          </div>
         </div>
+        <img
+          src="/raccoon-scout.png"
+          alt=""
+          width="1254"
+          height="1254"
+          class="lp-scout pointer-events-none mx-auto h-auto w-[min(280px,70vw)] select-none object-contain object-top md:mx-0 md:-mt-10 md:w-[min(420px,38vw)] lg:w-[460px]"
+          draggable="false"
+          decoding="async"
+          aria-hidden="true"
+        />
       </div>
     </div>
 
@@ -360,32 +370,6 @@
 </div>
 
 <style>
-  .lp-root {
-    --lp-glow: color-mix(in oklab, var(--color-accent) 28%, transparent);
-  }
-
-  .lp-atmosphere {
-    pointer-events: none;
-    position: fixed;
-    inset: 0;
-    z-index: 0;
-    background:
-      radial-gradient(900px 420px at 12% -10%, var(--lp-glow), transparent 60%),
-      radial-gradient(700px 360px at 90% 0%, color-mix(in oklab, var(--color-accent) 14%, transparent), transparent 55%),
-      linear-gradient(
-        to right,
-        color-mix(in oklab, var(--color-ink) 4%, transparent) 1px,
-        transparent 1px
-      ),
-      linear-gradient(
-        to bottom,
-        color-mix(in oklab, var(--color-ink) 4%, transparent) 1px,
-        transparent 1px
-      );
-    background-size: auto, auto, 48px 48px, 48px 48px;
-    mask-image: linear-gradient(to bottom, #000 0%, #000 55%, transparent 92%);
-  }
-
   .lp-enter {
     animation: lp-rise 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
