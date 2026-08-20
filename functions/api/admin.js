@@ -4,6 +4,30 @@ import {
   isComplimentarySubscriptionId,
   requireAdmin
 } from '../_shared/admin.js';
+import {
+  adminEmailsList,
+  assignPermanentMailbox,
+  buyAdminNumber,
+  cancelAdminNumber,
+  checkAdminNumber,
+  checkoutNumberCredits,
+  deletePermanentMessage,
+  deleteSharedAccount,
+  ensureAdminOpsTables,
+  ensurePermanentMailboxes,
+  finishAdminNumber,
+  getNumberCreditBalance,
+  grantNumberCredits,
+  isOwnerIdentity,
+  listNumberCreditBalances,
+  listNumberOrders,
+  listPermanentMailboxes,
+  listSharedAccounts,
+  loadPermanentInbox,
+  numberCatalog,
+  numberCreditPacks,
+  saveSharedAccount
+} from '../_shared/admin-ops.js';
 import { json, normalizeUsername, readSession } from '../_shared/auth.js';
 import { ensureBillingTables, PLAN_LIMITS } from '../_shared/billing.js';
 import { burnerPeriodKey, ensureBurnerTables } from '../_shared/burner-quota.js';
@@ -254,6 +278,9 @@ export async function onRequestPost({ request, env }) {
     await ensureBillingTables(env);
     await ensureBurnerTables(env).catch(() => {});
     await ensureTempMailTables(env).catch(() => {});
+    await ensureAdminOpsTables(env).catch(() => {});
+
+    const ownerBypass = isOwnerIdentity(env, admin.email);
 
     if (action === 'me') {
       return json({ ok: true, email: admin.email, name: admin.name || null, picture: admin.picture || null });
@@ -281,6 +308,130 @@ export async function onRequestPost({ request, env }) {
     if (action === 'revoke') {
       const revoked = await revokeComplimentary(env, body.userId || body.username);
       return json({ ok: true, grant: revoked });
+    }
+
+    if (action === 'listPermanentMailboxes') {
+      return json({ ok: true, mailboxes: await listPermanentMailboxes(env) });
+    }
+
+    if (action === 'ensurePermanentMailboxes') {
+      const seeded = await ensurePermanentMailboxes(env, admin.email);
+      return json({ ok: true, ...seeded });
+    }
+
+    if (action === 'permanentInbox') {
+      const mailbox = await loadPermanentInbox(env, body.address, body.limit);
+      return json({ ok: true, mailbox });
+    }
+
+    if (action === 'deletePermanentMessage') {
+      const deleted = await deletePermanentMessage(env, {
+        messageId: body.messageId || body.id,
+        address: body.address
+      });
+      return json({ ok: true, ...deleted });
+    }
+
+    if (action === 'assignPermanentMailbox') {
+      const assigned = await assignPermanentMailbox(env, {
+        address: body.address,
+        userId: body.userId || body.username || admin.email
+      });
+      return json({ ok: true, ...assigned });
+    }
+
+    if (action === 'listSharedAccounts') {
+      return json({ ok: true, accounts: await listSharedAccounts(env) });
+    }
+
+    if (action === 'saveSharedAccount') {
+      const account = await saveSharedAccount(env, body.account || body);
+      return json({ ok: true, account });
+    }
+
+    if (action === 'deleteSharedAccount') {
+      const deleted = await deleteSharedAccount(env, body.id);
+      return json({ ok: true, ...deleted });
+    }
+
+    if (action === 'numberCredits') {
+      return json({
+        ok: true,
+        balance: await getNumberCreditBalance(env, admin.email),
+        ownerBypass,
+        packs: numberCreditPacks(env)
+      });
+    }
+
+    if (action === 'numberCatalog') {
+      const catalog = await numberCatalog(env, {
+        country: body.country,
+        operator: body.operator
+      });
+      return json({ ok: true, ...catalog });
+    }
+
+    if (action === 'listNumbers') {
+      const [orders, balances] = await Promise.all([
+        listNumberOrders(env, body.limit),
+        listNumberCreditBalances(env)
+      ]);
+      return json({
+        ok: true,
+        orders,
+        balances,
+        adminEmails: adminEmailsList(env),
+        balance: await getNumberCreditBalance(env, admin.email),
+        ownerBypass
+      });
+    }
+
+    if (action === 'grantNumberCredits') {
+      const grant = await grantNumberCredits(env, body.userId || body.username, body.credits);
+      return json({ ok: true, grant });
+    }
+
+    if (action === 'checkoutNumberCredits') {
+      const checkout = await checkoutNumberCredits(env, request, {
+        userId: admin.email,
+        pack: body.pack
+      });
+      return json({ ok: true, ...checkout });
+    }
+
+    if (action === 'buyNumber') {
+      const bought = await buyAdminNumber(env, {
+        userId: admin.email,
+        country: body.country,
+        operator: body.operator,
+        product: body.product || body.service,
+        ownerBypass
+      });
+      return json({ ok: true, ...bought });
+    }
+
+    if (action === 'checkNumber') {
+      const checked = await checkAdminNumber(env, {
+        id: body.id || body.orderId,
+        userId: admin.email
+      });
+      return json({ ok: true, ...checked });
+    }
+
+    if (action === 'cancelNumber') {
+      const cancelled = await cancelAdminNumber(env, {
+        id: body.id || body.orderId,
+        userId: admin.email
+      });
+      return json({ ok: true, ...cancelled });
+    }
+
+    if (action === 'finishNumber') {
+      const finished = await finishAdminNumber(env, {
+        id: body.id || body.orderId,
+        userId: admin.email
+      });
+      return json({ ok: true, ...finished });
     }
 
     return json({ error: 'Unknown admin action.' }, 400);

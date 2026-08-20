@@ -1,3 +1,4 @@
+import { addNumberCredits, ensureAdminOpsTables } from '../../_shared/admin-ops.js';
 import {
   ensureBillingTables,
   planFromPriceId,
@@ -67,7 +68,11 @@ export async function onRequestPost({ request, env }) {
   const object = event.data?.object || {};
   if (event.type === 'checkout.session.completed') {
     const userId = object.metadata?.user_id || object.client_reference_id;
-    if (userId) {
+    if (object.metadata?.kind === 'number_credits' && userId) {
+      await ensureAdminOpsTables(env);
+      const credits = Number(object.metadata?.credits || 0);
+      if (credits > 0) await addNumberCredits(env, userId, credits);
+    } else if (userId) {
       await upsertSubscription(env, {
         userId,
         customerId: typeof object.customer === 'string' ? object.customer : object.customer?.id,

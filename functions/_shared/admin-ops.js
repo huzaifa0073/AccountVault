@@ -1,0 +1,616 @@
+import { normalizeUsername } from './auth.js';
+
+function parseAllowlist(value) {
+  return new Set(
+    String(value || '')
+      .split(',')
+      .map((entry) => normalizeUsername(entry))
+      .filter(Boolean)
+  );
+}
+import { stripeRequest } from './billing.js';
+import {
+  fivesimFetch,
+  normalizeCountries,
+  normalizeProducts,
+  POPULAR_COUNTRIES,
+  POPULAR_PRODUCTS,
+  publicOrderView,
+  sanitizeCountry,
+  sanitizeOperator,
+  sanitizeOrderId,
+  sanitizeProduct
+} from './fivesim.js';
+import {
+  mailboxPublicView,
+  normalizeRecipientAddress,
+  TEMP_MAIL_KEEP_TTL_MS,
+  tempMailDomain
+} from './temp-mail.js';
+
+export function ownerAllowlist(env) {
+  const owners = parseAllowlist(env?.OWNER_EMAILS || '');
+  return owners.size ? owners : parseAllowlist(env?.ADMIN_EMAILS || env?.ADMIN_USERNAMES || '');
+}
+
+export function isOwnerIdentity(env, userId) {
+  const id = normalizeUsername(userId);
+  if (!id) return false;
+  const allowlist = ownerAllowlist(env);
+  if (allowlist.has(id)) return true;
+  const local = id.includes('@') ? id.split('@')[0] : '';
+  return Boolean(local && allowlist.has(local));
+}
+
+export function adminEmailsList(env) {
+  return [...parseAllowlist(env?.ADMIN_EMAILS || env?.ADMIN_USERNAMES || '')];
+}
+
+export function permanentMailDomain(env) {
+  return String(env.PERMANENT_MAIL_DOMAIN || env.TEMP_MAIL_DOMAIN || 'loginscout.com')
+    .trim()
+    .toLowerCase()
+    .replace(/^@/, '') || 'loginscout.com';
+}
+
+export function permanentMailboxLocals(env) {
+  const raw = String(env.PERMANENT_MAILBOX_LOCALS || 'main,huz')
+    .split(',')
+    .map((entry) =>
+      String(entry || '')
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9._+-]/g, '')
+    )
+    .filter(Boolean);
+  return raw.length ? [...new Set(raw)] : ['main', 'huz'];
+}
+
+export function numberCreditPacks(env) {
+  return [
+    { id: '1', credits: 1, priceId: String(env.STRIPE_PRICE_NUMBER_CREDIT_1 || '').trim() },
+    { id: '5', credits: 5, priceId: String(env.STRIPE_PRICE_NUMBER_CREDIT_5 || '').trim() },
+    { id: '10', credits: 10, priceId: String(env.STRIPE_PRICE_NUMBER_CREDIT_10 || '').trim() }
+  ].filter((pack) => pack.priceId);
+}
+
+export async function ensureAdminOpsTables(env) {
+  if (!env.DB) throw new Error('D1 database binding DB is not configured.');
+  await env.DB.batch([
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS number_credits (
+      user_id TEXT PRIMARY KEY,
+      balance INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL
+    )`),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS admin_number_orders (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      phone TEXT NOT NULL DEFAULT '',
+      country TEXT NOT NULL DEFAULT '',
+      operator TEXT NOT NULL DEFAULT '',
+      product TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT '',
+      payload TEXT NOT NULL DEFAULT '{}',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`),
+    env.DB.prepare(
+      `CREATE INDEX IF NOT EXISTS idx_admin_number_orders_updated ON admin_number_orders(updated_at DESC)`
+    ),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS admin_shared_accounts (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL DEFAULT '',
+      platform TEXT NOT NULL DEFAULT '',
+      category TEXT NOT NULL DEFAULT 'Social',
+      username TEXT NOT NULL DEFAULT '',
+      email TEXT NOT NULL DEFAULT '',
+      password TEXT NOT NULL DEFAULT '',
+      url TEXT NOT NULL DEFAULT '',
+      notes TEXT NOT NULL DEFAULT '',
+      updated_at TEXT NOT NULL
+    )`)
+  ]);
+}
+
+function fail(message, status = 400) {
+  const error = new Error(message);
+  error.status = status;
+  throw error;
+}
+
+function nowIso() {
+  return new Date().toISOString();
+}
+
+function farFutureIso() {
+  return new Date(Date.now() + TEMP_MAIL_KEEP_TTL_MS * 40).toISOString();
+}
+
+export async function listPermanentMailboxes(env) {
+  const domain = permanentMailDomain(env);
+  const locals = permanentMailboxLocals(env);
+  const addresses = locals.map((local) => `${local}@${domain}`);
+  if (!addresses.length) return [];
+
+  const placeholders = addresses.map(() => '?').join(', ');
+  const { results } = await env.DB.prepare(
+    `SELECT
+       m.address, m.user_id, m.local_part, m.created_at, m.expires_at, m.is_active, m.kept, m.label,
+       (
+         SELECT COUNT(*) FROM temp_mail_messages tm WHERE tm.address = m.address
+       ) AS message_count,
+       (
+         SELECT subject FROM temp_mail_messages tm
+         WHERE tm.address = m.address
+         ORDER BY tm.received_at DESC LIMIT 1
+       ) AS latest_subject,
+       (
+         SELECT received_at FROM temp_mail_messages tm
+         WHERE tm.address = m.address
+         ORDER BY tm.received_at DESC LIMIT 1
+       ) AS latest_received_at,
+       (
+         SELECT code FROM temp_mail_messages tm
+         WHERE tm.address = m.address AND tm.code IS NOT NULL AND tm.code != ''
+         ORDER BY tm.received_at DESC LIMIT 1
+       ) AS latest_code
+     FROM temp_mailboxes m
+     WHERE m.address IN (${placeholders})
+     ORDER BY m.local_part ASC`
+  )
+    .bind(...addresses)
+    .all();
+
+  const byAddress = new Map((results || []).map((row) => [row.address, row]));
+  return addresses.map((address) => {
+    const row = byAddress.get(address);
+    return {
+      address,
+      userId: row?.user_id || '',
+      label: row?.label || address.split('@')[0],
+      messageCount: Number(row?.message_count || 0),
+      latestSubject: row?.latest_subject || 'No messages yet',
+      latestReceivedAt: row?.latest_received_at || null,
+      latestCode: row?.latest_code || null
+    };
+  });
+}
+
+export async function ensurePermanentMailboxes(env, ownerId) {
+  const domain = permanentMailDomain(env);
+  const locals = permanentMailboxLocals(env);
+  const owner = normalizeUsername(ownerId) || 'admin';
+  const expires = farFutureIso();
+  const created = nowIso();
+  let seeded = 0;
+
+  for (const local of locals) {
+    const address = `${local}@${domain}`;
+    const existing = await env.DB.prepare('SELECT address FROM temp_mailboxes WHERE address = ?')
+      .bind(address)
+      .first();
+    if (existing) continue;
+    await env.DB.prepare(
+      `INSERT INTO temp_mailboxes
+        (address, user_id, local_part, created_at, expires_at, is_active, kept, label)
+       VALUES (?, ?, ?, ?, ?, 0, 1, ?)`
+    )
+      .bind(address, owner, local, created, expires, local)
+      .run();
+    seeded += 1;
+  }
+
+  return { seeded, mailboxes: await listPermanentMailboxes(env) };
+}
+
+export async function loadPermanentInbox(env, address, limit = 100) {
+  const normalized = normalizeRecipientAddress(address);
+  if (!normalized) fail('Choose an inbox address.');
+  const take = Math.min(Math.max(Number(limit) || 100, 1), 250);
+
+  const row = await env.DB.prepare(
+    `SELECT address, user_id, local_part, created_at, expires_at, is_active, kept, label
+     FROM temp_mailboxes WHERE address = ?`
+  )
+    .bind(normalized)
+    .first();
+  if (!row) fail('Inbox not found.', 404);
+
+  const { results } = await env.DB.prepare(
+    `SELECT id, address, user_id, from_addr, subject, body_text, body_html, code, received_at
+     FROM temp_mail_messages
+     WHERE address = ?
+     ORDER BY received_at DESC
+     LIMIT ?`
+  )
+    .bind(normalized, take)
+    .all();
+
+  return mailboxPublicView(row, results || []);
+}
+
+export async function deletePermanentMessage(env, { messageId, address }) {
+  const id = String(messageId || '').trim();
+  const normalized = normalizeRecipientAddress(address);
+  if (!id) fail('Message id is required.');
+  if (!normalized) fail('Inbox address is required.');
+
+  const existing = await env.DB.prepare(
+    'SELECT id FROM temp_mail_messages WHERE id = ? AND address = ?'
+  )
+    .bind(id, normalized)
+    .first();
+  if (!existing) fail('Message not found.', 404);
+
+  await env.DB.prepare('DELETE FROM temp_mail_messages WHERE id = ? AND address = ?')
+    .bind(id, normalized)
+    .run();
+  return { ok: true, messageId: id, address: normalized };
+}
+
+export async function assignPermanentMailbox(env, { address, userId }) {
+  const normalized = normalizeRecipientAddress(address);
+  const owner = normalizeUsername(userId);
+  if (!normalized) fail('Inbox address is required.');
+  if (!owner) fail('Enter an owner username or email.');
+
+  const existing = await env.DB.prepare('SELECT address FROM temp_mailboxes WHERE address = ?')
+    .bind(normalized)
+    .first();
+  if (!existing) fail('Inbox not found.', 404);
+
+  await env.DB.prepare(
+    `UPDATE temp_mailboxes
+     SET user_id = ?, kept = 1, expires_at = ?, label = COALESCE(NULLIF(label, ''), local_part)
+     WHERE address = ?`
+  )
+    .bind(owner, farFutureIso(), normalized)
+    .run();
+
+  return {
+    mailbox: {
+      address: normalized,
+      userId: owner
+    }
+  };
+}
+
+function publicSharedAccount(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    title: row.title || '',
+    platform: row.platform || '',
+    category: row.category || 'Social',
+    username: row.username || '',
+    email: row.email || '',
+    password: row.password || '',
+    url: row.url || '',
+    notes: row.notes || '',
+    updatedAt: row.updated_at || ''
+  };
+}
+
+export async function listSharedAccounts(env) {
+  const { results } = await env.DB.prepare(
+    `SELECT id, title, platform, category, username, email, password, url, notes, updated_at
+     FROM admin_shared_accounts
+     ORDER BY updated_at DESC`
+  ).all();
+  return (results || []).map(publicSharedAccount);
+}
+
+export async function saveSharedAccount(env, raw) {
+  const account = raw && typeof raw === 'object' ? raw : {};
+  const id = String(account.id || crypto.randomUUID()).trim() || crypto.randomUUID();
+  const title = String(account.title || '').trim() || String(account.platform || '').trim() || 'Shared login';
+  const platform = String(account.platform || '').trim() || 'Other';
+  const category = String(account.category || 'Social').trim() || 'Social';
+  const username = String(account.username || '').trim();
+  const email = String(account.email || '').trim();
+  const password = String(account.password || '');
+  const url = String(account.url || '').trim();
+  const notes = String(account.notes || '').trim();
+  const updated = nowIso();
+
+  await env.DB.prepare(
+    `INSERT INTO admin_shared_accounts
+      (id, title, platform, category, username, email, password, url, notes, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET
+      title = excluded.title,
+      platform = excluded.platform,
+      category = excluded.category,
+      username = excluded.username,
+      email = excluded.email,
+      password = excluded.password,
+      url = excluded.url,
+      notes = excluded.notes,
+      updated_at = excluded.updated_at`
+  )
+    .bind(id, title, platform, category, username, email, password, url, notes, updated)
+    .run();
+
+  const row = await env.DB.prepare(
+    `SELECT id, title, platform, category, username, email, password, url, notes, updated_at
+     FROM admin_shared_accounts WHERE id = ?`
+  )
+    .bind(id)
+    .first();
+  return publicSharedAccount(row);
+}
+
+export async function deleteSharedAccount(env, id) {
+  const key = String(id || '').trim();
+  if (!key) fail('Account id is required.');
+  await env.DB.prepare('DELETE FROM admin_shared_accounts WHERE id = ?').bind(key).run();
+  return { ok: true, id: key };
+}
+
+export async function getNumberCreditBalance(env, userId) {
+  const id = normalizeUsername(userId);
+  if (!id) return 0;
+  const row = await env.DB.prepare('SELECT balance FROM number_credits WHERE user_id = ?')
+    .bind(id)
+    .first();
+  return Number(row?.balance || 0);
+}
+
+export async function grantNumberCredits(env, userId, credits) {
+  const id = normalizeUsername(userId);
+  const delta = Math.trunc(Number(credits));
+  if (!id) fail('Enter an admin email to grant credits.');
+  if (!Number.isFinite(delta) || delta === 0) fail('Enter a non-zero credit amount.');
+
+  const current = await getNumberCreditBalance(env, id);
+  const next = Math.max(0, current + delta);
+  await env.DB.prepare(
+    `INSERT INTO number_credits (user_id, balance, updated_at)
+     VALUES (?, ?, ?)
+     ON CONFLICT(user_id) DO UPDATE SET balance = excluded.balance, updated_at = excluded.updated_at`
+  )
+    .bind(id, next, nowIso())
+    .run();
+  return { userId: id, delta, balance: next };
+}
+
+export async function addNumberCredits(env, userId, credits) {
+  return grantNumberCredits(env, userId, credits);
+}
+
+async function consumeNumberCredit(env, userId, { bypass = false } = {}) {
+  const id = normalizeUsername(userId);
+  if (bypass) {
+    return { balance: await getNumberCreditBalance(env, id), bypass: true, spent: false };
+  }
+  const current = await getNumberCreditBalance(env, id);
+  if (current < 1) fail('Buy or request number credits before purchasing.');
+  const next = current - 1;
+  await env.DB.prepare(
+    `UPDATE number_credits SET balance = ?, updated_at = ? WHERE user_id = ?`
+  )
+    .bind(next, nowIso(), id)
+    .run();
+  return { balance: next, bypass: false, spent: true };
+}
+
+async function refundNumberCredit(env, userId) {
+  const id = normalizeUsername(userId);
+  const current = await getNumberCreditBalance(env, id);
+  const next = current + 1;
+  await env.DB.prepare(
+    `INSERT INTO number_credits (user_id, balance, updated_at)
+     VALUES (?, ?, ?)
+     ON CONFLICT(user_id) DO UPDATE SET balance = excluded.balance, updated_at = excluded.updated_at`
+  )
+    .bind(id, next, nowIso())
+    .run();
+  return { balance: next, refunded: true };
+}
+
+function serializeOrder(order, userId) {
+  const view = publicOrderView(order) || {};
+  return {
+    ...view,
+    userId: userId || view.userId || ''
+  };
+}
+
+async function upsertNumberOrder(env, userId, order) {
+  const view = serializeOrder(order, userId);
+  if (!view.id) return view;
+  const existing = await env.DB.prepare('SELECT created_at FROM admin_number_orders WHERE id = ?')
+    .bind(view.id)
+    .first();
+  const created = existing?.created_at || nowIso();
+  await env.DB.prepare(
+    `INSERT INTO admin_number_orders
+      (id, user_id, phone, country, operator, product, status, payload, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET
+      user_id = excluded.user_id,
+      phone = excluded.phone,
+      country = excluded.country,
+      operator = excluded.operator,
+      product = excluded.product,
+      status = excluded.status,
+      payload = excluded.payload,
+      updated_at = excluded.updated_at`
+  )
+    .bind(
+      view.id,
+      normalizeUsername(userId) || '',
+      view.phone || '',
+      view.country || '',
+      view.operator || '',
+      view.product || '',
+      view.status || '',
+      JSON.stringify(view),
+      created,
+      nowIso()
+    )
+    .run();
+  return view;
+}
+
+export async function listNumberCreditBalances(env) {
+  const { results } = await env.DB.prepare(
+    `SELECT user_id, balance, updated_at FROM number_credits ORDER BY updated_at DESC LIMIT 50`
+  ).all();
+  return (results || []).map((row) => ({
+    userId: row.user_id,
+    balance: Number(row.balance || 0),
+    updatedAt: row.updated_at
+  }));
+}
+
+export async function listNumberOrders(env, limit = 40) {
+  const take = Math.min(Math.max(Number(limit) || 40, 1), 80);
+  const { results } = await env.DB.prepare(
+    `SELECT id, user_id, phone, country, operator, product, status, payload, created_at, updated_at
+     FROM admin_number_orders
+     ORDER BY updated_at DESC
+     LIMIT ?`
+  )
+    .bind(take)
+    .all();
+
+  return (results || []).map((row) => {
+    let payload = {};
+    try {
+      payload = JSON.parse(row.payload || '{}');
+    } catch {
+      payload = {};
+    }
+    return {
+      id: row.id,
+      userId: row.user_id,
+      phone: row.phone || payload.phone || '',
+      country: row.country || payload.country || '',
+      operator: row.operator || payload.operator || '',
+      product: row.product || payload.product || '',
+      status: row.status || payload.status || '',
+      price: payload.price ?? null,
+      expires: payload.expires || '',
+      sms: payload.sms || [],
+      latestCode: payload.latestCode || '',
+      latestSms: payload.latestSms || null,
+      createdAt: row.created_at
+    };
+  });
+}
+
+async function loadCountries(env) {
+  try {
+    const payload = await fivesimFetch(env, '/guest/countries', { auth: false });
+    const countries = normalizeCountries(payload);
+    if (countries.length) return countries;
+  } catch {
+    // fall through
+  }
+  return POPULAR_COUNTRIES.map((slug) => ({
+    slug,
+    name: slug.replace(/_/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase()),
+    iso: '',
+    operators: ['any']
+  }));
+}
+
+async function loadProducts(env, country, operator) {
+  try {
+    const payload = await fivesimFetch(
+      env,
+      `/guest/products/${sanitizeCountry(country)}/${sanitizeOperator(operator)}`,
+      { auth: false }
+    );
+    const products = normalizeProducts(payload);
+    if (products.length) return products;
+  } catch {
+    // fall through
+  }
+  return POPULAR_PRODUCTS.map((slug) => ({
+    slug,
+    category: 'activation',
+    qty: 0,
+    price: 0
+  }));
+}
+
+export async function numberCatalog(env, { country = 'usa', operator = 'any' } = {}) {
+  const nextCountry = sanitizeCountry(country || 'usa');
+  const nextOperator = sanitizeOperator(operator || 'any');
+  const [countries, products] = await Promise.all([
+    loadCountries(env),
+    loadProducts(env, nextCountry, nextOperator)
+  ]);
+  return { countries, products, country: nextCountry, operator: nextOperator };
+}
+
+export async function checkoutNumberCredits(env, request, { userId, pack }) {
+  const packs = numberCreditPacks(env);
+  const chosen =
+    packs.find((item) => item.id === String(pack || '')) ||
+    packs.find((item) => String(item.credits) === String(pack || ''));
+  if (!chosen) fail('Choose a credit pack (1, 5, or 10). Stripe prices are not configured.');
+
+  const origin = new URL(request.url).origin;
+  const session = await stripeRequest(env, 'checkout/sessions', {
+    mode: 'payment',
+    'line_items[0][price]': chosen.priceId,
+    'line_items[0][quantity]': '1',
+    success_url: `${origin}/admin?numbers=success`,
+    cancel_url: `${origin}/admin?numbers=cancelled`,
+    client_reference_id: userId,
+    'metadata[user_id]': userId,
+    'metadata[kind]': 'number_credits',
+    'metadata[credits]': String(chosen.credits),
+    'metadata[pack]': chosen.id
+  });
+  return { url: session.url };
+}
+
+export async function buyAdminNumber(env, { userId, country, operator, product, ownerBypass }) {
+  const credit = await consumeNumberCredit(env, userId, { bypass: ownerBypass });
+  try {
+    const order = await fivesimFetch(
+      env,
+      `/user/buy/activation/${sanitizeCountry(country || 'usa')}/${sanitizeOperator(operator || 'any')}/${sanitizeProduct(product)}`
+    );
+    const stored = await upsertNumberOrder(env, userId, order);
+    return { order: stored, credit };
+  } catch (error) {
+    if (credit.spent) await refundNumberCredit(env, userId);
+    throw error;
+  }
+}
+
+export async function checkAdminNumber(env, { id, userId }) {
+  const orderId = sanitizeOrderId(id);
+  const order = await fivesimFetch(env, `/user/check/${orderId}`);
+  const stored = await upsertNumberOrder(env, userId, order);
+  return { order: stored };
+}
+
+export async function cancelAdminNumber(env, { id, userId, refund = true }) {
+  const orderId = sanitizeOrderId(id);
+  const existing = await env.DB.prepare('SELECT status FROM admin_number_orders WHERE id = ?')
+    .bind(orderId)
+    .first();
+  const order = await fivesimFetch(env, `/user/cancel/${orderId}`);
+  const stored = await upsertNumberOrder(env, userId, order);
+  let credit = null;
+  const alreadyClosed = ['CANCELED', 'CANCELLED', 'TIMEOUT', 'BANNED', 'FINISHED'].includes(
+    String(existing?.status || '').toUpperCase()
+  );
+  if (refund && !alreadyClosed) {
+    credit = await refundNumberCredit(env, userId);
+  }
+  return { order: stored, credit };
+}
+
+export async function finishAdminNumber(env, { id, userId }) {
+  const orderId = sanitizeOrderId(id);
+  const order = await fivesimFetch(env, `/user/finish/${orderId}`);
+  const stored = await upsertNumberOrder(env, userId, order);
+  return { order: stored };
+}

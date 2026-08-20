@@ -121,3 +121,36 @@
 {:else}
   <p class="temp-mail-page-empty">No message text.</p>
 {/if}
+
+<style>
+  .temp-mail-html-frame {
+    display: block;
+    width: 100%;
+    min-height: 220px;
+    max-height: 1200px;
+    border: 0;
+    background: #ffffff;
+  }
+
+  .temp-mail-plain-body {
+    display: grid;
+    gap: 10px;
+    padding: 16px 18px 20px;
+    color: #111827;
+    font-size: 0.88rem;
+    line-height: 1.55;
+  }
+
+  .temp-mail-plain-body p {
+    margin: 0;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .temp-mail-page-empty {
+    margin: 0;
+    padding: 16px 18px;
+    color: #6b7280;
+    font-size: 0.88rem;
+  }
+</style>

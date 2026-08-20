@@ -26,6 +26,18 @@ FIVESIM_API_KEY=
 # Admin dashboard (/admin) — Google emails allowed to manage users & complimentary plans
 # ADMIN_EMAILS=you@example.com,cofounder@example.com
 
+# Optional: owners can buy 5sim numbers without spending credits
+# OWNER_EMAILS=you@example.com
+
+# Permanent admin inboxes (defaults: main@ and huz@ on loginscout.com)
+# PERMANENT_MAIL_DOMAIN=loginscout.com
+# PERMANENT_MAILBOX_LOCALS=main,huz
+
+# One-time Stripe prices for admin number-credit packs
+# STRIPE_PRICE_NUMBER_CREDIT_1=
+# STRIPE_PRICE_NUMBER_CREDIT_5=
+# STRIPE_PRICE_NUMBER_CREDIT_10=
+
 # Automatic complimentary Premium (no Stripe) for these usernames/emails
 # FREE_PREMIUM_ALLOWLIST=hatchenberg,vip@example.com
 
