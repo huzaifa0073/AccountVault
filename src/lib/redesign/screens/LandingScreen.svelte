@@ -1,8 +1,8 @@
 <script>
   import Button from '../components/Button.svelte';
-  import LogoMark from '../components/LogoMark.svelte';
+  import LandingFooter from '../components/LandingFooter.svelte';
+  import LandingHeader from '../components/LandingHeader.svelte';
   import ProductShowcase from '../components/ProductShowcase.svelte';
-  import ThemeToggle from '../components/ThemeToggle.svelte';
   import { demoPlans } from '../demo-data.js';
   import {
     blogPosts,
@@ -10,10 +10,8 @@
     testimonials,
     trustedPlatforms
   } from '../landing-content.js';
-  import { getRedesignTheme } from '../theme.js';
-  import { IconBrandInstagram, IconCheck } from '../icons.js';
+  import { IconCheck } from '../icons.js';
 
-  const { theme, toggleTheme } = getRedesignTheme();
   let showcaseId = 'library';
 
   /** @param {string} id */
@@ -51,28 +49,7 @@
 </script>
 
 <div class="lp-root relative min-h-[100dvh] overflow-x-hidden bg-[var(--color-paper)] text-ink">
-  <header
-    class="relative z-20 border-b border-[var(--color-line)]/80 bg-[var(--color-paper)]/80 backdrop-blur-md"
-  >
-    <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5">
-      <a href="/" class="flex items-center gap-2.5">
-        <LogoMark size={30} />
-        <span class="text-[15px] font-semibold tracking-[-0.02em]">LoginScout</span>
-      </a>
-      <nav class="hidden items-center gap-6 text-[13px] text-mute md:flex">
-        <a href="/#product" class="transition-colors hover:text-ink">Product</a>
-        <a href="/#trusted" class="transition-colors hover:text-ink">Platforms</a>
-        <a href="/#stories" class="transition-colors hover:text-ink">Stories</a>
-        <a href="/blog" class="transition-colors hover:text-ink">Blog</a>
-        <a href="/#pricing" class="transition-colors hover:text-ink">Pricing</a>
-      </nav>
-      <div class="flex items-center gap-2">
-        <ThemeToggle theme={$theme} on:click={toggleTheme} />
-        <Button variant="ghost" size="sm" href="/login">Sign in</Button>
-        <Button size="sm" href="/signup">Get started</Button>
-      </div>
-    </div>
-  </header>
+  <LandingHeader />
 
   <!-- Hero: brand + one line + CTAs + full-bleed product plane -->
   <section class="relative z-10">
@@ -352,30 +329,7 @@
     </div>
   </section>
 
-  <footer class="relative z-10 border-t border-[var(--color-line)] px-5 py-10">
-    <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 text-[13px] text-mute">
-      <div class="flex items-center gap-2.5 text-ink">
-        <LogoMark size={22} />
-        <span class="font-medium">LoginScout</span>
-      </div>
-      <div class="flex flex-wrap items-center gap-5">
-        <a href="/blog" class="hover:text-ink">Blog</a>
-        <a href="/onboarding" class="hover:text-ink">Tour</a>
-        <a href="/login" class="hover:text-ink">Sign in</a>
-        <a href="/signup" class="hover:text-ink">Create vault</a>
-        <a
-          href="https://www.instagram.com/login_scout"
-          class="inline-flex items-center gap-1.5 hover:text-ink"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <IconBrandInstagram size={16} stroke={1.7} />
-          Instagram
-        </a>
-      </div>
-      <span>Made in Texas, USA with ❤️</span>
-    </div>
-  </footer>
+  <LandingFooter />
 </div>
 
 <style>

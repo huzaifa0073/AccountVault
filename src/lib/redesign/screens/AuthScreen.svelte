@@ -4,10 +4,10 @@
   import Divider from '../components/Divider.svelte';
   import Field from '../components/Field.svelte';
   import Label from '../components/Label.svelte';
+  import LandingFooter from '../components/LandingFooter.svelte';
+  import LandingHeader from '../components/LandingHeader.svelte';
   import LogoMark from '../components/LogoMark.svelte';
   import PasswordField from '../components/PasswordField.svelte';
-  import ThemeToggle from '../components/ThemeToggle.svelte';
-  import { getRedesignTheme } from '../theme.js';
   import {
     IconAlertTriangle,
     IconBrandGoogle,
@@ -30,7 +30,6 @@
   export let googleEmail = '';
 
   const dispatch = createEventDispatcher();
-  const { theme, toggleTheme } = getRedesignTheme();
 
   const highlights = [
     {
@@ -104,7 +103,9 @@
   }
 </script>
 
-<main class="flex min-h-[100dvh] items-center justify-center bg-[var(--color-paper-2)] px-4 py-8">
+<div class="flex min-h-[100dvh] flex-col bg-[var(--color-paper-2)]">
+  <LandingHeader />
+  <main class="flex flex-1 items-center justify-center px-4 py-8">
   <div
     class="rd-enter grid w-full max-w-[1040px] overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)] lg:grid-cols-[1.05fr_0.95fr]"
   >
@@ -152,14 +153,6 @@
     </aside>
 
     <section class="flex flex-col justify-center gap-4 p-6 sm:p-9" aria-labelledby="rd-auth-title">
-      <header class="flex items-center justify-between gap-3">
-        <a href="/" class="flex items-center gap-2.5 lg:invisible">
-          <LogoMark size={30} />
-          <span class="text-[14px] font-semibold tracking-[-0.02em] text-ink">LoginScout</span>
-        </a>
-        <ThemeToggle theme={$theme} on:click={toggleTheme} />
-      </header>
-
       <div>
         <p class="text-[11px] font-medium uppercase tracking-[0.1em] text-mute">{eyebrow}</p>
         <h1
@@ -289,4 +282,6 @@
       </a>
     </section>
   </div>
-</main>
+  </main>
+  <LandingFooter />
+</div>
