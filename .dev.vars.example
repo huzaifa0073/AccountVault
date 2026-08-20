@@ -23,3 +23,9 @@ FIVESIM_API_KEY=
 # (still limited to 1 number/month). "hatchenberg" is allowlisted by default in code.
 # BURNER_ALLOWLIST=hatchenberg,you@example.com
 
+# Admin dashboard (/admin) — Google emails allowed to manage users & complimentary plans
+# ADMIN_EMAILS=you@example.com,cofounder@example.com
+
+# Automatic complimentary Premium (no Stripe) for these usernames/emails
+# FREE_PREMIUM_ALLOWLIST=hatchenberg,vip@example.com
+

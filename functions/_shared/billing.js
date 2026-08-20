@@ -8,6 +8,21 @@ export const PLAN_LIMITS = Object.freeze({
 
 const ACTIVE_STATUSES = new Set(['active', 'trialing']);
 
+/** Automatic complimentary Premium via FREE_PREMIUM_ALLOWLIST / COMPED_USERS. */
+function isFreePremiumIdentity(env, userId) {
+  const id = normalizeUsername(userId);
+  if (!id) return false;
+  const allowlist = new Set(
+    String(env?.FREE_PREMIUM_ALLOWLIST || env?.COMPED_USERS || '')
+      .split(',')
+      .map((entry) => normalizeUsername(entry))
+      .filter(Boolean)
+  );
+  if (allowlist.has(id)) return true;
+  const local = id.includes('@') ? id.split('@')[0] : '';
+  return Boolean(local && allowlist.has(local));
+}
+
 export async function ensureBillingTables(env) {
   if (!env.DB) throw new Error('D1 database binding DB is not configured.');
 
@@ -80,19 +95,30 @@ export async function getEntitlement(env, userId) {
   ]);
 
   const paid = subscription && ACTIVE_STATUSES.has(subscription.status);
-  const plan = paid && (subscription.plan === 'premium' || subscription.plan === 'pro')
+  let plan = paid && (subscription.plan === 'premium' || subscription.plan === 'pro')
     ? subscription.plan
     : 'free';
+  let status = subscription?.status || 'inactive';
+
+  // Automatic complimentary Premium via FREE_PREMIUM_ALLOWLIST (no Stripe).
+  if (plan === 'free' && isFreePremiumIdentity(env, userId)) {
+    plan = 'premium';
+    status = 'active';
+  }
 
   return {
     plan,
-    status: subscription?.status || 'inactive',
+    status,
     limit: PLAN_LIMITS[plan],
     usage: Number(usage?.account_count || 0),
     usageTracked: Boolean(usage),
     currentPeriodEnd: subscription?.current_period_end || null,
     cancelAtPeriodEnd: Boolean(subscription?.cancel_at_period_end),
-    hasBillingAccount: Boolean(subscription?.stripe_customer_id)
+    hasBillingAccount: Boolean(subscription?.stripe_customer_id),
+    complimentary: Boolean(
+      (subscription && String(subscription.stripe_subscription_id || '').startsWith('comp:')) ||
+        (plan !== 'free' && isFreePremiumIdentity(env, userId) && !paid)
+    )
   };
 }
 

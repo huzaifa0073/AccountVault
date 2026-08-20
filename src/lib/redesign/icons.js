@@ -59,6 +59,7 @@ export {
   IconTrash,
   IconUpload,
   IconUser,
+  IconUsers,
   IconWorld,
   IconX
 } from '@tabler/icons-svelte';

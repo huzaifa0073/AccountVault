@@ -56,9 +56,17 @@ export async function onRequestGet({ request, env }) {
     picture: user.picture
   });
 
-  const headers = new Headers({ location: '/' });
+  const cookies = parseCookies(request);
+  const rawNext = String(cookies.av_oauth_next || '').trim();
+  const next =
+    rawNext.startsWith('/') && !rawNext.startsWith('//') && !rawNext.includes('\\')
+      ? rawNext.slice(0, 200)
+      : '/';
+
+  const headers = new Headers({ location: next || '/' });
   headers.append('set-cookie', sessionCookieHeader(session));
   headers.append('set-cookie', clearCookieHeader('av_oauth_state'));
+  headers.append('set-cookie', clearCookieHeader('av_oauth_next'));
 
   return new Response(null, {
     status: 302,
