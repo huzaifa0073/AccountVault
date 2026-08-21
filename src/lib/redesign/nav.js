@@ -95,3 +95,18 @@ export function platformGroups(accounts = []) {
 export function uiAccounts(accounts = []) {
   return accounts.map(toUiAccount).filter(Boolean);
 }
+
+/**
+ * Library URL for a category/platform click.
+ * From Notes, Temp mail, MFA, etc. this still lands on /app with the filter applied.
+ */
+export function libraryFilterHref(url, kind, id) {
+  const current = url instanceof URL ? url : new URL(String(url || 'https://local.invalid/app'));
+  const onLibrary = current.pathname === '/app' || current.pathname === '/redesign/app';
+  const params = new URLSearchParams(onLibrary ? current.search : '');
+  const key = kind === 'category' ? 'category' : 'platform';
+  if (params.get(key) === id) params.delete(key);
+  else params.set(key, id);
+  const query = params.toString();
+  return query ? `/app?${query}` : '/app';
+}

@@ -43,8 +43,6 @@
   const PANEL_MS = 340;
 
   let sidebarOpen = false;
-  let activeCategory = '';
-  let activePlatform = '';
   let sortMenuOpen = false;
   let detailAccount = null;
   let formMode = 'add';
@@ -83,7 +81,10 @@
     if (to?.url) librarySearch = to.url.search;
   });
   $: librarySearch = $page.url.search;
-  $: favoritesView = new URLSearchParams(librarySearch).get('view') === 'favorites';
+  $: libraryParams = new URLSearchParams(librarySearch);
+  $: favoritesView = libraryParams.get('view') === 'favorites';
+  $: activeCategory = libraryParams.get('category') || '';
+  $: activePlatform = libraryParams.get('platform') || '';
   $: query = String($search ?? '').trim();
   $: layout = $libraryLayout === 'list' ? 'list' : 'grid';
   $: sort = $sortMode === 'name' ? 'name' : 'recent';
@@ -248,8 +249,8 @@
   {nav}
   {categories}
   {platforms}
-  bind:activeCategory
-  bind:activePlatform
+  {activeCategory}
+  {activePlatform}
   bind:sidebarOpen
   {userName}
   {userAvatar}

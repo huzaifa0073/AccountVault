@@ -2,6 +2,7 @@
   import { createEventDispatcher } from 'svelte';
   import { afterNavigate } from '$app/navigation';
   import { page } from '$app/stores';
+  import { libraryFilterHref } from '../nav.js';
   import { fade } from 'svelte/transition';
   import Avatar from './Avatar.svelte';
   import IconButton from './IconButton.svelte';
@@ -91,15 +92,21 @@
     mobileOpen = false;
   }
 
+  $: urlCategory = $page.url.searchParams.get('category') || '';
+  $: urlPlatform = $page.url.searchParams.get('platform') || '';
+  $: onLibrary = $page.url.pathname === '/app' || $page.url.pathname === '/redesign/app';
+  $: selectedCategory = onLibrary ? urlCategory || activeCategory : '';
+  $: selectedPlatform = onLibrary ? urlPlatform || activePlatform : '';
+
   function filterActive(kind, id) {
-    return kind === 'category' ? activeCategory === id : activePlatform === id;
+    return kind === 'category' ? selectedCategory === id : selectedPlatform === id;
   }
 
   function toggleFilter(kind, id) {
     if (kind === 'category') {
-      activeCategory = activeCategory === id ? '' : id;
+      activeCategory = selectedCategory === id ? '' : id;
     } else {
-      activePlatform = activePlatform === id ? '' : id;
+      activePlatform = selectedPlatform === id ? '' : id;
     }
     dispatch('filter', { kind, id });
     mobileOpen = false;
@@ -195,14 +202,15 @@
         <ul class="space-y-0.5">
           {#each categories as item (item.id)}
             <li>
-              <button
-                type="button"
+              <a
+                href={libraryFilterHref($page.url, 'category', item.id)}
                 class="flex w-full items-center gap-2.5 rounded-[var(--radius-md)] px-3 py-2 text-left text-[13px] transition-colors duration-150 {filterActive(
                   'category',
                   item.id
                 )
                   ? 'bg-[var(--color-paper-3)] font-medium text-ink'
                   : 'text-ink-2 hover:bg-[var(--color-paper-2)]'}"
+                aria-current={filterActive('category', item.id) ? 'page' : undefined}
                 on:click={() => toggleFilter('category', item.id)}
               >
                 <IconCategory size={16} stroke={1.7} class="shrink-0 text-mute" />
@@ -210,7 +218,7 @@
                 {#if item.count != null}
                   <span class="shrink-0 text-[12px] text-mute">{item.count}</span>
                 {/if}
-              </button>
+              </a>
             </li>
           {/each}
         </ul>
@@ -221,14 +229,15 @@
         <ul class="space-y-0.5">
           {#each platforms as item (item.id)}
             <li>
-              <button
-                type="button"
+              <a
+                href={libraryFilterHref($page.url, 'platform', item.id)}
                 class="flex w-full items-center gap-2.5 rounded-[var(--radius-md)] px-3 py-2 text-left text-[13px] transition-colors duration-150 {filterActive(
                   'platform',
                   item.id
                 )
                   ? 'bg-[var(--color-paper-3)] font-medium text-ink'
                   : 'text-ink-2 hover:bg-[var(--color-paper-2)]'}"
+                aria-current={filterActive('platform', item.id) ? 'page' : undefined}
                 on:click={() => toggleFilter('platform', item.id)}
               >
                 {#if item.logo}
@@ -244,7 +253,7 @@
                 {#if item.count != null}
                   <span class="shrink-0 text-[12px] text-mute">{item.count}</span>
                 {/if}
-              </button>
+              </a>
             </li>
           {/each}
         </ul>
