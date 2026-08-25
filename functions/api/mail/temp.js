@@ -141,14 +141,14 @@ async function keepMailbox(env, userId, address, label = '') {
 
 async function claimMailbox(env, userId, address) {
   const normalized = normalizeRecipientAddress(address);
-  if (!isTempMailAddress(normalized, env)) {
-    return { error: 'That address is not on the temp-mail domain.', status: 400 };
-  }
-
   const existing = await mailboxByAddress(env, normalized, userId);
   if (existing) {
     await setActiveMailbox(env, userId, normalized);
     return { mailbox: await mailboxByAddress(env, normalized, userId) };
+  }
+
+  if (!isTempMailAddress(normalized, env)) {
+    return { error: 'That address is not on the temp-mail domain.', status: 400 };
   }
 
   const localPart = normalized.split('@')[0] || '';

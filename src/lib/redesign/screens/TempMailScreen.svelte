@@ -12,6 +12,7 @@
   import Toast from '../components/Toast.svelte';
   import ImportVaultDialog from '../panels/ImportVaultDialog.svelte';
   import PaywallDialog from '../panels/PaywallDialog.svelte';
+  import TempMailHtmlBody from '$components/TempMailHtmlBody.svelte';
   import { appNav, categoryGroups, platformGroups } from '../nav.js';
   import {
     IconBookmark,
@@ -76,6 +77,7 @@
     const response = await fetch('/api/mail/temp', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
+      credentials: 'same-origin',
       body: JSON.stringify({ action, ...credentials, ...payload })
     });
     const data = await response.json().catch(() => ({}));
@@ -249,7 +251,7 @@
   {/if}
 
   <div class="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[260px_minmax(0,1fr)]">
-    <aside class="flex min-h-0 flex-col overflow-y-auto border-r border-[var(--color-line)] bg-[var(--color-paper)] p-3 max-lg:hidden">
+    <aside class="flex min-h-0 flex-col overflow-y-auto border-r border-[var(--color-line)] bg-[var(--color-paper)] p-3 max-lg:max-h-[220px] max-lg:border-b max-lg:border-r-0">
       <p class="px-2 pb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-mute-2">Addresses</p>
       <ul class="grid gap-1">
         {#each mailboxes as box (box.address)}
@@ -395,9 +397,9 @@
                 </IconButton>
               </div>
             </header>
-            <p class="mt-3 whitespace-pre-wrap text-[13px] leading-relaxed text-ink">
-              {selectedMessage.body || selectedMessage.preview || ''}
-            </p>
+            <div class="mt-3 max-h-[min(70vh,720px)] overflow-auto">
+              <TempMailHtmlBody html={selectedMessage.html || ''} text={selectedMessage.body || selectedMessage.preview || ''} />
+            </div>
           </article>
         {/if}
       {:else}

@@ -1,12 +1,31 @@
 export const TEMP_MAIL_TTL_MS = 1000 * 60 * 60 * 24; // 24h default
 export const TEMP_MAIL_KEEP_TTL_MS = 1000 * 60 * 60 * 24 * 90; // 90d for kept/account inboxes
 export const DEFAULT_TEMP_MAIL_DOMAIN = 'privatesolution.org';
+export const DEFAULT_BRANDED_MAIL_DOMAIN = 'loginscout.com';
 
 export function tempMailDomain(env) {
   return String(env.TEMP_MAIL_DOMAIN || DEFAULT_TEMP_MAIL_DOMAIN)
     .trim()
     .toLowerCase()
     .replace(/^@/, '');
+}
+
+export function brandedMailDomain(env) {
+  return (
+    String(env.PERMANENT_MAIL_DOMAIN || env.BRANDED_MAIL_DOMAIN || DEFAULT_BRANDED_MAIL_DOMAIN)
+      .trim()
+      .toLowerCase()
+      .replace(/^@/, '') || DEFAULT_BRANDED_MAIL_DOMAIN
+  );
+}
+
+/** Disposable + branded receive domains. */
+export function tempMailDomains(env) {
+  const configured = String(env.TEMP_MAIL_DOMAINS || '')
+    .split(',')
+    .map((entry) => entry.trim().toLowerCase().replace(/^@/, ''))
+    .filter(Boolean);
+  return [...new Set([...configured, tempMailDomain(env), brandedMailDomain(env)].filter(Boolean))];
 }
 
 export async function ensureTempMailTables(env) {
@@ -55,6 +74,8 @@ export async function ensureTempMailTables(env) {
     'ALTER TABLE temp_mailboxes ADD COLUMN is_active INTEGER NOT NULL DEFAULT 0',
     'ALTER TABLE temp_mailboxes ADD COLUMN kept INTEGER NOT NULL DEFAULT 0',
     'ALTER TABLE temp_mailboxes ADD COLUMN label TEXT NOT NULL DEFAULT \'\'',
+    'ALTER TABLE temp_mailboxes ADD COLUMN permanent INTEGER NOT NULL DEFAULT 0',
+    'ALTER TABLE temp_mailboxes ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0',
     'ALTER TABLE temp_mail_messages ADD COLUMN body_html TEXT NOT NULL DEFAULT \'\''
   ]) {
     try {
@@ -67,19 +88,19 @@ export async function ensureTempMailTables(env) {
 
 export async function purgeExpiredTempMail(env) {
   const now = new Date().toISOString();
-  // Never purge kept mailboxes; only expire disposable ones.
+  // Never purge kept/permanent mailboxes; only expire disposable ones.
   await env.DB.prepare(
     `DELETE FROM temp_mail_messages
      WHERE address IN (
        SELECT address FROM temp_mailboxes
-       WHERE expires_at < ? AND COALESCE(kept, 0) = 0
+       WHERE expires_at < ? AND COALESCE(kept, 0) = 0 AND COALESCE(permanent, 0) = 0
      )`
   )
     .bind(now)
     .run();
   await env.DB.prepare(
     `DELETE FROM temp_mailboxes
-     WHERE expires_at < ? AND COALESCE(kept, 0) = 0`
+     WHERE expires_at < ? AND COALESCE(kept, 0) = 0 AND COALESCE(permanent, 0) = 0`
   )
     .bind(now)
     .run();
@@ -124,8 +145,20 @@ export function normalizeRecipientAddress(value) {
 
 export function isTempMailAddress(address, env) {
   const normalized = normalizeRecipientAddress(address);
-  const domain = tempMailDomain(env);
-  return normalized.endsWith(`@${domain}`);
+  return tempMailDomains(env).some((domain) => normalized.endsWith(`@${domain}`));
+}
+
+export function decodeMimeEncodedWords(value) {
+  return String(value || '').replace(/=\?([^?]+)\?([bqBQ])\?([^?]+)\?=/g, (match, _charset, encoding, data) => {
+    try {
+      if (String(encoding).toUpperCase() === 'B') {
+        return decodeBase64Text(String(data || '').replace(/\s+/g, ''));
+      }
+      return decodeQuotedPrintable(String(data || '').replace(/_/g, ' '));
+    } catch {
+      return match;
+    }
+  });
 }
 
 export function stripHtml(value) {
@@ -440,7 +473,7 @@ export function mailboxPublicView(row, messages = []) {
     return {
       id: message.id,
       from: message.from_addr,
-      subject: message.subject,
+      subject: decodeMimeEncodedWords(message.subject),
       code,
       receivedAt: message.received_at,
       preview: body.slice(0, 220),

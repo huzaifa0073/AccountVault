@@ -348,18 +348,21 @@
         let response = await fetch('/api/mail/temp', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
+          credentials: 'same-origin',
           body: JSON.stringify({ action: 'keep', address, label, ...credentials })
         });
         if (response.status === 404) {
           response = await fetch('/api/mail/temp', {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
+            credentials: 'same-origin',
             body: JSON.stringify({ action: 'claim', address, ...credentials })
           });
           if (response.ok) {
             await fetch('/api/mail/temp', {
               method: 'POST',
               headers: { 'content-type': 'application/json' },
+              credentials: 'same-origin',
               body: JSON.stringify({ action: 'keep', address, label, ...credentials })
             });
           }

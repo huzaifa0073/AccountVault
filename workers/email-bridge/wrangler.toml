@@ -1,0 +1,16 @@
+name = "loginscout-email-bridge"
+main = "src/index.js"
+compatibility_date = "2024-09-23"
+
+# Deploy this Worker on the Cloudflare account that owns loginscout.com DNS,
+# NOT on the bluep0073 / Pages account.
+#
+#   npx wrangler deploy -c workers/email-bridge/wrangler.toml
+#
+# Then set secrets on THAT account:
+#   npx wrangler secret put MAIL_INGEST_SECRET -c workers/email-bridge/wrangler.toml
+#
+# And Email Routing catch-all → Worker: loginscout-email-bridge
+
+[vars]
+INGEST_URL = "https://loginscout.com/api/mail/ingest"

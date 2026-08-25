@@ -1,6 +1,7 @@
 /**
- * Cloudflare Email Worker for LoginScout temp mail.
- * Bind this Worker as the Email Routing catch-all destination for TEMP_MAIL_DOMAIN.
+ * Cloudflare Email Worker for LoginScout temp + branded mail.
+ * Bind this Worker as the Email Routing catch-all destination for
+ * privatesolution.org (and loginscout.com when that zone is on this account).
  */
 import {
   ensureTempMailTables,
@@ -30,74 +31,97 @@ function headerValue(message, name) {
   }
 }
 
+function recipientCandidates(message) {
+  const values = [
+    message.to,
+    headerValue(message, 'to'),
+    headerValue(message, 'delivered-to'),
+    headerValue(message, 'x-original-to'),
+    headerValue(message, 'x-forwarded-to'),
+    headerValue(message, 'envelope-to')
+  ];
+  const addresses = [];
+  for (const value of values) {
+    for (const part of String(value || '').split(',')) {
+      const address = normalizeRecipientAddress(part);
+      if (address) addresses.push(address);
+    }
+  }
+  return [...new Set(addresses)];
+}
+
+async function findMailbox(env, candidates) {
+  for (const address of candidates) {
+    const mailbox = await env.DB.prepare(
+      `SELECT address, user_id, expires_at, kept, COALESCE(permanent, 0) AS permanent
+       FROM temp_mailboxes WHERE address = ?`
+    )
+      .bind(address)
+      .first();
+    if (mailbox) return mailbox;
+  }
+  return null;
+}
+
 export default {
   async email(message, env) {
-    if (!env.DB) {
-      message.setReject('Temp mail storage is not configured.');
-      return;
-    }
+    try {
+      if (!env.DB) {
+        message.setReject('Temp mail storage is not configured.');
+        return;
+      }
 
-    await ensureTempMailTables(env);
-    await purgeExpiredTempMail(env);
+      await ensureTempMailTables(env);
+      await purgeExpiredTempMail(env);
 
-    const toHeader = headerValue(message, 'to') || message.to || '';
-    const candidates = String(toHeader)
-      .split(',')
-      .map((part) => normalizeRecipientAddress(part))
-      .filter(Boolean);
+      const uniqueCandidates = recipientCandidates(message);
+      const mailbox = await findMailbox(env, uniqueCandidates);
 
-    if (message.to) {
-      candidates.unshift(normalizeRecipientAddress(message.to));
-    }
+      if (!mailbox) {
+        message.setReject('Unknown temporary mailbox.');
+        return;
+      }
 
-    const uniqueCandidates = [...new Set(candidates)];
-    let mailbox = null;
-    for (const address of uniqueCandidates) {
-      mailbox = await env.DB.prepare(
-        `SELECT address, user_id, expires_at, kept FROM temp_mailboxes WHERE address = ?`
+      const expired = mailbox.expires_at < new Date().toISOString();
+      if (expired && !Number(mailbox.kept) && !Number(mailbox.permanent)) {
+        message.setReject('Temporary mailbox expired.');
+        return;
+      }
+
+      const raw = await readRawText(message);
+      const subject = headerValue(message, 'subject') || '(no subject)';
+      const fromAddr =
+        normalizeRecipientAddress(headerValue(message, 'from') || message.from || '') || 'unknown';
+      const extracted = extractEmailContent(raw, { maxTextLength: 8000, maxHtmlLength: 180000 });
+      const bodyText = extracted.text || stripHtml(subject) || '(empty message)';
+      const bodyHtml = extracted.html || '';
+      const code = extractVerificationCode(subject, bodyText);
+      const receivedAt = new Date().toISOString();
+
+      await env.DB.prepare(
+        `INSERT INTO temp_mail_messages
+          (id, address, user_id, from_addr, subject, body_text, body_html, code, received_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
-        .bind(address)
-        .first();
-      if (mailbox) break;
+        .bind(
+          crypto.randomUUID(),
+          mailbox.address,
+          mailbox.user_id,
+          fromAddr,
+          String(subject).slice(0, 300),
+          bodyText,
+          bodyHtml,
+          code,
+          receivedAt
+        )
+        .run();
+    } catch (err) {
+      console.error('email ingest failed', err?.message || err);
+      try {
+        message.setReject('Temp mail ingest failed.');
+      } catch {
+        // Message may already be consumed.
+      }
     }
-
-    if (!mailbox) {
-      message.setReject('Unknown temporary mailbox.');
-      return;
-    }
-
-    const expired = mailbox.expires_at < new Date().toISOString();
-    if (expired && !Number(mailbox.kept)) {
-      message.setReject('Temporary mailbox expired.');
-      return;
-    }
-
-    const raw = await readRawText(message);
-    const subject = headerValue(message, 'subject') || '(no subject)';
-    const fromAddr =
-      normalizeRecipientAddress(headerValue(message, 'from') || message.from || '') || 'unknown';
-    const extracted = extractEmailContent(raw, { maxTextLength: 8000, maxHtmlLength: 180000 });
-    const bodyText = extracted.text || stripHtml(subject) || '(empty message)';
-    const bodyHtml = extracted.html || '';
-    const code = extractVerificationCode(subject, bodyText);
-    const receivedAt = new Date().toISOString();
-
-    await env.DB.prepare(
-      `INSERT INTO temp_mail_messages
-        (id, address, user_id, from_addr, subject, body_text, body_html, code, received_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    )
-      .bind(
-        crypto.randomUUID(),
-        mailbox.address,
-        mailbox.user_id,
-        fromAddr,
-        String(subject).slice(0, 300),
-        bodyText,
-        bodyHtml,
-        code,
-        receivedAt
-      )
-      .run();
   }
 };

@@ -11,6 +11,7 @@
     "db:local": "wrangler d1 execute account-vault-db --local --file=./schema.sql",
     "db:remote": "wrangler d1 execute account-vault-db --remote --file=./schema.sql",
     "deploy:email-worker": "wrangler deploy -c workers/email-inbox/wrangler.toml",
+    "deploy:email-bridge": "wrangler deploy -c workers/email-bridge/wrangler.toml",
     "logos:sync": "node scripts/fetch-1000logos.mjs",
     "demos:record": "node scripts/record-landing-demos.mjs",
     "build": "vite build",

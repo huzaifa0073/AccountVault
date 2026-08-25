@@ -51,6 +51,7 @@
     const response = await fetch('/api/mail/temp', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
+      credentials: 'same-origin',
       body: JSON.stringify({ action, ...credentials, ...payload })
     });
     const data = await response.json().catch(() => ({}));

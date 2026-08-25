@@ -22,10 +22,10 @@ import {
   sanitizeProduct
 } from './fivesim.js';
 import {
+  decodeMimeEncodedWords,
   mailboxPublicView,
   normalizeRecipientAddress,
-  TEMP_MAIL_KEEP_TTL_MS,
-  tempMailDomain
+  TEMP_MAIL_KEEP_TTL_MS
 } from './temp-mail.js';
 
 export function ownerAllowlist(env) {
@@ -47,10 +47,12 @@ export function adminEmailsList(env) {
 }
 
 export function permanentMailDomain(env) {
-  return String(env.PERMANENT_MAIL_DOMAIN || env.TEMP_MAIL_DOMAIN || 'loginscout.com')
-    .trim()
-    .toLowerCase()
-    .replace(/^@/, '') || 'loginscout.com';
+  return (
+    String(env.PERMANENT_MAIL_DOMAIN || env.BRANDED_MAIL_DOMAIN || 'loginscout.com')
+      .trim()
+      .toLowerCase()
+      .replace(/^@/, '') || 'loginscout.com'
+  );
 }
 
 export function permanentMailboxLocals(env) {
@@ -110,6 +112,16 @@ export async function ensureAdminOpsTables(env) {
       updated_at TEXT NOT NULL
     )`)
   ]);
+
+  for (const statement of [
+    `ALTER TABLE admin_number_orders ADD COLUMN payload TEXT NOT NULL DEFAULT '{}'`
+  ]) {
+    try {
+      await env.DB.prepare(statement).run();
+    } catch {
+      // Column already exists.
+    }
+  }
 }
 
 function fail(message, status = 400) {
@@ -129,7 +141,18 @@ function farFutureIso() {
 export async function listPermanentMailboxes(env) {
   const domain = permanentMailDomain(env);
   const locals = permanentMailboxLocals(env);
-  const addresses = locals.map((local) => `${local}@${domain}`);
+  const configured = locals.map((local) => `${local}@${domain}`);
+
+  const { results: stored } = await env.DB.prepare(
+    `SELECT address FROM temp_mailboxes
+     WHERE COALESCE(permanent, 0) = 1 OR address LIKE ?
+     ORDER BY local_part ASC`
+  )
+    .bind(`%@${domain}`)
+    .all()
+    .catch(() => ({ results: [] }));
+
+  const addresses = [...new Set([...configured, ...((stored || []).map((row) => row.address).filter(Boolean))])];
   if (!addresses.length) return [];
 
   const placeholders = addresses.map(() => '?').join(', ');
@@ -169,7 +192,7 @@ export async function listPermanentMailboxes(env) {
       userId: row?.user_id || '',
       label: row?.label || address.split('@')[0],
       messageCount: Number(row?.message_count || 0),
-      latestSubject: row?.latest_subject || 'No messages yet',
+      latestSubject: decodeMimeEncodedWords(row?.latest_subject || '') || 'No messages yet',
       latestReceivedAt: row?.latest_received_at || null,
       latestCode: row?.latest_code || null
     };
@@ -189,11 +212,21 @@ export async function ensurePermanentMailboxes(env, ownerId) {
     const existing = await env.DB.prepare('SELECT address FROM temp_mailboxes WHERE address = ?')
       .bind(address)
       .first();
-    if (existing) continue;
+    if (existing) {
+      await env.DB.prepare(
+        `UPDATE temp_mailboxes
+         SET permanent = 1, kept = 1, expires_at = ?, label = CASE WHEN label = '' THEN ? ELSE label END
+         WHERE address = ?`
+      )
+        .bind(expires, local, address)
+        .run()
+        .catch(() => {});
+      continue;
+    }
     await env.DB.prepare(
       `INSERT INTO temp_mailboxes
-        (address, user_id, local_part, created_at, expires_at, is_active, kept, label)
-       VALUES (?, ?, ?, ?, ?, 0, 1, ?)`
+        (address, user_id, local_part, created_at, expires_at, is_active, kept, label, permanent)
+       VALUES (?, ?, ?, ?, ?, 0, 1, ?, 1)`
     )
       .bind(address, owner, local, created, expires, local)
       .run();
@@ -467,10 +500,7 @@ export async function listNumberCreditBalances(env) {
 export async function listNumberOrders(env, limit = 40) {
   const take = Math.min(Math.max(Number(limit) || 40, 1), 80);
   const { results } = await env.DB.prepare(
-    `SELECT id, user_id, phone, country, operator, product, status, payload, created_at, updated_at
-     FROM admin_number_orders
-     ORDER BY updated_at DESC
-     LIMIT ?`
+    `SELECT * FROM admin_number_orders ORDER BY updated_at DESC LIMIT ?`
   )
     .bind(take)
     .all();
@@ -490,11 +520,11 @@ export async function listNumberOrders(env, limit = 40) {
       operator: row.operator || payload.operator || '',
       product: row.product || payload.product || '',
       status: row.status || payload.status || '',
-      price: payload.price ?? null,
+      price: payload.price ?? row.price ?? null,
       expires: payload.expires || '',
       sms: payload.sms || [],
-      latestCode: payload.latestCode || '',
-      latestSms: payload.latestSms || null,
+      latestCode: payload.latestCode || row.sms_code || '',
+      latestSms: payload.latestSms || (row.sms_text ? { text: row.sms_text } : null),
       createdAt: row.created_at
     };
   });

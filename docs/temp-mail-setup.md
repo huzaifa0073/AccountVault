@@ -36,3 +36,15 @@ Email Routing inbound is free. The Worker uses the normal Workers free tier. No 
 - Do **not** use `@tmp.privatesolution.org` unless that subdomain exists in DNS + Email Routing.
 - Avoid `.` / `+` in generated local-parts (Epic rejects many of those).
 - Some sites still block new/low-reputation domains; acceptance varies.
+
+## Branded admin inboxes (`@loginscout.com`)
+
+`main@loginscout.com` and `huz@loginscout.com` are permanent inboxes. They are listed on `/admin`.
+
+`loginscout.com` DNS is on a different Cloudflare account than Pages/D1, so that zone cannot write to this database directly. Restore inbound mail with the bridge:
+
+1. Keep `MAIL_INGEST_SECRET` on Pages (`accountvault`)
+2. On the **loginscout.com** Cloudflare account, deploy `workers/email-bridge` and set the same secret
+3. Point Email Routing catch-all → Worker `loginscout-email-bridge`
+
+See `docs/loginscout-email-bridge.md`.

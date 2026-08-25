@@ -9,3 +9,6 @@ database_id = "dc2c1849-a6ec-4a90-b5cb-5643bfa57a1e"
 
 [vars]
 TEMP_MAIL_DOMAIN = "privatesolution.org"
+TEMP_MAIL_DOMAINS = "privatesolution.org,loginscout.com"
+BRANDED_MAIL_DOMAIN = "loginscout.com"
+PERMANENT_MAIL_DOMAIN = "loginscout.com"
