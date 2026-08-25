@@ -194,7 +194,7 @@ export const demoPlans = [
     price: '$4.99',
     period: '/month',
     note: 'or $49/year',
-    features: ['Up to 100 accounts', 'Encrypted cloud sync', 'Quick links', 'Priority features'],
+    features: ['Up to 100 accounts', 'Encrypted cloud sync', 'Private temp mailbox', 'Quick links'],
     featured: true
   }
 ];

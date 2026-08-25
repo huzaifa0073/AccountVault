@@ -1,8 +1,10 @@
 /**
- * Record landing-page product demos with a visible custom cursor.
+ * Record lightweight landing-page product previews with a visible custom cursor.
  *
- * Usage (dev server must be running on 5173):
- *   node scripts/record-landing-demos.mjs
+ * Usage (dev server must be running):
+ *   DEMO_BASE_URL=http://127.0.0.1:5173 node scripts/record-landing-demos.mjs
+ *
+ * Set FFMPEG_BIN when ffmpeg is not available on PATH.
  */
 import { chromium } from 'playwright';
 import { spawnSync } from 'node:child_process';
@@ -12,11 +14,20 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..');
-const OUT_DIR = join(ROOT, 'static', 'demos');
+const OUT_DIR = join(ROOT, 'static', 'product-previews');
 const TMP_DIR = join(ROOT, 'output', 'playwright', 'demo-recordings');
 const BASE = process.env.DEMO_BASE_URL || 'http://127.0.0.1:5173';
+const FFMPEG_BIN = process.env.FFMPEG_BIN || 'ffmpeg';
+const DEMO_NAMES = new Set(
+  (process.env.DEMO_NAMES || '')
+    .split(',')
+    .map((name) => name.trim())
+    .filter(Boolean)
+);
 const USER = `demo_${Date.now().toString(36)}`;
 const PIN = '4821';
+
+const shouldRecord = (name) => DEMO_NAMES.size === 0 || DEMO_NAMES.has(name);
 
 mkdirSync(OUT_DIR, { recursive: true });
 mkdirSync(TMP_DIR, { recursive: true });
@@ -173,9 +184,12 @@ async function main() {
     });
     const page = await context.newPage();
     await page.addInitScript(CURSOR_INIT);
+    const recordingStartedAt = Date.now();
+    let clipOffsetSeconds = 0;
     let failed = null;
     try {
       await unlockIfNeeded(page);
+      clipOffsetSeconds = Math.max(0, (Date.now() - recordingStartedAt) / 1000 - 0.25);
       await run(page);
       await sleep(900);
     } catch (err) {
@@ -185,43 +199,66 @@ async function main() {
     await context.close();
     const rawPath = await video.path();
     const destWebm = join(OUT_DIR, `${name}.webm`);
-    const destMp4 = join(OUT_DIR, `${name}.mp4`);
+    const posterPath = join(OUT_DIR, `${name}.webp`);
+    const motionPath = join(OUT_DIR, `${name}-animated.webp`);
     if (existsSync(destWebm)) rmSync(destWebm);
     renameSync(rawPath, destWebm);
-    const ff = spawnSync(
-      'ffmpeg',
+    const poster = spawnSync(
+      FFMPEG_BIN,
+      [
+        '-y',
+        '-sseof',
+        '-0.6',
+        '-i',
+        destWebm,
+        '-vf',
+        'scale=960:-2:flags=lanczos',
+        '-frames:v',
+        '1',
+        '-compression_level',
+        '6',
+        '-quality',
+        '78',
+        posterPath
+      ],
+      { encoding: 'utf8' }
+    );
+    if (poster.status !== 0) {
+      console.error(poster.stderr.slice(-800));
+      throw new Error(`Poster generation failed for ${name}`);
+    }
+    const motion = spawnSync(
+      FFMPEG_BIN,
       [
         '-y',
         '-i',
         destWebm,
+        '-ss',
+        clipOffsetSeconds.toFixed(2),
         '-vf',
-        'scale=1360:-2',
-        '-c:v',
-        'libx264',
-        '-pix_fmt',
-        'yuv420p',
-        '-crf',
-        '26',
-        '-preset',
-        'fast',
+        'fps=6,scale=960:-2:flags=lanczos',
+        '-loop',
+        '0',
         '-an',
-        '-movflags',
-        '+faststart',
-        destMp4
+        '-compression_level',
+        '6',
+        '-quality',
+        '58',
+        motionPath
       ],
       { encoding: 'utf8' }
     );
-    if (ff.status !== 0) {
-      console.error(ff.stderr.slice(-800));
-      throw new Error(`ffmpeg failed for ${name}`);
+    if (motion.status !== 0) {
+      console.error(motion.stderr.slice(-800));
+      throw new Error(`Animated preview generation failed for ${name}`);
     }
     rmSync(destWebm, { force: true });
     if (failed) throw failed;
-    console.log(`✓ ${name}.mp4`);
+    console.log(`✓ ${name}.webp + ${name}-animated.webp`);
   }
 
   // 1) Library + add account
-  await record('library', async (page) => {
+  if (shouldRecord('library')) await record('library', async (page) => {
     await sleep(600);
     await clickEl(page, page.getByRole('button', { name: 'Add account' }));
     await page.waitForSelector('text=Game or platform');
@@ -252,7 +289,7 @@ async function main() {
   });
 
   // 2) Temp mail
-  await record('temp-mail', async (page) => {
+  if (shouldRecord('temp-mail')) await record('temp-mail', async (page) => {
     await page.goto(`${BASE}/app/temp-mail`, { waitUntil: 'networkidle' });
     await sleep(400);
     const newBtn = page.getByRole('button', { name: /New address/i }).first();
@@ -268,7 +305,7 @@ async function main() {
   });
 
   // 3) MFA
-  await record('mfa', async (page) => {
+  if (shouldRecord('mfa')) await record('mfa', async (page) => {
     await page.goto(`${BASE}/app/mfa`, { waitUntil: 'networkidle' });
     await sleep(400);
     const add = page.getByRole('button', { name: /^Add$|Add manually/i }).first();
@@ -294,7 +331,7 @@ async function main() {
   });
 
   // 4) Notes
-  await record('notes', async (page) => {
+  if (shouldRecord('notes')) await record('notes', async (page) => {
     await page.goto(`${BASE}/app/notes`, { waitUntil: 'networkidle' });
     await sleep(400);
     await clickEl(page, page.getByRole('button', { name: /New note/i }).first());
@@ -307,7 +344,7 @@ async function main() {
     const body = page.locator('textarea').first();
     if (await body.isVisible().catch(() => false)) {
       await clickEl(page, body);
-      await typeSlow(page, 'Renew Xbox · claim Epic rewards · rotate Steam email.', 35);
+      await typeSlow(page, 'Renew Xbox, claim Epic rewards, rotate Steam email.', 35);
     }
     await sleep(900);
     // Pick a color chip if present
@@ -319,11 +356,14 @@ async function main() {
   });
 
   // 5) Burner
-  await record('burner', async (page) => {
+  if (shouldRecord('burner')) await record('burner', async (page) => {
     await page.goto(`${BASE}/app/burner`, { waitUntil: 'networkidle' });
     await sleep(400);
-    await clickEl(page, page.getByRole('button', { name: /Generate number/i }).first());
-    await sleep(1400);
+    const generate = page.getByRole('button', { name: /Generate number/i }).first();
+    if (await generate.isVisible({ timeout: 3000 }).catch(() => false)) {
+      await clickEl(page, generate);
+      await sleep(1400);
+    }
     const check = page.getByRole('button', { name: /Check SMS|Refresh/i }).first();
     if (await check.isVisible().catch(() => false)) {
       await clickEl(page, check);
@@ -337,7 +377,7 @@ async function main() {
   });
 
   // 6) Themes / appearance
-  await record('themes', async (page) => {
+  if (shouldRecord('themes')) await record('themes', async (page) => {
     await page.goto(`${BASE}/app/settings`, { waitUntil: 'networkidle' });
     await sleep(400);
     const appearance = page.getByRole('button', { name: /Appearance/i }).first();
@@ -374,8 +414,8 @@ async function main() {
     if (f.endsWith('.webm')) rmSync(join(TMP_DIR, f), { force: true });
   }
 
-  console.log('\nDemos written to static/demos/:');
-  for (const f of readdirSync(OUT_DIR).filter((x) => x.endsWith('.mp4'))) {
+  console.log('\nPreviews written to static/product-previews/:');
+  for (const f of readdirSync(OUT_DIR).filter((x) => x.endsWith('.webp'))) {
     console.log(' -', f);
   }
 }

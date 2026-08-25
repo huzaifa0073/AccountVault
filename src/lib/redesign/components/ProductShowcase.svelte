@@ -1,75 +1,32 @@
 <script>
-  import { onDestroy } from 'svelte';
   import { fade } from 'svelte/transition';
   import DesktopFrame from './DesktopFrame.svelte';
+  import ProductMedia from './ProductMedia.svelte';
   import { showcaseFeatures } from '../landing-content.js';
 
   export let activeId = 'library';
 
-  /** @type {ReturnType<typeof setTimeout> | undefined} */
-  let advanceTimer;
-  /** @type {HTMLVideoElement | undefined} */
-  let videoEl;
-  let reducedMotion = false;
+  const homepageFeatures = showcaseFeatures.filter((feature) => feature.id !== 'burner');
 
-  $: active = showcaseFeatures.find((f) => f.id === activeId) || showcaseFeatures[0];
+  $: active = homepageFeatures.find((feature) => feature.id === activeId) || homepageFeatures[0];
   $: urlPath = active.path || '/app';
-
-  function clearAdvance() {
-    if (advanceTimer) {
-      clearTimeout(advanceTimer);
-      advanceTimer = undefined;
-    }
-  }
-
-  function goNext() {
-    const idx = showcaseFeatures.findIndex((f) => f.id === activeId);
-    activeId = showcaseFeatures[(idx + 1) % showcaseFeatures.length].id;
-  }
-
-  function scheduleFallbackAdvance() {
-    clearAdvance();
-    // Videos drive the cadence via `ended`; this is a backup if autoplay fails.
-    advanceTimer = setTimeout(goNext, 16000);
-  }
 
   function select(id) {
     activeId = id;
   }
-
-  function onVideoReady(node) {
-    videoEl = node;
-    if (typeof window !== 'undefined') {
-      reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    }
-    if (reducedMotion) {
-      node.pause();
-      scheduleFallbackAdvance();
-      return;
-    }
-    node.currentTime = 0;
-    const play = node.play();
-    if (play?.catch) play.catch(() => scheduleFallbackAdvance());
-    else scheduleFallbackAdvance();
-  }
-
-  function onEnded() {
-    clearAdvance();
-    goNext();
-  }
-
-  onDestroy(clearAdvance);
 </script>
 
-<div class="grid gap-6">
-  <div class="flex flex-wrap gap-2">
-    {#each showcaseFeatures as feature (feature.id)}
+<div class="product-showcase">
+  <div class="showcase-tabs" role="tablist" aria-label="Explore LoginScout product screens">
+    {#each homepageFeatures as feature (feature.id)}
       <button
+        id="showcase-tab-{feature.id}"
         type="button"
-        class="rounded-full px-3.5 py-1.5 text-[13px] transition-colors duration-150 {activeId ===
-        feature.id
-          ? 'bg-[var(--color-ink)] text-paper'
-          : 'bg-[var(--color-paper)] text-ink-2 ring-1 ring-[var(--color-line)] hover:bg-[var(--color-paper-3)]'}"
+        role="tab"
+        aria-selected={activeId === feature.id}
+        aria-controls="showcase-panel-{feature.id}"
+        class:showcase-tab-active={activeId === feature.id}
+        class="showcase-tab"
         on:click={() => select(feature.id)}
       >
         {feature.label}
@@ -77,34 +34,123 @@
     {/each}
   </div>
 
-  <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px] lg:items-end">
-    <DesktopFrame title="LoginScout" url="vault.privatesolution.org{urlPath}">
-      {#key activeId}
-        <div class="relative h-full min-h-[280px] md:min-h-[420px]" in:fade={{ duration: 220 }}>
-          {#if active.video}
-            <video
-              use:onVideoReady
-              class="absolute inset-0 h-full w-full bg-[var(--color-paper-2)] object-contain object-top"
-              src={active.video}
-              muted
-              playsinline
-              preload="metadata"
-              aria-label="{active.label} product demo"
-              on:ended={onEnded}
-            ></video>
-          {:else}
-            <div class="flex h-full min-h-[280px] items-center justify-center p-8 text-[13px] text-mute md:min-h-[420px]">
-              Demo coming soon
-            </div>
-          {/if}
-        </div>
-      {/key}
-    </DesktopFrame>
+  {#key active.id}
+    <div
+      id="showcase-panel-{active.id}"
+      role="tabpanel"
+      aria-labelledby="showcase-tab-{active.id}"
+      class="mt-5"
+      in:fade={{ duration: 180 }}
+    >
+      <DesktopFrame title="LoginScout" url="loginscout.com{urlPath}" contentClass="aspect-video" class="showcase-frame">
+        <ProductMedia
+          poster={active.image}
+          motion={active.animation}
+          alt="{active.label} screen in LoginScout"
+          imageClass="absolute inset-0 h-full w-full bg-[var(--color-paper-2)] object-contain object-top md:object-cover"
+          loading="lazy"
+        />
+      </DesktopFrame>
 
-    <div class="lp-enter">
-      <p class="text-[12px] font-medium uppercase tracking-[0.12em] text-mute">{active.label}</p>
-      <h3 class="mt-2 text-[22px] font-semibold tracking-[-0.04em] text-ink">{active.title}</h3>
-      <p class="mt-2 text-[14px] leading-relaxed text-mute">{active.body}</p>
+      <div class="showcase-caption">
+        <h3>{active.title}</h3>
+        <p>{active.body}</p>
+      </div>
     </div>
-  </div>
+  {/key}
 </div>
+
+<style>
+  .showcase-tabs {
+    display: flex;
+    gap: 22px;
+    overflow-x: auto;
+    border-bottom: 1px solid var(--color-line);
+    scrollbar-width: none;
+  }
+
+  .showcase-tab {
+    position: relative;
+    flex: none;
+    min-height: 42px;
+    padding: 0 1px;
+    color: var(--color-mute);
+    font-size: 13px;
+    font-weight: 600;
+    transition: color 150ms ease;
+  }
+
+  .showcase-tab::after {
+    position: absolute;
+    right: 0;
+    bottom: -1px;
+    left: 0;
+    height: 2px;
+    background: var(--color-accent);
+    content: '';
+    opacity: 0;
+    transform: scaleX(0.6);
+    transition: opacity 150ms ease, transform 150ms ease;
+  }
+
+  .showcase-tab:hover,
+  .showcase-tab-active {
+    color: var(--color-ink);
+  }
+
+  .showcase-tab-active::after {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+
+  .showcase-tab:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: -2px;
+  }
+
+  :global(.showcase-frame) {
+    box-shadow: 0 22px 56px color-mix(in oklab, var(--color-ink) 16%, transparent);
+  }
+
+  .showcase-caption {
+    display: grid;
+    grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.22fr);
+    gap: 24px;
+    align-items: start;
+    padding: 22px 2px 0;
+  }
+
+  .showcase-caption h3 {
+    color: var(--color-ink);
+    font-size: 18px;
+    font-weight: 650;
+    letter-spacing: -0.035em;
+    line-height: 1.12;
+  }
+
+  .showcase-caption p {
+    max-width: 48ch;
+    color: var(--color-mute);
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  @media (max-width: 639px) {
+    .showcase-tabs {
+      gap: 18px;
+    }
+
+    .showcase-caption {
+      grid-template-columns: 1fr;
+      gap: 8px;
+      padding-top: 18px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .showcase-tab,
+    .showcase-tab::after {
+      transition: none;
+    }
+  }
+</style>

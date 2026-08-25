@@ -2,30 +2,75 @@
   import Button from './Button.svelte';
   import LogoMark from './LogoMark.svelte';
   import ThemeToggle from './ThemeToggle.svelte';
+  import { IconMenu2, IconX } from '../icons.js';
   import { getRedesignTheme } from '../theme.js';
 
   const { theme, toggleTheme } = getRedesignTheme();
+  let menuOpen = false;
+
+  const links = [
+    { href: '/#product', label: 'Product' },
+    { href: '/#how-it-works', label: 'How it works' },
+    { href: '/#pricing', label: 'Pricing' },
+    { href: '/blog', label: 'Blog' }
+  ];
+
+  function closeMenu() {
+    menuOpen = false;
+  }
 </script>
 
-<header
-  class="relative z-20 border-b border-[var(--color-line)]/80 bg-[var(--color-paper)]/80 backdrop-blur-md"
->
-  <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5">
-    <a href="/" class="flex items-center gap-2.5">
-      <LogoMark size={30} />
-      <span class="text-[15px] font-semibold tracking-[-0.02em]">LoginScout</span>
+<header class="lp-header sticky top-0 z-40 border-b border-[var(--color-line)]/80 bg-[color-mix(in_oklab,var(--color-paper)_86%,transparent)] backdrop-blur-xl">
+  <div class="mx-auto flex h-[68px] max-w-6xl items-center justify-between gap-4 px-5">
+    <a href="/" class="flex shrink-0 items-center gap-2.5 text-ink" aria-label="LoginScout home">
+      <LogoMark size={31} />
+      <span class="text-[15px] font-semibold tracking-[-0.03em]">LoginScout</span>
     </a>
-    <nav class="hidden items-center gap-6 text-[13px] text-mute md:flex">
-      <a href="/#product" class="transition-colors hover:text-ink">Product</a>
-      <a href="/#trusted" class="transition-colors hover:text-ink">Platforms</a>
-      <a href="/#stories" class="transition-colors hover:text-ink">Stories</a>
-      <a href="/blog" class="transition-colors hover:text-ink">Blog</a>
-      <a href="/#pricing" class="transition-colors hover:text-ink">Pricing</a>
+
+    <nav class="hidden items-center gap-6 text-[13px] font-medium text-mute lg:flex" aria-label="Primary navigation">
+      {#each links as link}
+        <a href={link.href} class="transition-colors duration-150 hover:text-ink focus-visible:text-ink">{link.label}</a>
+      {/each}
     </nav>
-    <div class="flex items-center gap-2">
+
+    <div class="hidden items-center gap-1.5 sm:flex">
       <ThemeToggle theme={$theme} on:click={toggleTheme} />
       <Button variant="ghost" size="sm" href="/login">Sign in</Button>
-      <Button size="sm" href="/signup">Get started</Button>
+      <Button size="sm" href="/signup">Create free vault</Button>
+    </div>
+
+    <div class="flex items-center gap-1.5 sm:hidden">
+      <ThemeToggle theme={$theme} on:click={toggleTheme} size="sm" />
+      <button
+        type="button"
+        class="inline-flex h-8 w-8 items-center justify-center rounded-full text-ink transition-colors hover:bg-[var(--color-paper-3)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)]"
+        aria-label={menuOpen ? 'Close navigation' : 'Open navigation'}
+        aria-expanded={menuOpen}
+        aria-controls="landing-mobile-nav"
+        on:click={() => (menuOpen = !menuOpen)}
+      >
+        {#if menuOpen}
+          <IconX size={18} stroke={1.8} />
+        {:else}
+          <IconMenu2 size={19} stroke={1.8} />
+        {/if}
+      </button>
     </div>
   </div>
+
+  {#if menuOpen}
+    <nav id="landing-mobile-nav" class="border-t border-[var(--color-line)] bg-[var(--color-paper)] px-5 py-4 sm:hidden" aria-label="Mobile navigation">
+      <div class="mx-auto grid max-w-6xl gap-1">
+        {#each links as link}
+          <a href={link.href} class="rounded-[10px] px-3 py-2.5 text-[15px] font-medium text-ink hover:bg-[var(--color-paper-3)]" on:click={closeMenu}>
+            {link.label}
+          </a>
+        {/each}
+        <div class="mt-2 grid grid-cols-2 gap-2 border-t border-[var(--color-line)] pt-3">
+          <Button variant="secondary" size="md" href="/login">Sign in</Button>
+          <Button size="md" href="/signup">Create free vault</Button>
+        </div>
+      </div>
+    </nav>
+  {/if}
 </header>

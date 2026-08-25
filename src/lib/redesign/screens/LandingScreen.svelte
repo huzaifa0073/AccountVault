@@ -1,393 +1,636 @@
 <script>
   import Button from '../components/Button.svelte';
+  import DesktopFrame from '../components/DesktopFrame.svelte';
   import LandingFooter from '../components/LandingFooter.svelte';
   import LandingHeader from '../components/LandingHeader.svelte';
+  import PlatformMarquee from '../components/PlatformMarquee.svelte';
+  import ProductMedia from '../components/ProductMedia.svelte';
   import ProductShowcase from '../components/ProductShowcase.svelte';
+  import SalesAssistant from '../components/SalesAssistant.svelte';
   import { demoPlans } from '../demo-data.js';
+  import { showcaseFeatures, trustedPlatforms } from '../landing-content.js';
   import {
-    blogPosts,
-    showcaseFeatures,
-    testimonials,
-    trustedPlatforms
-  } from '../landing-content.js';
-  import { IconCheck } from '../icons.js';
+    IconCheck,
+    IconChevronDown,
+    IconKey,
+    IconSearch,
+    IconShieldLock,
+    IconSparkles
+  } from '../icons.js';
 
   let showcaseId = 'library';
+  let activeStep = 0;
+  let openFaq = 0;
 
-  /** @param {string} id */
+  const platformLogos = trustedPlatforms.slice(0, 16);
+  const valueProps = [
+    { icon: IconShieldLock, title: 'Private by design', body: 'Your vault unlocks on the device in front of you.' },
+    { icon: IconSearch, title: 'Find it faster', body: 'Search the account and context you need in one place.' },
+    { icon: IconKey, title: 'Keep the whole picture', body: 'Logins, recovery notes, links, and status stay connected.' },
+    { icon: IconSparkles, title: 'Make it yours', body: 'Adjust the appearance so your vault feels familiar.' }
+  ];
+
+  const steps = [
+    {
+      title: 'Create a private library',
+      body: 'Start with a free vault and choose the accounts that matter most.',
+      featureId: 'library'
+    },
+    {
+      title: 'Save the details around each login',
+      body: 'Keep recovery context, notes, and linked profiles beside the credentials.',
+      featureId: 'notes'
+    },
+    {
+      title: 'Return to the right account quickly',
+      body: 'Use search, favorites, and authenticators when you need access again.',
+      featureId: 'mfa'
+    }
+  ];
+
+  const faqs = [
+    {
+      question: 'What is LoginScout?',
+      answer:
+        'LoginScout is a private account library for the credentials and supporting details you own, including platform context, notes, recovery information, and authenticator codes.'
+    },
+    {
+      question: 'What is included with a free vault?',
+      answer:
+        'The free plan includes up to five saved accounts, local encryption, temporary mail, and encrypted backups. You can upgrade when you need more room.'
+    },
+    {
+      question: 'How does Premium work?',
+      answer:
+        'Premium expands the library to 100 accounts and adds encrypted cloud sync, quick links, and priority features. Start with a vault, then choose the plan that fits.'
+    },
+    {
+      question: 'Do I need a card to create a vault?',
+      answer:
+        'No. You can create a free vault first, add your own accounts, and decide later whether Premium is useful for your library.'
+    }
+  ];
+
+  /** Reveal meaningful groups as they enter view without scroll listeners. */
+  function reveal(node) {
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced || !('IntersectionObserver' in window)) {
+      node.classList.add('is-visible');
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          node.classList.add('is-visible');
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.14 }
+    );
+
+    observer.observe(node);
+    return { destroy: () => observer.disconnect() };
+  }
+
   function focusShowcase(id) {
-    showcaseId = id === 'themes' ? 'themes' : id;
+    showcaseId = id;
     document.getElementById('product-demo')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
-  /** Play muted demos only while they are on screen. */
-  function autoplayInView(node) {
-    const reduced =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduced) return;
+  function selectStep(index) {
+    activeStep = index;
+    showcaseId = steps[index].featureId;
+  }
 
-    const io = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          node.currentTime = 0;
-          node.play()?.catch?.(() => {});
-        } else {
-          node.pause();
-        }
-      },
-      { threshold: 0.35 }
-    );
-    io.observe(node);
-    return {
-      destroy() {
-        io.disconnect();
-        node.pause();
-      }
-    };
+  function openFaqAt(index) {
+    openFaq = openFaq === index ? -1 : index;
   }
 </script>
 
-<div class="lp-root relative min-h-[100dvh] overflow-x-hidden bg-[var(--color-paper)] text-ink">
+<div class="lp-root min-h-[100dvh] overflow-x-hidden bg-[var(--color-paper)] text-ink">
   <LandingHeader />
 
-  <!-- Hero: brand + one line + CTAs + full-bleed product plane -->
-  <section class="relative z-10">
-    <div class="mx-auto max-w-6xl px-5 pb-10 pt-14 md:pb-14 md:pt-20">
-      <div class="lp-enter grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_auto] md:gap-10">
-        <div class="max-w-3xl">
-          <h1
-            class="max-w-none text-[clamp(2.75rem,8vw,5.5rem)] font-semibold leading-[0.95] tracking-[-0.06em] text-ink"
-          >
+  <main>
+    <section class="hero-section relative overflow-hidden">
+      <div class="hero-wash pointer-events-none absolute inset-0" aria-hidden="true"></div>
+      <div class="relative mx-auto grid max-w-6xl items-center gap-8 px-5 pb-10 pt-14 md:min-h-[calc(100dvh-68px)] md:grid-cols-[minmax(0,1.05fr)_minmax(360px,0.95fr)] md:pb-12 md:pt-16 lg:gap-12">
+        <div class="lp-reveal is-visible max-w-xl">
+          <h1 class="text-[clamp(4rem,9.3vw,7.25rem)] font-semibold leading-[0.88] tracking-[-0.075em] text-ink">
             LoginScout
           </h1>
-          <p class="mt-5 max-w-xl text-[18px] leading-relaxed text-mute md:text-[19px]">
-            The private library for gaming and service logins — encrypted on this device, ready when you are.
+          <p class="mt-6 max-w-lg text-[17px] leading-relaxed text-mute md:text-[19px]">
+            The private library for gaming and service logins. Encrypted on this device, ready when you are.
           </p>
           <div class="mt-8 flex flex-wrap items-center gap-3">
             <Button size="lg" href="/signup">Create free vault</Button>
-            <Button variant="secondary" size="lg" href="/login">Sign in</Button>
+            <Button variant="ghost" size="lg" href="/login">Sign in</Button>
           </div>
         </div>
-        <img
-          src="/raccoon-scout.png"
-          alt=""
-          width="1254"
-          height="1254"
-          class="lp-scout pointer-events-none mx-auto h-auto w-[min(280px,70vw)] select-none object-contain object-top md:mx-0 md:-mt-10 md:w-[min(420px,38vw)] lg:w-[460px]"
-          draggable="false"
-          decoding="async"
-          aria-hidden="true"
-        />
-      </div>
-    </div>
 
-    <div
-      id="product-demo"
-      class="lp-enter lp-enter-delay relative w-full border-y border-[var(--color-line)] bg-[var(--color-paper-2)]"
-    >
-      <div class="mx-auto max-w-6xl px-5 py-8 md:py-12">
-        <ProductShowcase bind:activeId={showcaseId} />
+        <div class="lp-reveal hero-mascot is-visible" style="--reveal-delay: 100ms">
+          <div class="mascot-stage">
+            <img
+              class="hero-raccoon"
+              src="/raccoon-scout.png"
+              alt="LoginScout mascot holding a key"
+              width="1024"
+              height="1024"
+              fetchpriority="high"
+              decoding="async"
+            />
+          </div>
+        </div>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <section id="trusted" class="relative z-10 overflow-hidden border-b border-[var(--color-line)] py-14">
-    <div class="mx-auto max-w-6xl px-5">
-      <p class="text-center text-[12px] font-medium uppercase tracking-[0.14em] text-mute">
-        Built for the platforms you already play
-      </p>
-    </div>
-    <div class="lp-marquee relative mt-8" aria-label="Supported platforms">
-      <div class="lp-marquee-fade pointer-events-none absolute inset-y-0 left-0 z-10 w-16 bg-gradient-to-r from-[var(--color-paper)] to-transparent md:w-28"></div>
-      <div class="lp-marquee-fade pointer-events-none absolute inset-y-0 right-0 z-10 w-16 bg-gradient-to-l from-[var(--color-paper)] to-transparent md:w-28"></div>
-      <div class="lp-marquee-track flex w-max items-center gap-10 md:gap-14">
-        {#each [...trustedPlatforms, ...trustedPlatforms] as platform, i (platform.name + '-' + i)}
-          <div
-            class="flex shrink-0 items-center gap-3 opacity-90 grayscale transition-[filter,opacity] duration-200 hover:opacity-100 hover:grayscale-0"
-          >
-            <span
-              class="flex h-14 w-14 items-center justify-center rounded-[14px] border border-[var(--color-line)] bg-[var(--color-paper-2)] md:h-16 md:w-16"
-            >
-              <img
-                src={platform.logo}
-                alt=""
-                width="40"
-                height="40"
-                class="h-9 w-9 object-contain md:h-10 md:w-10"
+    <section id="trusted" class="border-y border-[var(--color-line)] bg-[var(--color-paper-2)] py-9 md:py-11">
+      <div class="mx-auto max-w-6xl px-5">
+        <p class="mb-6 text-center text-[12px] font-semibold uppercase tracking-[0.12em] text-mute">
+          Built for the platforms already in your library
+        </p>
+        <PlatformMarquee platforms={platformLogos} />
+      </div>
+    </section>
+
+    <section class="py-16 md:py-24">
+      <div class="mx-auto max-w-6xl px-5">
+        <div class="lp-reveal max-w-2xl" use:reveal>
+          <h2 class="text-[clamp(2rem,4vw,3.25rem)] font-semibold leading-[1] tracking-[-0.055em] text-ink">
+            Everything around a login, finally together.
+          </h2>
+        </div>
+        <div class="mt-10 grid gap-x-8 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
+          {#each valueProps as item}
+            <article class="lp-reveal border-t border-[var(--color-line)] pt-5" use:reveal>
+              <svelte:component this={item.icon} size={21} stroke={1.75} class="text-ink" />
+              <h3 class="mt-4 text-[16px] font-semibold tracking-[-0.025em] text-ink">{item.title}</h3>
+              <p class="mt-2 text-[14px] leading-relaxed text-mute">{item.body}</p>
+            </article>
+          {/each}
+        </div>
+      </div>
+    </section>
+
+    <section id="product" class="border-y border-[var(--color-line)] bg-[var(--color-paper-2)] py-16 md:py-24">
+      <div class="mx-auto max-w-6xl px-5">
+        <div class="product-intro lp-reveal" use:reveal>
+          <p class="eyebrow">Inside LoginScout</p>
+          <h2>More than a password field.</h2>
+          <p>Keep the account, its recovery path, and the small details that make it usable in one calm library.</p>
+        </div>
+
+        <article class="product-chapter mt-11 md:mt-14">
+          <div class="lp-reveal" use:reveal>
+            <DesktopFrame title="LoginScout" url="loginscout.com/app" contentClass="aspect-video">
+              <ProductMedia
+                poster="/product-previews/library.webp?v=20260824"
+                motion="/product-previews/library-animated.webp?v=20260824"
+                alt="LoginScout library showing a saved gaming account"
+                imageClass="absolute inset-0 h-full w-full bg-[var(--color-paper-2)] object-contain object-top md:object-cover"
+                loading="eager"
+              />
+            </DesktopFrame>
+          </div>
+
+          <div class="product-copy lp-reveal" use:reveal>
+            <IconSearch size={22} stroke={1.75} />
+            <h3>Find the right login without rebuilding the story around it.</h3>
+            <p>Search by platform, status, email, or note. Open one account and see the credentials, linked profiles, and recovery context together.</p>
+            <button type="button" class="lp-text-link mt-5" on:click={() => focusShowcase('library')}>Explore the library</button>
+          </div>
+        </article>
+
+        <article class="product-chapter product-chapter-reverse mt-12 border-t border-[var(--color-line)] pt-12 md:mt-16 md:pt-16">
+          <div class="product-copy lp-reveal" use:reveal>
+            <IconShieldLock size={22} stroke={1.75} />
+            <h3>Codes and recovery details stay close to the account they unlock.</h3>
+            <p>Bring your authenticator secrets into the vault, keep recovery notes beside them, and use a private inbox when a sign-up needs one.</p>
+            <button type="button" class="lp-text-link mt-5" on:click={() => focusShowcase('mfa')}>See the security tools</button>
+          </div>
+
+          <div class="lp-reveal" use:reveal>
+            <DesktopFrame title="LoginScout" url="loginscout.com/app/mfa" contentClass="aspect-video">
+              <ProductMedia
+                poster="/product-previews/mfa.webp?v=20260824"
+                motion="/product-previews/mfa-animated.webp?v=20260824"
+                alt="LoginScout authenticator setup screen"
+                imageClass="absolute inset-0 h-full w-full bg-[var(--color-paper-2)] object-contain object-top md:object-cover"
                 loading="lazy"
               />
-            </span>
-            <span class="text-[15px] font-medium tracking-[-0.02em] text-ink-2 md:text-[16px]"
-              >{platform.name}</span
-            >
+            </DesktopFrame>
           </div>
-        {/each}
+        </article>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <section id="product" class="relative z-10 py-20 md:py-24">
-    <div class="mx-auto max-w-6xl px-5">
-      <h2 class="text-[clamp(1.8rem,3.5vw,2.6rem)] font-semibold tracking-[-0.045em] text-ink">
-        Every surface has one job
-      </h2>
-      <p class="mt-3 max-w-xl text-[15px] leading-relaxed text-mute">
-        Library, temp mail, MFA, notes, burner numbers, and themes — desktop-ready tools around the same vault.
-      </p>
+    <section id="how-it-works" class="py-16 md:py-24">
+      <div class="mx-auto max-w-6xl px-5">
+        <div class="lp-reveal max-w-2xl" use:reveal>
+          <p class="eyebrow">How it works</p>
+          <h2 class="mt-4 text-[clamp(2rem,4vw,3.25rem)] font-semibold leading-[1] tracking-[-0.055em] text-ink">Set it up once. Stop searching for it later.</h2>
+        </div>
 
-      <div class="mt-12 grid gap-10 md:gap-14">
-        {#each showcaseFeatures as feature, i (feature.id)}
-          <div
-            class="grid items-center gap-6 md:grid-cols-2 md:gap-10 {i % 2 === 1
-              ? 'md:[&>*:first-child]:order-2'
-              : ''}"
-          >
-            <div>
-              <p class="text-[12px] font-medium uppercase tracking-[0.12em] text-mute">{feature.label}</p>
-              <h3 class="mt-2 text-[24px] font-semibold tracking-[-0.04em] text-ink">{feature.title}</h3>
-              <p class="mt-3 text-[15px] leading-relaxed text-mute">{feature.body}</p>
-              <div class="mt-5 flex flex-wrap items-center gap-4">
-                <button
-                  type="button"
-                  class="inline-flex text-[13px] font-medium text-ink underline decoration-[var(--color-line)] underline-offset-4 hover:decoration-ink"
-                  on:click={() => focusShowcase(feature.id)}
-                >
-                  Watch in showcase
-                </button>
-                <a
-                  href="/signup"
-                  class="inline-flex text-[13px] font-medium text-mute underline decoration-[var(--color-line)] underline-offset-4 hover:text-ink hover:decoration-ink"
-                >
-                  Try it free
-                </a>
-              </div>
-            </div>
-            <button
-              type="button"
-              class="group overflow-hidden rounded-[18px] border border-[var(--color-line)] bg-[var(--color-paper)] text-left shadow-[0_20px_56px_rgba(0,0,0,0.12)] transition-[transform,box-shadow] duration-200 hover:-translate-y-1 hover:shadow-[0_28px_64px_rgba(0,0,0,0.16)]"
-              aria-label="Play {feature.label} demo in showcase"
-              on:click={() => focusShowcase(feature.id)}
-            >
-              <div class="flex items-center gap-1.5 border-b border-[var(--color-line)] bg-[var(--color-paper-2)] px-4 py-2.5">
-                <span class="h-2 w-2 rounded-full bg-[#FF5F57]"></span>
-                <span class="h-2 w-2 rounded-full bg-[#FEBC2E]"></span>
-                <span class="h-2 w-2 rounded-full bg-[#28C840]"></span>
-                <span class="ml-2 truncate text-[11px] text-mute"
-                  >vault.privatesolution.org{feature.path || '/app'}</span
-                >
-              </div>
-              <div class="relative aspect-[16/10] overflow-hidden bg-[var(--color-paper-2)]">
-                {#if feature.video}
-                  <video
-                    use:autoplayInView
-                    class="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.02]"
-                    src={feature.video}
-                    muted
-                    loop
-                    playsinline
-                    preload="metadata"
-                    aria-hidden="true"
-                  ></video>
-                {:else}
-                  <div class="flex h-full items-center justify-center text-[13px] text-mute">
-                    Demo coming soon
-                  </div>
-                {/if}
-                <span
-                  class="pointer-events-none absolute bottom-3 left-3 rounded-full bg-[color-mix(in_oklab,var(--color-ink)_78%,transparent)] px-2.5 py-1 text-[11px] font-medium text-paper opacity-90 backdrop-blur-sm"
-                >
-                  {feature.label} · live recording
+        <div class="mt-10 grid gap-8 lg:grid-cols-[minmax(280px,0.72fr)_minmax(0,1.28fr)] lg:gap-12">
+          <div class="grid gap-2 self-start">
+            {#each steps as step, index}
+              <button
+                type="button"
+                class:how-step-active={activeStep === index}
+                class="how-step text-left"
+                aria-pressed={activeStep === index}
+                on:click={() => selectStep(index)}
+              >
+                <span class="how-step-number">0{index + 1}</span>
+                <span>
+                  <strong>{step.title}</strong>
+                  <span>{step.body}</span>
                 </span>
-              </div>
-            </button>
+              </button>
+            {/each}
           </div>
-        {/each}
-      </div>
-    </div>
-  </section>
 
-  <section id="stories" class="relative z-10 border-t border-[var(--color-line)] bg-[var(--color-paper-2)] py-20">
-    <div class="mx-auto max-w-6xl px-5">
-      <h2 class="text-[clamp(1.8rem,3.5vw,2.6rem)] font-semibold tracking-[-0.045em] text-ink">
-        From people who keep a lot of logins
-      </h2>
-      <p class="mt-3 max-w-xl text-[15px] text-mute">
-        Streamers, competitors, collectors, and ops folks who wanted a calmer vault.
-      </p>
-      <div class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {#each testimonials as item (item.id)}
-          <figure
-            class="flex h-full flex-col rounded-[18px] border border-[var(--color-line)] bg-[var(--color-paper)] p-6"
-          >
-            <blockquote class="flex-1 text-[15px] leading-relaxed text-ink">
-              “{item.quote}”
-            </blockquote>
-            <figcaption class="mt-6 flex items-center gap-3 border-t border-[var(--color-line)] pt-4">
-              <img
-                src={item.avatar}
-                alt=""
-                width="44"
-                height="44"
-                class="h-11 w-11 shrink-0 rounded-full border border-[var(--color-line)] bg-[var(--color-paper-2)] object-cover"
-                loading="lazy"
-              />
-              <div class="min-w-0">
-                <p class="text-[13px] font-medium text-ink">{item.name}</p>
-                <p class="text-[12px] text-mute">{item.role}</p>
-              </div>
-            </figcaption>
-          </figure>
-        {/each}
-      </div>
-    </div>
-  </section>
-
-  <section id="blog" class="relative z-10 py-20">
-    <div class="mx-auto max-w-6xl px-5">
-      <div class="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h2 class="text-[clamp(1.8rem,3.5vw,2.6rem)] font-semibold tracking-[-0.045em] text-ink">From the blog</h2>
-          <p class="mt-3 max-w-xl text-[15px] text-mute">Guides on organizing accounts, temp mail, MFA, and encryption.</p>
+          <div id="product-demo" class="lp-reveal" use:reveal>
+            <ProductShowcase bind:activeId={showcaseId} />
+          </div>
         </div>
-        <Button variant="secondary" href="/blog">All posts</Button>
       </div>
-      <div class="mt-10 grid gap-4 md:grid-cols-2">
-        {#each blogPosts as post (post.slug)}
-          <a
-            href="/blog/{post.slug}"
-            class="group overflow-hidden rounded-[18px] border border-[var(--color-line)] bg-[var(--color-paper)] transition-[border-color,transform] duration-200 hover:-translate-y-0.5 hover:border-[var(--color-mute-2)]"
-          >
-            <div class="aspect-[16/9] overflow-hidden bg-[var(--color-paper-2)]">
+    </section>
+
+    <section id="pricing" class="border-y border-[var(--color-line)] bg-[var(--color-paper-2)] py-16 md:py-24">
+      <div class="mx-auto max-w-6xl px-5">
+        <div class="lp-reveal max-w-2xl" use:reveal>
+          <p class="eyebrow">Plans</p>
+          <h2 class="mt-4 text-[clamp(2rem,4vw,3.25rem)] font-semibold leading-[1] tracking-[-0.055em] text-ink">A free start. More room when your library grows.</h2>
+          <p class="mt-4 text-[16px] leading-relaxed text-mute">Create the vault first. Upgrade only when you want the extra space and connected features.</p>
+        </div>
+
+        <div class="mt-10 grid gap-4 md:grid-cols-2">
+          {#each demoPlans as plan}
+            <article class:pricing-featured={plan.featured} class="lp-reveal pricing-card rounded-[16px] border border-[var(--color-line)] bg-[var(--color-paper)] p-6 md:p-8" use:reveal>
+              <div class="flex items-start justify-between gap-4">
+                <div>
+                  <h3 class="text-[21px] font-semibold tracking-[-0.035em] text-ink">{plan.name}</h3>
+                  <p class="mt-3 text-[36px] font-semibold leading-none tracking-[-0.055em] text-ink">
+                    {plan.price}<span class="ml-1 text-[15px] font-medium tracking-[-0.02em] text-mute">{plan.period}</span>
+                  </p>
+                </div>
+                {#if plan.featured}
+                  <span class="rounded-full border border-[color-mix(in_oklab,var(--color-accent)_42%,var(--color-line))] bg-[color-mix(in_oklab,var(--color-accent)_13%,var(--color-paper))] px-3 py-1 text-[11px] font-semibold text-ink">Best for larger libraries</span>
+                {/if}
+              </div>
+              <p class="mt-4 text-[14px] leading-relaxed text-mute">
+                {plan.featured ? 'More room and connected tools for a library that keeps growing.' : 'A secure place to start with the accounts you use most.'}
+              </p>
+              {#if plan.note}
+                <p class="mt-3 text-[12px] font-medium text-mute">{plan.note}</p>
+              {/if}
+              <ul class="mt-7 grid gap-3" aria-label="{plan.name} plan includes">
+                {#each plan.features as item}
+                  <li class="flex items-start gap-2.5 text-[14px] text-ink">
+                    <IconCheck size={17} stroke={2.1} class="mt-0.5 shrink-0 text-ok" />
+                    <span>{item}</span>
+                  </li>
+                {/each}
+              </ul>
+              <div class="mt-8">
+                <Button href="/signup" variant={plan.featured ? 'primary' : 'secondary'} block>
+                  {plan.featured ? 'Create vault for Premium' : 'Start free'}
+                </Button>
+              </div>
+            </article>
+          {/each}
+        </div>
+      </div>
+    </section>
+
+    <section id="faq" class="py-16 md:py-24">
+      <div class="mx-auto grid max-w-6xl gap-10 px-5 lg:grid-cols-[minmax(230px,0.6fr)_minmax(0,1fr)] lg:gap-16">
+        <div class="lp-reveal" use:reveal>
+          <h2 class="text-[clamp(2rem,4vw,3.1rem)] font-semibold leading-[1] tracking-[-0.055em] text-ink">Questions before you begin.</h2>
+          <p class="mt-4 max-w-sm text-[15px] leading-relaxed text-mute">If you need a deeper answer, the help center and product guides are ready when you are.</p>
+          <a href="/help" class="lp-text-link mt-6">Visit the help center</a>
+        </div>
+
+        <div class="lp-reveal border-t border-[var(--color-line)]" use:reveal>
+          {#each faqs as faq, index}
+            <div class="border-b border-[var(--color-line)]">
+              <button type="button" class="flex w-full items-center justify-between gap-5 py-5 text-left text-[16px] font-semibold tracking-[-0.025em] text-ink focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--color-focus)]" aria-expanded={openFaq === index} aria-controls="faq-panel-{index}" on:click={() => openFaqAt(index)}>
+                <span>{faq.question}</span>
+                <IconChevronDown size={19} stroke={1.8} class="shrink-0 text-mute transition-transform duration-200 {openFaq === index ? 'rotate-180' : ''}" />
+              </button>
+              {#if openFaq === index}
+                <div id="faq-panel-{index}" class="faq-answer pb-5 text-[14px] leading-relaxed text-mute">{faq.answer}</div>
+              {/if}
+            </div>
+          {/each}
+        </div>
+      </div>
+    </section>
+
+    <section class="pb-16 pt-2 md:pb-24">
+      <div class="mx-auto max-w-6xl px-5">
+        <div class="lp-reveal closing-panel overflow-hidden rounded-[18px] border border-[var(--color-line)]" use:reveal>
+          <div class="grid items-center lg:grid-cols-[minmax(0,0.92fr)_minmax(340px,1.08fr)]">
+            <div class="p-8 md:p-12">
+              <p class="eyebrow">Your vault, ready when you are</p>
+              <h2 class="mt-4 max-w-xl text-[clamp(2.15rem,4.6vw,3.8rem)] font-semibold leading-[0.98] tracking-[-0.06em] text-ink">Give every account a place you will actually remember.</h2>
+              <p class="mt-5 max-w-lg text-[16px] leading-relaxed text-mute">Create a free LoginScout vault, bring your own account details, and keep the context that makes them useful.</p>
+              <div class="mt-8">
+                <Button size="lg" href="/signup">Create free vault</Button>
+              </div>
+            </div>
+            <div class="closing-visual min-h-[280px] overflow-hidden border-t border-[var(--color-line)] lg:border-l lg:border-t-0">
               <img
-                src={post.image}
-                alt={post.imageAlt || ''}
-                width="640"
-                height="360"
-                class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                src="/product-previews/library.webp?v=20260824"
+                alt="LoginScout account library"
+                width="1440"
+                height="910"
+                class="h-full min-h-[280px] w-full object-cover object-left-top"
                 loading="lazy"
+                decoding="async"
               />
             </div>
-            <div class="p-5">
-              <div class="flex items-center gap-2 text-[12px] text-mute">
-                <span class="font-medium text-ink-2">{post.tag}</span>
-                <span>·</span>
-                <span>{post.readTime}</span>
-                <span
-                  >{new Date(post.date).toLocaleDateString(undefined, {
-                    month: 'short',
-                    day: 'numeric',
-                    year: 'numeric'
-                  })}</span
-                >
-              </div>
-              <h3 class="mt-3 text-[18px] font-semibold tracking-[-0.03em] text-ink">
-                {post.title}
-              </h3>
-              <p class="mt-2 text-[14px] leading-relaxed text-mute">{post.excerpt}</p>
-            </div>
-          </a>
-        {/each}
-      </div>
-    </div>
-  </section>
-
-  <section id="pricing" class="relative z-10 border-t border-[var(--color-line)] bg-[var(--color-paper-2)] py-20">
-    <div class="mx-auto max-w-6xl px-5">
-      <h2 class="text-[clamp(1.8rem,3.5vw,2.6rem)] font-semibold tracking-[-0.045em] text-ink">Simple pricing</h2>
-      <p class="mt-3 max-w-xl text-[15px] text-mute">Start free. Upgrade when the library grows.</p>
-      <div class="mt-10 grid gap-4 md:grid-cols-2">
-        {#each demoPlans as plan}
-          <div
-            class="rounded-[18px] border bg-[var(--color-paper)] p-6 {plan.featured
-              ? 'border-[var(--color-ink)]'
-              : 'border-[var(--color-line)]'}"
-          >
-            <h3 class="text-[18px] font-semibold tracking-[-0.03em] text-ink">{plan.name}</h3>
-            <p class="mt-2 text-[28px] font-semibold tracking-[-0.04em] text-ink">
-              {plan.price}<span class="text-[16px] font-medium text-mute">{plan.period}</span>
-            </p>
-            {#if plan.note}
-              <p class="mt-1 text-[13px] text-mute">{plan.note}</p>
-            {/if}
-            <ul class="mt-5 grid gap-2">
-              {#each plan.features as item}
-                <li class="flex items-center gap-2 text-[13px] text-ink">
-                  <IconCheck size={15} stroke={2.2} class="text-ok" />
-                  {item}
-                </li>
-              {/each}
-            </ul>
-            <div class="mt-6">
-              <Button href="/signup" block>
-                {plan.name === 'Premium' ? 'Start Premium' : 'Create free vault'}
-              </Button>
-            </div>
           </div>
-        {/each}
+        </div>
       </div>
-    </div>
-  </section>
+    </section>
+  </main>
 
   <LandingFooter />
+  <SalesAssistant />
 </div>
 
 <style>
-  .lp-enter {
-    animation: lp-rise 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  .hero-section {
+    background: var(--color-paper);
   }
 
-  .lp-enter-delay {
-    animation-delay: 120ms;
+  .hero-wash {
+    opacity: 0.72;
+    background:
+      radial-gradient(52% 66% at 83% 46%, color-mix(in oklab, var(--color-accent) 15%, transparent), transparent 74%),
+      linear-gradient(120deg, transparent 0%, color-mix(in oklab, var(--color-paper-2) 32%, transparent) 100%);
   }
 
-  .lp-marquee {
-    mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+  .eyebrow {
+    color: var(--color-mute);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
   }
 
-  .lp-marquee-track {
-    animation: lp-marquee 70s linear infinite;
+  .product-intro {
+    display: grid;
+    grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr);
+    column-gap: clamp(40px, 8vw, 96px);
   }
 
-  .lp-marquee:hover .lp-marquee-track {
-    animation-play-state: paused;
+  .product-intro .eyebrow,
+  .product-intro h2 {
+    grid-column: 1;
   }
 
-  @keyframes lp-rise {
-    from {
-      opacity: 0;
-      transform: translateY(14px);
+  .product-intro h2 {
+    margin-top: 14px;
+    color: var(--color-ink);
+    font-size: clamp(2.15rem, 4vw, 3.35rem);
+    font-weight: 650;
+    letter-spacing: -0.06em;
+    line-height: 0.98;
+  }
+
+  .product-intro > p:last-child {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+    align-self: end;
+    max-width: 46ch;
+    color: var(--color-mute);
+    font-size: 16px;
+    line-height: 1.65;
+  }
+
+  .product-chapter {
+    display: grid;
+    grid-template-columns: minmax(0, 1.32fr) minmax(260px, 0.68fr);
+    gap: clamp(34px, 6vw, 72px);
+    align-items: center;
+  }
+
+  .product-chapter-reverse {
+    grid-template-columns: minmax(260px, 0.68fr) minmax(0, 1.32fr);
+  }
+
+  .product-copy {
+    max-width: 33rem;
+  }
+
+  .product-copy h3 {
+    margin-top: 22px;
+    color: var(--color-ink);
+    font-size: clamp(1.7rem, 3vw, 2.35rem);
+    font-weight: 650;
+    letter-spacing: -0.052em;
+    line-height: 1.02;
+  }
+
+  .product-copy p {
+    margin-top: 18px;
+    color: var(--color-mute);
+    font-size: 15px;
+    line-height: 1.65;
+  }
+
+  .hero-mascot {
+    align-self: end;
+    min-height: 360px;
+  }
+
+  .mascot-stage {
+    position: relative;
+    display: grid;
+    min-height: 360px;
+    place-items: end center;
+    isolation: isolate;
+  }
+
+  .mascot-stage::before {
+    position: absolute;
+    right: 8%;
+    bottom: 8%;
+    z-index: -1;
+    width: 68%;
+    height: 50%;
+    border-radius: 999px;
+    background: radial-gradient(ellipse, color-mix(in oklab, var(--color-accent) 14%, transparent), transparent 68%);
+    content: '';
+  }
+
+  .hero-raccoon {
+    display: block;
+    width: min(100%, 560px);
+    max-height: min(65dvh, 590px);
+    object-fit: contain;
+    object-position: center bottom;
+    filter: drop-shadow(0 24px 26px color-mix(in oklab, var(--color-ink) 22%, transparent));
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .hero-raccoon {
+      animation: mascot-settle 800ms cubic-bezier(0.16, 1, 0.3, 1) both;
     }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
   }
 
-  @keyframes lp-marquee {
-    from {
-      transform: translateX(0);
+  @keyframes mascot-settle {
+    from { opacity: 0; transform: translateY(14px) scale(0.985); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  .lp-text-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 42px;
+    color: var(--color-ink);
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-color: var(--color-line);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 5px;
+    transition: color 150ms ease, text-decoration-color 150ms ease;
+  }
+
+  .lp-text-link:hover {
+    text-decoration-color: var(--color-ink);
+  }
+
+  .lp-text-link:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 3px;
+  }
+
+  .lp-reveal {
+    opacity: 0;
+    transform: translateY(16px);
+    transition:
+      opacity 480ms cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms),
+      transform 480ms cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms);
+  }
+
+  .lp-reveal.is-visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .how-step {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 14px;
+    width: 100%;
+    padding: 17px 15px;
+    border: 1px solid transparent;
+    border-radius: 14px;
+    color: var(--color-mute);
+    transition: background-color 170ms ease, border-color 170ms ease, color 170ms ease;
+  }
+
+  .how-step:hover {
+    background: var(--color-paper-2);
+    color: var(--color-ink);
+  }
+
+  .how-step:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  .how-step-active {
+    border-color: color-mix(in oklab, var(--color-accent) 48%, var(--color-line));
+    background: color-mix(in oklab, var(--color-accent) 11%, var(--color-paper));
+    color: var(--color-ink);
+  }
+
+  .how-step-number {
+    padding-top: 2px;
+    color: var(--color-mute);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+  }
+
+  .how-step strong,
+  .how-step span > span {
+    display: block;
+  }
+
+  .how-step strong {
+    font-size: 15px;
+    letter-spacing: -0.02em;
+  }
+
+  .how-step span > span {
+    margin-top: 5px;
+    max-width: 31rem;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  .pricing-featured {
+    border-color: color-mix(in oklab, var(--color-accent) 54%, var(--color-line));
+    box-shadow: 0 16px 42px color-mix(in oklab, var(--color-accent) 10%, transparent);
+  }
+
+  .closing-panel {
+    background: color-mix(in oklab, var(--color-paper-2) 72%, var(--color-paper));
+  }
+
+  .closing-visual {
+    background: var(--color-paper-3);
+  }
+
+  .faq-answer {
+    animation: faq-in 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  @keyframes faq-in {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @media (max-width: 767px) {
+    .product-intro,
+    .product-chapter,
+    .product-chapter-reverse {
+      grid-template-columns: 1fr;
     }
-    to {
-      transform: translateX(-50%);
+
+    .product-intro > p:last-child {
+      grid-row: auto;
+      grid-column: 1;
+      margin-top: 18px;
+    }
+
+    .product-copy h3 {
+      margin-top: 17px;
+    }
+
+    .hero-mascot {
+      min-height: 270px;
+      margin-top: -20px;
+    }
+
+    .mascot-stage { min-height: 270px; }
+
+    .hero-raccoon {
+      width: min(100%, 380px);
+      max-height: 350px;
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .lp-enter,
-    .lp-enter-delay {
-      animation: none;
-    }
-
-    .lp-marquee-track {
-      animation: none;
-      flex-wrap: wrap;
-      width: 100%;
-      max-width: 72rem;
-      margin-inline: auto;
-      justify-content: center;
-      padding-inline: 1.25rem;
-      row-gap: 1.25rem;
-    }
+    .lp-reveal { opacity: 1; transform: none; transition: none; }
+    .faq-answer { animation: none; }
+    .hero-raccoon { animation: none; }
   }
 </style>

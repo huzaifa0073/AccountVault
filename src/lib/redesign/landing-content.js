@@ -41,7 +41,8 @@ export const showcaseFeatures = [
     label: 'Library',
     title: 'Every login in one flat library',
     body: 'Search, filter by platform, and open accounts without digging through folders.',
-    video: '/demos/library.mp4',
+    image: '/product-previews/library.webp?v=20260824',
+    animation: '/product-previews/library-animated.webp?v=20260824',
     path: '/app'
   },
   {
@@ -49,7 +50,8 @@ export const showcaseFeatures = [
     label: 'Temp mail',
     title: 'Disposable inboxes for sign-ups',
     body: 'Create a private address, catch verification codes, and keep spam out of your real email.',
-    video: '/demos/temp-mail.mp4',
+    image: '/product-previews/temp-mail.webp?v=20260824',
+    animation: '/product-previews/temp-mail-animated.webp?v=20260824',
     path: '/app/temp-mail'
   },
   {
@@ -57,7 +59,8 @@ export const showcaseFeatures = [
     label: 'MFA',
     title: 'Authenticator codes that refresh live',
     body: 'Import secrets, export backups, and copy 6-digit codes as they rotate.',
-    video: '/demos/mfa.mp4',
+    image: '/product-previews/mfa.webp?v=20260824',
+    animation: '/product-previews/mfa-animated.webp?v=20260824',
     path: '/app/mfa'
   },
   {
@@ -65,7 +68,8 @@ export const showcaseFeatures = [
     label: 'Notes',
     title: 'Sticky pads beside your vault',
     body: 'Color-coded notes for recovery steps, PINs you trust, and setup reminders.',
-    video: '/demos/notes.mp4',
+    image: '/product-previews/notes.webp?v=20260824',
+    animation: '/product-previews/notes-animated.webp?v=20260824',
     path: '/app/notes'
   },
   {
@@ -73,7 +77,8 @@ export const showcaseFeatures = [
     label: 'Burner',
     title: 'Burner numbers for SMS checks',
     body: 'Buy a disposable line via 5sim when a site wants a phone, then catch the verification SMS in Vault.',
-    video: '/demos/burner.mp4',
+    image: '/product-previews/burner.webp?v=20260824',
+    animation: '/product-previews/burner-animated.webp?v=20260824',
     path: '/app/burner'
   },
   {
@@ -81,7 +86,8 @@ export const showcaseFeatures = [
     label: 'Themes',
     title: 'Appearance that matches your desk',
     body: 'Mix mint accents, glass surfaces, grids, and CTA styles until it feels like yours.',
-    video: '/demos/themes.mp4',
+    image: '/product-previews/themes.webp?v=20260824',
+    animation: '/product-previews/themes-animated.webp?v=20260824',
     path: '/app/settings'
   }
 ];

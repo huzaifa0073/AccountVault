@@ -1,6 +1,7 @@
 <script>
   export let title = 'LoginScout';
-  export let url = 'vault.privatesolution.org/app';
+  export let url = 'loginscout.com/app';
+  export let contentClass = '';
 </script>
 
 <div
@@ -22,7 +23,7 @@
     </div>
     <span class="hidden text-[11px] text-mute sm:inline">{title}</span>
   </div>
-  <div class="relative min-h-[280px] bg-[var(--color-paper-2)] md:min-h-[360px]">
+  <div class="relative bg-[var(--color-paper-2)] {contentClass || 'min-h-[280px] md:min-h-[360px]'}">
     <slot />
   </div>
 </div>
