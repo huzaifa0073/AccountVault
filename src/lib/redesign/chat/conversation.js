@@ -20,7 +20,7 @@ export const CHAT_PLANS = {
     summary: 'More room and connected tools for a growing account library.',
     features: ['Up to 100 accounts', 'Encrypted cloud sync', 'Private temp mailbox'],
     primaryAction: 'continue-premium',
-    primaryLabel: 'Set up Premium',
+    primaryLabel: 'Start 3-day free trial',
     secondaryAction: 'compare-plans',
     secondaryLabel: 'Compare plans'
   }
@@ -180,7 +180,7 @@ const nodes = {
       text('The 3-day trial is available on yearly Premium. Monthly Premium has no trial.'),
       text('Create your vault first, then select yearly Premium from the upgrade screen.')
     ],
-    replies: [reply('continue-premium', 'Set up Premium', 'primary'), reply('view-pricing', 'Compare plans')]
+    replies: [reply('continue-premium', 'Start 3-day free trial', 'primary'), reply('view-pricing', 'Compare plans')]
   },
   signup: {
     messages: [text('You can create a free vault without a card. If you want Premium, upgrade after the vault is ready.')],
@@ -223,7 +223,7 @@ const nodes = {
     replies: []
   },
   handoffPremium: {
-    messages: [text('I will take you to vault setup. Once it is ready, choose Premium from the upgrade screen.')],
+    messages: [text('I will take you to vault setup. Once it is ready, choose yearly Premium to start the included 3-day trial.')],
     replies: []
   },
   handoffLogin: {
@@ -272,7 +272,7 @@ const actions = {
   support: { label: 'Get support', next: 'support' },
   'ask-question': { label: 'I have a question', next: 'prompt', focusComposer: true },
   'start-free': { label: 'Create free vault', next: 'handoffSignup', destination: '/signup', event: 'signup_clicked' },
-  'continue-premium': { label: 'Set up Premium', next: 'handoffPremium', destination: '/signup', event: 'trial_clicked' },
+  'continue-premium': { label: 'Start 3-day free trial', next: 'handoffPremium', destination: '/signup', event: 'trial_clicked' },
   'sign-in': { label: 'Sign in', next: 'handoffLogin', destination: '/login' },
   'account-settings': { label: 'Billing and account settings', next: 'handoffSettings', destination: '/app/settings' },
   'help-center': { label: 'Help center', next: 'handoffHelp', destination: '/help' },

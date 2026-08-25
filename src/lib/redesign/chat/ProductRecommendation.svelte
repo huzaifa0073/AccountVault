@@ -71,11 +71,16 @@
   }
 
   .recommendation-primary {
+    border: 1px solid color-mix(in oklab, var(--chat-cta) 72%, white);
     background: var(--chat-cta);
     color: var(--chat-cta-text);
+    box-shadow: inset 0 1px 0 color-mix(in oklab, white 26%, transparent), 0 6px 14px color-mix(in oklab, var(--chat-cta) 24%, transparent);
   }
 
-  .recommendation-primary:hover { background: var(--chat-cta-hover); }
+  .recommendation-primary:hover {
+    background: var(--chat-cta-hover);
+    transform: translateY(-1px);
+  }
   .recommendation-secondary { border: 1px solid var(--chat-line-strong); color: var(--color-ink); }
   .recommendation-secondary:hover { background: var(--chat-hover); }
   .recommendation-primary:active,
