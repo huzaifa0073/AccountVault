@@ -10,7 +10,7 @@
     <img class="assistant-mark" src="/marcel-guide.webp" alt="" width="34" height="34" />
     <div class="min-w-0">
       <h2 id="sales-assistant-title" class="truncate text-[14px] font-semibold tracking-[-0.02em] text-ink">Marcel</h2>
-      <p class="mt-0.5 truncate text-[11px] text-mute">Automated guide · Ready</p>
+      <p class="mt-0.5 truncate text-[11px] text-mute">LoginScout Agent</p>
     </div>
   </div>
 
