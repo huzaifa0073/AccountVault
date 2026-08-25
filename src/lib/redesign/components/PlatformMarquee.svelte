@@ -69,7 +69,7 @@
     border: 1px solid var(--color-line);
     border-radius: 14px;
     background: var(--color-logo-tile);
-    box-shadow: 0 8px 24px color-mix(in oklab, var(--color-ink) 7%, transparent);
+    box-shadow: var(--lp-shadow-sm, 0 8px 24px color-mix(in oklab, var(--color-ink) 7%, transparent));
   }
 
   .platform-tile img {
@@ -83,6 +83,11 @@
   .platform-tile:hover img {
     filter: saturate(1);
     transform: scale(1.05);
+  }
+
+  :global(:root[data-theme='light'] .rd-root:not(.dark)) .platform-tile {
+    border-color: #d0dad3;
+    background: #fafcfb;
   }
 
   @keyframes platform-scroll {

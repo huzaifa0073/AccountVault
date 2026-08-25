@@ -1,198 +1,510 @@
 <script>
   import { goto } from '$app/navigation';
-  import { onDestroy } from 'svelte';
+  import { onDestroy, onMount, tick } from 'svelte';
   import { fly } from 'svelte/transition';
-  import { IconChevronRight, IconMessage, IconSparkles, IconX } from '../icons.js';
+  import { trackProductEvent } from '$lib/logrocket.js';
+  import { IconMessage, IconX } from '../icons.js';
+  import ChatComposer from '../chat/ChatComposer.svelte';
+  import ChatHeader from '../chat/ChatHeader.svelte';
+  import ChatMessage from '../chat/ChatMessage.svelte';
+  import OnboardingProgress from '../chat/OnboardingProgress.svelte';
+  import QuickReplies from '../chat/QuickReplies.svelte';
+  import TypingIndicator from '../chat/TypingIndicator.svelte';
+  import { applyAction, createMessage, getAction, getNode, matchIntent } from '../chat/conversation.js';
+  import {
+    clearChatSession,
+    dismissTeaserForSession,
+    isTeaserDismissed,
+    loadChatSession,
+    saveChatSession
+  } from '../chat/session.js';
 
   let open = false;
   let typing = false;
+  let introduced = false;
+  let teaserVisible = false;
+  let reducedMotion = false;
+  let nodeId = 'welcome';
+  let context = { zone: 'default' };
+  let messages = [];
+  let replies = [];
+  let progress = null;
+  let messagesElement;
+  let composer;
+  let launcher;
+  let nearBottom = true;
+  let sequenceId = 0;
+  let zoneObserver;
+  let mediaQuery;
+  let zoneVisibility = { pricing: false, closing: false };
   /** @type {ReturnType<typeof setTimeout>[]} */
   let timers = [];
 
-  let messages = [
-    {
-      id: 'welcome',
-      role: 'assistant',
-      text: 'Hi, I am the LoginScout Assistant. What would you like to know?'
-    }
-  ];
+  $: teaserCopy =
+    context.zone === 'pricing'
+      ? 'Need help choosing between Free and Premium?'
+      : context.zone === 'closing'
+        ? 'Want help creating the right vault?'
+        : 'Not sure where to start? I can point you in the right direction.';
 
-  const actions = [
-    {
-      id: 'trial',
-      label: 'Create free vault',
-      reply: 'You can create a free vault now. It includes room for five accounts and does not require a card.',
-      destination: 'signup'
-    },
-    {
-      id: 'pricing',
-      label: 'View pricing',
-      reply: 'LoginScout starts free. Premium adds more account space, encrypted cloud sync, a private temp mailbox, and quick links.',
-      destination: 'pricing'
-    },
-    {
-      id: 'what',
-      label: 'What is LoginScout?',
-      reply: 'It is a private account library for credentials, recovery context, notes, and authenticator codes.',
-      destination: ''
-    },
-    {
-      id: 'how',
-      label: 'How it works',
-      reply: 'Create a vault, add the account details you own, then use search and context to find them again quickly.',
-      destination: 'how-it-works'
-    }
-  ];
+  onMount(() => {
+    mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    reducedMotion = mediaQuery.matches;
+    const updateMotion = (event) => (reducedMotion = event.matches);
+    mediaQuery.addEventListener?.('change', updateMotion);
 
-  onDestroy(() => {
-    timers.forEach((timer) => clearTimeout(timer));
+    const saved = loadChatSession();
+    if (saved) {
+      messages = saved.messages;
+      nodeId = saved.nodeId;
+      context = { zone: 'default', ...saved.context };
+      introduced = saved.introduced;
+      applyNodeUi(getNode(nodeId, context));
+    } else {
+      initializeConversation(false);
+    }
+
+    installZoneObserver();
+
+    if (!isTeaserDismissed()) {
+      const teaserTimer = setTimeout(() => {
+        if (!open) teaserVisible = true;
+      }, 10000);
+      timers = [...timers, teaserTimer];
+    }
+
+    return () => mediaQuery?.removeEventListener?.('change', updateMotion);
   });
 
-  function toggle() {
-    open = !open;
+  onDestroy(() => {
+    sequenceId += 1;
+    timers.forEach((timer) => clearTimeout(timer));
+    zoneObserver?.disconnect();
+  });
+
+  function installZoneObserver() {
+    if (!('IntersectionObserver' in window)) return;
+    zoneObserver = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.target.id === 'pricing') zoneVisibility.pricing = entry.isIntersecting;
+          if (entry.target.classList.contains('closing-section')) zoneVisibility.closing = entry.isIntersecting;
+        });
+        const zone = zoneVisibility.closing ? 'closing' : zoneVisibility.pricing ? 'pricing' : 'default';
+        if (zone !== context.zone) {
+          context = { ...context, zone };
+          persist();
+        }
+      },
+      { rootMargin: '-18% 0px -34% 0px', threshold: 0.08 }
+    );
+    const pricing = document.getElementById('pricing');
+    const closing = document.querySelector('.closing-section');
+    if (pricing) zoneObserver.observe(pricing);
+    if (closing) zoneObserver.observe(closing);
   }
 
-  function close() {
-    open = false;
+  function initializeConversation(persistNow = true) {
+    sequenceId += 1;
+    context = { zone: context.zone || 'default' };
+    const welcome = getNode('welcome', context);
+    messages = [createMessage('assistant', welcome.messages[0])];
+    nodeId = 'welcome';
+    replies = [];
+    progress = null;
+    introduced = false;
+    typing = false;
+    nearBottom = true;
+    if (persistNow) persist();
   }
 
-  function handleKeydown(event) {
-    if (event.key === 'Escape' && open) close();
+  async function restart() {
+    clearChatSession();
+    initializeConversation();
+    await scrollToLatest(true);
+    await finishIntroduction();
+    composer?.focus();
   }
 
-  /** @param {{ id: string; label: string; reply: string; destination: string }} action */
-  function choose(action) {
-    if (typing) return;
-    messages = [...messages, { id: `user-${Date.now()}`, role: 'user', text: action.label }];
-    typing = true;
+  function persist() {
+    saveChatSession({ messages, nodeId, context, introduced });
+  }
 
-    const timer = setTimeout(() => {
+  function applyNodeUi(node) {
+    nodeId = node.id;
+    replies = node.replies || [];
+    progress = node.progress || null;
+  }
+
+  function typingDelay(payload) {
+    if (reducedMotion) return 0;
+    const length = payload?.text?.length || 40;
+    return Math.min(850, Math.max(380, 340 + length * 4));
+  }
+
+  function wait(duration) {
+    return new Promise((resolve) => {
+      const timer = setTimeout(resolve, duration);
+      timers = [...timers, timer];
+    });
+  }
+
+  async function addMessage(message, forceScroll = false) {
+    const shouldScroll = forceScroll || nearBottom;
+    messages = [...messages, message];
+    persist();
+    await scrollToLatest(shouldScroll);
+  }
+
+  async function runNode(node, focusAfter = false) {
+    const run = ++sequenceId;
+    replies = [];
+    progress = node.progress || null;
+
+    for (const payload of node.messages) {
+      if (run !== sequenceId) return;
+      typing = true;
+      await scrollToLatest(nearBottom);
+      await wait(typingDelay(payload));
+      if (run !== sequenceId) return;
       typing = false;
-      messages = [...messages, { id: `assistant-${Date.now()}`, role: 'assistant', text: action.reply }];
-      if (action.destination === 'signup') {
-        void goto('/signup');
-      } else if (action.destination) {
-        document.getElementById(action.destination)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
-    }, 360);
+      await addMessage(createMessage('assistant', payload));
+      if (payload !== node.messages[node.messages.length - 1]) await wait(reducedMotion ? 0 : 160);
+    }
 
-    timers = [...timers, timer];
+    if (run !== sequenceId) return;
+    applyNodeUi(node);
+    persist();
+    await scrollToLatest(nearBottom);
+    if (focusAfter) {
+      await tick();
+      composer?.focus();
+    }
+  }
+
+  async function finishIntroduction() {
+    if (introduced || typing) return;
+    const welcome = getNode('welcome', context);
+    await runNode({ ...welcome, messages: welcome.messages.slice(1) });
+    introduced = true;
+    applyNodeUi(welcome);
+    persist();
+  }
+
+  async function openChat() {
+    open = true;
+    teaserVisible = false;
+    dismissTeaserForSession();
+    trackProductEvent('chatbot_opened', { context: context.zone });
+    await tick();
+    await scrollToLatest(true);
+    if (!introduced) await finishIntroduction();
+    await tick();
+    composer?.focus();
+  }
+
+  async function closeChat() {
+    open = false;
+    typing = false;
+    sequenceId += 1;
+    await tick();
+    launcher?.focus();
+  }
+
+  async function handleAction(actionId, fallbackLabel = '') {
+    if (typing) return;
+    const action = getAction(actionId);
+    if (!action) return;
+
+    nearBottom = true;
+    await addMessage(createMessage('user', fallbackLabel || action.label), true);
+    const result = applyAction(actionId, context);
+    context = result.context;
+
+    if (action.event) {
+      trackProductEvent(action.event, { plan: context.plan || '', goal: context.goal || '', context: context.zone });
+    }
+
+    await runNode(result.node, Boolean(action.focusComposer));
+
+    if (action.scrollTarget) {
+      document.getElementById(action.scrollTarget)?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
+      await closeChat();
+    } else if (action.destination) {
+      await closeChat();
+      await goto(action.destination);
+    }
+  }
+
+  async function submitQuestion(value) {
+    if (typing) return;
+    nearBottom = true;
+    await addMessage(createMessage('user', value), true);
+    const intent = matchIntent(value);
+    const node = getNode(intent.node, context);
+    await runNode(node, intent.id === 'fallback');
+  }
+
+  function updateNearBottom() {
+    if (!messagesElement) return;
+    nearBottom = messagesElement.scrollHeight - messagesElement.scrollTop - messagesElement.clientHeight < 92;
+  }
+
+  async function scrollToLatest(shouldScroll) {
+    await tick();
+    if (!shouldScroll || !messagesElement) return;
+    messagesElement.scrollTo({ top: messagesElement.scrollHeight, behavior: reducedMotion ? 'auto' : 'smooth' });
+  }
+
+  function dismissTeaser() {
+    teaserVisible = false;
+    dismissTeaserForSession();
+  }
+
+  function handleWindowKeydown(event) {
+    if (event.key === 'Escape' && open) void closeChat();
   }
 </script>
 
-<svelte:window on:keydown={handleKeydown} />
+<svelte:window on:keydown={handleWindowKeydown} />
 
-<div class="fixed bottom-4 right-4 z-50 sm:bottom-6 sm:right-6">
-  {#if open}
-    <div
-      id="sales-assistant-panel"
-      class="sales-panel mb-3 w-[min(360px,calc(100vw-2rem))] overflow-hidden rounded-[18px] border border-[var(--color-line)] bg-[var(--color-paper)] shadow-[0_20px_60px_color-mix(in_oklab,var(--color-ink)_18%,transparent)]"
-      role="dialog"
-      aria-labelledby="sales-assistant-title"
-      transition:fly={{ y: 12, duration: 180 }}
-    >
-      <div class="flex items-center justify-between border-b border-[var(--color-line)] bg-[var(--color-paper-2)] px-4 py-3">
-        <div class="flex items-center gap-2.5">
-          <span class="flex h-8 w-8 items-center justify-center rounded-[10px] bg-[color-mix(in_oklab,var(--color-accent)_18%,var(--color-paper))] text-ink">
-            <IconSparkles size={17} stroke={1.8} />
-          </span>
-          <div>
-            <h2 id="sales-assistant-title" class="text-[14px] font-semibold tracking-[-0.02em] text-ink">LoginScout Assistant</h2>
-            <p class="text-[11px] text-mute">Automated product guide</p>
-          </div>
-        </div>
-        <button type="button" class="inline-flex h-8 w-8 items-center justify-center rounded-full text-mute transition-colors hover:bg-[var(--color-paper-3)] hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)]" aria-label="Close LoginScout Assistant" on:click={close}>
-          <IconX size={17} stroke={1.8} />
-        </button>
-      </div>
-
-      <div class="sales-messages max-h-[min(360px,45dvh)] overflow-y-auto p-4" aria-live="polite">
-        <div class="grid gap-3">
-          {#each messages as message (message.id)}
-            <p class:assistant-message={message.role === 'assistant'} class:user-message={message.role === 'user'} class="max-w-[88%] rounded-[12px] px-3 py-2.5 text-[13px] leading-relaxed">
-              {message.text}
-            </p>
-          {/each}
-          {#if typing}
-            <div class="assistant-message flex w-fit items-center gap-1 rounded-[12px] px-3 py-3" aria-label="Assistant is typing">
-              <span></span><span></span><span></span>
-            </div>
-          {/if}
-        </div>
-      </div>
-
-      <div class="sales-actions grid gap-1.5 border-t border-[var(--color-line)] p-3">
-        {#each actions as action (action.id)}
-          <button type="button" class="group flex min-h-10 items-center justify-between rounded-[10px] px-2.5 py-2 text-left text-[13px] font-medium text-ink transition-colors hover:bg-[var(--color-paper-3)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)] disabled:cursor-not-allowed disabled:opacity-50" disabled={typing} on:click={() => choose(action)}>
-            {action.label}
-            <IconChevronRight size={16} stroke={1.8} class="text-mute transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-ink" />
-          </button>
-        {/each}
-      </div>
+<div class:sales-widget-open={open} class="sales-widget">
+  {#if teaserVisible && !open}
+    <div class="chat-teaser" role="status" transition:fly={{ y: 8, duration: reducedMotion ? 0 : 180 }}>
+      <button type="button" class="teaser-message" aria-label="Open LoginScout Assistant" on:click={openChat}>
+        <strong>LoginScout Assistant</strong>
+        <span>{teaserCopy}</span>
+      </button>
+      <button type="button" class="teaser-close" aria-label="Dismiss assistant suggestion" on:click={dismissTeaser}><IconX size={14} stroke={2} /></button>
     </div>
   {/if}
 
-  <button type="button" class="sales-trigger ml-auto inline-flex h-12 w-12 items-center justify-center gap-2 rounded-full border border-[color-mix(in_oklab,var(--color-accent)_40%,var(--color-line))] bg-[var(--color-ink)] px-0 text-[13px] font-semibold text-[var(--color-paper)] shadow-[0_12px_30px_color-mix(in_oklab,var(--color-ink)_24%,transparent)] transition-[transform,background-color] duration-150 hover:-translate-y-0.5 hover:bg-[var(--color-ink-2)] active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)] sm:w-auto sm:px-4" aria-expanded={open} aria-controls="sales-assistant-panel" aria-label={open ? 'Minimize LoginScout Assistant' : 'Open LoginScout Assistant'} on:click={toggle}>
-    <IconMessage size={18} stroke={1.8} />
-    <span class="hidden sm:inline">{open ? 'Minimize' : 'Ask LoginScout'}</span>
-  </button>
+  {#if open}
+    <div
+      id="sales-assistant-panel"
+      class="sales-panel"
+      role="dialog"
+      aria-modal="false"
+      aria-labelledby="sales-assistant-title"
+      aria-describedby="assistant-disclosure"
+      transition:fly={{ y: 12, duration: reducedMotion ? 0 : 190 }}
+    >
+      <ChatHeader on:restart={restart} on:minimize={closeChat} on:close={closeChat} />
+      <p id="assistant-disclosure" class="sr-only">This is an automated product guide, not a live human support agent.</p>
+
+      <div class="sales-messages" bind:this={messagesElement} role="log" aria-live="polite" aria-relevant="additions" on:scroll={updateNearBottom}>
+        <div class="grid gap-2.5">
+          {#each messages as message, index (message.id)}
+            <ChatMessage
+              {message}
+              showAvatar={message.role === 'assistant' && (index === 0 || messages[index - 1]?.role !== 'assistant')}
+              on:action={(event) => handleAction(event.detail)}
+            />
+          {/each}
+          {#if typing}<TypingIndicator />{/if}
+        </div>
+      </div>
+
+      <div class="conversation-controls">
+        <OnboardingProgress {progress} />
+        <QuickReplies {replies} disabled={typing} on:choose={(event) => handleAction(event.detail.id, event.detail.label)} />
+      </div>
+
+      <ChatComposer bind:this={composer} disabled={typing} on:submit={(event) => submitQuestion(event.detail)} />
+    </div>
+  {/if}
+
+  {#if !open}
+    <button
+      bind:this={launcher}
+      type="button"
+      class="sales-trigger"
+      aria-expanded="false"
+      aria-controls="sales-assistant-panel"
+      aria-label="Open LoginScout Assistant"
+      on:click={openChat}
+    >
+      <IconMessage size={18} stroke={1.9} />
+      <span class="hidden sm:inline">Ask LoginScout</span>
+    </button>
+  {/if}
 </div>
 
 <style>
-  .assistant-message {
-    background: var(--color-paper-3);
-    color: var(--color-ink);
+  .sales-widget {
+    --chat-bg: var(--color-paper);
+    --chat-header: var(--color-paper-2);
+    --chat-composer: var(--color-paper-2);
+    --chat-card: var(--color-paper);
+    --chat-input: var(--color-paper);
+    --chat-chip: var(--color-paper);
+    --chat-hover: var(--color-paper-3);
+    --chat-line: var(--color-line);
+    --chat-line-strong: color-mix(in oklab, var(--color-line) 72%, var(--color-ink));
+    --chat-accent: var(--color-accent);
+    --chat-accent-line: color-mix(in oklab, var(--color-accent) 44%, var(--color-line));
+    --chat-accent-soft: color-mix(in oklab, var(--color-accent) 14%, var(--color-paper));
+    --chat-accent-ink: color-mix(in oklab, var(--color-accent) 68%, var(--color-ink));
+    --chat-avatar: var(--color-paper-3);
+    --chat-assistant-bubble: var(--color-paper-3);
+    --chat-user-bubble: color-mix(in oklab, var(--color-accent) 58%, #16331f);
+    --chat-user-text: #f5faf6;
+    --chat-cta: var(--color-accent);
+    --chat-cta-hover: color-mix(in oklab, var(--color-accent) 88%, white);
+    --chat-cta-text: #08150b;
+    position: fixed;
+    right: 16px;
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
   }
 
-  .user-message {
-    margin-left: auto;
-    background: var(--color-ink);
-    color: var(--color-paper);
+  .sales-panel {
+    display: grid;
+    width: min(404px, calc(100vw - 32px));
+    height: min(600px, calc(100dvh - 104px));
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    overflow: hidden;
+    border: 1px solid var(--chat-line);
+    border-radius: 18px;
+    background: var(--chat-bg);
+    box-shadow: var(--lp-shadow-lg, 0 24px 70px color-mix(in oklab, var(--color-ink) 20%, transparent));
   }
 
-  .assistant-message span {
-    width: 5px;
-    height: 5px;
+  .sales-messages {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 16px 14px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--chat-line-strong) transparent;
+  }
+
+  .conversation-controls {
+    min-width: 0;
+    border-top: 1px solid var(--chat-line);
+    background: var(--chat-header);
+  }
+
+  .sales-trigger {
+    display: inline-flex;
+    min-height: 48px;
+    min-width: 48px;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border: 1px solid color-mix(in oklab, var(--color-accent) 40%, var(--color-line));
     border-radius: 999px;
-    background: var(--color-mute);
-    animation: sales-typing 900ms ease-in-out infinite;
+    background: var(--color-ink);
+    padding: 0 16px;
+    color: var(--color-paper);
+    font-size: 13px;
+    font-weight: 700;
+    box-shadow: 0 12px 30px color-mix(in oklab, var(--color-ink) 24%, transparent);
+    transition: transform 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
   }
 
-  .assistant-message span:nth-child(2) {
-    animation-delay: 120ms;
+  .sales-trigger:hover { transform: translateY(-2px); background: var(--color-ink-2); }
+  .sales-trigger:active { transform: translateY(0) scale(0.98); }
+  .sales-trigger:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+
+  .chat-teaser {
+    position: relative;
+    width: min(306px, calc(100vw - 32px));
+    margin-bottom: 10px;
+    border: 1px solid var(--chat-line);
+    border-radius: 14px;
+    background: var(--chat-bg);
+    box-shadow: var(--lp-shadow-md, 0 16px 44px color-mix(in oklab, var(--color-ink) 16%, transparent));
   }
 
-  .assistant-message span:nth-child(3) {
-    animation-delay: 240ms;
+  .teaser-message {
+    display: grid;
+    width: 100%;
+    gap: 3px;
+    padding: 13px 38px 13px 14px;
+    text-align: left;
   }
 
-  @keyframes sales-typing {
-    0%, 100% { transform: translateY(0); opacity: 0.45; }
-    50% { transform: translateY(-2px); opacity: 1; }
+  .teaser-message strong { color: var(--color-ink); font-size: 12px; }
+  .teaser-message span { color: var(--color-mute); font-size: 11px; line-height: 1.45; }
+  .teaser-message:focus-visible { border-radius: inherit; outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+  .teaser-close {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    display: inline-flex;
+    height: 26px;
+    width: 26px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    color: var(--color-mute);
+  }
+  .teaser-close:hover { background: var(--chat-hover); color: var(--color-ink); }
+  .teaser-close:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+  :global(:root[data-theme='light'] .rd-root:not(.dark)) .sales-widget {
+    --chat-bg: #fbfdfb;
+    --chat-header: #f0f5f1;
+    --chat-composer: #f4f7f5;
+    --chat-card: #ffffff;
+    --chat-input: #ffffff;
+    --chat-chip: #ffffff;
+    --chat-hover: #e8efea;
+    --chat-line: #cbd6ce;
+    --chat-line-strong: #afc0b4;
+    --chat-accent: #238638;
+    --chat-accent-line: #8eb99a;
+    --chat-accent-soft: #e4f2e7;
+    --chat-accent-ink: #195f2a;
+    --chat-avatar: #e8efea;
+    --chat-assistant-bubble: #edf3ef;
+    --chat-user-bubble: #255f34;
+    --chat-user-text: #f8fbf8;
+    --chat-cta: #1d6f31;
+    --chat-cta-hover: #175c29;
+    --chat-cta-text: #f8fbf8;
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .assistant-message span { animation: none; }
+  :global(:root[data-theme='light'] .rd-root:not(.dark)) .sales-panel {
+    box-shadow: 0 24px 70px rgba(31, 58, 39, 0.2), 0 3px 9px rgba(31, 58, 39, 0.08);
+  }
+
+  :global(:root[data-theme='light'] .rd-root:not(.dark)) .sales-trigger {
+    border-color: #1f7531;
+    background: #238638;
+    color: #f8fbf8;
+    box-shadow: 0 12px 28px rgba(30, 103, 48, 0.24), 0 2px 5px rgba(31, 58, 39, 0.09);
+  }
+
+  :global(:root[data-theme='light'] .rd-root:not(.dark)) .sales-trigger:hover { background: #1b742f; }
+
+  @media (min-width: 640px) {
+    .sales-widget { right: 24px; bottom: calc(24px + env(safe-area-inset-bottom)); }
   }
 
   @media (max-width: 639px) {
+    .sales-widget { right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); }
+    .sales-widget.sales-widget-open { inset: 0; z-index: 70; display: block; }
     .sales-panel {
-      max-height: min(312px, calc(100dvh - 124px));
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      border: 0;
+      border-radius: 0;
+      grid-template-rows: auto minmax(0, 1fr) auto auto;
     }
+    .sales-messages { padding: 18px 16px; }
+    .sales-trigger { min-height: 50px; min-width: 50px; padding: 0; }
+    :global(.chat-header) { padding-top: calc(12px + env(safe-area-inset-top)); }
+  }
 
-    .sales-messages {
-      max-height: 68px;
-      padding: 10px;
-    }
-
-    .sales-actions {
-      gap: 0;
-      padding: 8px;
-    }
-
-    .sales-actions button {
-      min-height: 36px;
-      padding-block: 6px;
-    }
+  @media (prefers-reduced-motion: reduce) {
+    .sales-trigger { transition: none; }
   }
 </style>

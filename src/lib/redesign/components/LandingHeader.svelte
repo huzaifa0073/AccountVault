@@ -1,4 +1,5 @@
 <script>
+  import { onMount } from 'svelte';
   import Button from './Button.svelte';
   import LogoMark from './LogoMark.svelte';
   import ThemeToggle from './ThemeToggle.svelte';
@@ -7,6 +8,8 @@
 
   const { theme, toggleTheme } = getRedesignTheme();
   let menuOpen = false;
+  let scrollSentinel;
+  let scrolled = false;
 
   const links = [
     { href: '/#product', label: 'Product' },
@@ -18,9 +21,20 @@
   function closeMenu() {
     menuOpen = false;
   }
+
+  onMount(() => {
+    if (!scrollSentinel || !('IntersectionObserver' in window)) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      scrolled = !entry.isIntersecting;
+    });
+    observer.observe(scrollSentinel);
+    return () => observer.disconnect();
+  });
 </script>
 
-<header class="lp-header sticky top-0 z-40 border-b border-[var(--color-line)]/80 bg-[color-mix(in_oklab,var(--color-paper)_86%,transparent)] backdrop-blur-xl">
+<div bind:this={scrollSentinel} class="lp-scroll-sentinel" aria-hidden="true"></div>
+
+<header class:lp-header-scrolled={scrolled} class="lp-header sticky top-0 z-40 border-b border-[var(--color-line)]/80 bg-[color-mix(in_oklab,var(--color-paper)_86%,transparent)] backdrop-blur-xl">
   <div class="mx-auto flex h-[68px] max-w-6xl items-center justify-between gap-4 px-5">
     <a href="/" class="flex shrink-0 items-center gap-2.5 text-ink" aria-label="LoginScout home">
       <LogoMark size={31} />
@@ -74,3 +88,34 @@
     </nav>
   {/if}
 </header>
+
+<style>
+  .lp-scroll-sentinel {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1px;
+    height: 1px;
+    pointer-events: none;
+  }
+
+  .lp-header {
+    transition: background-color 200ms ease, border-color 200ms ease, box-shadow 200ms ease;
+  }
+
+  :global(:root[data-theme='light'] .rd-root:not(.dark)) .lp-header {
+    border-color: transparent;
+    background: color-mix(in oklab, #f8faf8 78%, transparent);
+    box-shadow: none;
+  }
+
+  :global(:root[data-theme='light'] .rd-root:not(.dark)) .lp-header-scrolled {
+    border-color: rgba(75, 96, 82, 0.2);
+    background: color-mix(in oklab, #f8faf8 94%, transparent);
+    box-shadow: 0 8px 28px rgba(33, 53, 40, 0.075);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .lp-header { transition: none; }
+  }
+</style>

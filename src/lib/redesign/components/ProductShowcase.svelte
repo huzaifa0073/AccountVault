@@ -109,7 +109,7 @@
   }
 
   :global(.showcase-frame) {
-    box-shadow: 0 22px 56px color-mix(in oklab, var(--color-ink) 16%, transparent);
+    box-shadow: var(--lp-frame-shadow, 0 22px 56px color-mix(in oklab, var(--color-ink) 16%, transparent));
   }
 
   .showcase-caption {

@@ -108,13 +108,13 @@
   }
 </script>
 
-<div class="lp-root min-h-[100dvh] overflow-x-hidden bg-[var(--color-paper)] text-ink">
+<div class="lp-root min-h-[100dvh] overflow-x-clip bg-[var(--color-paper)] text-ink">
   <LandingHeader />
 
   <main>
     <section class="hero-section relative overflow-hidden">
       <div class="hero-wash pointer-events-none absolute inset-0" aria-hidden="true"></div>
-      <div class="relative mx-auto grid max-w-6xl items-center gap-8 px-5 pb-10 pt-14 md:min-h-[calc(100dvh-68px)] md:grid-cols-[minmax(0,1.05fr)_minmax(360px,0.95fr)] md:pb-12 md:pt-16 lg:gap-12">
+      <div class="hero-layout relative mx-auto grid max-w-6xl items-center gap-8 px-5 pb-10 pt-14 md:grid-cols-[minmax(0,1.05fr)_minmax(360px,0.95fr)] md:pb-12 md:pt-16 lg:gap-12">
         <div class="lp-reveal is-visible max-w-xl">
           <h1 class="text-[clamp(4rem,9.3vw,7.25rem)] font-semibold leading-[0.88] tracking-[-0.075em] text-ink">
             LoginScout
@@ -153,7 +153,7 @@
       </div>
     </section>
 
-    <section class="py-16 md:py-24">
+    <section class="value-section py-16 md:py-24">
       <div class="mx-auto max-w-6xl px-5">
         <div class="lp-reveal max-w-2xl" use:reveal>
           <h2 class="text-[clamp(2rem,4vw,3.25rem)] font-semibold leading-[1] tracking-[-0.055em] text-ink">
@@ -328,7 +328,7 @@
       </div>
     </section>
 
-    <section class="pb-16 pt-2 md:pb-24">
+    <section class="closing-section pb-16 pt-2 md:pb-24">
       <div class="mx-auto max-w-6xl px-5">
         <div class="lp-reveal closing-panel overflow-hidden rounded-[18px] border border-[var(--color-line)]" use:reveal>
           <div class="grid items-center lg:grid-cols-[minmax(0,0.92fr)_minmax(340px,1.08fr)]">
@@ -362,8 +362,72 @@
 </div>
 
 <style>
+  .lp-root {
+    --lp-surface-raised: var(--color-paper);
+    --lp-surface-soft: var(--color-paper-2);
+    --lp-surface-tint: var(--color-paper-3);
+    --lp-shadow-sm: 0 8px 24px color-mix(in oklab, var(--color-ink) 8%, transparent);
+    --lp-shadow-md: 0 18px 48px color-mix(in oklab, var(--color-ink) 13%, transparent);
+    --lp-shadow-lg: 0 28px 80px color-mix(in oklab, var(--color-ink) 18%, transparent);
+    --lp-frame-shadow: var(--lp-shadow-lg);
+    background: var(--color-paper);
+    transition: background-color 200ms ease, color 200ms ease;
+  }
+
+  :global(:root[data-theme='light'] .rd-root:not(.dark)) .lp-root {
+    --color-ink: #122018;
+    --color-ink-2: #26372d;
+    --color-mute: #58675d;
+    --color-mute-2: #79867e;
+    --color-line: #cdd8d1;
+    --color-line-2: #dfe7e2;
+    --color-paper: #f6f8f6;
+    --color-paper-2: #edf2ee;
+    --color-paper-3: #e3ebe5;
+    --color-accent: #2fa844;
+    --color-focus: #197a2d;
+    --color-ok: #258b39;
+    --color-logo-tile: #fafcfb;
+    --color-cta: #238638;
+    --color-cta-fg: #f8fbf8;
+    --color-cta-hover: #1b742f;
+    --color-cta-ring: color-mix(in oklab, #238638 34%, transparent);
+    --lp-surface-raised: #fbfdfb;
+    --lp-surface-soft: #edf2ee;
+    --lp-surface-tint: #e4ece6;
+    --lp-shadow-sm: 0 8px 22px rgba(35, 58, 43, 0.07), 0 1px 2px rgba(35, 58, 43, 0.06);
+    --lp-shadow-md: 0 18px 46px rgba(35, 58, 43, 0.10), 0 2px 6px rgba(35, 58, 43, 0.05);
+    --lp-shadow-lg: 0 30px 74px rgba(31, 51, 38, 0.14), 0 4px 12px rgba(31, 51, 38, 0.06);
+    --lp-frame-shadow: 0 26px 64px rgba(29, 48, 35, 0.16), 0 2px 8px rgba(29, 48, 35, 0.08);
+    color-scheme: light;
+  }
+
+  :global(:root[data-theme='light'] .rd-root:not(.dark)) .lp-root :global(.rd-btn-primary) {
+    box-shadow: 0 8px 20px rgba(35, 134, 56, 0.19), inset 0 1px rgba(255, 255, 255, 0.22);
+  }
+
+  :global(:root[data-theme='light'] .rd-root:not(.dark)) .lp-root :global(.rd-btn-primary:hover) {
+    box-shadow: 0 10px 24px rgba(35, 134, 56, 0.23), inset 0 1px rgba(255, 255, 255, 0.2);
+  }
+
+  :global(:root[data-theme='light'] .rd-root:not(.dark)) .lp-root :global(.rd-btn-secondary) {
+    background: var(--lp-surface-raised);
+    box-shadow: 0 1px 2px rgba(35, 58, 43, 0.05);
+  }
+
+  :global(:root[data-theme='light'] .rd-root:not(.dark)) .lp-root :global(.rd-btn-secondary:hover) {
+    background: #edf2ee;
+    border-color: #bfcfc4;
+  }
+
   .hero-section {
     background: var(--color-paper);
+  }
+
+  @media (min-width: 768px) {
+    .hero-layout {
+      min-height: min(760px, calc(100dvh - 68px));
+    }
   }
 
   .hero-wash {
@@ -371,6 +435,46 @@
     background:
       radial-gradient(52% 66% at 83% 46%, color-mix(in oklab, var(--color-accent) 15%, transparent), transparent 74%),
       linear-gradient(120deg, transparent 0%, color-mix(in oklab, var(--color-paper-2) 32%, transparent) 100%);
+  }
+
+  :global(:root[data-theme='light'] .rd-root:not(.dark)) .hero-section {
+    background:
+      linear-gradient(112deg, #f8faf8 0%, #f6f8f6 52%, #eef5ef 100%);
+  }
+
+  :global(:root[data-theme='light'] .rd-root:not(.dark)) .hero-wash {
+    opacity: 1;
+    background:
+      radial-gradient(45% 58% at 82% 48%, rgba(47, 168, 68, 0.105), transparent 72%),
+      linear-gradient(100deg, transparent 40%, rgba(219, 232, 222, 0.28) 100%);
+  }
+
+  :global(:root[data-theme='light'] .rd-root:not(.dark)) #trusted {
+    background: #eaf0eb;
+    box-shadow: inset 0 1px rgba(255, 255, 255, 0.72), inset 0 -1px rgba(40, 61, 47, 0.03);
+  }
+
+  :global(:root[data-theme='light'] .rd-root:not(.dark)) .value-section,
+  :global(:root[data-theme='light'] .rd-root:not(.dark)) #faq {
+    background: #f8faf8;
+  }
+
+  :global(:root[data-theme='light'] .rd-root:not(.dark)) #product {
+    background: #edf2ee;
+    box-shadow: inset 0 1px rgba(255, 255, 255, 0.68), inset 0 -1px rgba(35, 55, 42, 0.035);
+  }
+
+  :global(:root[data-theme='light'] .rd-root:not(.dark)) #how-it-works {
+    background: linear-gradient(180deg, #f7f9f7 0%, #f3f6f3 100%);
+  }
+
+  :global(:root[data-theme='light'] .rd-root:not(.dark)) #pricing {
+    background: #e9efea;
+    box-shadow: inset 0 1px rgba(255, 255, 255, 0.72), inset 0 -1px rgba(35, 55, 42, 0.035);
+  }
+
+  :global(:root[data-theme='light'] .rd-root:not(.dark)) .closing-section {
+    background: #f8faf8;
   }
 
   .eyebrow {
@@ -476,6 +580,10 @@
     filter: drop-shadow(0 24px 26px color-mix(in oklab, var(--color-ink) 22%, transparent));
   }
 
+  :global(:root[data-theme='light'] .rd-root:not(.dark)) .hero-raccoon {
+    filter: drop-shadow(0 24px 24px rgba(31, 51, 38, 0.18));
+  }
+
   @media (prefers-reduced-motion: no-preference) {
     .hero-raccoon {
       animation: mascot-settle 800ms cubic-bezier(0.16, 1, 0.3, 1) both;
@@ -540,6 +648,10 @@
     color: var(--color-ink);
   }
 
+  :global(:root[data-theme='light'] .rd-root:not(.dark)) .how-step:hover {
+    background: rgba(251, 253, 251, 0.72);
+  }
+
   .how-step:focus-visible {
     outline: 2px solid var(--color-focus);
     outline-offset: 2px;
@@ -549,6 +661,17 @@
     border-color: color-mix(in oklab, var(--color-accent) 48%, var(--color-line));
     background: color-mix(in oklab, var(--color-accent) 11%, var(--color-paper));
     color: var(--color-ink);
+  }
+
+  :global(:root[data-theme='light'] .rd-root:not(.dark)) .how-step-active {
+    border-color: #abcdb2;
+    background: #f9fcf9;
+    box-shadow: var(--lp-shadow-sm);
+  }
+
+  :global(:root[data-theme='light'] .rd-root:not(.dark)) .pricing-card {
+    background: var(--lp-surface-raised);
+    box-shadow: var(--lp-shadow-sm);
   }
 
   .how-step-number {
@@ -581,8 +704,22 @@
     box-shadow: 0 16px 42px color-mix(in oklab, var(--color-accent) 10%, transparent);
   }
 
+  :global(:root[data-theme='light'] .rd-root:not(.dark)) .pricing-featured {
+    border-color: #86bc91;
+    box-shadow: 0 18px 44px rgba(31, 91, 45, 0.13), 0 2px 7px rgba(35, 58, 43, 0.06);
+  }
+
   .closing-panel {
     background: color-mix(in oklab, var(--color-paper-2) 72%, var(--color-paper));
+  }
+
+  :global(:root[data-theme='light'] .rd-root:not(.dark)) .closing-panel {
+    background: var(--lp-surface-raised);
+    box-shadow: var(--lp-shadow-md);
+  }
+
+  :global(:root[data-theme='light'] .rd-root:not(.dark)) .closing-visual {
+    background: #17221a;
   }
 
   .closing-visual {

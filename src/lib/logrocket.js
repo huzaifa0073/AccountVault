@@ -9,3 +9,11 @@ export function identifyVaultUser(username, traits = {}) {
 export function resetLogRocketSession() {
   LogRocket.startNewSession();
 }
+
+export function trackProductEvent(name, properties = {}) {
+  try {
+    LogRocket.track(name, properties);
+  } catch (_) {
+    /* Analytics must never interrupt a product action. */
+  }
+}

@@ -419,6 +419,24 @@
     background: var(--color-paper);
   }
 
+  /* Match the saved dark preference before Svelte mounts to avoid a light flash on refresh. */
+  :root[data-theme='dark'] .rd-root:not(.dark) {
+    --color-ink: #f3faee;
+    --color-ink-2: #d7e8cc;
+    --color-mute: #8aa07c;
+    --color-mute-2: #61705a;
+    --color-line: #1e2c14;
+    --color-line-2: #121c0c;
+    --color-paper: #040b01;
+    --color-paper-2: #0a1506;
+    --color-paper-3: #121e0c;
+    --color-focus: #37bb3d;
+    --color-accent: #37bb3d;
+    --color-logo-tile: #e8e8e8;
+    color: var(--color-ink);
+    background: var(--color-paper);
+  }
+
   /* Radius shapes */
   .rd-root[data-radius='sharp'] {
     --radius-sm: 2px;

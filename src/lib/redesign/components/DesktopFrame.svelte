@@ -5,7 +5,7 @@
 </script>
 
 <div
-  class="overflow-hidden rounded-[18px] border border-[var(--color-line)] bg-[var(--color-paper)] shadow-[0_24px_80px_rgba(0,0,0,0.18)] {$$props.class ||
+  class="desktop-frame overflow-hidden rounded-[18px] border border-[var(--color-line)] bg-[var(--color-paper)] {$$props.class ||
     ''}"
 >
   <div
@@ -27,3 +27,14 @@
     <slot />
   </div>
 </div>
+
+<style>
+  .desktop-frame {
+    box-shadow: var(--lp-frame-shadow, 0 24px 80px rgba(0, 0, 0, 0.18));
+  }
+
+  :global(:root[data-theme='light'] .rd-root:not(.dark)) .desktop-frame {
+    border-color: #c5d1c9;
+    background: var(--lp-surface-raised, var(--color-paper));
+  }
+</style>

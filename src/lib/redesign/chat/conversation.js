@@ -1,0 +1,329 @@
+export const CHAT_PLANS = {
+  free: {
+    id: 'free',
+    name: 'Free',
+    price: '$0',
+    period: 'forever',
+    summary: 'A private starting point for the accounts you use most.',
+    features: ['Up to 5 accounts', 'Local encryption', 'Temp mail'],
+    primaryAction: 'start-free',
+    primaryLabel: 'Create free vault',
+    secondaryAction: 'compare-plans',
+    secondaryLabel: 'Compare plans'
+  },
+  premium: {
+    id: 'premium',
+    name: 'Premium',
+    price: '$4.99',
+    period: 'per month',
+    note: '$49/year includes a 3-day trial',
+    summary: 'More room and connected tools for a growing account library.',
+    features: ['Up to 100 accounts', 'Encrypted cloud sync', 'Private temp mailbox'],
+    primaryAction: 'continue-premium',
+    primaryLabel: 'Set up Premium',
+    secondaryAction: 'compare-plans',
+    secondaryLabel: 'Compare plans'
+  }
+};
+
+const reply = (id, label, tone = 'default') => ({ id, label, tone });
+const text = (value) => ({ kind: 'text', text: value });
+const recommendation = (plan) => ({ kind: 'recommendation', plan });
+
+const nodes = {
+  welcome: {
+    messages: (context) => [
+      text('Hey! Welcome to LoginScout. I am the automated product guide.'),
+      text(
+        context.zone === 'pricing'
+          ? 'I can help you compare Free and Premium. What would you like to know?'
+          : context.zone === 'closing'
+            ? 'Ready to begin? I can help you choose a plan or create your first vault.'
+            : 'I can explain the product, compare plans, or help you create your first vault. What would you like to do?'
+      )
+    ],
+    replies: [
+      reply('product-overview', 'See what LoginScout does'),
+      reply('begin-onboarding', 'Help me get started', 'primary'),
+      reply('choose-plan', 'Find the right plan'),
+      reply('view-pricing', 'View pricing'),
+      reply('existing-customer', 'I already use LoginScout')
+    ]
+  },
+  overview: {
+    messages: [
+      text('LoginScout is a private library for the account details and recovery context you own.'),
+      text('It keeps credentials, notes, authenticator codes, and related details together so you can find the right account quickly.')
+    ],
+    replies: [
+      reply('how-it-works', 'Show me how it works'),
+      reply('choose-plan', 'Help me choose'),
+      reply('start-free', 'Create a free vault', 'primary'),
+      reply('ask-question', 'I have a question')
+    ]
+  },
+  how: {
+    messages: [
+      text('Create a vault, add the account details you own, then organize them by platform, category, status, and notes.'),
+      text('Your vault unlocks locally. Optional encrypted cloud sync is available with Premium.')
+    ],
+    replies: [
+      reply('begin-onboarding', 'Help me start', 'primary'),
+      reply('feature-details', 'Explore features'),
+      reply('view-pricing', 'See pricing')
+    ]
+  },
+  features: {
+    messages: [
+      text('The library stores credentials and recovery context. LoginScout also includes temp mail, authenticator codes, notes, and account search.'),
+      text('Premium increases capacity to 100 accounts and adds encrypted cloud sync, a private temp mailbox, and quick links.')
+    ],
+    replies: [
+      reply('choose-plan', 'Which plan fits me?'),
+      reply('security', 'How is my vault protected?'),
+      reply('start-free', 'Create a free vault', 'primary')
+    ]
+  },
+  pricing: {
+    messages: [
+      text('Free is $0 forever for up to 5 accounts. Premium is $4.99 monthly or $49 yearly for up to 100 accounts.'),
+      text('Yearly Premium starts with a 3-day trial. Monthly Premium does not include a trial.')
+    ],
+    replies: [
+      reply('recommend-free', 'Show me Free'),
+      reply('recommend-premium', 'Show me Premium'),
+      reply('choose-plan', 'Help me choose'),
+      reply('start-free', 'Create a vault', 'primary')
+    ]
+  },
+  choose: {
+    messages: [
+      text('I can narrow it down with one question.'),
+      text('How many accounts do you expect to keep in LoginScout?')
+    ],
+    replies: [
+      reply('size-small', 'Up to 5 accounts'),
+      reply('size-large', 'More than 5'),
+      reply('size-unsure', 'I am not sure')
+    ]
+  },
+  onboardingGoal: {
+    messages: [
+      text('Let us set up the right starting point. What do you mainly want to keep organized?')
+    ],
+    progress: { current: 1, total: 3, label: 'Getting started' },
+    replies: [
+      reply('goal-accounts', 'Account logins'),
+      reply('goal-recovery', 'Recovery details and notes'),
+      reply('goal-tools', 'Temp mail and authenticator codes'),
+      reply('goal-everything', 'A bit of everything')
+    ]
+  },
+  onboardingSize: {
+    messages: (context) => [
+      text(
+        context.goal === 'tools'
+          ? 'Got it. Those tools live beside your account library.'
+          : 'Got it. LoginScout keeps that context attached to the right account.'
+      ),
+      text('About how many accounts do you want room for?')
+    ],
+    progress: { current: 2, total: 3, label: 'Getting started' },
+    replies: [
+      reply('onboarding-small', '5 or fewer'),
+      reply('onboarding-large', 'More than 5'),
+      reply('onboarding-unsure', 'Still deciding')
+    ]
+  },
+  freeRecommendation: {
+    messages: [
+      text('Free is the clearest place to start. You can organize up to 5 accounts and upgrade later without rebuilding your vault.'),
+      recommendation('free')
+    ],
+    progress: (context) => context.onboarding ? { current: 3, total: 3, label: 'Ready to begin' } : null,
+    replies: [reply('ask-question', 'Ask another question')]
+  },
+  premiumRecommendation: {
+    messages: [
+      text('Premium is the better fit for a larger library. Create your vault first, then choose monthly billing or the yearly plan with a 3-day trial.'),
+      recommendation('premium')
+    ],
+    progress: (context) => context.onboarding ? { current: 3, total: 3, label: 'Ready to begin' } : null,
+    replies: [reply('ask-question', 'Ask another question')]
+  },
+  unsureRecommendation: {
+    messages: [
+      text('Start with Free. It costs nothing, supports 5 accounts, and gives you enough of the product to see whether it fits.'),
+      recommendation('free')
+    ],
+    progress: (context) => context.onboarding ? { current: 3, total: 3, label: 'Ready to begin' } : null,
+    replies: [reply('recommend-premium', 'See Premium instead'), reply('ask-question', 'Ask another question')]
+  },
+  existing: {
+    messages: [text('Welcome back. I can take you to your vault or point you to account and billing help.')],
+    replies: [
+      reply('sign-in', 'Sign in', 'primary'),
+      reply('account-settings', 'Billing and account settings'),
+      reply('help-center', 'Help center'),
+      reply('contact-support', 'Contact support')
+    ]
+  },
+  security: {
+    messages: [
+      text('Your vault is encrypted locally and unlocked on your device with your PIN.'),
+      text('Premium cloud sync stores encrypted data. LoginScout still unlocks the vault locally.')
+    ],
+    replies: [reply('how-it-works', 'How it works'), reply('start-free', 'Create a free vault', 'primary'), reply('help-center', 'Read the guides')]
+  },
+  trial: {
+    messages: [
+      text('The 3-day trial is available on yearly Premium. Monthly Premium has no trial.'),
+      text('Create your vault first, then select yearly Premium from the upgrade screen.')
+    ],
+    replies: [reply('continue-premium', 'Set up Premium', 'primary'), reply('view-pricing', 'Compare plans')]
+  },
+  signup: {
+    messages: [text('You can create a free vault without a card. If you want Premium, upgrade after the vault is ready.')],
+    replies: [reply('start-free', 'Create my vault', 'primary'), reply('how-it-works', 'Show me how it works')]
+  },
+  billing: {
+    messages: [text('Billing controls are in Settings after you unlock your vault. From there you can upgrade or manage an active plan.')],
+    replies: [reply('account-settings', 'Open account settings', 'primary'), reply('sign-in', 'Sign in'), reply('contact-support', 'Contact support')]
+  },
+  support: {
+    messages: [text('The help center covers setup and product questions. For account-specific help, contact LoginScout support.')],
+    replies: [reply('help-center', 'Open help center', 'primary'), reply('contact-support', 'Contact support'), reply('sign-in', 'Sign in')]
+  },
+  availability: {
+    messages: [
+      text('The LoginScout vault works in a modern browser. Temp mailbox access is built into the product.'),
+      text('Burner number countries and services depend on current provider inventory after you sign in.')
+    ],
+    replies: [reply('feature-details', 'See product features'), reply('start-free', 'Create a free vault', 'primary'), reply('help-center', 'Check the guides')]
+  },
+  tempTools: {
+    messages: [
+      text('LoginScout includes temp mail and authenticator code management beside your account library.'),
+      text('Premium adds a private temp mailbox. Burner numbers are also a Premium feature and depend on provider availability.')
+    ],
+    replies: [reply('recommend-premium', 'See Premium'), reply('feature-details', 'Explore features'), reply('start-free', 'Create a vault', 'primary')]
+  },
+  prompt: {
+    messages: [text('Go ahead. Ask about features, plans, setup, billing, or account help.')],
+    replies: []
+  },
+  fallback: {
+    messages: [
+      text('I do not want to give you the wrong answer. I can help with LoginScout features, pricing, setup, billing, and account support.')
+    ],
+    replies: [reply('product-overview', 'What is LoginScout?'), reply('view-pricing', 'View pricing'), reply('support', 'Get support'), reply('ask-question', 'Try another question')]
+  },
+  handoffSignup: {
+    messages: [text('I will take you to secure vault setup. You can begin on the Free plan without a card.')],
+    replies: []
+  },
+  handoffPremium: {
+    messages: [text('I will take you to vault setup. Once it is ready, choose Premium from the upgrade screen.')],
+    replies: []
+  },
+  handoffLogin: {
+    messages: [text('Opening the LoginScout sign-in page now.')],
+    replies: []
+  },
+  handoffSettings: {
+    messages: [text('Opening account settings. If your vault is locked, LoginScout will ask you to sign in first.')],
+    replies: []
+  },
+  handoffHelp: {
+    messages: [text('Opening the LoginScout help center.')],
+    replies: []
+  },
+  handoffContact: {
+    messages: [text('Opening the support contact page.')],
+    replies: []
+  }
+};
+
+const actions = {
+  'product-overview': { label: 'See what LoginScout does', next: 'overview' },
+  'how-it-works': { label: 'Show me how it works', next: 'how', scrollTarget: 'how-it-works' },
+  'feature-details': { label: 'Explore features', next: 'features', scrollTarget: 'product' },
+  'view-pricing': { label: 'View pricing', next: 'pricing', scrollTarget: 'pricing', event: 'pricing_clicked' },
+  'compare-plans': { label: 'Compare plans', next: 'pricing', scrollTarget: 'pricing', event: 'pricing_clicked' },
+  'choose-plan': { label: 'Help me choose', next: 'choose' },
+  'begin-onboarding': { label: 'Help me get started', next: 'onboardingGoal', set: { onboarding: true }, event: 'onboarding_started' },
+  'goal-accounts': { label: 'Account logins', next: 'onboardingSize', set: { goal: 'accounts' } },
+  'goal-recovery': { label: 'Recovery details and notes', next: 'onboardingSize', set: { goal: 'recovery' } },
+  'goal-tools': { label: 'Temp mail and authenticator codes', next: 'onboardingSize', set: { goal: 'tools' } },
+  'goal-everything': { label: 'A bit of everything', next: 'onboardingSize', set: { goal: 'everything' } },
+  'size-small': { label: 'Up to 5 accounts', next: 'freeRecommendation', set: { plan: 'free' }, event: 'plan_recommendation_viewed' },
+  'size-large': { label: 'More than 5', next: 'premiumRecommendation', set: { plan: 'premium' }, event: 'plan_recommendation_viewed' },
+  'size-unsure': { label: 'I am not sure', next: 'unsureRecommendation', set: { plan: 'free' }, event: 'plan_recommendation_viewed' },
+  'onboarding-small': { label: '5 or fewer', next: 'freeRecommendation', set: { plan: 'free' }, event: 'onboarding_completed' },
+  'onboarding-large': { label: 'More than 5', next: 'premiumRecommendation', set: { plan: 'premium' }, event: 'onboarding_completed' },
+  'onboarding-unsure': { label: 'Still deciding', next: 'unsureRecommendation', set: { plan: 'free' }, event: 'onboarding_completed' },
+  'recommend-free': { label: 'Show me Free', next: 'freeRecommendation', set: { plan: 'free' }, event: 'plan_recommendation_viewed' },
+  'recommend-premium': { label: 'Show me Premium', next: 'premiumRecommendation', set: { plan: 'premium' }, event: 'plan_recommendation_viewed' },
+  'existing-customer': { label: 'I already use LoginScout', next: 'existing' },
+  security: { label: 'How is my vault protected?', next: 'security' },
+  trial: { label: 'How does the trial work?', next: 'trial' },
+  signup: { label: 'How do I sign up?', next: 'signup' },
+  billing: { label: 'Billing help', next: 'billing' },
+  support: { label: 'Get support', next: 'support' },
+  'ask-question': { label: 'I have a question', next: 'prompt', focusComposer: true },
+  'start-free': { label: 'Create free vault', next: 'handoffSignup', destination: '/signup', event: 'signup_clicked' },
+  'continue-premium': { label: 'Set up Premium', next: 'handoffPremium', destination: '/signup', event: 'trial_clicked' },
+  'sign-in': { label: 'Sign in', next: 'handoffLogin', destination: '/login' },
+  'account-settings': { label: 'Billing and account settings', next: 'handoffSettings', destination: '/app/settings' },
+  'help-center': { label: 'Help center', next: 'handoffHelp', destination: '/help' },
+  'contact-support': { label: 'Contact support', next: 'handoffContact', destination: '/contact' }
+};
+
+const intents = [
+  { id: 'billing', pattern: /\b(bill|billing|invoice|payment|cancel|subscription|manage plan)\b/i, node: 'billing' },
+  { id: 'trial', pattern: /\b(trial|3 day|three day)\b/i, node: 'trial' },
+  { id: 'pricing', pattern: /\b(price|pricing|cost|how much|monthly|yearly|annual|plan|premium|free tier)\b/i, node: 'pricing' },
+  { id: 'signup', pattern: /\b(sign up|signup|create (an )?account|create (a )?vault|get started|register|buy|purchase|checkout)\b/i, node: 'signup' },
+  { id: 'login', pattern: /\b(log in|login|sign in|unlock|existing customer|my account)\b/i, node: 'existing' },
+  { id: 'support', pattern: /\b(help|support|contact|problem|issue|broken|not working)\b/i, node: 'support' },
+  { id: 'security', pattern: /\b(security|secure|privacy|private|encrypt|encryption|pin|cloud sync)\b/i, node: 'security' },
+  { id: 'tools', pattern: /\b(temp mail|temporary email|mailbox|mfa|2fa|authenticator|burner|phone|sms|verification code)\b/i, node: 'tempTools' },
+  { id: 'availability', pattern: /\b(country|countries|location|available|availability|service|region|where)\b/i, node: 'availability' },
+  { id: 'features', pattern: /\b(feature|search|notes|recovery|quick link|account library|store password)\b/i, node: 'features' },
+  { id: 'how', pattern: /\b(how|work|what is|what does|explain|show me|product)\b/i, node: 'overview' }
+];
+
+export function getNode(id, context = {}) {
+  const node = nodes[id] || nodes.fallback;
+  return {
+    id: nodes[id] ? id : 'fallback',
+    messages: typeof node.messages === 'function' ? node.messages(context) : node.messages,
+    replies: node.replies || [],
+    progress: typeof node.progress === 'function' ? node.progress(context) : node.progress || null
+  };
+}
+
+export function getAction(id) {
+  return actions[id] || null;
+}
+
+export function applyAction(id, context = {}) {
+  const action = getAction(id);
+  if (!action) return { node: getNode('fallback', context), context, action: null };
+  const nextContext = { ...context, ...(action.set || {}) };
+  return { node: getNode(action.next || 'fallback', nextContext), context: nextContext, action };
+}
+
+export function matchIntent(value) {
+  const input = String(value || '').trim();
+  if (!input) return { id: 'fallback', node: 'fallback' };
+  return intents.find((intent) => intent.pattern.test(input)) || { id: 'fallback', node: 'fallback' };
+}
+
+export function createMessage(role, payload) {
+  return {
+    id: `${role}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    role,
+    ...(typeof payload === 'string' ? { kind: 'text', text: payload } : payload)
+  };
+}

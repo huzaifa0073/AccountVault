@@ -434,6 +434,8 @@ export function applyAppearanceToElement(el, prefs) {
   el.dataset.mode = next.mode;
   if (typeof document !== 'undefined') {
     document.documentElement.dataset.theme = resolved;
+    const themeColor = document.querySelector('meta[name="theme-color"]');
+    themeColor?.setAttribute('content', resolved === 'dark' ? '#040b01' : '#f6f8f6');
   }
 }
 

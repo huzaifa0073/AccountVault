@@ -4,6 +4,24 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#040B01" />
+    <script>
+      (() => {
+        try {
+          const saved = JSON.parse(localStorage.getItem('account-vault.appearance.v1') || 'null');
+          const mode = saved?.mode || localStorage.getItem('account-vault.theme.v1') || 'dark';
+          const isDark = mode === 'dark' || (mode === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
+        } catch {
+          document.documentElement.dataset.theme = 'dark';
+        }
+      })();
+    </script>
+    <style>
+      html { color-scheme: dark; }
+      html[data-theme='light'] { color-scheme: light; }
+      body { background: #040b01; color: #f3faee; }
+      html[data-theme='light'] body { background: #f6f8f6; color: #122018; }
+    </style>
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <link rel="icon" type="image/png" sizes="32x32" href="%sveltekit.assets%/favicon-32.png" />
@@ -12,7 +30,7 @@
     <link rel="manifest" href="%sveltekit.assets%/site.webmanifest" />
     %sveltekit.head%
   </head>
-  <body data-sveltekit-preload-data="hover" style="margin:0;min-height:100dvh;background:#040B01;color:#F3FAEE">
+  <body data-sveltekit-preload-data="hover" style="margin:0;min-height:100dvh">
     <div id="app" style="display: contents">%sveltekit.body%</div>
   </body>
 </html>

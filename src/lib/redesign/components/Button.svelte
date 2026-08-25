@@ -20,7 +20,7 @@
   const variants = {
     primary: 'rd-btn-primary active:opacity-90',
     secondary:
-      'bg-[var(--color-paper)] text-ink border border-[var(--color-line)] hover:bg-[var(--color-paper-3)]',
+      'rd-btn-secondary bg-[var(--color-paper)] text-ink border border-[var(--color-line)] hover:bg-[var(--color-paper-3)]',
     ghost: 'bg-transparent text-ink hover:bg-[var(--color-paper-3)]',
     danger: 'bg-[var(--color-danger)] text-white hover:opacity-90'
   };
