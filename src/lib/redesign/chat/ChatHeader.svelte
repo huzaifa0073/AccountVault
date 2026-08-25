@@ -1,15 +1,15 @@
 <script>
   import { createEventDispatcher } from 'svelte';
-  import { IconMinus, IconRefresh, IconSparkles, IconX } from '../icons.js';
+  import { IconMinus, IconRefresh, IconX } from '../icons.js';
 
   const dispatch = createEventDispatcher();
 </script>
 
 <header class="chat-header">
   <div class="flex min-w-0 items-center gap-3">
-    <span class="assistant-mark" aria-hidden="true"><IconSparkles size={18} stroke={1.9} /></span>
+    <img class="assistant-mark" src="/marcel-guide.webp" alt="" width="34" height="34" />
     <div class="min-w-0">
-      <h2 id="sales-assistant-title" class="truncate text-[14px] font-semibold tracking-[-0.02em] text-ink">LoginScout Assistant</h2>
+      <h2 id="sales-assistant-title" class="truncate text-[14px] font-semibold tracking-[-0.02em] text-ink">Marcel</h2>
       <p class="mt-0.5 truncate text-[11px] text-mute">Automated guide · Ready</p>
     </div>
   </div>
@@ -41,16 +41,13 @@
   }
 
   .assistant-mark {
-    display: inline-flex;
     height: 34px;
     width: 34px;
     flex: 0 0 auto;
-    align-items: center;
-    justify-content: center;
     border: 1px solid var(--chat-accent-line);
-    border-radius: 11px;
-    background: var(--chat-accent-soft);
-    color: var(--chat-accent-ink);
+    border-radius: 50%;
+    object-fit: cover;
+    box-shadow: 0 0 0 2px var(--chat-accent-soft);
   }
 
   .header-icon-button,

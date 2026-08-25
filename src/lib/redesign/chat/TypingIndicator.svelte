@@ -1,22 +1,16 @@
-<div class="typing-row" role="status" aria-label="LoginScout Assistant is typing">
-  <span class="typing-avatar" aria-hidden="true">LS</span>
+<div class="typing-row" role="status" aria-label="Marcel is typing">
+  <img class="typing-avatar" src="/marcel-guide.webp" alt="" width="24" height="24" />
   <div class="typing-bubble"><i></i><i></i><i></i></div>
 </div>
 
 <style>
   .typing-row { display: flex; align-items: flex-end; gap: 8px; }
   .typing-avatar {
-    display: inline-flex;
     height: 24px;
     width: 24px;
-    align-items: center;
-    justify-content: center;
     border: 1px solid var(--chat-line);
-    border-radius: 8px;
-    background: var(--chat-avatar);
-    color: var(--chat-accent-ink);
-    font-size: 8px;
-    font-weight: 800;
+    border-radius: 50%;
+    object-fit: cover;
   }
   .typing-bubble {
     display: flex;

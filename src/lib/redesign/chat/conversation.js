@@ -33,7 +33,7 @@ const recommendation = (plan) => ({ kind: 'recommendation', plan });
 const nodes = {
   welcome: {
     messages: (context) => [
-      text('Hey! Welcome to LoginScout. I am the automated product guide.'),
+      text("Hey! I'm Marcel, LoginScout's automated product guide."),
       text(
         context.zone === 'pricing'
           ? 'I can help you compare Free and Premium. What would you like to know?'

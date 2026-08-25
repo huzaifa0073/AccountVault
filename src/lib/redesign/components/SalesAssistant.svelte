@@ -271,9 +271,12 @@
 <div class:sales-widget-open={open} class="sales-widget">
   {#if teaserVisible && !open}
     <div class="chat-teaser" role="status" transition:fly={{ y: 8, duration: reducedMotion ? 0 : 180 }}>
-      <button type="button" class="teaser-message" aria-label="Open LoginScout Assistant" on:click={openChat}>
-        <strong>LoginScout Assistant</strong>
-        <span>{teaserCopy}</span>
+      <button type="button" class="teaser-message" aria-label="Open Marcel, the automated LoginScout guide" on:click={openChat}>
+        <img class="teaser-avatar" src="/marcel-guide.webp" alt="" width="34" height="34" />
+        <span class="teaser-copy">
+          <strong>Marcel</strong>
+          <span>{teaserCopy}</span>
+        </span>
       </button>
       <button type="button" class="teaser-close" aria-label="Dismiss assistant suggestion" on:click={dismissTeaser}><IconX size={14} stroke={2} /></button>
     </div>
@@ -321,11 +324,11 @@
       class="sales-trigger"
       aria-expanded="false"
       aria-controls="sales-assistant-panel"
-      aria-label="Open LoginScout Assistant"
+      aria-label="Open Marcel, the automated LoginScout guide"
       on:click={openChat}
     >
       <IconMessage size={18} stroke={1.9} />
-      <span class="hidden sm:inline">Ask LoginScout</span>
+      <span class="hidden sm:inline">Ask Marcel</span>
     </button>
   {/if}
 </div>
@@ -422,14 +425,25 @@
 
   .teaser-message {
     display: grid;
+    grid-template-columns: 34px minmax(0, 1fr);
+    align-items: center;
     width: 100%;
-    gap: 3px;
+    gap: 10px;
     padding: 13px 38px 13px 14px;
     text-align: left;
   }
 
-  .teaser-message strong { color: var(--color-ink); font-size: 12px; }
-  .teaser-message span { color: var(--color-mute); font-size: 11px; line-height: 1.45; }
+  .teaser-avatar {
+    height: 34px;
+    width: 34px;
+    border: 1px solid var(--chat-accent-line);
+    border-radius: 50%;
+    object-fit: cover;
+  }
+
+  .teaser-copy { display: grid; min-width: 0; gap: 2px; }
+  .teaser-copy strong { color: var(--color-ink); font-size: 12px; }
+  .teaser-copy > span { color: var(--color-mute); font-size: 11px; line-height: 1.45; }
   .teaser-message:focus-visible { border-radius: inherit; outline: 2px solid var(--color-focus); outline-offset: 2px; }
 
   .teaser-close {

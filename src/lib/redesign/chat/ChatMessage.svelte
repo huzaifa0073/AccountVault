@@ -1,6 +1,5 @@
 <script>
   import { createEventDispatcher } from 'svelte';
-  import { IconSparkles } from '../icons.js';
   import ProductRecommendation from './ProductRecommendation.svelte';
 
   export let message;
@@ -10,13 +9,13 @@
 
 {#if message.kind === 'recommendation'}
   <div class="assistant-row rich-row">
-    <span class:invisible={!showAvatar} class="message-avatar" aria-hidden="true"><IconSparkles size={13} stroke={2} /></span>
+    <img class:invisible={!showAvatar} class="message-avatar" src="/marcel-guide.webp" alt="" width="24" height="24" />
     <ProductRecommendation planId={message.plan} on:action={(event) => dispatch('action', event.detail)} />
   </div>
 {:else}
   <div class:assistant-row={message.role === 'assistant'} class:user-row={message.role === 'user'}>
     {#if message.role === 'assistant'}
-      <span class:invisible={!showAvatar} class="message-avatar" aria-hidden="true"><IconSparkles size={13} stroke={2} /></span>
+      <img class:invisible={!showAvatar} class="message-avatar" src="/marcel-guide.webp" alt="" width="24" height="24" />
     {/if}
     <p class:assistant-bubble={message.role === 'assistant'} class:user-bubble={message.role === 'user'} class="message-bubble">{message.text}</p>
   </div>
@@ -34,16 +33,12 @@
   .rich-row { align-items: flex-start; }
 
   .message-avatar {
-    display: inline-flex;
     height: 24px;
     width: 24px;
     flex: 0 0 auto;
-    align-items: center;
-    justify-content: center;
     border: 1px solid var(--chat-line);
-    border-radius: 8px;
-    background: var(--chat-avatar);
-    color: var(--chat-accent-ink);
+    border-radius: 50%;
+    object-fit: cover;
   }
 
   .message-bubble {
