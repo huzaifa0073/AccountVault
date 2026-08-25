@@ -1,4 +1,4 @@
-const CHAT_KEY = 'loginscout.assistant.session.v2';
+const CHAT_KEY = 'loginscout.assistant.session.v3';
 const TEASER_KEY = 'loginscout.assistant.teaser-dismissed.v2';
 
 export function loadChatSession() {
