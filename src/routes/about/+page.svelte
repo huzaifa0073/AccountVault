@@ -1,0 +1,51 @@
+<script>
+  import Seo from '$redesign/components/Seo.svelte';
+  import MarketingDocScreen from '$redesign/screens/MarketingDocScreen.svelte';
+</script>
+
+<Seo
+  title="About LoginScout"
+  description="LoginScout is account-storage software made in Texas. Contact hello@loginscout.com or Instagram @login_scout. We do not invent a founding myth on this page."
+  path="/about"
+/>
+
+<MarketingDocScreen
+  kicker="Company"
+  title="About LoginScout"
+  lede="LoginScout is a private vault for gaming and service logins, with optional temporary email and burner numbers. This page is only what we can document."
+  breadcrumbs={[
+    { href: '/', name: 'Home' },
+    { href: '/about', name: 'About' }
+  ]}
+>
+  <h2 class="text-[18px] font-semibold tracking-[-0.03em] text-ink">What we make</h2>
+  <p>
+    Software at
+    <a class="font-medium text-ink underline underline-offset-4" href="/">loginscout.com</a>
+    for storing logins you own — not a scout troop portal, not Skout, not Help Scout. See
+    <a class="font-medium text-ink underline underline-offset-4" href="/what-is-loginscout">What is LoginScout</a>.
+  </p>
+
+  <h2 class="text-[18px] font-semibold tracking-[-0.03em] text-ink">Where</h2>
+  <p>LoginScout is made in Texas, USA. That is the location already stated on the contact page.</p>
+
+  <h2 class="text-[18px] font-semibold tracking-[-0.03em] text-ink">Contact</h2>
+  <p>
+    Email
+    <a class="font-medium text-ink underline underline-offset-4" href="mailto:hello@loginscout.com">hello@loginscout.com</a>
+    or Instagram
+    <a class="font-medium text-ink underline underline-offset-4" href="https://www.instagram.com/login_scout" rel="noopener noreferrer" target="_blank">@login_scout</a>.
+  </p>
+
+  <h2 class="text-[18px] font-semibold tracking-[-0.03em] text-ink">What we are not putting here</h2>
+  <p>
+    No invented founding year, headcount, funding round, or celebrity endorsements. Homepage testimonials are not used as schema.org reviews. If a press kit or team page is added later, it should be factual.
+  </p>
+
+  <p>
+    Legal:
+    <a class="font-medium text-ink underline underline-offset-4" href="/privacy">Privacy</a>,
+    <a class="font-medium text-ink underline underline-offset-4" href="/terms">Terms</a>,
+    <a class="font-medium text-ink underline underline-offset-4" href="/editorial-policy">Editorial policy</a>.
+  </p>
+</MarketingDocScreen>

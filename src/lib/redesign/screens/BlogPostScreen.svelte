@@ -1,32 +1,30 @@
 <script>
   import { page } from '$app/stores';
   import Button from '../components/Button.svelte';
-  import LogoMark from '../components/LogoMark.svelte';
-  import ThemeToggle from '../components/ThemeToggle.svelte';
+  import Breadcrumbs from '../components/Breadcrumbs.svelte';
+  import LandingFooter from '../components/LandingFooter.svelte';
+  import LandingHeader from '../components/LandingHeader.svelte';
   import { blogBodies, getBlogPost } from '../landing-content.js';
-  import { getRedesignTheme } from '../theme.js';
-
-  const { theme, toggleTheme } = getRedesignTheme();
+  import { formatPostDate } from '$lib/seo.js';
 
   $: slug = $page.params.slug || '';
   $: post = getBlogPost(slug);
   $: paragraphs = blogBodies[slug] || [];
+  $: crumbs = post
+    ? [
+        { href: '/', name: 'Home' },
+        { href: '/blog', name: 'Blog' },
+        { href: `/blog/${post.slug}`, name: post.title }
+      ]
+    : [
+        { href: '/', name: 'Home' },
+        { href: '/blog', name: 'Blog' }
+      ];
 </script>
 
 <div class="min-h-[100dvh] bg-[var(--color-paper)] text-ink">
-  <header class="border-b border-[var(--color-line)] bg-[var(--color-paper)]/90 backdrop-blur-md">
-    <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5">
-      <a href="/" class="flex items-center gap-2.5">
-        <LogoMark size={28} />
-        <span class="text-[15px] font-semibold tracking-[-0.02em]">LoginScout</span>
-      </a>
-      <div class="flex items-center gap-2">
-        <ThemeToggle theme={$theme} on:click={toggleTheme} />
-        <Button variant="ghost" size="sm" href="/blog">Blog</Button>
-        <Button size="sm" href="/signup">Get started</Button>
-      </div>
-    </div>
-  </header>
+  <LandingHeader />
+  <Breadcrumbs items={crumbs} />
 
   {#if post}
     <div class="border-b border-[var(--color-line)] bg-[var(--color-paper-2)]">
@@ -38,11 +36,7 @@
           <span>{post.readTime}</span>
           <span>·</span>
           <span
-            >{new Date(post.date).toLocaleDateString(undefined, {
-              month: 'short',
-              day: 'numeric',
-              year: 'numeric'
-            })}</span
+            >{formatPostDate(post.date)}</span
           >
         </div>
         <h1
@@ -78,8 +72,10 @@
       >
         <p class="text-[15px] font-medium text-ink">Ready to try it?</p>
         <p class="mt-1 text-[13px] text-mute">Create a free vault and keep logins, mail, and MFA together.</p>
-        <div class="mt-4">
+        <div class="mt-4 flex flex-wrap gap-3">
           <Button href="/signup">Create free vault</Button>
+          <Button variant="secondary" href="/temporary-email">Temporary email</Button>
+          <Button variant="secondary" href="/burner-numbers">Burner numbers</Button>
         </div>
       </div>
     </main>
@@ -92,4 +88,5 @@
       </div>
     </main>
   {/if}
+  <LandingFooter />
 </div>

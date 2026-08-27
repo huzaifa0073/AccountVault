@@ -2,6 +2,7 @@ node_modules/
 dist/
 .svelte-kit/
 .wrangler/
+.indexnow-state.json
 .env
 .env.*
 .dev.vars

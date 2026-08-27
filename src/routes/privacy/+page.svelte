@@ -1,16 +1,22 @@
 <script>
+  import Seo from '$redesign/components/Seo.svelte';
   import MarketingDocScreen from '$redesign/screens/MarketingDocScreen.svelte';
 </script>
 
-<svelte:head>
-  <title>Privacy Policy · LoginScout</title>
-  <meta name="description" content="How LoginScout handles vault data, accounts, billing, and optional tools." />
-</svelte:head>
+<Seo
+  title="Privacy Policy · LoginScout"
+  description="How LoginScout handles vault data, accounts, billing, temporary email, and burner numbers."
+  path="/privacy"
+/>
 
 <MarketingDocScreen
   kicker="Company"
   title="Privacy Policy"
   lede="Last updated August 19, 2026. LoginScout is built to keep logins private. This page explains what we collect and why."
+  breadcrumbs={[
+    { href: '/', name: 'Home' },
+    { href: '/privacy', name: 'Privacy' }
+  ]}
 >
   <h2 class="text-[18px] font-semibold tracking-[-0.03em] text-ink">Vault contents</h2>
   <p>

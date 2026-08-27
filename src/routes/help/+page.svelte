@@ -1,16 +1,22 @@
 <script>
+  import Seo from '$redesign/components/Seo.svelte';
   import MarketingDocScreen from '$redesign/screens/MarketingDocScreen.svelte';
 </script>
 
-<svelte:head>
-  <title>Help Center · LoginScout</title>
-  <meta name="description" content="Answers for LoginScout vaults, encryption, temp mail, MFA, and burner numbers." />
-</svelte:head>
+<Seo
+  title="Help Center · LoginScout"
+  description="Answers for LoginScout vaults, encryption, temporary email, MFA, account generator tools, and burner numbers."
+  path="/help"
+/>
 
 <MarketingDocScreen
   kicker="Resources"
   title="Help Center"
   lede="Short answers for the things people ask most. Need a walkthrough? Take the product tour."
+  breadcrumbs={[
+    { href: '/', name: 'Home' },
+    { href: '/help', name: 'Help' }
+  ]}
 >
   <h2 class="mt-2 text-[18px] font-semibold tracking-[-0.03em] text-ink">How do I get started?</h2>
   <p>
@@ -26,14 +32,28 @@
 
   <h2 class="text-[18px] font-semibold tracking-[-0.03em] text-ink">What is Premium for?</h2>
   <p>
-    Premium raises your account limit and unlocks tools like temp mail and burner numbers. Plans and prices are on the
-    <a class="font-medium text-ink underline underline-offset-4" href="/#pricing">pricing</a>
-    section.
+    Premium raises your account limit and unlocks tools like temp mail and burner numbers.     Plans and prices are on the
+    <a class="font-medium text-ink underline underline-offset-4" href="/pricing">pricing</a>
+    page.
   </p>
 
-  <h2 class="text-[18px] font-semibold tracking-[-0.03em] text-ink">Temp mail and burner numbers</h2>
+  <h2 class="text-[18px] font-semibold tracking-[-0.03em] text-ink">Temporary email</h2>
   <p>
-    Temp mail creates a disposable inbox for sign-ups. Burner numbers buy a short-lived SMS line through 5sim when a site wants a phone. Both are Premium tools with monthly limits.
+    Premium vaults can create a disposable inbox for sign-ups. Verification messages land next to the saved password so you are not hunting through a public temp-mail site. Read the
+    <a class="font-medium text-ink underline underline-offset-4" href="/temporary-email">temporary email</a>
+    guide.
+  </p>
+
+  <h2 class="text-[18px] font-semibold tracking-[-0.03em] text-ink">Burner numbers</h2>
+  <p>
+    When a site wants SMS, Premium can buy a short-lived line through 5sim and show the text in your vault. That is for accounts you own — not spam or stolen logins. Details on
+    <a class="font-medium text-ink underline underline-offset-4" href="/burner-numbers">burner numbers</a>.
+  </p>
+
+  <h2 class="text-[18px] font-semibold tracking-[-0.03em] text-ink">Is this an account generator?</h2>
+  <p>
+    LoginScout is a signup kit and a vault: passwords, disposable email, optional SMS, and storage. It does not create or sell Steam, Fortnite, or streaming accounts. See
+    <a class="font-medium text-ink underline underline-offset-4" href="/account-generator">account generator</a>.
   </p>
 
   <h2 class="text-[18px] font-semibold tracking-[-0.03em] text-ink">Still stuck?</h2>

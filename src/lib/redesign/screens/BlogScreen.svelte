@@ -1,27 +1,15 @@
 <script>
   import Button from '../components/Button.svelte';
-  import LogoMark from '../components/LogoMark.svelte';
-  import ThemeToggle from '../components/ThemeToggle.svelte';
+  import Breadcrumbs from '../components/Breadcrumbs.svelte';
+  import LandingFooter from '../components/LandingFooter.svelte';
+  import LandingHeader from '../components/LandingHeader.svelte';
   import { blogPosts } from '../landing-content.js';
-  import { getRedesignTheme } from '../theme.js';
-
-  const { theme, toggleTheme } = getRedesignTheme();
+  import { formatPostDate } from '$lib/seo.js';
 </script>
 
 <div class="min-h-[100dvh] bg-[var(--color-paper)] text-ink">
-  <header class="border-b border-[var(--color-line)] bg-[var(--color-paper)]/90 backdrop-blur-md">
-    <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5">
-      <a href="/" class="flex items-center gap-2.5">
-        <LogoMark size={28} />
-        <span class="text-[15px] font-semibold tracking-[-0.02em]">LoginScout</span>
-      </a>
-      <div class="flex items-center gap-2">
-        <ThemeToggle theme={$theme} on:click={toggleTheme} />
-        <Button variant="ghost" size="sm" href="/">Home</Button>
-        <Button size="sm" href="/signup">Get started</Button>
-      </div>
-    </div>
-  </header>
+  <LandingHeader />
+  <Breadcrumbs items={[{ href: '/', name: 'Home' }, { href: '/blog', name: 'Blog' }]} />
 
   <main class="mx-auto max-w-6xl px-5 py-14 md:py-20">
     <p class="text-[12px] font-medium uppercase tracking-[0.14em] text-mute">Blog</p>
@@ -58,11 +46,7 @@
               <span>{post.readTime}</span>
               <span>·</span>
               <span
-                >{new Date(post.date).toLocaleDateString(undefined, {
-                  month: 'short',
-                  day: 'numeric',
-                  year: 'numeric'
-                })}</span
+                >{formatPostDate(post.date)}</span
               >
             </div>
             <h2 class="mt-2 text-[20px] font-semibold tracking-[-0.035em] text-ink md:text-[22px]">
@@ -74,4 +58,5 @@
       {/each}
     </div>
   </main>
+  <LandingFooter />
 </div>

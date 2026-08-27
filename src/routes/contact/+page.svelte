@@ -1,13 +1,23 @@
 <script>
+  import Seo from '$redesign/components/Seo.svelte';
   import MarketingDocScreen from '$redesign/screens/MarketingDocScreen.svelte';
 </script>
 
-<svelte:head>
-  <title>Contact us · LoginScout</title>
-  <meta name="description" content="Get in touch with the LoginScout team." />
-</svelte:head>
+<Seo
+  title="Contact us · LoginScout"
+  description="Get in touch with the LoginScout team about vaults, billing, temporary email, or burner numbers."
+  path="/contact"
+/>
 
-<MarketingDocScreen kicker="Company" title="Contact us" lede="Questions, billing, or press — we read everything.">
+<MarketingDocScreen
+  kicker="Company"
+  title="Contact us"
+  lede="Questions, billing, or press — we read everything."
+  breadcrumbs={[
+    { href: '/', name: 'Home' },
+    { href: '/contact', name: 'Contact' }
+  ]}
+>
   <p>
     The fastest way to reach us is Instagram:
     <a class="font-medium text-ink underline underline-offset-4" href="https://www.instagram.com/login_scout" target="_blank" rel="noopener noreferrer">@login_scout</a>.

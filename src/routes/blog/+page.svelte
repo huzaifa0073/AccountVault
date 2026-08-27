@@ -1,13 +1,12 @@
 <script>
+  import Seo from '$redesign/components/Seo.svelte';
   import BlogScreen from '$redesign/screens/BlogScreen.svelte';
 </script>
 
-<svelte:head>
-  <title>Blog · LoginScout</title>
-  <meta
-    name="description"
-    content="Guides on organizing gaming logins, temp mail, MFA, and local encryption."
-  />
-</svelte:head>
+<Seo
+  title="Blog · LoginScout — gaming logins, temp email, MFA, and encryption"
+  description="Guides on organizing gaming logins, temporary email for signups, burner numbers, MFA imports, and local encryption."
+  path="/blog"
+/>
 
 <BlogScreen />

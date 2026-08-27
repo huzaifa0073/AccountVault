@@ -5,18 +5,14 @@
   import ThemeToggle from './ThemeToggle.svelte';
   import { IconMenu2, IconX } from '../icons.js';
   import { getRedesignTheme } from '../theme.js';
+  import { headerLinks } from '../nav.js';
 
   const { theme, toggleTheme } = getRedesignTheme();
   let menuOpen = false;
   let scrollSentinel;
   let scrolled = false;
 
-  const links = [
-    { href: '/#product', label: 'Product' },
-    { href: '/#how-it-works', label: 'How it works' },
-    { href: '/#pricing', label: 'Pricing' },
-    { href: '/blog', label: 'Blog' }
-  ];
+  const links = headerLinks;
 
   function closeMenu() {
     menuOpen = false;

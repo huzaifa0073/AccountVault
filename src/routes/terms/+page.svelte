@@ -1,16 +1,22 @@
 <script>
+  import Seo from '$redesign/components/Seo.svelte';
   import MarketingDocScreen from '$redesign/screens/MarketingDocScreen.svelte';
 </script>
 
-<svelte:head>
-  <title>Terms of Service · LoginScout</title>
-  <meta name="description" content="Terms for using LoginScout, including vaults, Premium, and optional tools." />
-</svelte:head>
+<Seo
+  title="Terms of Service · LoginScout"
+  description="Terms for using LoginScout, including vaults, Premium, temporary email, and burner numbers."
+  path="/terms"
+/>
 
 <MarketingDocScreen
   kicker="Company"
   title="Terms of Service"
   lede="Last updated August 19, 2026. By creating a vault or using LoginScout, you agree to these terms."
+  breadcrumbs={[
+    { href: '/', name: 'Home' },
+    { href: '/terms', name: 'Terms' }
+  ]}
 >
   <h2 class="text-[18px] font-semibold tracking-[-0.03em] text-ink">The service</h2>
   <p>
@@ -19,7 +25,7 @@
 
   <h2 class="text-[18px] font-semibold tracking-[-0.03em] text-ink">Acceptable use</h2>
   <p>
-    Do not use LoginScout to attack other people or services, to harvest credentials you do not own, or to abuse temp mail and burner numbers. We may suspend accounts that break these rules or the law.
+    Do not use LoginScout to attack other people or services, to harvest credentials you do not own, or to abuse temp mail and burner numbers. We may suspend accounts that break these rules or the law. LoginScout does not generate, farm, or sell third-party game or streaming accounts.
   </p>
 
   <h2 class="text-[18px] font-semibold tracking-[-0.03em] text-ink">Premium</h2>

@@ -19,3 +19,62 @@
 
 /brands/*
   Cache-Control: public, max-age=604800
+
+/robots.txt
+  Content-Type: text/plain; charset=utf-8
+  Cache-Control: public, max-age=3600
+
+/llms.txt
+  Content-Type: text/plain; charset=utf-8
+  Cache-Control: public, max-age=3600
+
+/b19ceec9e553ed0b257ac6e5a0289c1a.txt
+  Content-Type: text/plain; charset=utf-8
+  Cache-Control: public, max-age=86400
+
+/sitemap.xml
+  Content-Type: application/xml; charset=utf-8
+  Cache-Control: public, max-age=3600
+
+/og-image.jpg
+  Cache-Control: public, max-age=604800
+
+/favicon.ico
+  Content-Type: image/x-icon
+  Cache-Control: public, max-age=604800
+
+/favicon-48.png
+  Content-Type: image/png
+  Cache-Control: public, max-age=604800
+
+/favicon-96.png
+  Content-Type: image/png
+  Cache-Control: public, max-age=604800
+
+/favicon-192.png
+  Content-Type: image/png
+  Cache-Control: public, max-age=604800
+
+/app
+  X-Robots-Tag: noindex, nofollow
+
+/app/*
+  X-Robots-Tag: noindex, nofollow
+
+/login
+  X-Robots-Tag: noindex, nofollow
+
+/signup
+  X-Robots-Tag: noindex, nofollow
+
+/onboarding
+  X-Robots-Tag: noindex, nofollow
+
+/admin
+  X-Robots-Tag: noindex, nofollow
+
+/redesign
+  X-Robots-Tag: noindex, nofollow
+
+/redesign/*
+  X-Robots-Tag: noindex, nofollow

@@ -1,5 +1,7 @@
 <script>
-  // Redesign lab routes now share VaultAppProvider + theme from the root layout.
+  import VaultShell from '$lib/VaultShell.svelte';
 </script>
 
-<slot />
+<VaultShell>
+  <slot />
+</VaultShell>

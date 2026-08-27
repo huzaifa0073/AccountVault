@@ -2,4 +2,95 @@
 # Pretty URLs redirect `/200.html` → `/200`, which matches the catch-all again
 # and causes ERR_TOO_MANY_REDIRECTS.
 #
+# www → apex is handled in functions/_middleware.js. Do not put an absolute
+# host rule here — Cloudflare Pages will ignore the rest of this file.
+#
 # All app routes are prerendered; Cloudflare serves `foo.html` at `/foo`.
+
+/temp-email /temporary-email 301
+/disposable-email /temporary-email 301
+/temp-mail /temporary-email 301
+/burner-phone /burner-numbers 301
+/burner-number /burner-numbers 301
+/account-gen /account-generator 301
+/login-scout /what-is-loginscout 301
+/account-storage-tool /account-storage 301
+/account-vault /account-storage 301
+/pricing-plans /pricing 301
+/plans /pricing 301
+/2fa /authenticator 301
+/totp /authenticator 301
+/mfa /authenticator 301
+/vs /compare 301
+/comparisons /compare 301
+/docs /resources 301
+/support /help 301
+/about-us /about 301
+/security-policy /security 301
+/how-login-scout-works /how-it-works 301
+
+
+# Fortnite how-to aliases
+/how-to-create-a-fortnite-account /how-to-make-a-fortnite-account 301
+/how-to-make-an-account-on-fortnite /how-to-make-a-fortnite-account 301
+/how-to-create-an-account-on-fortnite /how-to-make-a-fortnite-account 301
+/make-a-fortnite-account /how-to-make-a-fortnite-account 301
+/create-fortnite-account /how-to-make-a-fortnite-account 301
+/fortnite-account /how-to-make-a-fortnite-account 301
+/epic-games-fortnite-account /how-to-make-a-fortnite-account 301
+
+# GTA 5 / GTA V / GTA five how-to aliases
+/how-to-make-a-gta-v-account /how-to-make-a-gta-5-account 301
+/how-to-make-a-gta-five-account /how-to-make-a-gta-5-account 301
+/how-to-create-a-gta-5-account /how-to-make-a-gta-5-account 301
+/how-to-create-a-gta-v-account /how-to-make-a-gta-5-account 301
+/how-to-create-a-gta-five-account /how-to-make-a-gta-5-account 301
+/how-to-make-an-account-on-gta-5 /how-to-make-a-gta-5-account 301
+/how-to-make-an-account-on-gta-v /how-to-make-a-gta-5-account 301
+/how-to-make-an-account-on-gta-five /how-to-make-a-gta-5-account 301
+/how-to-make-a-grand-theft-auto-v-account /how-to-make-a-gta-5-account 301
+/how-to-make-a-grand-theft-auto-5-account /how-to-make-a-gta-5-account 301
+/gta-5-account /how-to-make-a-gta-5-account 301
+/gta-v-account /how-to-make-a-gta-5-account 301
+/gta-five-account /how-to-make-a-gta-5-account 301
+/rockstar-social-club-gta /how-to-make-a-gta-5-account 301
+
+# ARK: Survival Evolved how-to aliases
+/how-to-create-an-ark-survival-evolved-account /how-to-make-an-ark-survival-evolved-account 301
+/how-to-make-an-account-on-ark-survival-evolved /how-to-make-an-ark-survival-evolved-account 301
+/how-to-create-an-account-on-ark-survival-evolved /how-to-make-an-ark-survival-evolved-account 301
+/how-to-make-an-ark-account /how-to-make-an-ark-survival-evolved-account 301
+/how-to-make-an-ark-survival-account /how-to-make-an-ark-survival-evolved-account 301
+/how-to-make-an-account-on-ark /how-to-make-an-ark-survival-evolved-account 301
+/how-to-make-an-account-on-ark-survival /how-to-make-an-ark-survival-evolved-account 301
+/ark-survival-evolved-account /how-to-make-an-ark-survival-evolved-account 301
+/ark-survival-account /how-to-make-an-ark-survival-evolved-account 301
+/ark-account /how-to-make-an-ark-survival-evolved-account 301
+
+# GTA 6 / GTA VI how-to aliases
+/how-to-make-a-gta-vi-account /how-to-make-a-gta-6-account 301
+/how-to-make-a-gta-six-account /how-to-make-a-gta-6-account 301
+/how-to-create-a-gta-6-account /how-to-make-a-gta-6-account 301
+/how-to-create-a-gta-vi-account /how-to-make-a-gta-6-account 301
+/how-to-make-an-account-on-gta-6 /how-to-make-a-gta-6-account 301
+/how-to-make-an-account-on-gta-vi /how-to-make-a-gta-6-account 301
+/how-to-make-a-grand-theft-auto-6-account /how-to-make-a-gta-6-account 301
+/how-to-make-a-grand-theft-auto-vi-account /how-to-make-a-gta-6-account 301
+/gta-6-account /how-to-make-a-gta-6-account 301
+/gta-vi-account /how-to-make-a-gta-6-account 301
+/gta-six-account /how-to-make-a-gta-6-account 301
+
+# Minecraft how-to aliases
+/how-to-create-a-minecraft-account /how-to-make-a-minecraft-account 301
+/how-to-make-an-account-on-minecraft /how-to-make-a-minecraft-account 301
+/how-to-create-an-account-on-minecraft /how-to-make-a-minecraft-account 301
+/minecraft-account /how-to-make-a-minecraft-account 301
+/how-to-make-a-minecraft-java-account /how-to-make-a-minecraft-account 301
+/microsoft-minecraft-account /how-to-make-a-minecraft-account 301
+
+# Roblox how-to aliases
+/how-to-create-a-roblox-account /how-to-make-a-roblox-account 301
+/how-to-make-an-account-on-roblox /how-to-make-a-roblox-account 301
+/how-to-create-an-account-on-roblox /how-to-make-a-roblox-account 301
+/how-to-sign-up-for-roblox /how-to-make-a-roblox-account 301
+/roblox-account /how-to-make-a-roblox-account 301

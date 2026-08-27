@@ -1,0 +1,57 @@
+<script>
+  import {
+    DEFAULT_DESCRIPTION,
+    DEFAULT_TITLE,
+    OG_IMAGE,
+    OG_IMAGE_HEIGHT,
+    OG_IMAGE_WIDTH,
+    SITE_NAME,
+    absoluteUrl,
+    canonicalUrl
+  } from '$lib/seo.js';
+
+  export let title = DEFAULT_TITLE;
+  export let description = DEFAULT_DESCRIPTION;
+  export let path = '/';
+  export let image = OG_IMAGE;
+  export let noindex = false;
+  /** @type {Record<string, any> | Record<string, any>[] | null} */
+  export let jsonLd = null;
+  export let ogType = 'website';
+
+  $: canonical = canonicalUrl(path);
+  $: imageUrl = absoluteUrl(image);
+  $: robots = noindex ? 'noindex, nofollow' : 'index, follow';
+  $: jsonLdList = Array.isArray(jsonLd) ? jsonLd : jsonLd ? [jsonLd] : [];
+</script>
+
+<svelte:head>
+  <title>{title}</title>
+  <meta name="description" content={description} />
+  <meta name="robots" content={robots} />
+  <meta name="googlebot" content={robots} />
+  <link rel="canonical" href={canonical} />
+
+  <meta property="og:site_name" content={SITE_NAME} />
+  <meta property="og:type" content={ogType} />
+  <meta property="og:title" content={title} />
+  <meta property="og:description" content={description} />
+  <meta property="og:url" content={canonical} />
+  <meta property="og:image" content={imageUrl} />
+  <meta property="og:image:alt" content={title} />
+  <meta property="og:image:width" content={String(OG_IMAGE_WIDTH)} />
+  <meta property="og:image:height" content={String(OG_IMAGE_HEIGHT)} />
+  <meta property="og:locale" content="en_US" />
+
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content={title} />
+  <meta name="twitter:description" content={description} />
+  <meta name="twitter:image" content={imageUrl} />
+
+  <link rel="alternate" hreflang="en" href={canonical} />
+  <link rel="alternate" hreflang="x-default" href={canonical} />
+
+  {#each jsonLdList as node}
+    {@html `<script type="application/ld+json">${JSON.stringify(node).replace(/</g, '\\u003c')}</script>`}
+  {/each}
+</svelte:head>

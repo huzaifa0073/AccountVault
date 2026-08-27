@@ -9,6 +9,50 @@ import {
 } from './icons.js';
 import { categoryGroupsFromVault, platformGroupsFromVault, toUiAccount } from './account-adapter.js';
 
+/** Crawlable marketing header. Keep short. */
+export const headerLinks = [
+  { href: '/features', label: 'Features' },
+  { href: '/how-it-works', label: 'How it works' },
+  { href: '/pricing', label: 'Pricing' },
+  { href: '/resources', label: 'Resources' }
+];
+
+export const footerGroups = [
+  {
+    heading: 'Product',
+    links: [
+      { href: '/features', label: 'Features' },
+      { href: '/how-it-works', label: 'How it works' },
+      { href: '/pricing', label: 'Pricing' },
+      { href: '/security', label: 'Security' },
+      { href: '/signup', label: 'Create free vault' }
+    ]
+  },
+  {
+    heading: 'Resources',
+    links: [
+      { href: '/resources', label: 'All resources' },
+      { href: '/guides', label: 'Guides' },
+      { href: '/blog', label: 'Blog' },
+      { href: '/glossary', label: 'Glossary' },
+      { href: '/faq', label: 'FAQ' },
+      { href: '/help', label: 'Help center' },
+      { href: '/compare', label: 'Compare' }
+    ]
+  },
+  {
+    heading: 'Company',
+    links: [
+      { href: '/what-is-loginscout', label: 'What is LoginScout' },
+      { href: '/about', label: 'About' },
+      { href: '/contact', label: 'Contact' },
+      { href: '/privacy', label: 'Privacy' },
+      { href: '/terms', label: 'Terms' },
+      { href: '/editorial-policy', label: 'Editorial policy' }
+    ]
+  }
+];
+
 /** Sidebar nav for app screens. */
 export function appNav(accounts = []) {
   const list = Array.isArray(accounts) ? accounts : [];

@@ -1,0 +1,228 @@
+export const SITE_URL = 'https://loginscout.com';
+export const SITE_NAME = 'LoginScout';
+export const DEFAULT_TITLE =
+  'LoginScout — private vault for gaming logins, temporary email, and burner numbers';
+export const DEFAULT_DESCRIPTION =
+  'LoginScout is a private account library with temporary email, burner numbers, authenticator codes, and on-device encryption. Create a free vault for gaming and service logins.';
+export const OG_IMAGE = '/og-image.jpg';
+export const OG_IMAGE_WIDTH = 1200;
+export const OG_IMAGE_HEIGHT = 630;
+export const CONTACT_EMAIL = 'hello@loginscout.com';
+export const INSTAGRAM_URL = 'https://www.instagram.com/login_scout';
+export const ORG_ID = `${SITE_URL}/#organization`;
+export const WEBSITE_ID = `${SITE_URL}/#website`;
+export const APP_ID = `${SITE_URL}/#app`;
+
+/** @param {string} iso */
+export function formatPostDate(iso) {
+  const [year, month, day] = String(iso).split('-').map(Number);
+  if (!year || !month || !day) return iso;
+  return new Date(year, month - 1, day).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric'
+  });
+}
+
+/** @param {string} pathname */
+export function isVaultPath(pathname) {
+  const path = String(pathname || '');
+  return (
+    path === '/login' ||
+    path === '/signup' ||
+    path === '/onboarding' ||
+    path === '/admin' ||
+    path === '/app' ||
+    path.startsWith('/app/') ||
+    path === '/redesign' ||
+    path.startsWith('/redesign/')
+  );
+}
+
+/** @param {string} path */
+export function canonicalUrl(path = '/') {
+  const trimmed = String(path || '/').trim() || '/';
+  const withSlash = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+  if (withSlash === '/') return `${SITE_URL}/`;
+  return `${SITE_URL}${withSlash.replace(/\/+$/, '')}`;
+}
+
+/** @param {string} path */
+export function absoluteUrl(path = '/') {
+  if (/^https?:\/\//i.test(path)) return path;
+  const withSlash = path.startsWith('/') ? path : `/${path}`;
+  return `${SITE_URL}${withSlash}`;
+}
+
+export function organizationNode() {
+  return {
+    '@type': 'Organization',
+    '@id': ORG_ID,
+    name: SITE_NAME,
+    legalName: 'LoginScout',
+    url: SITE_URL,
+    email: CONTACT_EMAIL,
+    sameAs: [INSTAGRAM_URL],
+    logo: {
+      '@type': 'ImageObject',
+      url: absoluteUrl('/login-scout-logo.png')
+    },
+    address: {
+      '@type': 'PostalAddress',
+      addressRegion: 'TX',
+      addressCountry: 'US'
+    }
+  };
+}
+
+export function websiteNode() {
+  return {
+    '@type': 'WebSite',
+    '@id': WEBSITE_ID,
+    url: SITE_URL,
+    name: SITE_NAME,
+    alternateName: ['LoginScout', 'Login Scout', 'loginscout.com'],
+    description: DEFAULT_DESCRIPTION,
+    inLanguage: 'en-US',
+    publisher: { '@id': ORG_ID }
+  };
+}
+
+export function softwareApplicationNode() {
+  return {
+    '@type': 'SoftwareApplication',
+    '@id': APP_ID,
+    name: SITE_NAME,
+    alternateName: ['Login Scout', 'loginscout.com', 'LoginScout vault'],
+    url: SITE_URL,
+    applicationCategory: 'SecurityApplication',
+    operatingSystem: 'Web',
+    description: DEFAULT_DESCRIPTION,
+    image: absoluteUrl(OG_IMAGE),
+    brand: { '@type': 'Brand', name: SITE_NAME },
+    provider: { '@id': ORG_ID },
+    offers: [
+      {
+        '@type': 'Offer',
+        name: 'Free',
+        price: '0',
+        priceCurrency: 'USD'
+      },
+      {
+        '@type': 'Offer',
+        name: 'Premium',
+        price: '4.99',
+        priceCurrency: 'USD',
+        unitText: 'MONTH'
+      }
+    ]
+  };
+}
+
+/** Homepage / global graph. Kept as organizationJsonLd() for existing imports. */
+export function organizationJsonLd() {
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [organizationNode(), websiteNode(), softwareApplicationNode()]
+  };
+}
+
+export function webPageJsonLd({ path, title, description }) {
+  const url = canonicalUrl(path);
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'WebPage',
+    '@id': `${url}#webpage`,
+    url,
+    name: title,
+    description,
+    isPartOf: { '@id': WEBSITE_ID },
+    about: { '@id': APP_ID }
+  };
+}
+
+/**
+ * @param {{ href: string, name: string }[]} items
+ */
+export function breadcrumbJsonLd(items) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: items.map((item, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      name: item.name,
+      item: canonicalUrl(item.href)
+    }))
+  };
+}
+
+/**
+ * @param {{ question: string, answer: string }[]} faqs
+ * @param {string} [pageUrl]
+ */
+export function faqJsonLd(faqs, pageUrl) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    ...(pageUrl ? { url: pageUrl } : {}),
+    mainEntity: faqs.map((item) => ({
+      '@type': 'Question',
+      name: item.question,
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: item.answer
+      }
+    }))
+  };
+}
+
+/**
+ * @param {{
+ *   name: string,
+ *   description: string,
+ *   steps: { title: string, body: string }[],
+ *   path: string,
+ *   image?: string
+ * }} page
+ */
+export function howToJsonLd(page) {
+  const url = canonicalUrl(page.path);
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'HowTo',
+    name: page.name,
+    description: page.description,
+    url,
+    mainEntityOfPage: url,
+    ...(page.image ? { image: absoluteUrl(page.image) } : {}),
+    step: page.steps.map((step, index) => ({
+      '@type': 'HowToStep',
+      position: index + 1,
+      name: step.title,
+      text: step.body,
+      url: `${url}#step-${index + 1}`
+    }))
+  };
+}
+
+/**
+ * @param {{ title: string, excerpt: string, image: string, date: string, slug: string }} post
+ */
+export function articleJsonLd(post) {
+  const url = canonicalUrl(`/blog/${post.slug}`);
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BlogPosting',
+    headline: post.title,
+    description: post.excerpt,
+    image: absoluteUrl(post.image),
+    datePublished: post.date,
+    dateModified: post.updated || post.date,
+    mainEntityOfPage: url,
+    url,
+    inLanguage: 'en-US',
+    author: { '@id': ORG_ID },
+    publisher: { '@id': ORG_ID }
+  };
+}

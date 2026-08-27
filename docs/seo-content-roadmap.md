@@ -1,0 +1,45 @@
+# Content roadmap
+
+No invented search volumes. Priority is product fit + distinct intent.
+
+## P0 — Purchase intent
+
+| URL | Type | Intent | Why |
+| --- | --- | --- | --- |
+| `/pricing` | Product | Cost | Exists. Keep in sync with homepage plans. |
+| `/features` | Product | What I get | Exists. |
+| `/security` | Trust | Can I trust encryption | Exists. Update if you publish a real audit. |
+
+CTA: Create free vault / see pricing.
+
+## P1 — Commercial investigation
+
+| URL | Type | Notes |
+| --- | --- | --- |
+| `/compare/loginscout-vs-1password` | Compare | Exists. No fake 1Password prices. |
+| `/compare/loginscout-vs-bitwarden` | Compare | Exists. |
+| Possible later: vs LastPass | Compare | Only if we can stay factual. |
+
+## P2 — Problem-aware
+
+Temp email, burner numbers, authenticator, gaming PWM, account storage — **already live**. Do not duplicate.
+
+## P3 — Education / authority
+
+| Idea | URL | Notes |
+| --- | --- | --- |
+| Game how-tos | `/how-to-make-a-*-account` | Ship only for titles we will maintain. |
+| Encryption / MFA posts | `/blog/*` | Expand when operations change. |
+| Glossary | `/glossary` | Add terms to the **same** page. |
+
+## P4 — Emerging / trending
+
+Allowed only with a product hook (new game launch account flow, new 2FA requirement). Editorial review required. See `docs/seo-strategy.md`.
+
+## Quality gate (before indexing a new article)
+
+- Exact question it answers
+- Not a duplicate of an existing URL
+- Accurate vs official docs
+- Canonical + internal links + real CTA
+- No farmed accounts, no fake stats
