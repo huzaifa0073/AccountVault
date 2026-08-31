@@ -58,9 +58,10 @@ async function startPreview() {
       'Smoke browser tests need a built site. Run `npm run build` first, or set SMOKE_BASE_URL to a running app.'
     );
   }
+  const viteBin = join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js');
   const child = spawn(
-    process.platform === 'win32' ? 'npm.cmd' : 'npm',
-    ['run', 'preview', '--', '--port', String(DEFAULT_PORT), '--strictPort'],
+    process.execPath,
+    [viteBin, 'preview', '--host', '127.0.0.1', '--port', String(DEFAULT_PORT), '--strictPort'],
     { cwd: ROOT, stdio: 'ignore' }
   );
   const url = `http://127.0.0.1:${DEFAULT_PORT}`;
