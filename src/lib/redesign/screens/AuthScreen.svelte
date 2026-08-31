@@ -236,10 +236,6 @@
           block
           size="lg"
           disabled={googleBusy || busy}
-          on:click={() => {
-            onGoogle();
-            dispatch('google');
-          }}
           onclick={() => {
             onGoogle();
             dispatch('google');

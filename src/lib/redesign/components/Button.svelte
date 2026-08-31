@@ -43,7 +43,7 @@
     <slot />
   </a>
 {:else}
-  <button {type} {disabled} class={className} on:click {onclick}>
+  <button {type} {disabled} class={className} {onclick}>
     <slot />
   </button>
 {/if}
