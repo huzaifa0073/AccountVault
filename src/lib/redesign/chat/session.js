@@ -11,7 +11,8 @@ export function loadChatSession() {
       messages: parsed.messages.slice(-80),
       nodeId: parsed.nodeId,
       context: parsed.context && typeof parsed.context === 'object' ? parsed.context : {},
-      introduced: Boolean(parsed.introduced)
+      introduced: Boolean(parsed.introduced),
+      open: Boolean(parsed.open)
     };
   } catch (_) {
     return null;
@@ -26,7 +27,8 @@ export function saveChatSession(state) {
         messages: state.messages.slice(-80),
         nodeId: state.nodeId,
         context: state.context,
-        introduced: state.introduced
+        introduced: state.introduced,
+        open: Boolean(state.open)
       })
     );
   } catch (_) {

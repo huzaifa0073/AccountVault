@@ -9,6 +9,7 @@
   import LogRocket from 'logrocket';
   import { identifyVaultUser, resetLogRocketSession } from './logrocket.js';
   import LogoMark from './redesign/components/LogoMark.svelte';
+  import SalesAssistant from './redesign/components/SalesAssistant.svelte';
   import {
     applyAppearanceToElement,
     DEFAULT_APPEARANCE,
@@ -1290,4 +1291,5 @@
   {:else}
     <slot />
   {/if}
+  <SalesAssistant />
 </div>

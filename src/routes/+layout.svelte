@@ -7,6 +7,7 @@
   import { writable } from 'svelte/store';
   import { installDeployReload } from '$lib/deploy-reload.js';
   import { isVaultPath } from '$lib/seo.js';
+  import SalesAssistant from '$redesign/components/SalesAssistant.svelte';
   import {
     persistAppearancePrefs,
     readAppearancePrefs,
@@ -69,5 +70,6 @@
   >
     <div class="rd-atmosphere" aria-hidden="true"></div>
     <slot />
+    <SalesAssistant />
   </div>
 {/if}

@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { getNode, matchIntent } from '../src/lib/redesign/chat/conversation.js';
+import { SCROLL_TARGET_ROUTES, zoneFromPath } from '../src/lib/redesign/chat/route-zone.js';
+
+test('route zones cover marketing, auth, dashboard, and billing paths', () => {
+  assert.equal(zoneFromPath('/'), 'home');
+  assert.equal(zoneFromPath('/pricing'), 'pricing');
+  assert.equal(zoneFromPath('/features'), 'features');
+  assert.equal(zoneFromPath('/login'), 'auth');
+  assert.equal(zoneFromPath('/signup'), 'auth');
+  assert.equal(zoneFromPath('/onboarding'), 'onboarding');
+  assert.equal(zoneFromPath('/app'), 'dashboard');
+  assert.equal(zoneFromPath('/app/settings'), 'settings');
+  assert.equal(zoneFromPath('/app/temp-mail'), 'dashboard');
+  assert.equal(zoneFromPath('/contact'), 'support');
+  assert.equal(SCROLL_TARGET_ROUTES.pricing, '/pricing');
+});
+
+test('welcome copy and replies follow the current page zone', () => {
+  const dashboard = getNode('welcome', { zone: 'dashboard' });
+  assert.match(dashboard.messages[1].text, /add accounts/i);
+  assert.equal(dashboard.replies[0].id, 'dashboard-help');
+
+  const auth = getNode('welcome', { zone: 'auth' });
+  assert.match(auth.messages[1].text, /Google Sign-In/i);
+  assert.equal(auth.replies[0].id, 'auth-help');
+
+  const settings = getNode('welcome', { zone: 'settings' });
+  assert.match(settings.messages[1].text, /billing/i);
+});
+
+test('typed questions about adding accounts and Google sign-in resolve to help nodes', () => {
+  assert.equal(matchIntent('How do I add account?').node, 'dashboardHelp');
+  assert.equal(matchIntent('Continue with Google is not working').node, 'authHelp');
+});

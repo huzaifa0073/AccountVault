@@ -6,7 +6,6 @@
   import PlatformMarquee from '../components/PlatformMarquee.svelte';
   import ProductMedia from '../components/ProductMedia.svelte';
   import ProductShowcase from '../components/ProductShowcase.svelte';
-  import SalesAssistant from '../components/SalesAssistant.svelte';
   import { demoPlans } from '../demo-data.js';
   import { showcaseFeatures, trustedPlatforms } from '../landing-content.js';
   import {
@@ -358,7 +357,6 @@
   </main>
 
   <LandingFooter />
-  <SalesAssistant />
 </div>
 
 <style>

@@ -1,5 +1,6 @@
 <script>
-  import { goto } from '$app/navigation';
+  import { afterNavigate, goto } from '$app/navigation';
+  import { page } from '$app/stores';
   import { onDestroy, onMount, tick } from 'svelte';
   import { fly } from 'svelte/transition';
   import { trackProductEvent } from '$lib/logrocket.js';
@@ -11,6 +12,7 @@
   import QuickReplies from '../chat/QuickReplies.svelte';
   import TypingIndicator from '../chat/TypingIndicator.svelte';
   import { applyAction, createMessage, getAction, getNode, matchIntent } from '../chat/conversation.js';
+  import { SCROLL_TARGET_ROUTES, zoneFromPath } from '../chat/route-zone.js';
   import {
     clearChatSession,
     dismissTeaserForSession,
@@ -37,6 +39,10 @@
   let zoneObserver;
   let mediaQuery;
   let zoneVisibility = { pricing: false, closing: false };
+  let ready = false;
+  let suppressed = false;
+  let uiObserver;
+  $: pagePath = $page.url.pathname;
   /** @type {ReturnType<typeof setTimeout>[]} */
   let timers = [];
 
@@ -45,7 +51,15 @@
       ? 'Need help choosing between Free and Premium?'
       : context.zone === 'closing'
         ? 'Want help creating the right vault?'
-        : 'Not sure where to start? I can point you in the right direction.';
+        : context.zone === 'auth'
+          ? 'Need help signing in or creating a vault?'
+        : context.zone === 'dashboard'
+          ? 'Need help adding or managing accounts?'
+        : context.zone === 'settings'
+          ? 'Need help with billing, PIN, or vault settings?'
+        : context.zone === 'onboarding'
+          ? 'Want a quick walkthrough of setup?'
+            : 'Not sure where to start? I can point you in the right direction.';
 
   onMount(() => {
     mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -59,16 +73,19 @@
       nodeId = saved.nodeId;
       context = { zone: 'default', ...saved.context };
       introduced = saved.introduced;
+      open = saved.open;
       applyNodeUi(getNode(nodeId, context));
     } else {
       initializeConversation(false);
     }
 
-    installZoneObserver();
+    ready = true;
+    applyRouteZone($page.url.pathname);
+    installPriorityUiObserver();
 
     if (!isTeaserDismissed()) {
       const teaserTimer = setTimeout(() => {
-        if (!open) teaserVisible = true;
+        if (!open && !suppressed) teaserVisible = true;
       }, 10000);
       timers = [...timers, teaserTimer];
     }
@@ -76,14 +93,35 @@
     return () => mediaQuery?.removeEventListener?.('change', updateMotion);
   });
 
+  afterNavigate(() => {
+    if (!ready) return;
+    applyRouteZone($page.url.pathname);
+  });
+
   onDestroy(() => {
     sequenceId += 1;
     timers.forEach((timer) => clearTimeout(timer));
     zoneObserver?.disconnect();
+    uiObserver?.disconnect();
   });
 
+  function applyRouteZone(pathname) {
+    const zone = zoneFromPath(pathname);
+    if (zone === 'home') {
+      installZoneObserver();
+      return;
+    }
+    zoneObserver?.disconnect();
+    zoneObserver = null;
+    if (context.zone !== zone) {
+      context = { ...context, zone };
+      persist();
+    }
+  }
+
   function installZoneObserver() {
-    if (!('IntersectionObserver' in window)) return;
+    if (typeof window === 'undefined' || !('IntersectionObserver' in window)) return;
+    zoneObserver?.disconnect();
     zoneObserver = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
@@ -102,6 +140,47 @@
     const closing = document.querySelector('.closing-section');
     if (pricing) zoneObserver.observe(pricing);
     if (closing) zoneObserver.observe(closing);
+  }
+
+  function blockingPriorityUi() {
+    const nodes = document.querySelectorAll('[role="dialog"], [aria-modal="true"]');
+    return [...nodes].some((el) => {
+      if (el.closest('.sales-widget')) return false;
+      const style = window.getComputedStyle(el);
+      if (style.display === 'none' || style.visibility === 'hidden') return false;
+      return el.getClientRects().length > 0;
+    });
+  }
+
+  function syncPriorityUi() {
+    const blocking = blockingPriorityUi();
+    if (blocking && open) {
+      open = false;
+      typing = false;
+      sequenceId += 1;
+      persist();
+    }
+    suppressed = blocking;
+    if (blocking) teaserVisible = false;
+  }
+
+  function installPriorityUiObserver() {
+    if (typeof MutationObserver === 'undefined') return;
+    let frame = 0;
+    uiObserver = new MutationObserver(() => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        syncPriorityUi();
+      });
+    });
+    uiObserver.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['class', 'hidden', 'open', 'aria-hidden']
+    });
+    syncPriorityUi();
   }
 
   function initializeConversation(persistNow = true) {
@@ -127,7 +206,7 @@
   }
 
   function persist() {
-    saveChatSession({ messages, nodeId, context, introduced });
+    saveChatSession({ messages, nodeId, context, introduced, open });
   }
 
   function applyNodeUi(node) {
@@ -192,9 +271,11 @@
   }
 
   async function openChat() {
+    if (suppressed) return;
     open = true;
     teaserVisible = false;
     dismissTeaserForSession();
+    persist();
     trackProductEvent('chatbot_opened', { context: context.zone });
     await tick();
     await scrollToLatest(true);
@@ -207,6 +288,7 @@
     open = false;
     typing = false;
     sequenceId += 1;
+    persist();
     await tick();
     launcher?.focus();
   }
@@ -228,8 +310,14 @@
     await runNode(result.node, Boolean(action.focusComposer));
 
     if (action.scrollTarget) {
-      document.getElementById(action.scrollTarget)?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
-      await closeChat();
+      const target = document.getElementById(action.scrollTarget);
+      if (target) {
+        target.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
+        await closeChat();
+      } else {
+        await closeChat();
+        await goto(SCROLL_TARGET_ROUTES[action.scrollTarget] || '/');
+      }
     } else if (action.destination) {
       await closeChat();
       await goto(action.destination);
@@ -268,8 +356,8 @@
 
 <svelte:window on:keydown={handleWindowKeydown} />
 
-<div class:sales-widget-open={open} class="sales-widget">
-  {#if teaserVisible && !open}
+<div class:sales-widget-open={open} class="sales-widget" data-marcel-root="true" hidden={suppressed && !open}>
+  {#if teaserVisible && !open && !suppressed}
     <div class="chat-teaser" role="status" transition:fly={{ y: 8, duration: reducedMotion ? 0 : 180 }}>
       <button type="button" class="teaser-message" aria-label="Open Marcel, the automated LoginScout guide" on:click={openChat}>
         <img class="teaser-avatar" src="/marcel-guide.webp" alt="" width="34" height="34" />
@@ -317,7 +405,7 @@
     </div>
   {/if}
 
-  {#if !open}
+  {#if !open && !suppressed}
     <button
       bind:this={launcher}
       type="button"
@@ -358,7 +446,7 @@
     position: fixed;
     right: 16px;
     bottom: calc(16px + env(safe-area-inset-bottom));
-    z-index: 50;
+    z-index: 40;
     display: flex;
     flex-direction: column;
     align-items: flex-end;
@@ -499,6 +587,15 @@
 
   @media (min-width: 640px) {
     .sales-widget { right: 24px; bottom: calc(24px + env(safe-area-inset-bottom)); }
+  }
+
+  @media (min-width: 768px) and (max-width: 1023px) {
+    .sales-widget { right: 20px; bottom: calc(20px + env(safe-area-inset-bottom)); }
+  }
+
+  :global(.rd-root) > .sales-widget {
+    position: fixed;
+    z-index: 40;
   }
 
   @media (max-width: 639px) {

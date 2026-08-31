@@ -30,25 +30,79 @@ const reply = (id, label, tone = 'default') => ({ id, label, tone });
 const text = (value) => ({ kind: 'text', text: value });
 const recommendation = (plan) => ({ kind: 'recommendation', plan });
 
+const defaultWelcomeReplies = [
+  reply('product-overview', 'See what LoginScout does'),
+  reply('begin-onboarding', 'Help me get started', 'primary'),
+  reply('choose-plan', 'Find the right plan'),
+  reply('view-pricing', 'View pricing'),
+  reply('existing-customer', 'I already use LoginScout')
+];
+
 const nodes = {
   welcome: {
     messages: (context) => [
       text("Hey! Welcome to LoginScout. I'm Marcel, and I'm here to help you find what you need."),
       text(
         context.zone === 'pricing'
-          ? 'I can help you compare Free and Premium. What would you like to know?'
+          ? 'I can help you compare Free and Premium, including the yearly trial. What would you like to know?'
           : context.zone === 'closing'
             ? 'Ready to begin? I can help you choose a plan or create your first vault.'
+          : context.zone === 'auth'
+            ? 'I can help with Google Sign-In, username and PIN unlock, or creating a new vault.'
+          : context.zone === 'dashboard'
+            ? 'I can help you add accounts, search your library, or explain vault tools like temp mail and MFA.'
+          : context.zone === 'settings'
+            ? 'I can help with profile, plan, billing, PIN, and vault backup settings.'
+          : context.zone === 'onboarding'
+            ? 'I can walk you through setup and help you pick Free or Premium.'
+          : context.zone === 'features'
+            ? 'I can explain the account library, temp mail, authenticator codes, and notes.'
+          : context.zone === 'support'
+            ? 'I can point you to guides, billing help, or the contact page.'
             : 'I can explain the product, compare plans, or help you create your first vault. What would you like to do?'
       )
     ],
-    replies: [
-      reply('product-overview', 'See what LoginScout does'),
-      reply('begin-onboarding', 'Help me get started', 'primary'),
-      reply('choose-plan', 'Find the right plan'),
-      reply('view-pricing', 'View pricing'),
-      reply('existing-customer', 'I already use LoginScout')
-    ]
+    replies: (context) => {
+      if (context.zone === 'auth') {
+        return [
+          reply('auth-help', 'Google Sign-In or PIN unlock'),
+          reply('start-free', 'Create a vault', 'primary'),
+          reply('existing-customer', 'I already have a vault')
+        ];
+      }
+      if (context.zone === 'dashboard') {
+        return [
+          reply('dashboard-help', 'How do I add an account?', 'primary'),
+          reply('feature-details', 'What can I store?'),
+          reply('choose-plan', 'Upgrade or plans'),
+          reply('ask-question', 'I have a question')
+        ];
+      }
+      if (context.zone === 'settings') {
+        return [
+          reply('billing', 'Billing and upgrades', 'primary'),
+          reply('security', 'PIN and encryption'),
+          reply('account-settings', 'Open settings'),
+          reply('ask-question', 'I have a question')
+        ];
+      }
+      if (context.zone === 'onboarding') {
+        return [
+          reply('begin-onboarding', 'Help me get started', 'primary'),
+          reply('choose-plan', 'Find the right plan'),
+          reply('ask-question', 'I have a question')
+        ];
+      }
+      if (context.zone === 'pricing') {
+        return [
+          reply('choose-plan', 'Help me choose', 'primary'),
+          reply('recommend-free', 'Show me Free'),
+          reply('recommend-premium', 'Show me Premium'),
+          reply('trial', 'How does the trial work?')
+        ];
+      }
+      return defaultWelcomeReplies;
+    }
   },
   overview: {
     messages: [
@@ -194,6 +248,28 @@ const nodes = {
     messages: [text('The help center covers setup and product questions. For account-specific help, contact LoginScout support.')],
     replies: [reply('help-center', 'Open help center', 'primary'), reply('contact-support', 'Contact support'), reply('sign-in', 'Sign in')]
   },
+  authHelp: {
+    messages: [
+      text('Continue with Google opens the encrypted vault for that Google account. You can also unlock with your username and 4-digit PIN.'),
+      text('Allow pop-ups if Google does not open. A legacy PIN vault may ask for the old PIN once to move it to Google.')
+    ],
+    replies: [
+      reply('sign-in', 'Open sign in', 'primary'),
+      reply('start-free', 'Create a vault'),
+      reply('support', 'I still need help')
+    ]
+  },
+  dashboardHelp: {
+    messages: [
+      text('In your library, click Add Account. Choose a game or platform, then save the email and password with any recovery notes.'),
+      text('After it is saved, click the card to view, copy, edit, or delete it. Search and filters stay at the top of the library.')
+    ],
+    replies: [
+      reply('feature-details', 'What else can I store?'),
+      reply('choose-plan', 'Need more than 5 accounts?'),
+      reply('ask-question', 'I have another question')
+    ]
+  },
   availability: {
     messages: [
       text('The LoginScout vault works in a modern browser. Temp mailbox access is built into the product.'),
@@ -265,6 +341,8 @@ const actions = {
   'recommend-free': { label: 'Show me Free', next: 'freeRecommendation', set: { plan: 'free' }, event: 'plan_recommendation_viewed' },
   'recommend-premium': { label: 'Show me Premium', next: 'premiumRecommendation', set: { plan: 'premium' }, event: 'plan_recommendation_viewed' },
   'existing-customer': { label: 'I already use LoginScout', next: 'existing' },
+  'auth-help': { label: 'Google Sign-In or PIN unlock', next: 'authHelp' },
+  'dashboard-help': { label: 'How do I add an account?', next: 'dashboardHelp' },
   security: { label: 'How is my vault protected?', next: 'security' },
   trial: { label: 'How does the trial work?', next: 'trial' },
   signup: { label: 'How do I sign up?', next: 'signup' },
@@ -280,11 +358,13 @@ const actions = {
 };
 
 const intents = [
+  { id: 'add-account', pattern: /\b(add account|new account|save (a )?login|create (an )?account entry)\b/i, node: 'dashboardHelp' },
+  { id: 'auth', pattern: /\b(google|continue with google|sign in|log in|login|pin|unlock)\b/i, node: 'authHelp' },
   { id: 'billing', pattern: /\b(bill|billing|invoice|payment|cancel|subscription|manage plan)\b/i, node: 'billing' },
   { id: 'trial', pattern: /\b(trial|3 day|three day)\b/i, node: 'trial' },
   { id: 'pricing', pattern: /\b(price|pricing|cost|how much|monthly|yearly|annual|plan|premium|free tier)\b/i, node: 'pricing' },
   { id: 'signup', pattern: /\b(sign up|signup|create (an )?account|create (a )?vault|get started|register|buy|purchase|checkout)\b/i, node: 'signup' },
-  { id: 'login', pattern: /\b(log in|login|sign in|unlock|existing customer|my account)\b/i, node: 'existing' },
+  { id: 'login', pattern: /\b(existing customer|my account|already (have|use))\b/i, node: 'existing' },
   { id: 'support', pattern: /\b(help|support|contact|problem|issue|broken|not working)\b/i, node: 'support' },
   { id: 'security', pattern: /\b(security|secure|privacy|private|encrypt|encryption|pin|cloud sync)\b/i, node: 'security' },
   { id: 'tools', pattern: /\b(temp mail|temporary email|mailbox|mfa|2fa|authenticator|burner|phone|sms|verification code)\b/i, node: 'tempTools' },
@@ -298,7 +378,7 @@ export function getNode(id, context = {}) {
   return {
     id: nodes[id] ? id : 'fallback',
     messages: typeof node.messages === 'function' ? node.messages(context) : node.messages,
-    replies: node.replies || [],
+    replies: typeof node.replies === 'function' ? node.replies(context) : node.replies || [],
     progress: typeof node.progress === 'function' ? node.progress(context) : node.progress || null
   };
 }
