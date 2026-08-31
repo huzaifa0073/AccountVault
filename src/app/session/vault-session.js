@@ -248,7 +248,7 @@ export function createVaultSession(hooks = {}) {
         patch({
           pendingGoogleMigration: cloudVault,
           vaultMode: 'migrate',
-          authError: ''
+          authError: 'This Google account still uses a PIN vault. Enter that 4-digit PIN once to open it.'
         });
         return;
       }

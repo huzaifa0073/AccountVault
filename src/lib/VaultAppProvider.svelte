@@ -1080,7 +1080,8 @@
     accountPanelMenu,
     addPanelElement,
     pinRevealTimer,
-    GOOGLE_LOGO_URL
+    GOOGLE_LOGO_URL,
+    vaultMode: $vaultMode
   });
 
   setVaultContext({

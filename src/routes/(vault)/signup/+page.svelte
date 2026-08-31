@@ -4,8 +4,9 @@
   import { getVaultContext } from '$lib/vault-context.js';
 
   const vault = getVaultContext();
-  const { state, pinCode, confirmPinCode, authError, cloudUsername } = vault;
+  const { state, pinCode, confirmPinCode, authError, cloudUsername, vaultMode } = vault;
   $: snap = $state ?? {};
+  $: currentVaultMode = $vaultMode || snap.vaultMode || '';
 
   let username = '';
   let password = '';
@@ -37,9 +38,9 @@
     busy={snap.authBusy}
     googleBusy={snap.googleLoginBusy}
     googleEmail={snap.accessEmail || ''}
-    vaultMode={snap.vaultMode || ''}
+    vaultMode={currentVaultMode}
     onContinueGoogle={() =>
-      snap.vaultMode === 'setup' ? vault.setupGoogleVault() : vault.openGoogleVault()}
+      currentVaultMode === 'setup' ? vault.setupGoogleVault() : vault.openGoogleVault()}
     onMigrateGoogle={() => {
       pinCode.set(password);
       return vault.migrateGoogleVault();
@@ -49,7 +50,7 @@
     on:submit={onSubmit}
     on:google={() => vault.signInWithGoogle()}
     on:continueGoogle={() =>
-      snap.vaultMode === 'setup' ? vault.setupGoogleVault() : vault.openGoogleVault()}
+      currentVaultMode === 'setup' ? vault.setupGoogleVault() : vault.openGoogleVault()}
     on:signOutGoogle={() => vault.signOutGoogle()}
     on:switchMode={() => {
       vault.setForceCloudUnlock(true);
