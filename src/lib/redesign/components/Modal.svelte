@@ -10,11 +10,18 @@
   export let subtitle = '';
   export let width = 'max-w-lg';
   export let dismissible = true;
+  /** Svelte 5 callback prop; `on:close` still maps here. */
+  export let onclose = undefined;
 
   const dispatch = createEventDispatcher();
 
   function close() {
-    if (dismissible) dispatch('close');
+    if (!dismissible) return;
+    if (typeof onclose === 'function') {
+      onclose();
+      return;
+    }
+    dispatch('close');
   }
 
   function onKeydown(e) {

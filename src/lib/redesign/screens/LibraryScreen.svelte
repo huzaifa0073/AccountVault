@@ -445,6 +445,8 @@
 <DeleteConfirm
   open={Boolean(deleteTarget)}
   name={deleteTarget?.title || 'this account'}
+  oncancel={() => (deleteTarget = null)}
+  onconfirm={confirmDelete}
   on:cancel={() => (deleteTarget = null)}
   on:confirm={confirmDelete}
 />
