@@ -68,14 +68,17 @@
     mediaQuery.addEventListener?.('change', updateMotion);
 
     const saved = loadChatSession();
+    const initialZone = zoneFromPath($page.url.pathname);
     if (saved) {
       messages = saved.messages;
       nodeId = saved.nodeId;
-      context = { zone: 'default', ...saved.context };
+      context = { ...saved.context, zone: initialZone };
       introduced = saved.introduced;
-      open = saved.open;
+      // Keep conversation across remounts, but do not reopen over login/signup forms.
+      open = saved.open && initialZone !== 'auth';
       applyNodeUi(getNode(nodeId, context));
     } else {
+      context = { zone: initialZone };
       initializeConversation(false);
     }
 
@@ -85,7 +88,7 @@
 
     if (!isTeaserDismissed()) {
       const teaserTimer = setTimeout(() => {
-        if (!open && !suppressed) teaserVisible = true;
+        if (!open && !suppressed && context.zone !== 'auth') teaserVisible = true;
       }, 10000);
       timers = [...timers, teaserTimer];
     }
@@ -115,6 +118,10 @@
     zoneObserver = null;
     if (context.zone !== zone) {
       context = { ...context, zone };
+      persist();
+    }
+    if (zone === 'auth' && open) {
+      open = false;
       persist();
     }
   }
@@ -357,7 +364,7 @@
 <svelte:window on:keydown={handleWindowKeydown} />
 
 <div class:sales-widget-open={open} class="sales-widget" data-marcel-root="true" hidden={suppressed && !open}>
-  {#if teaserVisible && !open && !suppressed}
+  {#if teaserVisible && !open && !suppressed && context.zone !== 'auth'}
     <div class="chat-teaser" role="status" transition:fly={{ y: 8, duration: reducedMotion ? 0 : 180 }}>
       <button type="button" class="teaser-message" aria-label="Open Marcel, the automated LoginScout guide" on:click={openChat}>
         <img class="teaser-avatar" src="/marcel-guide.webp" alt="" width="34" height="34" />
