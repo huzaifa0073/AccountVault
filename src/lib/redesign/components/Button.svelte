@@ -1,4 +1,7 @@
 <script>
+  import { createEventDispatcher } from 'svelte';
+  import { handleButtonClick } from './button-events.js';
+
   /** @type {'primary' | 'secondary' | 'ghost' | 'danger'} */
   export let variant = 'primary';
   /** @type {'sm' | 'md' | 'lg'} */
@@ -9,6 +12,8 @@
   export let href = '';
   /** Svelte 5 callback-prop click handler (in addition to forwarded on:click). */
   export let onclick = undefined;
+
+  const dispatch = createEventDispatcher();
 
   const base =
     'relative z-0 inline-flex items-center justify-center gap-2 font-medium tracking-[-0.01em] transition-[filter,opacity,background-color,transform] duration-150 active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)] disabled:opacity-40 disabled:pointer-events-none select-none';
@@ -36,14 +41,18 @@
   ]
     .filter(Boolean)
     .join(' ');
+
+  function handleClick(event) {
+    handleButtonClick(event, onclick, dispatch);
+  }
 </script>
 
 {#if href}
-  <a {href} class={className} aria-disabled={disabled} {onclick}>
+  <a {href} class={className} aria-disabled={disabled} on:click={handleClick}>
     <slot />
   </a>
 {:else}
-  <button {type} {disabled} class={className} {onclick}>
+  <button {type} {disabled} class={className} on:click={handleClick}>
     <slot />
   </button>
 {/if}

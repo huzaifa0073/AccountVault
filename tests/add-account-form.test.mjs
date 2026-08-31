@@ -1,0 +1,158 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { blankForm } from '../src/app/accounts.js';
+import { createAddAccountFormController } from '../src/app/ui/add-account-form.js';
+
+function installWindowStub() {
+  const location = { hash: '', pathname: '/app', search: '' };
+  globalThis.HTMLElement ??= class HTMLElement {};
+  globalThis.window = {
+    location,
+    history: {
+      replaceState(_state, _title, url) {
+        const next = new URL(url, 'https://loginscout.com');
+        location.pathname = next.pathname;
+        location.search = next.search;
+        location.hash = next.hash;
+      }
+    }
+  };
+  return location;
+}
+
+function createController(overrides = {}) {
+  installWindowStub();
+  let form = {
+    ...blankForm(),
+    gameChoice: 'Steam',
+    loginEmail: 'player@example.com',
+    password: 'correct-horse-battery'
+  };
+  let accounts = overrides.accounts ?? [];
+  let selectedId = '';
+  let showAddPanel = false;
+  let atLimit = Boolean(overrides.atLimit);
+  let createBusy = false;
+  const savedSnapshots = [];
+  const controller = createAddAccountFormController({
+    getForm: () => form,
+    setForm: (next) => {
+      form = next;
+    },
+    getFormSections: () => ({ linked: false, links: false, recovery: false }),
+    setFormSections: () => {},
+    getAddAccountMode: () => 'simple',
+    setAddAccountModeValue: () => {},
+    getPlatformQuery: () => '',
+    setPlatformQuery: () => {},
+    getGamePickerOpen: () => false,
+    setGamePickerOpen: () => {},
+    getPlatformSuggestIndex: () => 0,
+    setPlatformSuggestIndex: () => {},
+    setPlatformFieldError: () => {},
+    setAccountCredentialError: () => {},
+    getPlatformMatches: () => [],
+    getCustomGameCatalog: () => ({}),
+    getAccounts: () => accounts,
+    saveAccounts: async (next) => {
+      savedSnapshots.push(next);
+      accounts = next;
+      return { ok: true };
+    },
+    setAccounts: (next) => {
+      accounts = next;
+    },
+    setSelectedId: (id) => {
+      selectedId = id;
+    },
+    setSyncStatus: () => {},
+    getAtAccountLimit: () => atLimit,
+    openUpgrade: () => {
+      overrides.upgraded = true;
+    },
+    tick: async () => {},
+    getAddPanelElement: () => undefined,
+    getShowAddPanel: () => showAddPanel,
+    onAccountCreated: () => {
+      overrides.created = true;
+    },
+    onOpenAddPanel: () => {
+      showAddPanel = true;
+      overrides.opened = true;
+    },
+    onCloseAddPanel: () => {
+      showAddPanel = false;
+    },
+    getAccountCreateBusy: () => createBusy,
+    setAccountCreateBusy: (busy) => {
+      createBusy = busy;
+    },
+    setShowFormPassword: () => {},
+    beginPanelOpen: () => {},
+    beginPanelClose: (onClosed) => onClosed?.(),
+    getAddPanelTrigger: () => undefined,
+    setAddPanelTrigger: () => {},
+    setMobileSidebarOpen: () => {},
+    ...overrides.deps
+  });
+  return {
+    controller,
+    get accounts() {
+      return accounts;
+    },
+    get selectedId() {
+      return selectedId;
+    },
+    get showAddPanel() {
+      return showAddPanel;
+    },
+    get savedSnapshots() {
+      return savedSnapshots;
+    },
+    overrides
+  };
+}
+
+test('openAddAccountPanel opens the add-account UI and does not save yet', async () => {
+  const harness = createController();
+  await harness.controller.openAddAccountPanel();
+  assert.equal(harness.overrides.opened, true);
+  assert.equal(harness.showAddPanel, true);
+  assert.ok(String(window.location.hash).includes('add-entry'));
+  assert.equal(harness.accounts.length, 0);
+});
+
+test('openAddAccountPanel at the plan limit opens upgrade instead of the form', async () => {
+  const harness = createController({ atLimit: true });
+  await harness.controller.openAddAccountPanel();
+  assert.equal(harness.overrides.upgraded, true);
+  assert.notEqual(harness.overrides.opened, true);
+  assert.equal(harness.showAddPanel, false);
+});
+
+test('addAccount persists a new account and it remains in the in-memory vault', async () => {
+  const harness = createController();
+  await harness.controller.addAccount();
+  assert.equal(harness.overrides.created, true);
+  assert.equal(harness.accounts.length, 1);
+  assert.equal(harness.accounts[0].gameName, 'Steam');
+  assert.equal(harness.accounts[0].loginEmail, 'player@example.com');
+  assert.equal(harness.selectedId, harness.accounts[0].id);
+  assert.equal(harness.savedSnapshots.length, 1);
+  const afterReload = harness.accounts.slice();
+  assert.equal(afterReload[0].id, harness.accounts[0].id);
+});
+
+test('addAccount leaves existing accounts in place', async () => {
+  const existing = {
+    id: 'acct-1',
+    gameName: 'Roblox',
+    loginEmail: 'old@example.com',
+    password: 'secret'
+  };
+  const harness = createController({ accounts: [existing] });
+  await harness.controller.addAccount();
+  assert.equal(harness.accounts.length, 2);
+  assert.equal(harness.accounts[1].id, 'acct-1');
+  assert.equal(harness.accounts[0].gameName, 'Steam');
+});

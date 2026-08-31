@@ -20,7 +20,9 @@
     "seo:check": "node scripts/seo-check.mjs",
     "indexnow": "node scripts/submit-indexnow.mjs",
     "deploy": "npm run build && wrangler pages deploy dist --project-name=accountvault --commit-dirty=true && node scripts/submit-indexnow.mjs",
-    "prepare": "svelte-kit sync || echo \"svelte-kit sync skipped\""
+    "prepare": "svelte-kit sync || echo \"svelte-kit sync skipped\"",
+    "test": "node --test ./tests/button-events.test.mjs ./tests/add-account-form.test.mjs ./tests/vault-auth.test.mjs",
+    "test:smoke": "npm test && node tests/e2e/smoke.mjs"
   },
   "devDependencies": {
     "@sveltejs/adapter-static": "^3.0.10",

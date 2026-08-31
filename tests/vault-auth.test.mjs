@@ -321,3 +321,94 @@ test('Username registration still requires a PIN verifier', async () => {
   });
   assert.equal(response.status, 400);
 });
+
+test('Username PIN login succeeds for the owner and rejects a wrong PIN', async () => {
+  const pinHash = 'a'.repeat(64);
+  const pinVault = { salt: 'c2FsdA==', iv: 'aXY=', ciphertext: 'YWxpY2U=' };
+  const env = {
+    DB: new TestDatabase({
+      alice: {
+        auth_hash: pinHash,
+        vault_json: JSON.stringify(pinVault),
+        updated_at: 'rev-1'
+      }
+    }),
+    SESSION_SECRET: 'test-secret'
+  };
+
+  const ok = await onRequestPost({
+    request: request({ action: 'login', username: 'alice', authHash: pinHash }),
+    env
+  });
+  const bad = await onRequestPost({
+    request: request({ action: 'login', username: 'alice', authHash: 'b'.repeat(64) }),
+    env
+  });
+
+  assert.equal(ok.status, 200);
+  assert.equal((await responseBody(ok)).vault.ciphertext, 'YWxpY2U=');
+  assert.equal(bad.status, 401);
+});
+
+test('Google session cannot load another user vault by spoofing username', async () => {
+  const env = {
+    DB: new TestDatabase({
+      'owner@example.com': {
+        auth_hash: 'google-managed',
+        vault_json: JSON.stringify(googleVault),
+        updated_at: 'rev-owner'
+      },
+      'victim@example.com': {
+        auth_hash: 'google-managed',
+        vault_json: JSON.stringify({ ...googleVault, ciphertext: 'dmljdGlt' }),
+        updated_at: 'rev-victim'
+      }
+    }),
+    SESSION_SECRET: 'test-secret'
+  };
+  const cookie = await createSessionCookie('owner@example.com', 'test-secret');
+  const response = await onRequestPost({
+    request: request({ action: 'login', username: 'victim@example.com' }, { cookie }),
+    env
+  });
+  const body = await responseBody(response);
+  assert.equal(response.status, 200);
+  assert.equal(body.vault.ciphertext, googleVault.ciphertext);
+  assert.notEqual(body.vault.ciphertext, 'dmljdGlt');
+});
+
+test('Google session cannot save over another user vault by spoofing username', async () => {
+  const env = {
+    DB: new TestDatabase({
+      'owner@example.com': {
+        auth_hash: 'google-managed',
+        vault_json: JSON.stringify(googleVault),
+        updated_at: 'rev-owner'
+      },
+      'victim@example.com': {
+        auth_hash: 'google-managed',
+        vault_json: JSON.stringify({ ...googleVault, ciphertext: 'dmljdGlt' }),
+        updated_at: 'rev-victim'
+      }
+    }),
+    SESSION_SECRET: 'test-secret'
+  };
+  const cookie = await createSessionCookie('owner@example.com', 'test-secret');
+  const response = await onRequestPost({
+    request: request(
+      {
+        action: 'save',
+        username: 'victim@example.com',
+        vault: { ...googleVault, ciphertext: 'YXR0YWNr' },
+        accountCount: 1,
+        baseRevision: 'rev-victim'
+      },
+      { cookie }
+    ),
+    env
+  });
+
+  assert.equal(response.status, 409);
+  assert.equal(JSON.parse(env.DB.users.get('victim@example.com').vault_json).ciphertext, 'dmljdGlt');
+  assert.equal(JSON.parse(env.DB.users.get('owner@example.com').vault_json).ciphertext, googleVault.ciphertext);
+});
