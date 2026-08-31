@@ -28,6 +28,12 @@
   export let googleBusy = false;
   /** Set when a Google identity is already connected. */
   export let googleEmail = '';
+  /** @type {'login' | 'signup' | 'unlock' | 'setup' | 'migrate'} */
+  export let vaultMode = '';
+  export let onGoogle = () => {};
+  export let onContinueGoogle = () => {};
+  export let onSignOutGoogle = () => {};
+  export let onMigrateGoogle = () => {};
 
   const dispatch = createEventDispatcher();
 
@@ -58,16 +64,23 @@
   $: eyebrow = isSignup ? 'Sign up' : 'Sign in';
   $: title = isSignup ? 'Create your account' : 'Welcome back';
   $: subtitle = googleEmail
-    ? 'Continue with Google to open your vault.'
+    ? migrating
+      ? 'Enter the old 4-digit PIN once to move this vault to Google.'
+      : 'Continue to open your encrypted vault.'
     : isSignup
       ? 'Choose a username and a 4-digit PIN to get started.'
       : 'Enter your username and 4-digit PIN to continue.';
+  $: migrating = vaultMode === 'migrate';
   $: submitLabel = busy
-    ? isSignup
-      ? 'Creating vault…'
-      : 'Unlocking…'
+    ? migrating
+      ? 'Opening vault…'
+      : isSignup
+        ? 'Creating vault…'
+        : 'Unlocking…'
     : googleEmail
-      ? 'Continue'
+      ? migrating
+        ? 'Unlock and migrate'
+        : 'Continue'
       : isSignup
         ? 'Create vault'
         : 'Unlock vault';
@@ -84,6 +97,12 @@
   function submit() {
     error = '';
     if (googleEmail) {
+      if (migrating) {
+        onMigrateGoogle();
+        dispatch('migrateGoogle');
+        return;
+      }
+      onContinueGoogle();
       dispatch('continueGoogle');
       return;
     }
@@ -178,19 +197,53 @@
           <button
             type="button"
             class="rounded-[var(--radius-sm)] px-2 py-1 text-[13px] font-medium text-ink underline-offset-4 transition-colors duration-150 hover:bg-[var(--color-paper-3)]"
-            on:click={() => dispatch('signOutGoogle')}
+            on:click={() => {
+              onSignOutGoogle();
+              dispatch('signOutGoogle');
+            }}
           >
             Change
           </button>
         </div>
-        <Button size="lg" block disabled={busy} on:click={submit}>{submitLabel}</Button>
+        {#if migrating}
+          <form class="grid gap-3.5" on:submit|preventDefault={submit}>
+            <div>
+              <Label forId="rd-auth-migrate-pin" hint="4 digits">Old PIN</Label>
+              <PasswordField
+                id="rd-auth-migrate-pin"
+                bind:value={password}
+                placeholder="••••"
+                inputmode="numeric"
+                autocomplete="current-password"
+                maxlength={4}
+                showGenerate={false}
+                showCopy={false}
+              />
+            </div>
+            <p class="text-[12px] leading-relaxed text-mute">
+              This Google account still has a PIN-encrypted vault. Enter that PIN once to move it over.
+            </p>
+            <Button type="submit" size="lg" block disabled={busy}>{submitLabel}</Button>
+          </form>
+        {:else}
+          <form on:submit|preventDefault={submit}>
+            <Button type="submit" size="lg" block disabled={busy}>{submitLabel}</Button>
+          </form>
+        {/if}
       {:else}
         <Button
           variant="secondary"
           block
           size="lg"
           disabled={googleBusy || busy}
-          on:click={() => dispatch('google')}
+          on:click={() => {
+            onGoogle();
+            dispatch('google');
+          }}
+          onclick={() => {
+            onGoogle();
+            dispatch('google');
+          }}
         >
           <IconBrandGoogle size={18} stroke={2} />
           {googleBusy ? 'Opening Google…' : 'Continue with Google'}

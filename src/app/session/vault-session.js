@@ -235,7 +235,11 @@ export function createVaultSession(hooks = {}) {
 
   async function openGoogleVault() {
     const { accessEmail, authBusy } = snapshot();
-    if (!accessEmail || authBusy) return;
+    if (authBusy) return;
+    if (!accessEmail) {
+      patch({ authError: 'Sign in with Google first.' });
+      return;
+    }
     patch({ authError: '', authBusy: true });
     try {
       const cloudVault = await vaultApi('login');

@@ -7,6 +7,8 @@
   export let disabled = false;
   export let block = false;
   export let href = '';
+  /** Svelte 5 callback-prop click handler (in addition to forwarded on:click). */
+  export let onclick = undefined;
 
   const base =
     'relative z-0 inline-flex items-center justify-center gap-2 font-medium tracking-[-0.01em] transition-[filter,opacity,background-color,transform] duration-150 active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)] disabled:opacity-40 disabled:pointer-events-none select-none';
@@ -37,11 +39,11 @@
 </script>
 
 {#if href}
-  <a {href} class={className} aria-disabled={disabled}>
+  <a {href} class={className} aria-disabled={disabled} {onclick}>
     <slot />
   </a>
 {:else}
-  <button {type} {disabled} class={className} on:click>
+  <button {type} {disabled} class={className} on:click {onclick}>
     <slot />
   </button>
 {/if}

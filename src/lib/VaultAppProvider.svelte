@@ -150,6 +150,7 @@
     cloudUsername: cloudUsernameStore,
     getGoogleVaultKey,
     setupVault,
+    setupGoogleVault,
     unlockVault,
     migrateGoogleVault,
     openGoogleVault,
@@ -1144,6 +1145,7 @@
     filledQuickLinks,
     openExternalLink,
     setupVault,
+    setupGoogleVault,
     unlockVault,
     migrateGoogleVault,
     openGoogleVault,
@@ -1253,7 +1255,7 @@
     }
   });
 
-  $: if (browser && !isUnlocked && !appBooting && $vaultMode !== 'migrate') {
+  $: if (browser && !isUnlocked && !appBooting && $vaultMode !== 'migrate' && !accessEmail) {
     if (path === '/signup' && $vaultMode !== 'setup') setVaultMode('setup');
     else if (path === '/login' && $vaultMode !== 'unlock') setVaultMode('unlock');
   }

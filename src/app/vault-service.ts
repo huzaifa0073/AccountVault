@@ -4,6 +4,7 @@ export async function vaultApi(action: string, payload: Record<string, any> = {}
   const response = await fetch('/api/vault', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
+    credentials: 'same-origin',
     body: JSON.stringify({ action, ...payload })
   });
   const raw = await response.text();

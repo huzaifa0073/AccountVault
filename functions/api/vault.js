@@ -22,7 +22,20 @@ function requestedAccountCount(body) {
 
 function isSameOriginRequest(request) {
   const origin = request.headers.get('origin');
-  return origin === new URL(request.url).origin;
+  if (!origin) return true;
+  try {
+    const requestUrl = new URL(request.url);
+    if (origin === requestUrl.origin) return true;
+    const originUrl = new URL(origin);
+    const originHost = originUrl.host.replace(/^www\./, '');
+    const requestHost = requestUrl.host.replace(/^www\./, '');
+    if (originHost === requestHost) return true;
+    // Vite (5173) proxies /api to wrangler (8788) during local development.
+    const localDev = new Set(['127.0.0.1:5173', 'localhost:5173', '127.0.0.1:4173', 'localhost:4173']);
+    return localDev.has(originUrl.host);
+  } catch {
+    return false;
+  }
 }
 
 async function ensureGoogleKeyTable(env) {

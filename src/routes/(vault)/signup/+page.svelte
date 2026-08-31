@@ -37,9 +37,19 @@
     busy={snap.authBusy}
     googleBusy={snap.googleLoginBusy}
     googleEmail={snap.accessEmail || ''}
+    vaultMode={snap.vaultMode || ''}
+    onContinueGoogle={() =>
+      snap.vaultMode === 'setup' ? vault.setupGoogleVault() : vault.openGoogleVault()}
+    onMigrateGoogle={() => {
+      pinCode.set(password);
+      return vault.migrateGoogleVault();
+    }}
+    onGoogle={() => vault.signInWithGoogle()}
+    onSignOutGoogle={() => vault.signOutGoogle()}
     on:submit={onSubmit}
     on:google={() => vault.signInWithGoogle()}
-    on:continueGoogle={() => vault.openGoogleVault()}
+    on:continueGoogle={() =>
+      snap.vaultMode === 'setup' ? vault.setupGoogleVault() : vault.openGoogleVault()}
     on:signOutGoogle={() => vault.signOutGoogle()}
     on:switchMode={() => {
       vault.setForceCloudUnlock(true);

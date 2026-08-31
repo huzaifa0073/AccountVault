@@ -10,7 +10,29 @@
   let username = '';
   let password = '';
   let confirmPassword = '';
+  let triedGoogleContinue = false;
   $: error = $authError || '';
+
+  function continueGoogle() {
+    if (snap.vaultMode === 'setup') return vault.setupGoogleVault();
+    return vault.openGoogleVault();
+  }
+
+  function migrateGoogle() {
+    pinCode.set(password);
+    return vault.migrateGoogleVault();
+  }
+
+  $: if (
+    !triedGoogleContinue &&
+    !snap.appBooting &&
+    snap.accessEmail &&
+    !snap.isUnlocked &&
+    snap.vaultMode !== 'migrate'
+  ) {
+    triedGoogleContinue = true;
+    void continueGoogle();
+  }
 
   async function onSubmit(event) {
     const { username: name, pin, confirmPin } = event.detail;
@@ -36,9 +58,15 @@
     busy={snap.authBusy}
     googleBusy={snap.googleLoginBusy}
     googleEmail={snap.accessEmail || ''}
+    vaultMode={snap.vaultMode || ''}
+    onContinueGoogle={continueGoogle}
+    onMigrateGoogle={migrateGoogle}
+    onGoogle={() => vault.signInWithGoogle()}
+    onSignOutGoogle={() => vault.signOutGoogle()}
     on:submit={onSubmit}
     on:google={() => vault.signInWithGoogle()}
-    on:continueGoogle={() => vault.openGoogleVault()}
+    on:continueGoogle={continueGoogle}
+    on:migrateGoogle={migrateGoogle}
     on:signOutGoogle={() => vault.signOutGoogle()}
     on:switchMode={() => {
       vault.setAuthError('');
