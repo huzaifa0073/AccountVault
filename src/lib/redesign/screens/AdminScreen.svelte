@@ -104,6 +104,7 @@
     { value: 'Instagram', label: 'Instagram' },
     { value: 'Discord', label: 'Discord' },
     { value: 'Gmail', label: 'Gmail' },
+    { value: 'Google', label: 'Google' },
     { value: 'X / Twitter', label: 'X / Twitter' },
     { value: 'TikTok', label: 'TikTok' },
     { value: 'YouTube', label: 'YouTube' },
@@ -480,6 +481,11 @@
   }
 
   async function saveAccount() {
+    const platform = platformValue();
+    if (formPlatform === 'Other' && (!formCustomPlatform || !String(formCustomPlatform).trim())) {
+      error = 'Enter a custom platform name, or pick Google / Gmail from the list.';
+      return;
+    }
     editorBusy = true;
     error = '';
     notice = '';
@@ -487,8 +493,8 @@
       const data = await adminApi('saveSharedAccount', {
         account: {
           id: editingId || undefined,
-          title: formTitle,
-          platform: platformValue(),
+          title: formTitle || platform,
+          platform,
           category: formCategory,
           username: formUsername,
           email: formEmail,
@@ -930,7 +936,7 @@
               <Field label="Title" bind:value={formTitle} placeholder="LoginScout Instagram" />
               <div>
                 <p class="mb-1.5 text-[12px] font-medium text-mute">Platform</p>
-                <Select options={platformOptions} bind:value={formPlatform} />
+                <Select options={platformOptions} bind:value={formPlatform} searchable searchPlaceholder="Search platform" />
               </div>
               {#if formPlatform === 'Other'}
                 <Field label="Custom platform" bind:value={formCustomPlatform} placeholder="LinkedIn" />
@@ -951,8 +957,13 @@
                 <Textarea rows={3} placeholder="2FA, recovery, who owns this…" bind:value={formNotes} />
               </div>
             </div>
+            {#if error}
+              <p class="mt-3 text-[13px] text-danger" role="alert">{error}</p>
+            {/if}
             <div class="mt-4 flex flex-wrap gap-2">
-              <Button disabled={editorBusy} on:click={saveAccount}>{editingId ? 'Update login' : 'Save login'}</Button>
+              <Button disabled={editorBusy} on:click={saveAccount}>
+                {editorBusy ? 'Saving…' : editingId ? 'Update login' : 'Save login'}
+              </Button>
               <Button variant="secondary" disabled={editorBusy} on:click={() => (editorOpen = false)}>Cancel</Button>
               {#if editingId}
                 {#if confirmDeleteId === editingId}

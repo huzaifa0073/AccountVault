@@ -230,10 +230,10 @@
         flash(`${saved.title || saved.platform} updated`);
       } else {
         form.set(toAddForm(saved));
-        await vault.addAccount();
+        const savedOk = await vault.addAccount();
         const err = get(vault.accountCredentialError) || get(vault.platformFieldError);
-        if (err) {
-          flash(err);
+        if (savedOk === false || err) {
+          flash(err || 'Could not save this account. Please try again.');
           return;
         }
         flash(`${saved.title || saved.platform} added`);

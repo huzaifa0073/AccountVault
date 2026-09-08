@@ -132,7 +132,8 @@ test('openAddAccountPanel at the plan limit opens upgrade instead of the form', 
 
 test('addAccount persists a new account and it remains in the in-memory vault', async () => {
   const harness = createController();
-  await harness.controller.addAccount();
+  const ok = await harness.controller.addAccount();
+  assert.equal(ok, true);
   assert.equal(harness.overrides.created, true);
   assert.equal(harness.accounts.length, 1);
   assert.equal(harness.accounts[0].gameName, 'Steam');
@@ -155,4 +156,22 @@ test('addAccount leaves existing accounts in place', async () => {
   assert.equal(harness.accounts.length, 2);
   assert.equal(harness.accounts[1].id, 'acct-1');
   assert.equal(harness.accounts[0].gameName, 'Steam');
+});
+
+test('addAccount keeps the form open and reports failure when save throws', async () => {
+  let credentialError = '';
+  const harness = createController({
+    deps: {
+      saveAccounts: async () => {
+        throw new Error('encrypt failed');
+      },
+      setAccountCredentialError: (value) => {
+        credentialError = value;
+      }
+    }
+  });
+  const ok = await harness.controller.addAccount();
+  assert.equal(ok, false);
+  assert.equal(harness.accounts.length, 0);
+  assert.match(credentialError, /could not save/i);
 });

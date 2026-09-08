@@ -187,10 +187,10 @@ export function createAddAccountFormController(deps) {
   }
 
   async function addAccount() {
-    if (deps.getAccountCreateBusy()) return;
+    if (deps.getAccountCreateBusy()) return false;
     if (deps.getAtAccountLimit()) {
       deps.openUpgrade();
-      return;
+      return false;
     }
 
     const form = deps.getForm();
@@ -204,25 +204,25 @@ export function createAddAccountFormController(deps) {
       openPlatformPicker();
       await deps.tick();
       deps.getAddPanelElement()?.querySelector('.platform-search-input')?.focus();
-      return;
+      return false;
     }
     if (!form.loginEmail.trim()) {
       deps.setAccountCredentialError('Email is required.');
       await deps.tick();
       deps.getAddPanelElement()?.querySelector('.email-field input')?.focus();
-      return;
+      return false;
     }
     if (!isValidEmail(form.loginEmail)) {
       deps.setAccountCredentialError('Enter a valid email address.');
       await deps.tick();
       deps.getAddPanelElement()?.querySelector('.email-field input')?.focus();
-      return;
+      return false;
     }
     if (!form.password) {
       deps.setAccountCredentialError('Password is required.');
       await deps.tick();
       deps.getAddPanelElement()?.querySelector('.password-field input')?.focus();
-      return;
+      return false;
     }
 
     const newAccount = buildNewAccountFromForm(
@@ -254,9 +254,12 @@ export function createAddAccountFormController(deps) {
       deps.setPlatformFieldError('');
       deps.setAccountCredentialError('');
       deps.setShowFormPassword(false);
+      return true;
     } catch {
       deps.setAccounts(previousAccounts);
       deps.setSyncStatus('Could not encrypt this account. Your form is still open—please try again.');
+      deps.setAccountCredentialError('Could not save this account. Please try again.');
+      return false;
     } finally {
       deps.setAccountCreateBusy(false);
     }
