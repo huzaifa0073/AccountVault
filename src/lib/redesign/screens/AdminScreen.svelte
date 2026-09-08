@@ -9,6 +9,7 @@
   import PasswordField from '../components/PasswordField.svelte';
   import Select from '../components/Select.svelte';
   import Textarea from '../components/Textarea.svelte';
+  import AdminSharedAccountCard from '../components/AdminSharedAccountCard.svelte';
   import TempMailHtmlBody from '$components/TempMailHtmlBody.svelte';
   import {
     IconBrandGoogle,
@@ -114,6 +115,7 @@
     { value: 'Threads', label: 'Threads' },
     { value: 'Reddit', label: 'Reddit' },
     { value: 'GitHub', label: 'GitHub' },
+    { value: 'Amazon', label: 'Amazon' },
     { value: 'Other', label: 'Other' }
   ];
   const categoryOptions = [
@@ -1038,26 +1040,32 @@
       </section>
 
       <section class="rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)] p-4 sm:p-5">
-        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div class="flex min-w-0 items-center gap-2">
-            <IconKey size={16} stroke={1.7} />
+        <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
+          <div class="flex min-w-0 items-start gap-2.5">
+            <span class="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-2)] text-ink">
+              <IconKey size={15} stroke={1.7} />
+            </span>
             <div class="min-w-0">
-              <h2 class="text-[15px] font-semibold">LoginScout accounts</h2>
-              <p class="text-[12px] text-mute">
+              <h2 class="text-[15px] font-semibold tracking-[-0.01em]">LoginScout accounts</h2>
+              <p class="mt-0.5 text-[12px] leading-snug text-mute">
                 Shared logins for the team — Instagram, Discord, Gmail, and anything else LoginScout uses.
               </p>
             </div>
           </div>
-          <Button size="sm" on:click={openNewAccount}>
-            <IconPlus size={15} stroke={1.7} />
+          <button
+            type="button"
+            class="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-[var(--color-ink)] px-3 text-[13px] font-semibold text-[var(--color-paper)] transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)]"
+            on:click={openNewAccount}
+          >
+            <IconPlus size={15} stroke={1.8} />
             Add login
-          </Button>
+          </button>
         </div>
 
         {#if editorOpen}
-          <div class="mb-4 rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-paper-2)] p-4">
+          <div class="mb-4 rounded-2xl border border-[var(--color-line)] bg-[var(--color-paper-2)] p-4">
             <div class="mb-3 flex items-center justify-between gap-2">
-              <p class="text-[13px] font-medium text-ink">{editingId ? 'Edit login' : 'New shared login'}</p>
+              <p class="text-[13px] font-semibold text-ink">{editingId ? 'Edit login' : 'New shared login'}</p>
             </div>
             <div class="grid gap-3 sm:grid-cols-2">
               <Field label="Title" bind:value={formTitle} placeholder="LoginScout Instagram" />
@@ -1102,43 +1110,25 @@
           </div>
         {/if}
 
-        <div class="overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-line)]">
-          {#each sharedAccounts as account (account.id)}
-            <div class="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--color-line)] px-3 py-3 last:border-b-0">
-              <div class="min-w-0">
-                <p class="truncate text-[13px] font-medium text-ink">{account.title || account.platform}</p>
-                <p class="mt-1 text-[12px] text-mute">{account.platform} · {account.category}</p>
-                <div class="mt-2 flex flex-wrap gap-1.5">
-                  {#if account.username}
-                    <Button size="sm" variant="ghost" on:click={() => copyText(account.username, `Copied ${account.username}`)}>
-                      {account.username}
-                    </Button>
-                  {/if}
-                  {#if account.email}
-                    <Button size="sm" variant="ghost" on:click={() => copyText(account.email, `Copied ${account.email}`)}>
-                      {account.email}
-                    </Button>
-                  {/if}
-                  {#if account.password}
-                    <Button size="sm" variant="ghost" on:click={() => copyText(account.password, 'Copied password')}>
-                      Password
-                    </Button>
-                  {/if}
-                </div>
-              </div>
-              <div class="flex flex-wrap gap-1.5">
-                <Button size="sm" variant="secondary" on:click={() => openEditAccount(account)}>Edit</Button>
-                <IconButton label={`Remove ${account.title || account.platform}`} on:click={() => removeAccount(account.id)}>
-                  <IconTrash size={15} stroke={1.7} />
-                </IconButton>
-              </div>
-            </div>
-          {:else}
-            <p class="px-3 py-8 text-center text-[13px] text-mute">
-              No shared accounts yet. Save Instagram, Discord, or any LoginScout login here.
-            </p>
-          {/each}
-        </div>
+        {#if sharedAccounts.length}
+          <div class="grid max-h-[min(72vh,44rem)] gap-2 overflow-y-auto pr-0.5">
+            {#each sharedAccounts as account (account.id)}
+              <AdminSharedAccountCard
+                {account}
+                onCopy={copyText}
+                editDisabled={editorBusy}
+                deleteDisabled={editorBusy}
+                on:edit={() => openEditAccount(account)}
+                on:delete={() => removeAccount(account.id)}
+              />
+            {/each}
+          </div>
+        {:else}
+          <div class="rounded-2xl border border-dashed border-[var(--color-line)] px-4 py-10 text-center">
+            <p class="text-[13px] font-medium text-ink">No shared accounts yet</p>
+            <p class="mt-1 text-[12px] text-mute">Save Instagram, Discord, Gmail, or any LoginScout login here.</p>
+          </div>
+        {/if}
       </section>
 
       <section class="rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)] p-4 sm:p-5">
