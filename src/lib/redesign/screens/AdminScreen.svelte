@@ -10,14 +10,13 @@
   import Select from '../components/Select.svelte';
   import Textarea from '../components/Textarea.svelte';
   import AdminSharedAccountCard from '../components/AdminSharedAccountCard.svelte';
-  import TempMailHtmlBody from '$components/TempMailHtmlBody.svelte';
+  import AdminMailbox from '../components/AdminMailbox.svelte';
   import {
     IconBrandGoogle,
     IconCopy,
     IconCreditCard,
     IconKey,
     IconLogout,
-    IconMail,
     IconPhone,
     IconPlus,
     IconRefresh,
@@ -322,7 +321,7 @@
       const data = await adminApi('permanentInbox', { address: next, limit: 100 });
       if (requestId !== inboxRequest) return;
       inbox = data.mailbox || { address: next, messages: [] };
-      selectedMessageId = inbox.messages?.[0]?.id != null ? String(inbox.messages[0].id) : '';
+      selectedMessageId = '';
     } catch (err) {
       if (requestId !== inboxRequest) return;
       inbox = { address: next, messages: [] };
@@ -880,164 +879,24 @@
         </p>
       </section>
 
-      <section class="rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)] p-4 sm:p-5">
-        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div class="flex min-w-0 items-center gap-2">
-            <IconMail size={16} stroke={1.7} />
-            <div class="min-w-0">
-              <h2 class="text-[15px] font-semibold">Permanent addresses · @loginscout.com</h2>
-              <p class="text-[12px] text-mute">
-                Inbox for <code class="text-ink">main@</code> / <code class="text-ink">huz@</code> — pick an
-                address, then browse messages.
-              </p>
-            </div>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <Button size="sm" variant="secondary" disabled={busy} on:click={seedMailboxes}>
-              <IconRefresh size={15} stroke={1.7} />
-              Seed / refresh
-            </Button>
-            {#if selectedAddress}
-              <Button size="sm" variant="ghost" on:click={closeInbox}>
-                <IconX size={15} stroke={1.7} />
-                Close
-              </Button>
-            {/if}
-          </div>
-        </div>
-        <div class="mb-3 grid gap-3 md:max-w-md">
-          <Field label="Assign owner" bind:value={mailboxOwner} placeholder="khalidf@rolldle.io" />
-        </div>
-        <div
-          class={selectedAddress
-            ? 'xl:grid xl:h-[min(72vh,640px)] xl:grid-cols-[minmax(260px,320px)_minmax(240px,300px)_minmax(0,1fr)] min-h-0 overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-line)]'
-            : 'overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-line)]'}
-        >
-          <div class="min-h-0 {selectedAddress ? 'max-h-[42vh] overflow-y-auto xl:max-h-none' : ''}">
-            <div
-              class="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--color-line)] bg-[var(--color-paper-2)] px-3 py-2 text-[10px] uppercase tracking-[0.06em] text-mute"
-            >
-              <span>Addresses</span>
-              <span>Msgs</span>
-            </div>
-            {#each permanentMailboxes as box (box.address)}
-              <div
-                class="w-full min-w-0 px-3 py-3 border-b border-[var(--color-line)] last:border-b-0 hover:bg-[var(--color-paper-2)] {sameAddress(selectedAddress, box.address)
-                  ? 'bg-[var(--color-paper-2)]'
-                  : ''}"
-              >
-                <button type="button" class="w-full min-w-0 text-left" on:click={() => openInbox(box.address)}>
-                  <div class="flex items-start justify-between gap-2">
-                    <p class="min-w-0 break-all font-mono text-[13px] font-medium leading-snug text-ink">
-                      {box.address}
-                    </p>
-                    <span class="shrink-0 pt-0.5 text-[12px] tabular-nums text-mute">{box.messageCount || 0}</span>
-                  </div>
-                  <span class="mt-1 block line-clamp-2 text-[11px] leading-snug text-mute [overflow-wrap:anywhere]">
-                    {box.latestSubject || 'No messages yet'}
-                  </span>
-                </button>
-                <div class="mt-1.5 flex items-center gap-1">
-                  <IconButton label="Copy address" size="sm" disabled={busy} on:click={() => copyText(box.address, `Copied ${box.address}`)}>
-                    <IconCopy size={14} stroke={1.7} />
-                  </IconButton>
-                  <IconButton label="Assign owner" size="sm" disabled={busy} on:click={() => assignMailbox(box.address)}>
-                    <IconKey size={14} stroke={1.7} />
-                  </IconButton>
-                </div>
-              </div>
-            {:else}
-              <p class="px-3 py-8 text-center text-[13px] text-mute">No permanent addresses yet. Click Seed / refresh.</p>
-            {/each}
-          </div>
-
-          {#if selectedAddress}
-            <div class="flex min-h-0 min-w-0 flex-col overflow-hidden border-t border-[var(--color-line)] xl:border-t-0 xl:border-l">
-              <div
-                class="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--color-line)] bg-[var(--color-paper-2)] px-3 py-2"
-              >
-                <p class="break-all text-[12px] font-semibold leading-snug text-ink">{selectedAddress}</p>
-                <span class="text-[11px] text-mute">{inbox?.messages?.length || 0}</span>
-              </div>
-              <div class="max-h-[36vh] min-h-0 flex-1 overflow-y-auto xl:max-h-none">
-                {#if inboxLoading}
-                  <p class="px-3 py-8 text-center text-[13px] text-mute">Loading messages…</p>
-                {:else}
-                  {#each inbox?.messages || [] as message (message.id)}
-                    <div class="flex items-start border-b border-[var(--color-line)] last:border-b-0 {String(selectedMessageId) === String(message.id) ? 'bg-[var(--color-paper-2)]' : 'hover:bg-[var(--color-paper-2)]'}">
-                      <div class="min-w-0 flex-1 px-3 py-3">
-                        <button
-                          type="button"
-                          class="w-full text-left"
-                          on:click={() => (selectedMessageId = String(message.id))}
-                        >
-                          <p class="text-[13px] font-semibold leading-snug text-ink [overflow-wrap:anywhere]">
-                            {message.subject || '(no subject)'}
-                          </p>
-                          <p class="mt-1 break-all text-[12px] text-mute">{message.from || 'Unknown sender'}</p>
-                          <p class="mt-0.5 text-[11px] text-mute">{formatDateTime(message.receivedAt)}</p>
-                        </button>
-                        {#if message.code}
-                          <button
-                            type="button"
-                            class="mt-1.5 text-[11px] font-medium text-ok"
-                            on:click={() => copyText(message.code, `Copied code ${message.code}`)}
-                          >
-                            {message.code}
-                          </button>
-                        {/if}
-                      </div>
-                      <div class="flex shrink-0 items-start gap-0.5 pt-2 pr-1.5">
-                        <IconButton label="Delete message" size="sm" disabled={busy} on:click={() => deleteMessage(message)}>
-                          <IconTrash size={14} stroke={1.7} />
-                        </IconButton>
-                      </div>
-                    </div>
-                  {:else}
-                    <p class="px-3 py-10 text-center text-[13px] text-mute">No messages yet for this address.</p>
-                  {/each}
-                {/if}
-              </div>
-            </div>
-
-            <div class="flex min-h-0 min-w-0 flex-col overflow-hidden border-t border-[var(--color-line)] xl:border-t-0 xl:border-l">
-              {#if inboxLoading}
-                <p class="px-4 py-8 text-center text-[13px] text-mute">Loading inbox…</p>
-              {:else if selectedMessage}
-                <div class="border-b border-[var(--color-line)] px-4 py-3">
-                  <h3 class="text-[16px] font-semibold leading-snug text-ink [overflow-wrap:anywhere]">
-                    {selectedMessage.subject || '(no subject)'}
-                  </h3>
-                  <p class="mt-1 text-[13px] text-mute [overflow-wrap:anywhere]">
-                    From {selectedMessage.from || 'unknown'} · {formatDateTime(selectedMessage.receivedAt)}
-                  </p>
-                  {#if selectedMessage.code}
-                    <div class="mt-2">
-                      <p class="text-[11px] font-medium uppercase tracking-[0.06em] text-mute">
-                        Verification code · click to copy
-                      </p>
-                      <button
-                        type="button"
-                        class="mt-1 flex items-center gap-2 font-mono text-[28px] font-semibold tracking-[0.12em] text-ink"
-                        on:click={() => copyText(selectedMessage.code, `Copied code ${selectedMessage.code}`)}
-                      >
-                        {selectedMessage.code}
-                      </button>
-                    </div>
-                  {/if}
-                </div>
-                <div class="min-h-0 flex-1 overflow-y-auto bg-white">
-                  <TempMailHtmlBody html={selectedMessage.html || ''} text={selectedMessage.body || ''} />
-                </div>
-              {:else if (inbox?.messages || []).length}
-                <p class="px-4 py-8 text-center text-[13px] text-mute">Select a message to read it here.</p>
-              {:else}
-                <p class="px-4 py-8 text-center text-[13px] text-mute">No messages in this inbox.</p>
-              {/if}
-            </div>
-          {/if}
-        </div>
-      </section>
+      <AdminMailbox
+        mailboxes={permanentMailboxes}
+        {selectedAddress}
+        {inbox}
+        {inboxLoading}
+        {selectedMessageId}
+        {selectedMessage}
+        bind:mailboxOwner
+        {busy}
+        {formatDateTime}
+        on:seed={seedMailboxes}
+        on:close={closeInbox}
+        on:open={(event) => openInbox(event.detail)}
+        on:assign={(event) => assignMailbox(event.detail)}
+        on:delete={(event) => deleteMessage(event.detail)}
+        on:select={(event) => (selectedMessageId = String(event.detail || ''))}
+        on:copy={(event) => copyText(event.detail?.value, event.detail?.label)}
+      />
 
       <section class="rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)] p-4 sm:p-5">
         <div class="mb-4 flex flex-wrap items-start justify-between gap-3">

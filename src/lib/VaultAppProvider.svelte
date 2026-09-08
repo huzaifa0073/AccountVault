@@ -1291,5 +1291,7 @@
   {:else}
     <slot />
   {/if}
-  <SalesAssistant />
+  {#if !$page.url.pathname.startsWith('/admin')}
+    <SalesAssistant />
+  {/if}
 </div>
