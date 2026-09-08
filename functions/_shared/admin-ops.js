@@ -109,18 +109,32 @@ export async function ensureAdminOpsTables(env) {
       password TEXT NOT NULL DEFAULT '',
       url TEXT NOT NULL DEFAULT '',
       notes TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT '',
       updated_at TEXT NOT NULL
     )`)
   ]);
 
   for (const statement of [
-    `ALTER TABLE admin_number_orders ADD COLUMN payload TEXT NOT NULL DEFAULT '{}'`
+    `ALTER TABLE admin_number_orders ADD COLUMN payload TEXT NOT NULL DEFAULT '{}'`,
+    `ALTER TABLE admin_shared_accounts ADD COLUMN created_at TEXT NOT NULL DEFAULT ''`
   ]) {
     try {
       await env.DB.prepare(statement).run();
     } catch {
       // Column already exists.
     }
+  }
+
+  try {
+    await env.DB.prepare(
+      `UPDATE admin_shared_accounts
+       SET created_at = COALESCE(NULLIF(created_at, ''), updated_at, ?)
+       WHERE created_at IS NULL OR created_at = ''`
+    )
+      .bind(nowIso())
+      .run();
+  } catch {
+    // Older local tables may not have created_at until the ALTER above lands.
   }
 }
 
@@ -345,11 +359,16 @@ export async function saveSharedAccount(env, raw) {
   const url = String(account.url || '').trim();
   const notes = String(account.notes || '').trim();
   const updated = nowIso();
+  const existing = await env.DB.prepare('SELECT created_at FROM admin_shared_accounts WHERE id = ?')
+    .bind(id)
+    .first()
+    .catch(() => null);
+  const created = String(existing?.created_at || '').trim() || updated;
 
   await env.DB.prepare(
     `INSERT INTO admin_shared_accounts
-      (id, title, platform, category, username, email, password, url, notes, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      (id, title, platform, category, username, email, password, url, notes, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET
       title = excluded.title,
       platform = excluded.platform,
@@ -361,7 +380,7 @@ export async function saveSharedAccount(env, raw) {
       notes = excluded.notes,
       updated_at = excluded.updated_at`
   )
-    .bind(id, title, platform, category, username, email, password, url, notes, updated)
+    .bind(id, title, platform, category, username, email, password, url, notes, created, updated)
     .run();
 
   const row = await env.DB.prepare(
