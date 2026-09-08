@@ -11,8 +11,8 @@
     markAllRead,
     markRead,
     persistReadMap,
-    reconcileInboxRead,
     sortMailboxMessages,
+    syncInboxSnapshot,
     unreadCount
   } from '../admin-mailbox-read.js';
   import {
@@ -50,7 +50,15 @@
   $: visibleMessages = sortMailboxMessages(messages, readMap, selectedAddress);
   $: pane = !selectedAddress ? 'boxes' : selectedMessageId ? 'reader' : 'messages';
   $: if (selectedAddress && !inboxLoading) {
-    const next = reconcileInboxRead(readMap, selectedAddress, messages);
+    const box = mailboxes.find(
+      (item) => String(item.address || '').toLowerCase() === String(selectedAddress || '').toLowerCase()
+    );
+    const next = syncInboxSnapshot(
+      readMap,
+      selectedAddress,
+      messages,
+      Number(box?.messageCount || messages.length || 0)
+    );
     if (next !== readMap) persist(next);
   }
   $: selectedUnread = unreadFor(selectedAddress, selectedAddress && !inboxLoading ? messages : null);
@@ -181,7 +189,9 @@
     <aside class="mail-pane mail-sidebar">
       <div class="mail-pane-head">
         <span>Inboxes</span>
-        <span>{mailboxes.length}</span>
+        {#if totalUnread > 0}
+          <span class="mail-unread" data-inbox-total={totalUnread}>{totalUnread}</span>
+        {/if}
       </div>
       <div class="mail-scroll">
         {#each mailboxes as box (box.address)}
@@ -538,7 +548,8 @@
   }
 
   .mail-box {
-    grid-template-columns: minmax(0, 1fr) auto;
+    position: relative;
+    grid-template-columns: minmax(0, 1fr);
     align-items: stretch;
   }
 
@@ -567,7 +578,7 @@
     grid-template-columns: auto minmax(0, 1fr);
     gap: 10px;
     align-items: center;
-    padding: 10px 8px 10px 12px;
+    padding: 10px 86px 10px 12px;
   }
 
   .mail-avatar {
@@ -646,6 +657,21 @@
     border-left: 1px solid transparent;
   }
 
+  .mail-box-actions {
+    position: absolute;
+    top: 8px;
+    right: 6px;
+    z-index: 1;
+    flex-direction: row;
+    gap: 0;
+    padding: 0;
+  }
+
+  .mail-box-actions :global(button) {
+    height: 26px;
+    width: 26px;
+  }
+
   .mail-row-actions {
     border-left: 1px solid var(--color-line);
     background: var(--color-paper-2);
@@ -714,7 +740,17 @@
   }
 
   .mail-box.has-unread .mail-local {
+    color: var(--color-ink);
     font-weight: 750;
+  }
+
+  .mail-box:not(.has-unread) .mail-local {
+    color: var(--color-mute);
+    font-weight: 550;
+  }
+
+  .mail-box.has-unread .mail-box-preview {
+    color: color-mix(in oklab, var(--color-ink) 72%, var(--color-mute));
   }
 
   .mail-code,
@@ -846,6 +882,5 @@
 
     .mail-back { display: inline-flex; }
     .mail-pane-head .mail-back { margin-right: auto; }
-    .mail-box-actions { flex-direction: row; }
   }
 </style>

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
   LEGACY_READ_KEY,
@@ -12,6 +13,8 @@ import {
   persistReadMap,
   reconcileInboxRead,
   sortMailboxMessages,
+  syncInboxSnapshot,
+  totalUnread,
   unreadCount
 } from '../src/lib/redesign/admin-mailbox-read.js';
 
@@ -138,4 +141,80 @@ test('list dates stay compact and use the real timestamp', () => {
   assert.match(today, /\d/);
   assert.match(earlier, /Jan/);
   assert.equal(formatListDate('', now), '—');
+});
+
+test('INBOXES total is unread across all inboxes, not the inbox count', () => {
+  const mailboxes = [
+    { address: 'main@loginscout.com', messageCount: 4 },
+    { address: 'huz@loginscout.com', messageCount: 2 }
+  ];
+  const selected = [
+    { id: 'm1' },
+    { id: 'm2' },
+    { id: 'm3' },
+    { id: 'm4' }
+  ];
+  let map = markRead({}, 'main@loginscout.com', 'm1');
+  map = markAllRead(map, 'huz@loginscout.com', [], 2);
+  assert.equal(unreadCount({ map, address: 'main@loginscout.com', messageCount: 4, messages: selected }), 3);
+  assert.equal(unreadCount({ map, address: 'huz@loginscout.com', messageCount: 2 }), 0);
+  assert.equal(totalUnread(map, mailboxes, 'main@loginscout.com', selected), 3);
+  assert.notEqual(totalUnread(map, mailboxes, 'main@loginscout.com', selected), mailboxes.length);
+});
+
+test('new mail on an unopened inbox increases unread without a page refresh', () => {
+  const address = 'huz@loginscout.com';
+  let map = syncInboxSnapshot(
+    markAllRead({}, address, ['old-1', 'old-2'], 2),
+    address,
+    [{ id: 'old-1' }, { id: 'old-2' }],
+    2
+  );
+  assert.equal(unreadCount({ map, address, messageCount: 2 }), 0);
+  assert.equal(unreadCount({ map, address, messageCount: 5 }), 3);
+});
+
+test('deleting messages never makes unread negative or resurrect stale read ids', () => {
+  const address = 'main@loginscout.com';
+  const loaded = [
+    { id: 'keep' },
+    { id: 'gone' }
+  ];
+  let map = markRead({}, address, 'gone');
+  map = markRead(map, address, 'keep');
+  map = syncInboxSnapshot(map, address, loaded, 2);
+  assert.equal(unreadCount({ map, address, messageCount: 2, messages: loaded }), 0);
+
+  const afterDelete = [{ id: 'keep' }];
+  map = syncInboxSnapshot(map, address, afterDelete, 1);
+  assert.equal(isRead(map, address, 'gone'), false);
+  assert.equal(unreadCount({ map, address, messageCount: 1, messages: afterDelete }), 0);
+  assert.equal(unreadCount({ map, address, messageCount: 0 }), 0);
+});
+
+test('selected inbox unread stays in sync with the message list after open and mark all', () => {
+  const address = 'main@loginscout.com';
+  const messages = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+  let map = syncInboxSnapshot({}, address, messages, 3);
+  assert.equal(unreadCount({ map, address, messageCount: 3, messages }), 3);
+  map = markAllRead(map, address, messages.map((message) => message.id), 3);
+  assert.equal(unreadCount({ map, address, messageCount: 3, messages }), 0);
+  map = syncInboxSnapshot(map, address, [{ id: 'd' }, ...messages], 4);
+  assert.equal(isRead(map, address, 'd'), false);
+  assert.equal(unreadCount({ map, address, messageCount: 4, messages: [{ id: 'd' }, ...messages] }), 1);
+});
+
+test('mailbox sidebar header counts unread mail, not inboxes', () => {
+  const source = readFileSync(new URL('../src/lib/redesign/components/AdminMailbox.svelte', import.meta.url), 'utf8');
+  assert.match(source, /data-inbox-total=\{totalUnread\}/);
+  assert.match(source, /totalUnread > 0/);
+  assert.doesNotMatch(source, /<span>\{mailboxes\.length\}<\/span>/);
+});
+
+test('admin mailbox polls for live unread updates without resetting the open message', () => {
+  const source = readFileSync(new URL('../src/lib/redesign/screens/AdminScreen.svelte', import.meta.url), 'utf8');
+  assert.match(source, /mailboxPollTimer/);
+  assert.match(source, /refreshMailboxesSilent/);
+  assert.match(source, /refreshSelectedInbox\(\{ silent: true \}\)/);
+  assert.match(source, /if \(selectedMessageId && !ids\.has\(String\(selectedMessageId\)\)\) selectedMessageId = ''/);
 });

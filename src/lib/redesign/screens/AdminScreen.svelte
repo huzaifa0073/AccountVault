@@ -95,6 +95,8 @@
   let viewAdminId = '';
   let catalogTimer = 0;
   let pollTimer = 0;
+  let mailboxPollTimer = 0;
+  let mailboxPollBusy = false;
 
   const planOptions = [
     { value: 'premium', label: 'Premium (comp)' },
@@ -301,10 +303,47 @@
     try {
       const data = await loadPermanent(true);
       notice = `Seeded ${data.seeded || 0} LoginScout address(es).`;
+      if (selectedAddress) await refreshSelectedInbox({ silent: true });
     } catch (err) {
       error = err?.message || 'Could not seed permanent mailboxes.';
     } finally {
       busy = false;
+    }
+  }
+
+  async function refreshSelectedInbox({ silent = false } = {}) {
+    const next = String(selectedAddress || '').trim().toLowerCase();
+    if (!next) return;
+    const requestId = inboxRequest;
+    try {
+      const data = await adminApi('permanentInbox', { address: next, limit: 100 });
+      if (requestId !== inboxRequest || !sameAddress(selectedAddress, next)) return;
+      const nextInbox = data.mailbox || { address: next, messages: [] };
+      inbox = nextInbox;
+      const ids = new Set((nextInbox.messages || []).map((message) => String(message.id)));
+      if (selectedMessageId && !ids.has(String(selectedMessageId))) selectedMessageId = '';
+    } catch (err) {
+      if (silent || requestId !== inboxRequest) return;
+      error = err?.message || 'Could not load inbox.';
+    }
+  }
+
+  async function refreshMailboxesSilent() {
+    if (phase !== 'ready' || busy || inboxLoading || mailboxPollBusy) return;
+    mailboxPollBusy = true;
+    const requestId = inboxRequest;
+    const address = selectedAddress;
+    try {
+      const data = await adminApi('listPermanentMailboxes');
+      if (phase !== 'ready') return;
+      permanentMailboxes = data.mailboxes || [];
+      if (address && sameAddress(selectedAddress, address) && requestId === inboxRequest && !inboxLoading) {
+        await refreshSelectedInbox({ silent: true });
+      }
+    } catch {
+      /* Keep the last good mailbox snapshot; the next poll retries. */
+    } finally {
+      mailboxPollBusy = false;
     }
   }
 
@@ -726,6 +765,8 @@
 
   async function signOut() {
     if (pollTimer) window.clearInterval(pollTimer);
+    if (mailboxPollTimer) window.clearInterval(mailboxPollTimer);
+    mailboxPollTimer = 0;
     try {
       await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
     } catch {
@@ -752,11 +793,15 @@
       if (selectedOrder?.id) refreshNumber(selectedOrder.id, { silent: true });
       else if (numbersReady && ownerBypass && !numbersBusy) loadOrders().catch(() => {});
     }, 3500);
+    mailboxPollTimer = window.setInterval(() => {
+      refreshMailboxesSilent().catch(() => {});
+    }, 4000);
     void bootstrap();
   });
 
   onDestroy(() => {
     if (pollTimer) window.clearInterval(pollTimer);
+    if (mailboxPollTimer) window.clearInterval(mailboxPollTimer);
     if (catalogTimer) window.clearTimeout(catalogTimer);
   });
 

@@ -27,7 +27,7 @@ export function normalizeId(id) {
 }
 
 export function emptyInboxRead() {
-  return { ids: [], readThrough: 0 };
+  return { ids: [], readThrough: 0, knownIds: [], knownCount: 0 };
 }
 
 function uniqueIds(ids) {
@@ -45,14 +45,31 @@ function uniqueIds(ids) {
 function asInboxRead(value) {
   if (Array.isArray(value)) {
     const ids = uniqueIds(value);
-    return { ids, readThrough: ids.length };
+    return { ids, readThrough: ids.length, knownIds: [], knownCount: 0 };
   }
   if (value && typeof value === 'object') {
     const ids = uniqueIds(value.ids || value.readIds || []);
+    const knownIds = uniqueIds(value.knownIds || []);
+    const knownCount = Math.max(0, Number(value.knownCount || 0) || 0, knownIds.length);
     const readThrough = Math.max(0, Number(value.readThrough || 0) || 0, ids.length);
-    return { ids, readThrough };
+    return { ids, readThrough, knownIds, knownCount };
   }
   return emptyInboxRead();
+}
+
+function sameIdList(left, right) {
+  if (left === right) return true;
+  if (!left || !right || left.length !== right.length) return false;
+  return left.every((id, index) => id === right[index]);
+}
+
+function inboxStateEqual(left, right) {
+  return (
+    sameIdList(left.ids, right.ids) &&
+    sameIdList(left.knownIds, right.knownIds) &&
+    left.readThrough === right.readThrough &&
+    left.knownCount === right.knownCount
+  );
 }
 
 export function parseReadMap(raw) {
@@ -112,6 +129,7 @@ export function markRead(map, address, id) {
   return {
     ...map,
     [key]: {
+      ...current,
       ids: [...current.ids, item],
       readThrough: Math.max(current.readThrough, current.ids.length + 1)
     }
@@ -128,13 +146,17 @@ export function markAllRead(map, address, messageIds = [], messageCount = 0) {
     current.ids.length + extra.length,
     Number(messageCount || 0) || 0
   );
-  if (!extra.length && readThrough === current.readThrough) return map || {};
+  const nextState = {
+    ...current,
+    ids: extra.length ? [...current.ids, ...extra] : current.ids,
+    knownIds: uniqueIds([...(current.knownIds || []), ...uniqueIds(messageIds)]),
+    readThrough,
+    knownCount: Math.max(current.knownCount || 0, Number(messageCount || 0) || 0, readThrough)
+  };
+  if (inboxStateEqual(current, nextState)) return map || {};
   return {
     ...map,
-    [key]: {
-      ids: extra.length ? [...current.ids, ...extra] : current.ids,
-      readThrough
-    }
+    [key]: nextState
   };
 }
 
@@ -152,6 +174,64 @@ export function reconcileInboxRead(map, address, messages = []) {
   );
 }
 
+export function syncInboxSnapshot(map, address, messages = [], messageCount = 0) {
+  const key = normalizeAddress(address);
+  if (!key) return map || {};
+  const list = Array.isArray(messages) ? messages : [];
+  let next = list.length ? reconcileInboxRead(map, address, list) : map || {};
+  const current = next[key] || emptyInboxRead();
+  const liveIds = uniqueIds(list.map((message) => message.id));
+  const total = Math.max(0, Number(messageCount || 0) || 0, liveIds.length);
+  const fullSnapshot = liveIds.length === total;
+  const prunedIds = fullSnapshot ? current.ids.filter((id) => liveIds.includes(id)) : current.ids;
+  const knownIds = fullSnapshot ? liveIds : uniqueIds([...(current.knownIds || []), ...liveIds]);
+  const knownCount = fullSnapshot ? total : Math.max(current.knownCount || 0, liveIds.length, total);
+  const nextState = {
+    ...current,
+    ids: prunedIds,
+    knownIds,
+    knownCount,
+    readThrough: fullSnapshot ? Math.max(prunedIds.length, Math.min(current.readThrough, total)) : Math.max(current.readThrough, prunedIds.length)
+  };
+  if (inboxStateEqual(current, nextState)) return next;
+  return { ...next, [key]: nextState };
+}
+
+export function unreadCount({ map, address, messageCount = 0, messages = null }) {
+  const total = Math.max(0, Number(messageCount || 0) || 0);
+  const current = map?.[normalizeAddress(address)] || emptyInboxRead();
+  if (Array.isArray(messages)) {
+    const exact = messages.filter((message) => !isRead(map, address, message?.id)).length;
+    const accounted = Math.max(messages.length, current.readThrough || 0, current.knownCount || 0);
+    return exact + Math.max(0, total - accounted);
+  }
+  const knownIds = current.knownIds || [];
+  const knownCount = Math.max(0, Number(current.knownCount || 0) || 0, knownIds.length);
+  if (knownIds.length) {
+    const knownUnread = knownIds.filter((id) => !(current.ids || []).includes(id)).length;
+    const arrived = Math.max(0, total - knownCount);
+    const removed = Math.max(0, knownCount - total);
+    return Math.max(0, knownUnread - removed + arrived);
+  }
+  const accounted = Math.max((current.ids || []).length, current.readThrough || 0);
+  return Math.max(0, total - accounted);
+}
+
+export function totalUnread(map, mailboxes, selectedAddress, selectedMessages) {
+  return (mailboxes || []).reduce((sum, box) => {
+    const selected = normalizeAddress(box?.address) === normalizeAddress(selectedAddress);
+    return (
+      sum +
+      unreadCount({
+        map,
+        address: box?.address,
+        messageCount: box?.messageCount,
+        messages: selected ? selectedMessages : null
+      })
+    );
+  }, 0);
+}
+
 export function markAllMailboxesRead(map, mailboxes, selectedAddress, selectedMessages) {
   let next = map || {};
   for (const box of mailboxes || []) {
@@ -165,15 +245,6 @@ export function markAllMailboxesRead(map, mailboxes, selectedAddress, selectedMe
     );
   }
   return next;
-}
-
-export function unreadCount({ map, address, messageCount = 0, messages = null }) {
-  if (Array.isArray(messages)) {
-    return messages.filter((message) => !isRead(map, address, message?.id)).length;
-  }
-  const current = map?.[normalizeAddress(address)] || emptyInboxRead();
-  const accounted = Math.max(current.ids.length, current.readThrough || 0);
-  return Math.max(0, Number(messageCount || 0) - accounted);
 }
 
 export function receivedAtMs(value) {
