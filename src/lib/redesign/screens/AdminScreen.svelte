@@ -357,7 +357,7 @@
             latestMessage: remaining[0] || null
           }
         : null;
-      selectedMessageId = remaining[0]?.id != null ? String(remaining[0].id) : '';
+      if (String(selectedMessageId) === String(message.id)) selectedMessageId = '';
       permanentMailboxes = permanentMailboxes.map((box) =>
         box.address === selectedAddress
           ? {

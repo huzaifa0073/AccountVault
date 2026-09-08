@@ -4,6 +4,19 @@
   import IconButton from './IconButton.svelte';
   import TempMailHtmlBody from '$components/TempMailHtmlBody.svelte';
   import {
+    formatListDate,
+    isRead,
+    loadReadMap,
+    markAllMailboxesRead,
+    markAllRead,
+    markRead,
+    persistReadMap,
+    reconcileInboxRead,
+    sortMailboxMessages,
+    unreadCount
+  } from '../admin-mailbox-read.js';
+  import {
+    IconCheck,
     IconChevronLeft,
     IconCopy,
     IconKey,
@@ -28,32 +41,76 @@
   export let formatDateTime = (value) => String(value || '—');
 
   const dispatch = createEventDispatcher();
-  const READ_KEY = 'loginscout.admin.mailbox.read.v1';
 
-  let readIds = loadReadIds();
+  let readMap = loadReadMap();
   let copiedKey = '';
   let copyTimer;
 
   $: messages = inbox?.messages || [];
+  $: visibleMessages = sortMailboxMessages(messages, readMap, selectedAddress);
   $: pane = !selectedAddress ? 'boxes' : selectedMessageId ? 'reader' : 'messages';
-  $: if (selectedAddress && selectedMessageId) markRead(selectedAddress, selectedMessageId);
+  $: if (selectedAddress && !inboxLoading) {
+    const next = reconcileInboxRead(readMap, selectedAddress, messages);
+    if (next !== readMap) persist(next);
+  }
+  $: selectedUnread = unreadFor(selectedAddress, selectedAddress && !inboxLoading ? messages : null);
+  $: totalUnread = mailboxes.reduce((sum, box) => sum + unreadFor(box.address, messagesFor(box)), 0);
+  $: if (selectedAddress && selectedMessageId) applyRead(selectedAddress, selectedMessageId);
 
-  function loadReadIds() {
-    try {
-      if (typeof sessionStorage === 'undefined') return {};
-      const parsed = JSON.parse(sessionStorage.getItem(READ_KEY) || '{}');
-      return parsed && typeof parsed === 'object' ? parsed : {};
-    } catch {
-      return {};
-    }
+  function persist(next) {
+    readMap = next;
+    persistReadMap(readMap);
   }
 
-  function persistReadIds() {
-    try {
-      sessionStorage.setItem(READ_KEY, JSON.stringify(readIds));
-    } catch {
-      /* Read state is optional. */
-    }
+  function messagesFor(box) {
+    const selected =
+      String(selectedAddress || '').toLowerCase() === String(box?.address || '').toLowerCase();
+    if (!selected || inboxLoading) return null;
+    return messages;
+  }
+
+  function unreadFor(address, loadedMessages = null) {
+    const box = mailboxes.find(
+      (item) => String(item.address || '').toLowerCase() === String(address || '').toLowerCase()
+    );
+    return unreadCount({
+      map: readMap,
+      address,
+      messageCount: box?.messageCount,
+      messages: loadedMessages
+    });
+  }
+
+  function applyRead(address, id) {
+    const next = markRead(readMap, address, id);
+    if (next === readMap) return;
+    persist(next);
+  }
+
+  function markInboxRead(address, event) {
+    event?.stopPropagation?.();
+    const box = mailboxes.find(
+      (item) => String(item.address || '').toLowerCase() === String(address || '').toLowerCase()
+    );
+    const selected =
+      String(selectedAddress || '').toLowerCase() === String(address || '').toLowerCase();
+    persist(
+      markAllRead(
+        readMap,
+        address,
+        selected ? messages.map((message) => message.id) : [],
+        Number(box?.messageCount || 0)
+      )
+    );
+  }
+
+  function markEverythingRead() {
+    persist(markAllMailboxesRead(readMap, mailboxes, selectedAddress, messages));
+  }
+
+  function selectMessage(id) {
+    applyRead(selectedAddress, id);
+    dispatch('select', String(id || ''));
   }
 
   function localPart(address) {
@@ -63,36 +120,6 @@
   function domainPart(address) {
     const parts = String(address || '').split('@');
     return parts.length > 1 ? `@${parts.slice(1).join('@')}` : '';
-  }
-
-  function isRead(address, id) {
-    return (readIds[String(address || '').toLowerCase()] || []).includes(String(id));
-  }
-
-  function unreadCount(box) {
-    const address = String(box?.address || '').toLowerCase();
-    const total = Number(box?.messageCount || 0);
-    if (selectedAddress && address === String(selectedAddress).toLowerCase()) {
-      return messages.filter((message) => !isRead(address, message.id)).length;
-    }
-    const seen = (readIds[address] || []).length;
-    return Math.max(0, total - seen);
-  }
-
-  function markRead(address, id) {
-    const key = String(address || '').toLowerCase();
-    const item = String(id || '');
-    if (!key || !item) return;
-    const current = readIds[key] || [];
-    if (current.includes(item)) return;
-    readIds = { ...readIds, [key]: [...current, item].slice(-200) };
-    persistReadIds();
-  }
-
-  function selectMessage(id) {
-    const next = String(id || '');
-    markRead(selectedAddress, next);
-    dispatch('select', next);
   }
 
   function previewText(message) {
@@ -128,6 +155,10 @@
       </div>
     </div>
     <div class="mail-toolbar-actions">
+      <button type="button" class="mail-btn" disabled={busy || !totalUnread} on:click={markEverythingRead}>
+        <IconCheck size={15} stroke={1.7} />
+        Mark all as read
+      </button>
       <button type="button" class="mail-btn" disabled={busy} on:click={() => dispatch('seed')}>
         <IconRefresh size={15} stroke={1.7} />
         Seed / refresh
@@ -155,17 +186,15 @@
       <div class="mail-scroll">
         {#each mailboxes as box (box.address)}
           {@const active = String(selectedAddress).toLowerCase() === String(box.address).toLowerCase()}
-          {@const unread = unreadCount(box)}
-          <div class="mail-box" class:active>
+          {@const unread = unreadFor(box.address, messagesFor(box))}
+          <div class="mail-box" class:active class:has-unread={unread > 0}>
             <button type="button" class="mail-box-main" on:click={() => dispatch('open', box.address)}>
               <span class="mail-avatar">{localPart(box.address).slice(0, 1).toUpperCase()}</span>
               <span class="mail-box-copy">
                 <span class="mail-box-name">
-                  {localPart(box.address)}
+                  <span class="mail-local">{localPart(box.address)}</span>
                   {#if unread > 0}
                     <span class="mail-unread">{unread}</span>
-                  {:else if box.messageCount}
-                    <span class="mail-count">{box.messageCount}</span>
                   {/if}
                 </span>
                 <span class="mail-box-domain">{domainPart(box.address)}</span>
@@ -173,6 +202,14 @@
               </span>
             </button>
             <div class="mail-box-actions">
+              <IconButton
+                label="Mark all as read"
+                size="sm"
+                disabled={busy || unread <= 0}
+                on:click={(event) => markInboxRead(box.address, event)}
+              >
+                <IconCheck size={14} stroke={1.7} />
+              </IconButton>
               <IconButton
                 label={copiedKey === box.address ? 'Address copied' : 'Copy address'}
                 size="sm"
@@ -205,35 +242,50 @@
             Inboxes
           </button>
           <span class="mail-pane-title">{selectedAddress}</span>
-          <span>{messages.length}</span>
+          {#if selectedUnread > 0}
+            <span class="mail-unread">{selectedUnread}</span>
+          {/if}
+        </div>
+        <div class="mail-list-tools">
+          <span>{messages.length} message{messages.length === 1 ? '' : 's'}</span>
+          <button
+            type="button"
+            class="mail-text-btn"
+            disabled={busy || selectedUnread <= 0}
+            on:click={(event) => markInboxRead(selectedAddress, event)}
+          >
+            <IconCheck size={14} stroke={1.7} />
+            Mark all as read
+          </button>
         </div>
         <div class="mail-scroll">
           {#if inboxLoading}
             <p class="mail-empty">Loading messages…</p>
           {:else}
-            {#each messages as message (message.id)}
+            {#each visibleMessages as message (message.id)}
               {@const active = String(selectedMessageId) === String(message.id)}
-              {@const unread = !isRead(selectedAddress, message.id)}
-              <div class="mail-row" class:active class:unread>
+              {@const unread = !isRead(readMap, selectedAddress, message.id)}
+              <div class="mail-row" class:active class:unread class:read={!unread}>
                 <button type="button" class="mail-row-main" on:click={() => selectMessage(message.id)}>
-                  <span class="mail-row-top">
-                    <span class="mail-sender">{senderName(message.from)}</span>
-                    <span class="mail-time">{formatDateTime(message.receivedAt)}</span>
-                  </span>
+                  <span class="mail-dot" class:on={unread} aria-hidden="true"></span>
+                  <span class="mail-sender">{senderName(message.from)}</span>
+                  <span class="mail-time">{formatListDate(message.receivedAt)}</span>
                   <span class="mail-subject">{message.subject || '(no subject)'}</span>
                   <span class="mail-snippet">{previewText(message) || 'No preview'}</span>
                   {#if message.code}
                     <span class="mail-code">{message.code}</span>
                   {/if}
                 </button>
-                <IconButton
-                  label="Delete message"
-                  size="sm"
-                  disabled={busy}
-                  on:click={() => dispatch('delete', message)}
-                >
-                  <IconTrash size={14} stroke={1.7} />
-                </IconButton>
+                <div class="mail-row-actions">
+                  <IconButton
+                    label="Delete message"
+                    size="sm"
+                    disabled={busy}
+                    on:click={() => dispatch('delete', message)}
+                  >
+                    <IconTrash size={14} stroke={1.7} />
+                  </IconButton>
+                </div>
               </div>
             {:else}
               <p class="mail-empty">No messages yet for this address.</p>
@@ -253,24 +305,26 @@
         <p class="mail-empty">Loading inbox…</p>
       {:else if selectedMessage}
         <div class="mail-reader-head">
-          <button type="button" class="mail-back" on:click={() => dispatch('select', '')}>
-            <IconChevronLeft size={16} stroke={1.8} />
-            Messages
-          </button>
-          <div class="mail-reader-actions">
-            <IconButton
-              label="Delete message"
-              size="sm"
-              disabled={busy}
-              on:click={() => dispatch('delete', selectedMessage)}
-            >
-              <IconTrash size={14} stroke={1.7} />
-            </IconButton>
+          <div class="mail-reader-top">
+            <button type="button" class="mail-back" on:click={() => dispatch('select', '')}>
+              <IconChevronLeft size={16} stroke={1.8} />
+              Messages
+            </button>
+            <div class="mail-reader-actions">
+              <IconButton
+                label="Delete message"
+                size="sm"
+                disabled={busy}
+                on:click={() => dispatch('delete', selectedMessage)}
+              >
+                <IconTrash size={14} stroke={1.7} />
+              </IconButton>
+            </div>
           </div>
           <h3>{selectedMessage.subject || '(no subject)'}</h3>
           <p class="mail-reader-meta">
             <strong>{senderName(selectedMessage.from)}</strong>
-            <span>{selectedMessage.from || 'unknown'}</span>
+            <span class="mail-reader-from">{selectedMessage.from || 'unknown'}</span>
             <span>{formatDateTime(selectedMessage.receivedAt)}</span>
           </p>
           {#if selectedMessage.code}
@@ -361,22 +415,36 @@
     gap: 8px;
   }
 
-  .mail-btn {
+  .mail-btn,
+  .mail-text-btn {
     display: inline-flex;
-    height: 36px;
     align-items: center;
     gap: 6px;
-    padding: 0 12px;
     border: 1px solid var(--color-line);
-    border-radius: 12px;
-    background: var(--color-paper-2);
     color: var(--color-ink);
-    font-size: 13px;
     font-weight: 600;
   }
 
-  .mail-btn:hover { background: var(--color-paper-3); }
-  .mail-btn:disabled { opacity: 0.45; pointer-events: none; }
+  .mail-btn {
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 12px;
+    background: var(--color-paper-2);
+    font-size: 13px;
+  }
+
+  .mail-text-btn {
+    height: 28px;
+    padding: 0 8px;
+    border-radius: 8px;
+    background: transparent;
+    font-size: 12px;
+  }
+
+  .mail-btn:hover,
+  .mail-text-btn:hover { background: var(--color-paper-3); }
+  .mail-btn:disabled,
+  .mail-text-btn:disabled { opacity: 0.45; pointer-events: none; }
   .mail-btn-ghost { background: transparent; }
 
   .mail-owner {
@@ -385,7 +453,7 @@
 
   .mail-shell {
     display: grid;
-    min-height: min(72vh, 680px);
+    min-height: min(74vh, 720px);
     overflow: hidden;
     border: 1px solid var(--color-line);
     border-radius: 16px;
@@ -394,7 +462,7 @@
 
   @media (min-width: 1100px) {
     .mail-shell {
-      grid-template-columns: minmax(220px, 280px) minmax(260px, 340px) minmax(0, 1fr);
+      grid-template-columns: minmax(220px, 270px) minmax(300px, 390px) minmax(0, 1fr);
     }
   }
 
@@ -419,15 +487,19 @@
     }
   }
 
-  .mail-pane-head {
+  .mail-pane-head,
+  .mail-list-tools {
     display: flex;
     flex-shrink: 0;
     align-items: center;
-    justify-content: space-between;
     gap: 8px;
-    padding: 10px 12px;
+    padding: 8px 12px;
     border-bottom: 1px solid var(--color-line);
     background: var(--color-paper-2);
+  }
+
+  .mail-pane-head {
+    justify-content: space-between;
     color: var(--color-mute);
     font-size: 11px;
     font-weight: 650;
@@ -435,8 +507,15 @@
     text-transform: uppercase;
   }
 
+  .mail-list-tools {
+    justify-content: space-between;
+    color: var(--color-mute);
+    font-size: 12px;
+  }
+
   .mail-pane-title {
     min-width: 0;
+    flex: 1;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -455,28 +534,40 @@
   .mail-box,
   .mail-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: start;
     border-bottom: 1px solid var(--color-line);
   }
 
-  .mail-box.active,
-  .mail-row.active {
+  .mail-box {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: stretch;
+  }
+
+  .mail-row {
+    grid-template-columns: minmax(0, 1fr) 40px;
+    align-items: stretch;
+  }
+
+  .mail-box.active {
     background: var(--color-paper-2);
+  }
+
+  .mail-row.active {
+    background: color-mix(in oklab, var(--color-accent) 7%, var(--color-paper));
+    box-shadow: inset 2px 0 0 var(--color-accent);
   }
 
   .mail-box-main,
   .mail-row-main {
-    display: grid;
     min-width: 0;
-    padding: 10px 8px 10px 12px;
     text-align: left;
   }
 
   .mail-box-main {
+    display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     gap: 10px;
     align-items: center;
+    padding: 10px 8px 10px 12px;
   }
 
   .mail-avatar {
@@ -498,11 +589,9 @@
     gap: 1px;
   }
 
-  .mail-box-name,
-  .mail-sender,
-  .mail-subject {
-    display: flex;
-    min-width: 0;
+  .mail-box-name {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: 6px;
     color: var(--color-ink);
@@ -510,60 +599,127 @@
     font-weight: 650;
   }
 
+  .mail-local,
+  .mail-sender,
+  .mail-subject,
+  .mail-box-domain,
+  .mail-box-preview,
+  .mail-snippet {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .mail-box-domain,
   .mail-box-preview,
   .mail-snippet,
   .mail-time,
   .mail-reader-meta {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
     color: var(--color-mute);
     font-size: 11px;
   }
 
-  .mail-unread,
-  .mail-count {
+  .mail-unread {
     display: inline-flex;
     min-width: 18px;
     height: 18px;
+    flex-shrink: 0;
     align-items: center;
     justify-content: center;
     padding: 0 6px;
     border-radius: 999px;
+    background: var(--color-ink);
+    color: var(--color-paper);
     font-size: 10px;
     font-weight: 700;
   }
 
-  .mail-unread {
+  .mail-box-actions,
+  .mail-row-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 6px 4px;
+    border-left: 1px solid transparent;
+  }
+
+  .mail-row-actions {
+    border-left: 1px solid var(--color-line);
+    background: var(--color-paper-2);
+  }
+
+  .mail-row-main {
+    display: grid;
+    grid-template-columns: 12px minmax(0, 1fr) max-content;
+    column-gap: 8px;
+    row-gap: 2px;
+    align-items: center;
+    padding: 10px 10px 10px 12px;
+  }
+
+  .mail-dot {
+    grid-row: 1 / span 3;
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: transparent;
+  }
+
+  .mail-dot.on {
     background: var(--color-ink);
-    color: var(--color-paper);
   }
 
-  .mail-count {
-    background: var(--color-paper-3);
+  .mail-sender {
+    color: var(--color-ink);
+    font-size: 13px;
+    font-weight: 650;
+  }
+
+  .mail-time {
+    flex-shrink: 0;
+    max-width: 76px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .mail-subject {
+    grid-column: 2 / 4;
+    color: var(--color-ink);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .mail-snippet {
+    grid-column: 2 / 4;
+  }
+
+  .mail-row.read .mail-sender,
+  .mail-row.read .mail-subject,
+  .mail-row.read .mail-snippet,
+  .mail-row.read .mail-time {
     color: var(--color-mute);
+    font-weight: 500;
   }
 
-  .mail-box-actions {
-    display: flex;
-    padding: 8px 6px 0 0;
+  .mail-row.unread .mail-sender,
+  .mail-row.unread .mail-subject {
+    color: var(--color-ink);
+    font-weight: 750;
   }
 
-  .mail-row-top {
-    display: flex;
-    justify-content: space-between;
-    gap: 8px;
-  }
-
-  .mail-row.unread .mail-subject,
-  .mail-row.unread .mail-sender {
+  .mail-box.has-unread .mail-local {
     font-weight: 750;
   }
 
   .mail-code,
   .mail-code-lg {
-    margin-top: 6px;
+    margin-top: 4px;
     border: 1px solid color-mix(in oklab, var(--color-ok) 35%, var(--color-line));
     border-radius: 8px;
     background: color-mix(in oklab, var(--color-ok) 10%, var(--color-paper));
@@ -572,7 +728,9 @@
   }
 
   .mail-code {
+    grid-column: 2 / 4;
     display: inline-flex;
+    max-width: max-content;
     padding: 2px 6px;
     font-size: 11px;
     font-weight: 700;
@@ -590,15 +748,18 @@
     text-align: center;
   }
 
-  .mail-reader {
-    background: var(--color-paper);
-  }
-
   .mail-reader-head {
     display: grid;
     gap: 8px;
     padding: 14px 16px 12px;
     border-bottom: 1px solid var(--color-line);
+  }
+
+  .mail-reader-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
   }
 
   .mail-reader-head h3 {
@@ -622,8 +783,10 @@
     font-weight: 650;
   }
 
-  .mail-reader-actions {
-    justify-self: end;
+  .mail-reader-from {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .mail-code-lg {
@@ -669,7 +832,7 @@
 
   @media (max-width: 1099px) {
     .mail-shell {
-      min-height: min(70vh, 620px);
+      min-height: min(70vh, 640px);
       grid-template-columns: 1fr;
     }
 
@@ -678,12 +841,11 @@
     .mail-shell[data-pane='messages'] .mail-list,
     .mail-shell[data-pane='reader'] .mail-reader {
       display: flex;
-      min-height: min(70vh, 620px);
+      min-height: min(70vh, 640px);
     }
 
     .mail-back { display: inline-flex; }
-    .mail-list .mail-back { display: inline-flex; }
-    .mail-reader .mail-back { display: inline-flex; }
     .mail-pane-head .mail-back { margin-right: auto; }
+    .mail-box-actions { flex-direction: row; }
   }
 </style>
