@@ -34,6 +34,7 @@
   const vault = getVaultContext();
 
   $: usesTempMail = /@privatesolution\.org$/i.test(String(account?.email || ''));
+  $: usernameOrId = account?.username || account?.displayName || '';
 </script>
 
 <SlideOver
@@ -77,7 +78,7 @@
   </svelte:fragment>
 
   <div>
-    <FieldRow label="Username" value={account.username}>
+    <FieldRow label="Username / ID" value={usernameOrId}>
       <svelte:fragment slot="icon"><IconUser size={13} stroke={1.8} /></svelte:fragment>
     </FieldRow>
     <FieldRow label="Email" value={account.email}>

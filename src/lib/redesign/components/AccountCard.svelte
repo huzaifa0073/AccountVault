@@ -12,6 +12,8 @@
 
   const dispatch = createEventDispatcher();
 
+  $: usernameOrId = account.username || account.displayName || '';
+
 </script>
 
 {#if layout === 'list'}
@@ -38,7 +40,7 @@
 
     <div class="min-w-0 flex-1">
       <h3 class="truncate text-[14px] font-semibold tracking-[-0.02em] text-ink">{account.title}</h3>
-      <p class="truncate text-[12px] text-mute">{account.email || account.username}</p>
+      <p class="truncate text-[12px] text-mute">{usernameOrId || account.email}</p>
     </div>
 
     <div class="flex h-5 shrink-0 items-center gap-1.5 max-sm:hidden">
@@ -90,7 +92,7 @@
         </div>
         <div class="min-w-0">
           <h3 class="truncate text-[15px] font-semibold tracking-[-0.02em] text-ink">{account.title}</h3>
-          <p class="truncate text-[13px] text-mute">{account.email || account.username}</p>
+          <p class="truncate text-[13px] text-mute">{usernameOrId || account.email}</p>
         </div>
       </div>
       <div

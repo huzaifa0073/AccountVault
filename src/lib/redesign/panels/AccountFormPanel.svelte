@@ -439,19 +439,10 @@
     </div>
 
     <Field
-      id="rd-form-title"
-      label="Display name"
-      hint="Optional"
-      placeholder="Defaults to the platform name"
-      bind:value={form.title}
-      on:input={touch}
-    />
-
-    <Field
       id="rd-form-username"
-      label="Username"
+      label="Username or ID"
       hint="Optional"
-      placeholder="Username or ID"
+      placeholder="Username, gamer tag, handle, or account ID"
       bind:value={form.username}
       on:input={touch}
     />

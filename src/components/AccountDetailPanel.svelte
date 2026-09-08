@@ -54,6 +54,7 @@
   export let onOpenTempMail = (_address = '') => {};
 
   $: accountUsesTempMail = /@privatesolution\.org$/i.test(String(selectedAccount?.loginEmail || ''));
+  $: selectedUsernameOrId = selectedAccount?.username || selectedAccount?.displayName || '';
 
   export let hideBrokenCardIcon = () => {};
   export let toggleFavorite = () => {};
@@ -456,18 +457,18 @@
               <div class="account-edit-actions account-edit-inline-actions" aria-label="Username actions">
                 <FieldCopyButton
                   copied={copiedEditorField === 'account-id'}
-                  disabled={!selectedAccount.username}
+                  disabled={!selectedUsernameOrId}
                   ariaLabel={copiedEditorField === 'account-id' ? 'Username / ID copied' : 'Copy username or ID'}
                   title={copiedEditorField === 'account-id' ? 'Copied' : 'Copy'}
-                  on:click={(event) => copyEditorValue(event, 'account-id', selectedAccount.username)}
+                  on:click={(event) => copyEditorValue(event, 'account-id', selectedUsernameOrId)}
                 />
               </div>
             </div>
             <div class="account-edit-control">
               <input
                 id={`account-username-${selectedAccount.id}`}
-                value={selectedAccount.username}
-                placeholder="Username or ID"
+                value={selectedUsernameOrId}
+                placeholder="Username, gamer tag, handle, or account ID"
                 on:input={(event) => updateAccount(selectedAccount.id, 'username', event.currentTarget.value)}
               />
             </div>
@@ -850,16 +851,16 @@
         <div class="account-read-rows">
           <div class="account-read-row copy-friendly-row">
             <span class="account-read-label">Username / ID</span>
-            <strong class="account-read-value">{selectedAccount.username || 'Not added'}</strong>
+            <strong class="account-read-value">{selectedUsernameOrId || 'Not added'}</strong>
             <div class="account-read-actions">
               <button
                 class="read-copy-button"
                 class:copied={copiedEditorField === 'account-id'}
                 type="button"
-                disabled={!selectedAccount.username}
+                disabled={!selectedUsernameOrId}
                 aria-label={copiedEditorField === 'account-id' ? 'Username / ID copied' : 'Copy username or ID'}
                 title={copiedEditorField === 'account-id' ? 'Copied' : 'Copy'}
-                on:click={(event) => copyEditorValue(event, 'account-id', selectedAccount.username)}
+                on:click={(event) => copyEditorValue(event, 'account-id', selectedUsernameOrId)}
               >
                 {#if copiedEditorField === 'account-id'}<IconCheck size={16} stroke={2.2} />{:else}<IconCopy size={16} stroke={1.9} />{/if}
               </button>

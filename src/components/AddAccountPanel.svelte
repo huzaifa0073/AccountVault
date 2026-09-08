@@ -273,7 +273,7 @@
       <span>Username / ID</span>
       <small>(optional)</small>
     </span>
-    <input bind:value={form.username} placeholder="Username or ID" />
+    <input bind:value={form.username} placeholder="Username, gamer tag, handle, or account ID" />
   </label>
 
   <div class="add-panel-credentials-row">

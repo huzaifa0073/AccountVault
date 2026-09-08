@@ -21,13 +21,19 @@ export function formatUpdatedAt(value) {
 export function toUiAccount(account) {
   if (!account) return null;
   const platform = account.gameName || account.service || 'Account';
+  const displayName = String(account.displayName || '').trim();
+  const username = String(account.username || displayName || '').trim();
   return {
     id: account.id,
     title: platform,
     platform,
     logo: account.iconUrl || '',
     email: account.loginEmail || account.email || '',
-    username: account.username || '',
+    // `displayName` is legacy account data. It remains stored unchanged, while
+    // the single Username / ID UI uses it only when a username has not yet
+    // been saved for that account.
+    displayName,
+    username,
     password: account.password || '',
     category: account.category || 'Gaming',
     status: account.status || 'Active',
@@ -46,11 +52,13 @@ export function toUiAccount(account) {
 /** Map redesign form/detail fields back into vault account fields. */
 export function toVaultFields(ui) {
   const platform = String(ui.platform || ui.title || '').trim();
+  const legacyDisplayName = String(ui.displayName || '').trim();
   return {
     gameName: platform,
     iconUrl: ui.logo || defaultGameIcon(platform),
     service: serializeAccountTags(ui.tags || []),
-    username: String(ui.username || '').trim(),
+    username: String(ui.username || legacyDisplayName || '').trim(),
+    ...(legacyDisplayName ? { displayName: legacyDisplayName } : {}),
     loginEmail: String(ui.email || '').trim(),
     email: String(ui.email || '').trim(),
     password: ui.password || '',

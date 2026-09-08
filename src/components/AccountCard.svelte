@@ -17,7 +17,7 @@
   $: title = (account.gameName || 'Account').trim();
   $: tags = parseAccountTags(account.service);
   $: tagTitle = tags.map((tag) => formatTagLabel(tag)).join(' ');
-  $: identity = account.loginEmail || account.username || 'No login saved';
+  $: identity = account.username || account.displayName || account.loginEmail || 'No login saved';
 
   function handleIconError(event) {
     if (typeof onIconError === 'function') onIconError(event);

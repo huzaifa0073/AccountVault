@@ -52,6 +52,9 @@ export function normalizeAccount(account) {
     gameName,
     iconUrl: normalizeIconUrl(account.iconUrl) || defaultGameIcon(gameName),
     service,
+    // Older vaults can contain an account-level display name. Keep it intact so
+    // loading, editing, and re-saving a vault never discards that legacy value.
+    displayName: account.displayName ?? '',
     username: account.username ?? '',
     loginEmail: account.loginEmail ?? account.email ?? '',
     email: account.email ?? account.loginEmail ?? '',
@@ -116,6 +119,7 @@ export function accountEditableSnapshot(account) {
     status: normalized.status,
     expiresAt: normalized.expiresAt || '',
     service: normalized.service || '',
+    displayName: normalized.displayName || '',
     username: normalized.username || '',
     loginEmail: normalized.loginEmail || '',
     password: normalized.password || '',

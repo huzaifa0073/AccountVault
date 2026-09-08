@@ -99,7 +99,7 @@
     .filter((a) => (activePlatform ? a.platform === activePlatform : true));
   $: filtered = scoped.filter((a) => {
     if (!query) return true;
-    const haystack = `${a.title} ${a.platform} ${a.email} ${a.username} ${(a.tags || []).join(' ')}`.toLowerCase();
+    const haystack = `${a.title} ${a.platform} ${a.email} ${a.username} ${a.displayName || ''} ${(a.tags || []).join(' ')}`.toLowerCase();
     return haystack.includes(query.toLowerCase());
   });
   $: visible =
