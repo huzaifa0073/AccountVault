@@ -52,8 +52,154 @@ export async function ensureBurnerTables(env) {
     )`),
     env.DB.prepare(
       `CREATE INDEX IF NOT EXISTS idx_burner_usage_period ON burner_usage(period, updated_at DESC)`
+    ),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS burner_orders (
+      order_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      period TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT '',
+      sms_received INTEGER NOT NULL DEFAULT 0,
+      quota_refund_token TEXT NOT NULL DEFAULT '',
+      quota_refunded_at TEXT,
+      canceled_at TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (order_id, user_id)
+    )`),
+    env.DB.prepare(
+      `CREATE INDEX IF NOT EXISTS idx_burner_orders_user_period ON burner_orders(user_id, period, updated_at DESC)`
     )
   ]);
+}
+
+function burnerOrderId(order) {
+  return String(order?.id || '').trim();
+}
+
+export function burnerOrderHasSms(order) {
+  return Boolean(
+    order?.latestCode ||
+      order?.latestSms ||
+      (Array.isArray(order?.sms) && order.sms.length > 0)
+  );
+}
+
+export function isCanceledBurnerOrder(order) {
+  return ['CANCELED', 'CANCELLED'].includes(String(order?.status || '').trim().toUpperCase());
+}
+
+function refundToken(orderId, now) {
+  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+  return `${orderId}:${now}:${Math.random().toString(36).slice(2)}`;
+}
+
+/**
+ * Stores the provider's current state for an order that belongs to this user.
+ * Existing orders created before this table was introduced are adopted only
+ * when they are the usage record's current order, so a caller cannot claim a
+ * different customer's shared-provider order.
+ */
+export async function syncBurnerOrder(env, userId, order, { trustedPurchase = false } = {}) {
+  const orderId = burnerOrderId(order);
+  if (!orderId) return false;
+
+  await ensureBurnerTables(env);
+  const period = burnerPeriodKey();
+  const now = new Date().toISOString();
+
+  if (!trustedPurchase) {
+    const usage = await env.DB.prepare(
+      `SELECT last_order_id FROM burner_usage
+       WHERE user_id = ? AND period = ? AND buy_count > 0`
+    )
+      .bind(userId, period)
+      .first();
+    if (String(usage?.last_order_id || '') !== orderId) return false;
+  }
+
+  const smsReceived = burnerOrderHasSms(order) ? 1 : 0;
+  await env.DB.prepare(
+    `INSERT INTO burner_orders (
+       order_id, user_id, period, status, sms_received, created_at, updated_at
+     ) VALUES (?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(order_id, user_id) DO UPDATE SET
+       status = excluded.status,
+       sms_received = CASE
+         WHEN burner_orders.sms_received = 1 OR excluded.sms_received = 1 THEN 1
+         ELSE 0
+       END,
+       canceled_at = CASE
+         WHEN upper(excluded.status) IN ('CANCELED', 'CANCELLED') THEN excluded.updated_at
+         ELSE burner_orders.canceled_at
+       END,
+       updated_at = excluded.updated_at`
+  )
+    .bind(orderId, userId, period, String(order?.status || ''), smsReceived, now, now)
+    .run();
+
+  return true;
+}
+
+/**
+ * Refunds a monthly credit exactly once for a confirmed, unused cancellation.
+ * The order marker and usage decrement are in one D1 batch, making repeated
+ * cancel requests harmless and keeping D1 as the quota authority.
+ */
+export async function refundUnusedBurnerOrder(env, userId, order) {
+  const orderId = burnerOrderId(order);
+  if (!orderId || !isCanceledBurnerOrder(order) || burnerOrderHasSms(order)) return false;
+
+  await ensureBurnerTables(env);
+  const period = burnerPeriodKey();
+  const now = new Date().toISOString();
+  const token = refundToken(orderId, now);
+  const status = String(order?.status || 'Canceled');
+
+  const results = await env.DB.batch([
+    env.DB.prepare(
+      `UPDATE burner_orders
+       SET status = ?, canceled_at = ?, quota_refund_token = ?, quota_refunded_at = ?, updated_at = ?
+       WHERE order_id = ? AND user_id = ? AND period = ?
+         AND sms_received = 0 AND quota_refund_token = ''`
+    ).bind(status, now, token, now, now, orderId, userId, period),
+    env.DB.prepare(
+      `UPDATE burner_usage
+       SET buy_count = CASE WHEN buy_count > 0 THEN buy_count - 1 ELSE 0 END,
+           updated_at = ?
+       WHERE user_id = ? AND period = ? AND buy_count > 0
+         AND EXISTS (
+           SELECT 1 FROM burner_orders
+           WHERE order_id = ? AND user_id = ? AND period = ?
+             AND quota_refund_token = ?
+         )`
+    ).bind(now, userId, period, orderId, userId, period, token)
+  ]);
+
+  return Number(results?.[0]?.meta?.changes || 0) > 0;
+}
+
+/** Records an order state and applies the one-time unused-cancellation refund when eligible. */
+export async function reconcileBurnerOrder(
+  env,
+  userId,
+  order,
+  { allowRefund = true, ...syncOptions } = {}
+) {
+  const tracked = await syncBurnerOrder(env, userId, order, syncOptions);
+  if (!tracked) return { tracked: false, refunded: false };
+  const refunded = allowRefund ? await refundUnusedBurnerOrder(env, userId, order) : false;
+  return { tracked: true, refunded };
+}
+
+export async function currentBurnerOrderId(env, userId) {
+  await ensureBurnerTables(env);
+  const row = await env.DB.prepare(
+    `SELECT last_order_id FROM burner_usage
+     WHERE user_id = ? AND period = ? AND buy_count > 0`
+  )
+    .bind(userId, burnerPeriodKey())
+    .first();
+  return String(row?.last_order_id || '');
 }
 
 export function isPaidBurnerPlan(plan) {

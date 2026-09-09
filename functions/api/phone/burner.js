@@ -2,8 +2,10 @@ import { json } from '../../_shared/auth.js';
 import { resolveBillingUser } from '../../_shared/billing.js';
 import {
   consumeBurnerBuy,
+  currentBurnerOrderId,
   getBurnerAccess,
-  publicQuotaView
+  publicQuotaView,
+  reconcileBurnerOrder
 } from '../../_shared/burner-quota.js';
 import {
   fivesimFetch,
@@ -92,6 +94,30 @@ async function loadPrices(env, { country = '', product = '' } = {}) {
   return fivesimFetch(env, '/guest/prices', { auth: false, searchParams });
 }
 
+/**
+ * Repairs legacy usage rows lazily from the provider's authoritative order
+ * state. A failed provider check never changes quota; it only leaves the last
+ * known server-side count in place until a later successful check.
+ */
+async function refreshedBurnerAccess(env, userId) {
+  let access = await getBurnerAccess(env, userId);
+  if (!access.used) return { access, verifiedOrderId: '' };
+
+  const orderId = await currentBurnerOrderId(env, userId);
+  if (!orderId) return { access, verifiedOrderId: '' };
+
+  try {
+    const providerOrder = await fivesimFetch(env, `/user/check/${orderId}`);
+    const publicOrder = publicOrderView(providerOrder);
+    await reconcileBurnerOrder(env, userId, publicOrder);
+    access = await getBurnerAccess(env, userId);
+    return { access, verifiedOrderId: publicOrder?.id || '' };
+  } catch {
+    // Do not refund on an unverified provider state or a provider failure.
+  }
+  return { access, verifiedOrderId: '' };
+}
+
 export async function onRequestPost({ request, env }) {
   let body = {};
   try {
@@ -106,8 +132,9 @@ export async function onRequestPost({ request, env }) {
   }
 
   const action = String(body.action || 'profile').toLowerCase();
-  const access = await getBurnerAccess(env, user.userId);
-  const quota = publicQuotaView(access);
+  const refreshed = await refreshedBurnerAccess(env, user.userId);
+  let access = refreshed.access;
+  let quota = publicQuotaView(access);
 
   try {
     if (action === 'quota' || action === 'profile') {
@@ -159,6 +186,10 @@ export async function onRequestPost({ request, env }) {
         limit: access.limit
       });
 
+      if (consumed) {
+        await reconcileBurnerOrder(env, user.userId, publicOrder, { trustedPurchase: true });
+      }
+
       const nextAccess = await getBurnerAccess(env, user.userId);
       if (!consumed) {
         // Extremely rare race: 5sim succeeded but quota was already used.
@@ -181,19 +212,44 @@ export async function onRequestPost({ request, env }) {
     if (action === 'check') {
       const id = sanitizeOrderId(body.id || body.orderId);
       const order = await fivesimFetch(env, `/user/check/${id}`);
-      return json({ ready: true, order: publicOrderView(order), quota });
+      const publicOrder = publicOrderView(order);
+      await reconcileBurnerOrder(env, user.userId, publicOrder);
+      access = await getBurnerAccess(env, user.userId);
+      quota = publicQuotaView(access);
+      return json({ ready: true, order: publicOrder, quota });
     }
 
     if (action === 'cancel') {
       const id = sanitizeOrderId(body.id || body.orderId);
+      let providerStateWasVerified = refreshed.verifiedOrderId === id;
+      if (!providerStateWasVerified) {
+        try {
+          const checkedOrder = publicOrderView(await fivesimFetch(env, `/user/check/${id}`));
+          await reconcileBurnerOrder(env, user.userId, checkedOrder);
+          providerStateWasVerified = Boolean(checkedOrder?.id === id);
+        } catch {
+          // A cancellation may still be recorded, but without a trustworthy
+          // SMS state it must not return a quota credit yet.
+        }
+      }
       const order = await fivesimFetch(env, `/user/cancel/${id}`);
-      return json({ ready: true, order: publicOrderView(order), quota });
+      const publicOrder = publicOrderView(order);
+      await reconcileBurnerOrder(env, user.userId, publicOrder, {
+        allowRefund: providerStateWasVerified
+      });
+      access = await getBurnerAccess(env, user.userId);
+      quota = publicQuotaView(access);
+      return json({ ready: true, order: publicOrder, quota });
     }
 
     if (action === 'finish') {
       const id = sanitizeOrderId(body.id || body.orderId);
       const order = await fivesimFetch(env, `/user/finish/${id}`);
-      return json({ ready: true, order: publicOrderView(order), quota });
+      const publicOrder = publicOrderView(order);
+      await reconcileBurnerOrder(env, user.userId, publicOrder);
+      access = await getBurnerAccess(env, user.userId);
+      quota = publicQuotaView(access);
+      return json({ ready: true, order: publicOrder, quota });
     }
 
     if (action === 'bootstrap') {
