@@ -14,6 +14,8 @@ export function blankForm() {
     category: 'Gaming',
     linkedAccounts: [],
     links: [],
+    websiteUrl: '',
+    logoManual: false,
     status: 'Active',
     expiresAt: '',
     newLinkType: 'Custom link',
@@ -48,9 +50,12 @@ export function normalizeAccount(account) {
     account.service && account.service !== gameName ? account.service : '';
   const service = serializeAccountTags(parseAccountTags(rawService));
 
+  const logoManual = Boolean(account.logoManual);
   return {
     gameName,
-    iconUrl: normalizeIconUrl(account.iconUrl) || defaultGameIcon(gameName),
+    iconUrl: logoManual
+      ? normalizeIconUrl(account.iconUrl)
+      : normalizeIconUrl(account.iconUrl) || defaultGameIcon(gameName),
     service,
     // Older vaults can contain an account-level display name. Keep it intact so
     // loading, editing, and re-saving a vault never discards that legacy value.
@@ -62,6 +67,8 @@ export function normalizeAccount(account) {
     category: account.category === 'Games' ? 'Gaming' : account.category ?? 'Gaming',
     linkedAccounts: Array.isArray(account.linkedAccounts) ? account.linkedAccounts : [],
     links: Array.isArray(account.links) ? account.links : [],
+    websiteUrl: String(account.websiteUrl || '').trim(),
+    logoManual,
     status: account.status ?? (account.expiresAt && new Date(account.expiresAt) < new Date() ? 'Expired' : 'Active'),
     expiresAt: account.expiresAt ?? '',
     recovery: account.recovery ?? '',
@@ -125,7 +132,9 @@ export function accountEditableSnapshot(account) {
     password: normalized.password || '',
     recovery: normalized.recovery || '',
     notes: normalized.notes || '',
-    iconUrl: normalized.iconUrl || ''
+    iconUrl: normalized.iconUrl || '',
+    websiteUrl: normalized.websiteUrl || '',
+    logoManual: Boolean(normalized.logoManual)
   });
 }
 

@@ -188,6 +188,22 @@ export function defaultGameIcon(value) {
   return gameLogoForText(value)?.logoUrl ?? '';
 }
 
+/** Built-in LoginScout / catalog logo for a platform or game name. */
+export function builtinAccountLogo(name) {
+  const fromDefault = defaultGameIcon(name);
+  if (fromDefault) return fromDefault;
+
+  const text = normalizeLogoText(name);
+  if (!text) return '';
+  const rule = automaticLogoRules.find((item) =>
+    item.aliases.some((alias) => text === normalizeLogoText(alias) || logoRuleMatches(text, alias))
+  );
+  if (!rule) return '';
+  if (rule.logoUrl) return rule.logoUrl;
+  if (rule.icon) return simpleIconDataUrl(rule.icon, rule.color);
+  return '';
+}
+
 export function simpleIconDataUrl(icon, preferredColor = '') {
   if (!icon?.path) return '';
 

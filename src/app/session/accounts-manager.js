@@ -40,6 +40,8 @@ export function buildNewAccountFromForm(form, { gameName, service }) {
     category: form.category,
     linkedAccounts: form.linkedAccounts,
     links: form.links,
+    websiteUrl: form.websiteUrl,
+    logoManual: Boolean(form.logoManual),
     status: form.status,
     expiresAt: form.expiresAt,
     recovery: form.recovery,

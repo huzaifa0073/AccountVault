@@ -23,6 +23,12 @@
   import { categoryOptions, linkedAccountTypes, quickLinkTypes, statusOptions } from '../demo-data.js';
   import { generateEmail, uid } from '../utils.js';
   import {
+    builtinAccountLogo,
+    requestWebsiteLogo,
+    websiteOriginFromUrl,
+    websiteUrlFromAccount
+  } from '../../../app/website-logo-client.js';
+  import {
     IconAlertTriangle,
     IconCheck,
     IconExternalLink,
@@ -32,7 +38,8 @@
     IconPlus,
     IconRefresh,
     IconShieldLock,
-    IconTrash
+    IconTrash,
+    IconX
   } from '../icons.js';
 
   const popularPlatformNames = new Set(
@@ -66,6 +73,8 @@
     tags: [],
     linkedAccounts: [],
     links: [],
+    websiteUrl: '',
+    logoManual: false,
     recovery: '',
     notes: ''
   };
@@ -93,6 +102,12 @@
   let linkedOpen = false;
   let linksOpen = false;
   let recoveryOpen = false;
+  let logoBusy = false;
+  let logoError = '';
+  let logoSource = '';
+  let logoRequest = 0;
+  let websiteTimer = null;
+  let lastWebsiteOrigin = '';
 
   $: credentials = ($state ?? {}).mailCredentials || { username: '', authHash: '' };
   $: latestCode =
@@ -124,11 +139,32 @@
   // Reload the draft each time the panel opens.
   $: if (open && !wasOpen) {
     wasOpen = true;
-    form = account ? { ...emptyForm, ...account, tags: [...(account.tags || [])] } : { ...emptyForm };
+    form = account
+      ? {
+          ...emptyForm,
+          ...account,
+          tags: [...(account.tags || [])],
+          websiteUrl: account.websiteUrl || websiteUrlFromAccount(account),
+          logoManual: Boolean(account.logoManual)
+        }
+      : { ...emptyForm };
     detail = 'simple';
     saveState = 'clean';
     error = '';
+    logoBusy = false;
+    logoError = '';
+    logoSource = account?.logo ? (account.logoManual ? 'manual' : 'saved') : '';
+    lastWebsiteOrigin = websiteOriginFromUrl(form.websiteUrl).ok
+      ? websiteOriginFromUrl(form.websiteUrl).origin
+      : '';
     resetTempMailSession();
+    const builtin = builtinAccountLogo(form.platform) || platformCatalog.find((p) => p.name === form.platform)?.logo;
+    if (builtin && !form.logo && !form.logoManual) {
+      form.logo = builtin;
+      logoSource = 'platform';
+    } else if (form.websiteUrl && !form.logoManual && !form.logo) {
+      void maybeDiscoverWebsiteLogo(form.websiteUrl, { immediate: true });
+    }
   } else if (!open && wasOpen) {
     wasOpen = false;
     resetTempMailSession();
@@ -145,7 +181,10 @@
           ? 'Save changes'
           : 'Add to vault';
 
-  onDestroy(() => stopTempMailPolling());
+  onDestroy(() => {
+    stopTempMailPolling();
+    if (websiteTimer) window.clearTimeout(websiteTimer);
+  });
 
   function touch() {
     if (saveState !== 'saving') saveState = 'unsaved';
@@ -258,8 +297,95 @@
   function onPlatform(name) {
     form.platform = name;
     if (!form.title) form.title = name;
-    form.logo = platformCatalog.find((p) => p.name === name)?.logo || '';
+    const builtin = platformCatalog.find((p) => p.name === name)?.logo || builtinAccountLogo(name) || '';
+    if (builtin && !form.logoManual) {
+      form.logo = builtin;
+      logoSource = 'platform';
+    } else if (!form.logoManual) {
+      form.logo = '';
+      logoSource = '';
+      if (form.websiteUrl) void maybeDiscoverWebsiteLogo(form.websiteUrl, { immediate: true });
+    }
     touch();
+  }
+
+  function onWebsiteUrlInput() {
+    touch();
+    form.logoManual = false;
+    void maybeDiscoverWebsiteLogo(form.websiteUrl);
+  }
+
+  function clearDetectedLogo() {
+    form.logo = '';
+    form.logoManual = true;
+    logoSource = 'manual';
+    logoError = '';
+    touch();
+  }
+
+  async function maybeDiscoverWebsiteLogo(rawUrl, { immediate = false } = {}) {
+    if (websiteTimer) {
+      window.clearTimeout(websiteTimer);
+      websiteTimer = null;
+    }
+    const parsed = websiteOriginFromUrl(rawUrl);
+    if (!parsed.ok) {
+      logoError = rawUrl.trim() ? parsed.error : '';
+      if (!rawUrl.trim() && logoSource === 'website') {
+        form.logo = '';
+        logoSource = '';
+      }
+      return;
+    }
+
+    const builtin =
+      platformCatalog.find((p) => p.name === form.platform)?.logo || builtinAccountLogo(form.platform) || '';
+    if (builtin) {
+      if (!form.logoManual && !form.logo) {
+        form.logo = builtin;
+        logoSource = 'platform';
+      }
+      return;
+    }
+
+    const run = async () => {
+      if (form.logo && !form.logoManual && parsed.origin === lastWebsiteOrigin) return;
+      const requestId = ++logoRequest;
+      logoBusy = true;
+      logoError = '';
+      try {
+        const result = await requestWebsiteLogo(parsed.href, credentials);
+        if (requestId !== logoRequest) return;
+        lastWebsiteOrigin = parsed.origin;
+        if (!result.ok) {
+          logoError = result.error || '';
+          return;
+        }
+        if (result.logoUrl) {
+          form.logo = result.logoUrl;
+          logoSource = 'website';
+          form.logoManual = false;
+          touch();
+        } else if (logoSource !== 'platform') {
+          form.logo = '';
+          logoSource = '';
+        }
+      } catch (err) {
+        if (requestId !== logoRequest) return;
+        logoError = err.message || 'Could not find a website logo.';
+      } finally {
+        if (requestId === logoRequest) logoBusy = false;
+      }
+    };
+
+    if (immediate) {
+      await run();
+      return;
+    }
+    websiteTimer = window.setTimeout(() => {
+      websiteTimer = null;
+      void run();
+    }, 450);
   }
 
   function addLinked() {
@@ -347,6 +473,48 @@
         on:select={(e) => onPlatform(e.detail)}
         placeholder="Search games and platforms"
       />
+    </div>
+
+    <div>
+      <Label forId="rd-form-website" hint="Optional">Website URL</Label>
+      <div class="flex items-center gap-2.5">
+        <div
+          class="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-line)] {form.logo
+            ? 'bg-[var(--color-logo-tile)]'
+            : 'bg-[var(--color-paper-2)]'}"
+          aria-hidden="true"
+        >
+          {#if form.logo}
+            <img src={form.logo} alt="" class="size-7 object-contain" />
+          {:else}
+            <span class="text-[15px] font-semibold text-ink">
+              {(form.platform || form.title || '?').slice(0, 1)}
+            </span>
+          {/if}
+        </div>
+        <Input
+          id="rd-form-website"
+          class="min-w-0 flex-1"
+          type="url"
+          placeholder="https://archivehd.net/dashboard"
+          bind:value={form.websiteUrl}
+          on:input={onWebsiteUrlInput}
+        />
+        {#if form.logo && logoSource === 'website'}
+          <IconButton label="Remove detected logo" size="lg" class="border border-[var(--color-line)]" on:click={clearDetectedLogo}>
+            <IconX size={16} stroke={1.7} />
+          </IconButton>
+        {/if}
+      </div>
+      {#if logoBusy}
+        <p class="mt-1.5 text-[12px] text-mute">Looking up website logo…</p>
+      {:else if logoError}
+        <p class="mt-1.5 text-[12px] text-danger" role="alert">{logoError}</p>
+      {:else if form.logo && logoSource === 'website'}
+        <p class="mt-1.5 text-[12px] text-mute">Using the website icon for {websiteOriginFromUrl(form.websiteUrl).host || 'this site'}.</p>
+      {:else if form.logo && (logoSource === 'platform' || platformMatch?.logo)}
+        <p class="mt-1.5 text-[12px] text-mute">Using the LoginScout platform logo.</p>
+      {/if}
     </div>
 
     <div>

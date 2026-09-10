@@ -24,6 +24,13 @@
   import ImportVaultDialog from '../panels/ImportVaultDialog.svelte';
   import PaywallDialog from '../panels/PaywallDialog.svelte';
   import { toAddForm, toUiAccount, toVaultFields } from '../account-adapter.js';
+  import {
+    accountNeedsBuiltinLogo,
+    accountNeedsWebsiteLogo,
+    builtinAccountLogo,
+    requestWebsiteLogo,
+    websiteUrlFromAccount
+  } from '../../../app/website-logo-client.js';
   import { appNav, categoryGroups, platformGroups } from '../nav.js';
   import {
     IconArchive,
@@ -53,6 +60,7 @@
   let importOpen = false;
   let toast = '';
   let saveBusy = false;
+  const logoHydrateIds = new Set();
 
   /** Keep panel content mounted while the desktop rail animates closed. */
   let railOpen = false;
@@ -111,6 +119,10 @@
   $: sortLabel = sortOptions.find((o) => o.id === sort)?.label || '';
   $: panelOpen = Boolean(detailAccount) || formOpen;
   $: if (snap.upgradeOpen) paywallOpen = true;
+  $: if (browser && vaultAccounts.length) {
+    void hydrateMissingAccountLogos(vaultAccounts);
+  }
+
   $: if (detailAccount) {
     const fresh = accounts.find((a) => a.id === detailAccount.id);
     if (fresh && fresh !== detailAccount) detailAccount = fresh;
@@ -157,6 +169,40 @@
   onDestroy(() => {
     if (railCloseTimer) clearTimeout(railCloseTimer);
   });
+
+  async function hydrateMissingAccountLogos(list) {
+    const credentials = snap.mailCredentials || {};
+    const originCache = new Map();
+    let changed = false;
+    for (const account of list) {
+      if (logoHydrateIds.has(account.id)) continue;
+      if (accountNeedsBuiltinLogo(account)) {
+        logoHydrateIds.add(account.id);
+        vault.updateAccount(account.id, 'iconUrl', builtinAccountLogo(account.gameName));
+        changed = true;
+        continue;
+      }
+      if (!accountNeedsWebsiteLogo(account)) continue;
+      logoHydrateIds.add(account.id);
+      const url = websiteUrlFromAccount(account);
+      const originKey = url.split('/').slice(0, 3).join('/');
+      let logoUrl = originCache.get(originKey);
+      if (logoUrl === undefined) {
+        try {
+          const result = await requestWebsiteLogo(url, credentials);
+          logoUrl = result.ok ? result.logoUrl || '' : '';
+        } catch {
+          logoUrl = '';
+        }
+        originCache.set(originKey, logoUrl);
+      }
+      if (!logoUrl) continue;
+      vault.updateAccount(account.id, 'iconUrl', logoUrl);
+      if (!account.websiteUrl) vault.updateAccount(account.id, 'websiteUrl', url);
+      changed = true;
+    }
+    if (changed) await vault.flushPendingAccountEdits?.();
+  }
 
   function flash(message) {
     toast = message;

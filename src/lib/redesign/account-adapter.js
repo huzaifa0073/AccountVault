@@ -1,5 +1,6 @@
 import { parseAccountTags, serializeAccountTags } from '../../app/tags.js';
-import { defaultGameIcon } from '../../app/catalog.js';
+import { builtinAccountLogo } from '../../app/catalog.js';
+import { linksWithWebsiteUrl, websiteUrlFromAccount } from '../../app/website-logo-client.js';
 
 /** Format an ISO timestamp for card/detail display. */
 export function formatUpdatedAt(value) {
@@ -44,6 +45,8 @@ export function toUiAccount(account) {
     notes: account.notes || '',
     linkedAccounts: Array.isArray(account.linkedAccounts) ? account.linkedAccounts : [],
     links: Array.isArray(account.links) ? account.links : [],
+    websiteUrl: websiteUrlFromAccount(account),
+    logoManual: Boolean(account.logoManual),
     updatedAt: formatUpdatedAt(account.updatedAt),
     updatedAtRaw: account.updatedAt || ''
   };
@@ -53,9 +56,12 @@ export function toUiAccount(account) {
 export function toVaultFields(ui) {
   const platform = String(ui.platform || ui.title || '').trim();
   const legacyDisplayName = String(ui.displayName || '').trim();
+  const websiteUrl = String(ui.websiteUrl || '').trim();
+  const logoManual = Boolean(ui.logoManual);
+  const logo = String(ui.logo || '').trim();
   return {
     gameName: platform,
-    iconUrl: ui.logo || defaultGameIcon(platform),
+    iconUrl: logoManual ? logo : logo || builtinAccountLogo(platform),
     service: serializeAccountTags(ui.tags || []),
     username: String(ui.username || legacyDisplayName || '').trim(),
     ...(legacyDisplayName ? { displayName: legacyDisplayName } : {}),
@@ -68,7 +74,9 @@ export function toVaultFields(ui) {
     recovery: ui.recovery || '',
     notes: ui.notes || '',
     linkedAccounts: Array.isArray(ui.linkedAccounts) ? ui.linkedAccounts : [],
-    links: Array.isArray(ui.links) ? ui.links : []
+    links: linksWithWebsiteUrl(ui.links, websiteUrl),
+    websiteUrl,
+    logoManual
   };
 }
 
@@ -86,6 +94,8 @@ export function toAddForm(ui) {
     category: fields.category,
     linkedAccounts: fields.linkedAccounts,
     links: fields.links,
+    websiteUrl: fields.websiteUrl,
+    logoManual: fields.logoManual,
     status: fields.status,
     expiresAt: fields.expiresAt,
     newLinkType: 'Custom link',
