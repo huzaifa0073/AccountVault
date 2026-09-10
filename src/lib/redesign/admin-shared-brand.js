@@ -63,3 +63,83 @@ export function brandColor(brand) {
   const hex = brand?.icon?.hex || brand?.hex;
   return hex ? `#${hex}` : '';
 }
+
+function parseHex(hex) {
+  const raw = String(hex || '')
+    .trim()
+    .replace(/^#/, '');
+  if (!/^[0-9a-fA-F]{6}$/.test(raw)) return null;
+  return {
+    r: Number.parseInt(raw.slice(0, 2), 16),
+    g: Number.parseInt(raw.slice(2, 4), 16),
+    b: Number.parseInt(raw.slice(4, 6), 16)
+  };
+}
+
+export function relativeLuminance(hex) {
+  const rgb = parseHex(hex);
+  if (!rgb) return 0.5;
+  const toLinear = (channel) => {
+    const value = channel / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * toLinear(rgb.r) + 0.7152 * toLinear(rgb.g) + 0.0722 * toLinear(rgb.b);
+}
+
+export function isDarkBrandColor(hex) {
+  return relativeLuminance(hex) < 0.18;
+}
+
+export function fallbackBrandMarkStyle() {
+  return {
+    iconColor: 'var(--color-ink)',
+    background: 'color-mix(in oklab, var(--color-ink) 10%, var(--color-paper-2))',
+    border: 'color-mix(in oklab, var(--color-ink) 18%, var(--color-line))',
+    glow: '0 0 0 1px color-mix(in oklab, var(--color-ink) 6%, transparent)'
+  };
+}
+
+/**
+ * Contrast-safe tile for a platform mark on the dark admin surface.
+ * Dark/monochrome glyphs get a lifted pad and light icon; bright brands
+ * get a tinted pad with a dark glyph; colorful brands keep a soft tint.
+ */
+export function brandMarkStyle(brand) {
+  if (!brand) return fallbackBrandMarkStyle();
+
+  if (brand.label === 'TikTok') {
+    return {
+      iconColor: '#F8FAFC',
+      background:
+        'linear-gradient(145deg, color-mix(in oklab, #25F4EE 24%, var(--color-paper-2)), color-mix(in oklab, #FE2C55 20%, var(--color-paper-2)))',
+      border: 'color-mix(in oklab, #25F4EE 36%, var(--color-line))',
+      glow: '0 0 14px -6px color-mix(in oklab, #FE2C55 48%, transparent)'
+    };
+  }
+
+  const hex = brandColor(brand);
+  if (!hex || isDarkBrandColor(hex)) {
+    return {
+      iconColor: '#F4F4F5',
+      background: 'color-mix(in oklab, #ffffff 13%, var(--color-paper-2))',
+      border: 'color-mix(in oklab, #ffffff 24%, var(--color-line))',
+      glow: '0 0 12px -6px color-mix(in oklab, #ffffff 38%, transparent)'
+    };
+  }
+
+  if (relativeLuminance(hex) > 0.72) {
+    return {
+      iconColor: '#18181B',
+      background: `color-mix(in oklab, ${hex} 70%, var(--color-paper-2))`,
+      border: `color-mix(in oklab, ${hex} 52%, var(--color-line))`,
+      glow: `0 0 12px -6px color-mix(in oklab, ${hex} 46%, transparent)`
+    };
+  }
+
+  return {
+    iconColor: hex,
+    background: `color-mix(in oklab, ${hex} 18%, var(--color-paper-2))`,
+    border: `color-mix(in oklab, ${hex} 38%, var(--color-line))`,
+    glow: `0 0 12px -6px color-mix(in oklab, ${hex} 42%, transparent)`
+  };
+}

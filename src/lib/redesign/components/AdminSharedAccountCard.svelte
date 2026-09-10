@@ -1,7 +1,7 @@
 <script>
   import { createEventDispatcher } from 'svelte';
   import IconButton from './IconButton.svelte';
-  import { brandColor, brandForPlatform } from '../admin-shared-brand.js';
+  import { brandForPlatform, brandMarkStyle } from '../admin-shared-brand.js';
   import {
     IconCheck,
     IconCopy,
@@ -27,7 +27,7 @@
   let copyTimer;
 
   $: brand = brandForPlatform(account.platform);
-  $: color = brandColor(brand) || 'var(--color-ink-2)';
+  $: mark = brandMarkStyle(brand);
   $: title = account.title || account.platform || 'Untitled login';
   $: identity = account.email || account.username || '';
 
@@ -51,7 +51,14 @@
 
 <article class="shared-card">
   <div class="shared-card-top">
-    <div class="shared-brand" style:--brand-color={color} aria-hidden="true">
+    <div
+      class="shared-brand"
+      style:--brand-icon={mark.iconColor}
+      style:--brand-fill={mark.background}
+      style:--brand-stroke={mark.border}
+      style:--brand-glow={mark.glow}
+      aria-hidden="true"
+    >
       {#if brand?.icon}
         <svg viewBox="0 0 24 24" fill="currentColor" focusable="false">
           <path d={brand.icon.path}></path>
@@ -197,10 +204,11 @@
     flex-shrink: 0;
     align-items: center;
     justify-content: center;
-    border: 1px solid color-mix(in oklab, var(--brand-color) 28%, var(--color-line));
+    border: 1px solid var(--brand-stroke);
     border-radius: 12px;
-    background: color-mix(in oklab, var(--brand-color) 14%, var(--color-paper-2));
-    color: var(--brand-color);
+    background: var(--brand-fill);
+    box-shadow: var(--brand-glow);
+    color: var(--brand-icon);
   }
 
   .shared-brand svg {
