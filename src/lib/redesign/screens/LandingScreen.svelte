@@ -1,4 +1,6 @@
 <script>
+  import { onMount } from 'svelte';
+  import { ensureMarketingAuth, heroAuthButtons, marketingAuth } from '$lib/auth-session.js';
   import Button from '../components/Button.svelte';
   import DesktopFrame from '../components/DesktopFrame.svelte';
   import LandingFooter from '../components/LandingFooter.svelte';
@@ -20,6 +22,14 @@
   let showcaseId = 'library';
   let activeStep = 0;
   let openFaq = 0;
+
+  $: auth = $marketingAuth;
+  $: heroButtons = heroAuthButtons(auth.authenticated);
+  $: authPending = !auth.resolved && !auth.authenticated;
+
+  onMount(() => {
+    void ensureMarketingAuth();
+  });
 
   const platformLogos = trustedPlatforms.slice(0, 16);
   const valueProps = [
@@ -121,9 +131,10 @@
           <p class="mt-6 max-w-lg text-[17px] leading-relaxed text-mute md:text-[19px]">
             The private library for gaming and service logins. Encrypted on this device, ready when you are.
           </p>
-          <div class="mt-8 flex flex-wrap items-center gap-3">
-            <Button size="lg" href="/signup">Create free vault</Button>
-            <Button variant="ghost" size="lg" href="/login">Sign in</Button>
+          <div class="mt-8 flex min-h-12 flex-wrap items-center gap-3" class:auth-ctas-pending={authPending} aria-hidden={authPending}>
+            {#each heroButtons as cta (cta.label)}
+              <Button size="lg" variant={cta.variant} href={cta.href}>{cta.label}</Button>
+            {/each}
           </div>
         </div>
 
@@ -370,6 +381,10 @@
     --lp-frame-shadow: var(--lp-shadow-lg);
     background: var(--color-paper);
     transition: background-color 200ms ease, color 200ms ease;
+  }
+
+  .auth-ctas-pending {
+    visibility: hidden;
   }
 
   :global(:root[data-theme='light'] .rd-root:not(.dark)) .lp-root {

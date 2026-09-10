@@ -6,6 +6,7 @@
   import { IconMenu2, IconX } from '../icons.js';
   import { getRedesignTheme } from '../theme.js';
   import { headerLinks } from '../nav.js';
+  import { ensureMarketingAuth, headerAuthButtons, marketingAuth } from '$lib/auth-session.js';
 
   const { theme, toggleTheme } = getRedesignTheme();
   let menuOpen = false;
@@ -14,11 +15,16 @@
 
   const links = headerLinks;
 
+  $: auth = $marketingAuth;
+  $: authButtons = headerAuthButtons(auth.authenticated);
+  $: authPending = !auth.resolved && !auth.authenticated;
+
   function closeMenu() {
     menuOpen = false;
   }
 
   onMount(() => {
+    void ensureMarketingAuth();
     if (!scrollSentinel || !('IntersectionObserver' in window)) return;
     const observer = new IntersectionObserver(([entry]) => {
       scrolled = !entry.isIntersecting;
@@ -45,8 +51,11 @@
 
     <div class="hidden items-center gap-1.5 sm:flex">
       <ThemeToggle theme={$theme} on:click={toggleTheme} />
-      <Button variant="ghost" size="sm" href="/login">Sign in</Button>
-      <Button size="sm" href="/signup">Create free vault</Button>
+      <div class="flex min-h-9 min-w-[11.5rem] items-center justify-end gap-1.5" class:auth-ctas-pending={authPending} aria-hidden={authPending}>
+        {#each authButtons as cta (cta.label)}
+          <Button variant={cta.variant} size="sm" href={cta.href}>{cta.label}</Button>
+        {/each}
+      </div>
     </div>
 
     <div class="flex items-center gap-1.5 sm:hidden">
@@ -76,9 +85,15 @@
             {link.label}
           </a>
         {/each}
-        <div class="mt-2 grid grid-cols-2 gap-2 border-t border-[var(--color-line)] pt-3">
-          <Button variant="secondary" size="md" href="/login">Sign in</Button>
-          <Button size="md" href="/signup">Create free vault</Button>
+        <div
+          class="mt-2 grid grid-cols-2 gap-2 border-t border-[var(--color-line)] pt-3"
+          class:auth-ctas-pending={authPending}
+          class:auth-ctas-single={auth.authenticated}
+          aria-hidden={authPending}
+        >
+          {#each authButtons as cta (cta.label)}
+            <Button variant={cta.variant === 'ghost' ? 'secondary' : cta.variant} size="md" href={cta.href}>{cta.label}</Button>
+          {/each}
         </div>
       </div>
     </nav>
@@ -109,6 +124,14 @@
     border-color: rgba(75, 96, 82, 0.2);
     background: color-mix(in oklab, #f8faf8 94%, transparent);
     box-shadow: 0 8px 28px rgba(33, 53, 40, 0.075);
+  }
+
+  .auth-ctas-pending {
+    visibility: hidden;
+  }
+
+  .auth-ctas-single :global(a) {
+    grid-column: 1 / -1;
   }
 
   @media (prefers-reduced-motion: reduce) {
