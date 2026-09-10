@@ -210,7 +210,9 @@
     tempMailBusy = true;
     tempMailError = '';
     try {
-      const created = await tempMailApi('create');
+      const created = await tempMailApi('create', {
+        displayName: ($state ?? {}).currentProfileName || ''
+      });
       mailbox = created.mailbox || null;
       if (!mailbox?.address) {
         throw new Error('Temporary mail did not return an address.');

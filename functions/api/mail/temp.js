@@ -101,7 +101,7 @@ async function setActiveMailbox(env, userId, address) {
     .run();
 }
 
-async function createMailbox(env, userId, { kept = false, label = '' } = {}) {
+async function createMailbox(env, userId, { kept = false, label = '', name = '', email = '' } = {}) {
   const now = Date.now();
   const createdAt = new Date(now).toISOString();
   const ttl = kept ? TEMP_MAIL_KEEP_TTL_MS : TEMP_MAIL_TTL_MS;
@@ -113,7 +113,11 @@ async function createMailbox(env, userId, { kept = false, label = '' } = {}) {
 
   let lastError = null;
   for (let attempt = 0; attempt < 8; attempt += 1) {
-    const { address, localPart } = await allocateTempAddress(env);
+    const { address, localPart } = await allocateTempAddress(env, {
+      userId,
+      email: email || userId,
+      name
+    });
     try {
       await env.DB.prepare(
         `INSERT INTO temp_mailboxes
@@ -212,7 +216,10 @@ export async function onRequestPost({ request, env }) {
 
   if (action === 'create') {
     // Keep old inboxes; just create a new active one.
-    const mailbox = await createMailbox(env, user.userId);
+    const mailbox = await createMailbox(env, user.userId, {
+      name: String(body.displayName || body.name || user.name || ''),
+      email: user.email || user.userId
+    });
     const messages = await messagesForAddress(env, mailbox.address, user.userId);
     const mailboxes = await listMailboxesForUser(env, user.userId);
     return json({

@@ -67,7 +67,12 @@ export function priceIdFor(plan, interval, env) {
 export async function resolveBillingUser(request, env, body = {}) {
   const session = await readSession(request, env);
   if (session?.email) {
-    return { userId: session.email, email: session.email, method: 'google' };
+    return {
+      userId: session.email,
+      email: session.email,
+      name: String(session.name || '').trim(),
+      method: 'google'
+    };
   }
 
   const username = normalizeUsername(body.username);
@@ -79,7 +84,7 @@ export async function resolveBillingUser(request, env, body = {}) {
     .first();
   if (!user || user.auth_hash !== authHash) return null;
 
-  return { userId: username, email: username.includes('@') ? username : '', method: 'username' };
+  return { userId: username, email: username.includes('@') ? username : '', name: '', method: 'username' };
 }
 
 export async function getEntitlement(env, userId) {

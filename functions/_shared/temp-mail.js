@@ -114,69 +114,124 @@ export function uniqueConstraintFailed(error) {
   return /UNIQUE constraint failed/i.test(String(error?.message || error || ''));
 }
 
-export const TEMP_MAIL_LOCAL_PREFIX = 'ls';
+export const TEMP_MAIL_FALLBACK_PREFIX = 'user';
 
-export function formatLsLocalPart(value) {
-  const n = Math.max(1, Math.floor(Number(value) || 1));
-  return `${TEMP_MAIL_LOCAL_PREFIX}-${String(n).padStart(3, '0')}`;
+export function normalizeTempMailPrefix(value) {
+  const cleaned = String(value || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z]/g, '')
+    .slice(0, 8);
+  return cleaned || TEMP_MAIL_FALLBACK_PREFIX;
 }
 
-export function parseLsSequenceNumber(value) {
+export function initialsFromName(value) {
+  const words = String(value || '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^A-Za-z\s_-]+/g, ' ')
+    .trim()
+    .split(/[\s_-]+/)
+    .map((word) => word.replace(/[^A-Za-z]/g, ''))
+    .filter((word) => word.length > 0);
+  if (words.length >= 2) {
+    return `${words[0][0]}${words[words.length - 1][0]}`.toLowerCase();
+  }
+  if (words.length === 1 && words[0].length >= 2) return words[0].slice(0, 2).toLowerCase();
+  if (words.length === 1) return words[0].toLowerCase();
+  return '';
+}
+
+export function tempMailPrefixFromIdentity({ name = '', email = '', userId = '' } = {}) {
+  const named = initialsFromName(name);
+  if (named.length >= 2) return named;
+  const account = initialsFromName(
+    String(email || userId || '')
+      .split('@')[0]
+      .replace(/[0-9]+/g, ' ')
+  );
+  if (named && account && account !== named) return normalizeTempMailPrefix(`${named}${account[0]}`);
+  if (account.length >= 2) return account;
+  return TEMP_MAIL_FALLBACK_PREFIX;
+}
+
+export function formatInitialsLocalPart(prefix, value) {
+  const n = Math.max(1, Math.floor(Number(value) || 1));
+  return `${normalizeTempMailPrefix(prefix)}-${n}`;
+}
+
+export function parseInitialsSequence(value, prefix) {
   const local = String(value || '')
     .trim()
     .toLowerCase()
     .split('@')[0];
-  const match = local.match(/^ls-(\d+)$/);
-  if (!match) return 0;
-  const n = Number(match[1]);
+  const expected = normalizeTempMailPrefix(prefix);
+  const match = local.match(/^([a-z]+)-(\d+)$/);
+  if (!match || match[1] !== expected) return 0;
+  const n = Number(match[2]);
   return Number.isFinite(n) && n > 0 ? n : 0;
 }
 
-export function isSequentialTempLocalPart(value) {
-  return parseLsSequenceNumber(value) > 0;
-}
-
-export function maxLsSequenceFromRows(rows = []) {
+export function maxInitialsSequenceFromRows(rows = [], prefix) {
   let max = 0;
   for (const row of rows || []) {
     const local = String(row?.local_part || '').trim() || String(row?.address || '').split('@')[0];
-    max = Math.max(max, parseLsSequenceNumber(local));
+    max = Math.max(max, parseInitialsSequence(local, prefix));
   }
   return max;
 }
 
-export function nextUnusedLsNumber({ maxExisting = 0, sequenceNext = 1, takenLocals = [] } = {}) {
+export function nextUnusedInitialsNumber({
+  prefix,
+  maxExisting = 0,
+  sequenceNext = 1,
+  takenLocals = []
+} = {}) {
   const taken = new Set(
     [...takenLocals]
       .map((value) => String(value || '').trim().toLowerCase().split('@')[0])
       .filter(Boolean)
   );
   let n = Math.max(1, Math.floor(Number(maxExisting) || 0) + 1, Math.floor(Number(sequenceNext) || 1));
-  while (taken.has(formatLsLocalPart(n))) n += 1;
+  while (taken.has(formatInitialsLocalPart(prefix, n))) n += 1;
   return n;
 }
 
-function lsSequenceName(domain) {
-  return `ls:${String(domain || DEFAULT_TEMP_MAIL_DOMAIN).trim().toLowerCase()}`;
+function initialsSequenceName(prefix, userId) {
+  const owner = String(userId || '').trim().toLowerCase() || 'anon';
+  return `initials:${normalizeTempMailPrefix(prefix)}:${owner}`;
 }
 
-async function existingLsMailboxRows(env, domain) {
-  const like = `ls-%@${domain}`;
+async function existingPrefixMailboxRows(env, prefix, domain, userId = '') {
+  const localLike = `${normalizeTempMailPrefix(prefix)}-%`;
+  const addressLike = `${localLike}@${domain}`;
+  if (userId) {
+    const { results } = await env.DB.prepare(
+      `SELECT local_part, address FROM temp_mailboxes
+       WHERE user_id = ? AND (lower(local_part) LIKE ? OR lower(address) LIKE ?)`
+    )
+      .bind(userId, localLike, addressLike)
+      .all()
+      .catch(() => ({ results: [] }));
+    return results || [];
+  }
   const { results } = await env.DB.prepare(
     `SELECT local_part, address FROM temp_mailboxes
-     WHERE lower(local_part) LIKE 'ls-%' OR lower(address) LIKE ?`
+     WHERE lower(local_part) LIKE ? OR lower(address) LIKE ?`
   )
-    .bind(like)
+    .bind(localLike, addressLike)
     .all()
     .catch(() => ({ results: [] }));
   return results || [];
 }
 
-export async function allocateTempAddress(env) {
+export async function allocateTempAddress(env, identity = {}) {
   const domain = tempMailDomain(env);
-  const name = lsSequenceName(domain);
-  const existing = await existingLsMailboxRows(env, domain);
-  const minNext = maxLsSequenceFromRows(existing) + 1;
+  const userId = String(identity.userId || identity.email || '').trim().toLowerCase();
+  const prefix = tempMailPrefixFromIdentity(identity);
+  const name = initialsSequenceName(prefix, userId);
+  const userRows = await existingPrefixMailboxRows(env, prefix, domain, userId);
+  const minNext = maxInitialsSequenceFromRows(userRows, prefix) + 1;
 
   await env.DB.prepare(
     `INSERT INTO temp_mail_sequences (name, next_value) VALUES (?, ?)
@@ -192,13 +247,13 @@ export async function allocateTempAddress(env) {
       .bind(name)
       .first();
     const n = Math.max(1, Number(updated?.next_value || minNext + 1) - 1);
-    const localPart = formatLsLocalPart(n);
+    const localPart = formatInitialsLocalPart(prefix, n);
     const address = `${localPart}@${domain}`;
     const collision = await env.DB.prepare('SELECT address FROM temp_mailboxes WHERE address = ?')
       .bind(address)
       .first();
     if (collision) continue;
-    return { localPart, address, domain };
+    return { localPart, address, domain, prefix };
   }
 
   const error = new Error('Could not allocate a unique temp-mail address.');

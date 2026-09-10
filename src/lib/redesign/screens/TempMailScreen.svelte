@@ -139,7 +139,7 @@
     error = '';
     selectedMessageId = '';
     try {
-      applyPayload(await tempMailApi('create'));
+      applyPayload(await tempMailApi('create', { displayName: userName }));
       flash('New address created');
     } catch (err) {
       error = err.message || 'Could not create address.';

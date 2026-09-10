@@ -4,8 +4,8 @@ LoginScout can create disposable addresses on your domain and show verification 
 
 ## Current default
 
-Addresses look like: `ls-001@privatesolution.org`  
-Older inboxes such as `hatchenbergab12cd@privatesolution.org` still receive mail.
+Addresses look like: `hm-1@privatesolution.org` (initials of the signed-in user, then the next free number).  
+Older inboxes such as `ls-001@…` or `loginscout315kzxj@privatesolution.org` still receive mail.
 
 ## One-time Cloudflare steps
 
