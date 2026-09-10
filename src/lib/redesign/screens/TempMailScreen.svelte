@@ -198,6 +198,18 @@
     if (Number.isNaN(date.getTime())) return String(value);
     return date.toLocaleString();
   }
+
+  function splitAddress(address) {
+    const raw = String(address || '');
+    const at = raw.lastIndexOf('@');
+    if (at <= 0) return { local: raw, domain: '' };
+    return { local: raw.slice(0, at), domain: raw.slice(at) };
+  }
+
+  function messageCountLabel(count) {
+    const n = Math.max(0, Number(count) || 0);
+    return n === 1 ? '1 message' : `${n} messages`;
+  }
 </script>
 
 <AppShell
@@ -250,35 +262,40 @@
     </div>
   {/if}
 
-  <div class="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[260px_minmax(0,1fr)]">
-    <aside class="flex min-h-0 flex-col overflow-y-auto border-r border-[var(--color-line)] bg-[var(--color-paper)] p-3 max-lg:max-h-[220px] max-lg:border-b max-lg:border-r-0">
-      <p class="px-2 pb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-mute-2">Addresses</p>
-      <ul class="grid gap-1">
+  <div class="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[minmax(220px,252px)_minmax(0,1fr)]">
+    <aside class="tm-address-pane flex min-h-0 flex-col border-r border-[var(--color-line)] bg-[var(--color-paper)] max-lg:max-h-[240px] max-lg:border-b max-lg:border-r-0">
+      <div class="flex items-center justify-between gap-2 px-3 pb-1.5 pt-3">
+        <p class="text-[11px] font-medium uppercase tracking-[0.08em] text-mute-2">Addresses</p>
+        <span class="text-[11px] tabular-nums text-mute">{mailboxes.length}</span>
+      </div>
+      <ul class="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
         {#each mailboxes as box (box.address)}
+          {@const parts = splitAddress(box.address)}
+          {@const active = box.address === mailbox?.address}
+          {@const count = Number(box.messageCount || 0)}
           <li>
-            <button
-              type="button"
-              class="w-full rounded-[var(--radius-md)] px-3 py-2.5 text-left transition-colors duration-150 {box.address ===
-              mailbox?.address
-                ? 'bg-[var(--color-paper-3)]'
-                : 'hover:bg-[var(--color-paper-2)]'}"
-              on:click={() => selectMailbox(box.address)}
-            >
-              <span class="flex items-center gap-1.5">
-                <IconMail size={14} stroke={1.7} class="shrink-0 text-mute" />
-                <span class="min-w-0 flex-1 truncate text-[13px] text-ink">{box.address}</span>
-              </span>
-              <span class="mt-1 flex items-center gap-1.5">
-                {#if box.kept}
-                  <Badge tone="ok">Saved</Badge>
-                {:else}
-                  <Badge>Temporary</Badge>
-                {/if}
-                {#if box.latestCode}
-                  <span class="truncate text-[11px] text-mute">Code {box.latestCode}</span>
-                {/if}
-              </span>
-            </button>
+            <div class="tm-address" class:active>
+              <button type="button" class="tm-address-main" on:click={() => selectMailbox(box.address)}>
+                <span class="tm-address-copy">
+                  <span class="tm-address-local">{parts.local}</span>
+                  <span class="tm-address-domain">{parts.domain}</span>
+                </span>
+                <span class="tm-address-meta">
+                  {#if box.kept}
+                    <Badge tone="ok" class="!h-4 !min-w-0 !px-1.5 !text-[10px]">Saved</Badge>
+                  {:else}
+                    <Badge class="!h-4 !min-w-0 !px-1.5 !text-[10px]">Temp</Badge>
+                  {/if}
+                  <span class="tm-address-count">{messageCountLabel(count)}</span>
+                  {#if box.latestCode}
+                    <span class="tm-address-code">{box.latestCode}</span>
+                  {/if}
+                </span>
+              </button>
+              <div class="tm-address-action">
+                <CopyButton value={box.address} label="Copy address" />
+              </div>
+            </div>
           </li>
         {/each}
       </ul>
@@ -290,7 +307,8 @@
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="min-w-0">
               <p class="text-[12px] text-mute">Active address</p>
-              <p class="truncate font-mono text-[14px] tracking-tight text-ink">{mailbox.address}</p>
+              <p class="truncate font-mono text-[14px] tracking-tight text-ink" title={mailbox.address}>{mailbox.address}</p>
+              <p class="mt-0.5 text-[11px] text-mute">{messageCountLabel(mailbox.messageCount ?? messages.length)}</p>
             </div>
             <div class="flex items-center gap-1">
               <CopyButton value={mailbox.address} label="Copy address" size="md" />
@@ -434,3 +452,89 @@
 />
 
 <Toast message={toast} />
+
+<style>
+  .tm-address {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 32px;
+    align-items: stretch;
+    border-radius: 10px;
+  }
+
+  .tm-address.active {
+    background: var(--color-paper-2);
+    box-shadow: inset 2px 0 0 var(--color-accent);
+  }
+
+  .tm-address:not(.active):hover {
+    background: var(--color-paper-3);
+  }
+
+  .tm-address-main {
+    min-width: 0;
+    padding: 7px 6px 7px 10px;
+    text-align: left;
+  }
+
+  .tm-address-copy,
+  .tm-address-meta {
+    display: grid;
+    min-width: 0;
+  }
+
+  .tm-address-copy {
+    gap: 1px;
+  }
+
+  .tm-address-local,
+  .tm-address-domain,
+  .tm-address-count,
+  .tm-address-code {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tm-address-local {
+    color: var(--color-ink);
+    font-size: 12.5px;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+  }
+
+  .tm-address-domain {
+    color: var(--color-mute);
+    font-size: 11px;
+  }
+
+  .tm-address-meta {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px;
+    margin-top: 4px;
+  }
+
+  .tm-address-count,
+  .tm-address-code {
+    color: var(--color-mute);
+    font-size: 10px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tm-address-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    letter-spacing: 0.04em;
+  }
+
+  .tm-address-action {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding-right: 2px;
+  }
+
+  .tm-address.active .tm-address-local {
+    font-weight: 750;
+  }
+</style>

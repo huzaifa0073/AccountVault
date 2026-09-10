@@ -4,8 +4,8 @@ LoginScout can create disposable addresses on your domain and show verification 
 
 ## Current default
 
-Addresses look like: `hatchenbergab12cd@privatesolution.org`  
-(Uses the apex domain because Email Routing MX is already active there.)
+Addresses look like: `ls-001@privatesolution.org`  
+Older inboxes such as `hatchenbergab12cd@privatesolution.org` still receive mail.
 
 ## One-time Cloudflare steps
 

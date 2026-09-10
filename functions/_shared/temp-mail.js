@@ -66,7 +66,11 @@ export async function ensureTempMailTables(env) {
     ),
     env.DB.prepare(
       `CREATE INDEX IF NOT EXISTS idx_temp_mail_messages_user ON temp_mail_messages(user_id, received_at DESC)`
-    )
+    ),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS temp_mail_sequences (
+      name TEXT PRIMARY KEY,
+      next_value INTEGER NOT NULL
+    )`)
   ]);
 
   // Backward-compatible column adds for older D1 rows.
@@ -106,10 +110,100 @@ export async function purgeExpiredTempMail(env) {
     .run();
 }
 
-function randomToken(length = 8) {
-  const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
-  const bytes = crypto.getRandomValues(new Uint8Array(length));
-  return [...bytes].map((byte) => alphabet[byte % alphabet.length]).join('');
+export function uniqueConstraintFailed(error) {
+  return /UNIQUE constraint failed/i.test(String(error?.message || error || ''));
+}
+
+export const TEMP_MAIL_LOCAL_PREFIX = 'ls';
+
+export function formatLsLocalPart(value) {
+  const n = Math.max(1, Math.floor(Number(value) || 1));
+  return `${TEMP_MAIL_LOCAL_PREFIX}-${String(n).padStart(3, '0')}`;
+}
+
+export function parseLsSequenceNumber(value) {
+  const local = String(value || '')
+    .trim()
+    .toLowerCase()
+    .split('@')[0];
+  const match = local.match(/^ls-(\d+)$/);
+  if (!match) return 0;
+  const n = Number(match[1]);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+export function isSequentialTempLocalPart(value) {
+  return parseLsSequenceNumber(value) > 0;
+}
+
+export function maxLsSequenceFromRows(rows = []) {
+  let max = 0;
+  for (const row of rows || []) {
+    const local = String(row?.local_part || '').trim() || String(row?.address || '').split('@')[0];
+    max = Math.max(max, parseLsSequenceNumber(local));
+  }
+  return max;
+}
+
+export function nextUnusedLsNumber({ maxExisting = 0, sequenceNext = 1, takenLocals = [] } = {}) {
+  const taken = new Set(
+    [...takenLocals]
+      .map((value) => String(value || '').trim().toLowerCase().split('@')[0])
+      .filter(Boolean)
+  );
+  let n = Math.max(1, Math.floor(Number(maxExisting) || 0) + 1, Math.floor(Number(sequenceNext) || 1));
+  while (taken.has(formatLsLocalPart(n))) n += 1;
+  return n;
+}
+
+function lsSequenceName(domain) {
+  return `ls:${String(domain || DEFAULT_TEMP_MAIL_DOMAIN).trim().toLowerCase()}`;
+}
+
+async function existingLsMailboxRows(env, domain) {
+  const like = `ls-%@${domain}`;
+  const { results } = await env.DB.prepare(
+    `SELECT local_part, address FROM temp_mailboxes
+     WHERE lower(local_part) LIKE 'ls-%' OR lower(address) LIKE ?`
+  )
+    .bind(like)
+    .all()
+    .catch(() => ({ results: [] }));
+  return results || [];
+}
+
+export async function allocateTempAddress(env) {
+  const domain = tempMailDomain(env);
+  const name = lsSequenceName(domain);
+  const existing = await existingLsMailboxRows(env, domain);
+  const minNext = maxLsSequenceFromRows(existing) + 1;
+
+  await env.DB.prepare(
+    `INSERT INTO temp_mail_sequences (name, next_value) VALUES (?, ?)
+     ON CONFLICT(name) DO UPDATE SET next_value = MAX(temp_mail_sequences.next_value, excluded.next_value)`
+  )
+    .bind(name, minNext)
+    .run();
+
+  for (let attempt = 0; attempt < 25; attempt += 1) {
+    const updated = await env.DB.prepare(
+      `UPDATE temp_mail_sequences SET next_value = next_value + 1 WHERE name = ? RETURNING next_value`
+    )
+      .bind(name)
+      .first();
+    const n = Math.max(1, Number(updated?.next_value || minNext + 1) - 1);
+    const localPart = formatLsLocalPart(n);
+    const address = `${localPart}@${domain}`;
+    const collision = await env.DB.prepare('SELECT address FROM temp_mailboxes WHERE address = ?')
+      .bind(address)
+      .first();
+    if (collision) continue;
+    return { localPart, address, domain };
+  }
+
+  const error = new Error('Could not allocate a unique temp-mail address.');
+  error.status = 500;
+  throw error;
 }
 
 export function localPartFromUserId(userId) {
@@ -124,15 +218,11 @@ export function localPartFromUserId(userId) {
   return cleaned || 'vault';
 }
 
-export function buildTempAddress(userId, env) {
-  const domain = tempMailDomain(env);
-  // Avoid '.' and '+' in the local-part: Epic/some signups reject those as sub-addressing.
-  const local = `${localPartFromUserId(userId)}${randomToken(6)}`;
-  return {
-    localPart: local,
-    address: `${local}@${domain}`,
-    domain
-  };
+export function splitTempAddress(address) {
+  const raw = String(address || '').trim();
+  const at = raw.lastIndexOf('@');
+  if (at <= 0) return { local: raw, domain: '' };
+  return { local: raw.slice(0, at), domain: raw.slice(at) };
 }
 
 export function normalizeRecipientAddress(value) {
@@ -490,6 +580,11 @@ export function mailboxPublicView(row, messages = []) {
     kept: Boolean(row.kept),
     label: row.label || '',
     latestCode: latestWithCode?.code || row.latest_code || null,
+    messageCount: Math.max(
+      0,
+      Number(row.message_count || 0) || 0,
+      Array.isArray(messages) ? messages.length : 0
+    ),
     latestMessage: latest
       ? publicMessage(latest)
       : row.latest_subject

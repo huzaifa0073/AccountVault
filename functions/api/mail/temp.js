@@ -1,7 +1,7 @@
 import { json } from '../../_shared/auth.js';
 import { resolveBillingUser } from '../../_shared/billing.js';
 import {
-  buildTempAddress,
+  allocateTempAddress,
   ensureTempMailTables,
   isTempMailAddress,
   localPartFromUserId,
@@ -10,7 +10,8 @@ import {
   purgeExpiredTempMail,
   TEMP_MAIL_KEEP_TTL_MS,
   TEMP_MAIL_TTL_MS,
-  tempMailDomain
+  tempMailDomain,
+  uniqueConstraintFailed
 } from '../../_shared/temp-mail.js';
 
 async function mailboxByAddress(env, address, userId) {
@@ -52,6 +53,10 @@ async function listMailboxesForUser(env, userId) {
   const { results } = await env.DB.prepare(
     `SELECT
        m.address, m.user_id, m.local_part, m.created_at, m.expires_at, m.is_active, m.kept, m.label,
+       (
+         SELECT COUNT(*) FROM temp_mail_messages tm
+         WHERE tm.address = m.address AND tm.user_id = m.user_id
+       ) AS message_count,
        (
          SELECT code FROM temp_mail_messages tm
          WHERE tm.address = m.address AND tm.user_id = m.user_id AND tm.code IS NOT NULL
@@ -101,30 +106,39 @@ async function createMailbox(env, userId, { kept = false, label = '' } = {}) {
   const createdAt = new Date(now).toISOString();
   const ttl = kept ? TEMP_MAIL_KEEP_TTL_MS : TEMP_MAIL_TTL_MS;
   const expiresAt = new Date(now + ttl).toISOString();
-  const { address, localPart } = buildTempAddress(userId, env);
 
   await env.DB.prepare('UPDATE temp_mailboxes SET is_active = 0 WHERE user_id = ?')
     .bind(userId)
     .run();
 
-  await env.DB.prepare(
-    `INSERT INTO temp_mailboxes
-      (address, user_id, local_part, created_at, expires_at, is_active, kept, label)
-     VALUES (?, ?, ?, ?, ?, 1, ?, ?)`
-  )
-    .bind(address, userId, localPart, createdAt, expiresAt, kept ? 1 : 0, label || '')
-    .run();
+  let lastError = null;
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const { address, localPart } = await allocateTempAddress(env);
+    try {
+      await env.DB.prepare(
+        `INSERT INTO temp_mailboxes
+          (address, user_id, local_part, created_at, expires_at, is_active, kept, label)
+         VALUES (?, ?, ?, ?, ?, 1, ?, ?)`
+      )
+        .bind(address, userId, localPart, createdAt, expiresAt, kept ? 1 : 0, label || '')
+        .run();
+      return {
+        address,
+        user_id: userId,
+        local_part: localPart,
+        created_at: createdAt,
+        expires_at: expiresAt,
+        is_active: 1,
+        kept: kept ? 1 : 0,
+        label: label || ''
+      };
+    } catch (err) {
+      lastError = err;
+      if (!uniqueConstraintFailed(err)) throw err;
+    }
+  }
 
-  return {
-    address,
-    user_id: userId,
-    local_part: localPart,
-    created_at: createdAt,
-    expires_at: expiresAt,
-    is_active: 1,
-    kept: kept ? 1 : 0,
-    label: label || ''
-  };
+  throw lastError || new Error('Could not create a unique temp-mail address.');
 }
 
 async function keepMailbox(env, userId, address, label = '') {
