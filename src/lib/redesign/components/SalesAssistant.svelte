@@ -16,10 +16,14 @@
   import { applyAction, createMessage, getAction, getNode, matchIntent } from '../chat/conversation.js';
   import { SCROLL_TARGET_ROUTES, zoneFromPath } from '../chat/route-zone.js';
   import {
+    ATTENTION_DELAY_MS,
+    attentionBadgeVisible,
     clearChatSession,
     dismissTeaserForSession,
     isTeaserDismissed,
+    loadAttentionState,
     loadChatSession,
+    saveAttentionState,
     saveChatSession
   } from '../chat/session.js';
 
@@ -43,8 +47,10 @@
   let zoneVisibility = { pricing: false, closing: false };
   let ready = false;
   let suppressed = false;
+  let attentionState = '';
   let uiObserver;
   $: pagePath = $page.url.pathname;
+  $: attentionVisible = attentionBadgeVisible({ state: attentionState, open, suppressed });
   /** @type {ReturnType<typeof setTimeout>[]} */
   let timers = [];
 
@@ -87,6 +93,7 @@
     ready = true;
     applyRouteZone($page.url.pathname);
     installPriorityUiObserver();
+    scheduleAttentionBadge();
 
     if (!isTeaserDismissed()) {
       const teaserTimer = setTimeout(() => {
@@ -214,6 +221,31 @@
     composer?.focus();
   }
 
+  function scheduleAttentionBadge() {
+    const savedAttention = loadAttentionState();
+    if (open || savedAttention === 'dismissed') {
+      attentionState = 'dismissed';
+      saveAttentionState('dismissed');
+      return;
+    }
+    if (savedAttention === 'shown') {
+      attentionState = 'shown';
+      return;
+    }
+    const attentionTimer = setTimeout(() => {
+      if (open || attentionState === 'dismissed') return;
+      attentionState = 'shown';
+      saveAttentionState('shown');
+    }, ATTENTION_DELAY_MS);
+    timers = [...timers, attentionTimer];
+  }
+
+  function dismissAttentionBadge() {
+    if (attentionState === 'dismissed') return;
+    attentionState = 'dismissed';
+    saveAttentionState('dismissed');
+  }
+
   function persist() {
     saveChatSession({ messages, nodeId, context, introduced, open });
   }
@@ -284,6 +316,7 @@
     open = true;
     teaserVisible = false;
     dismissTeaserForSession();
+    dismissAttentionBadge();
     persist();
     trackProductEvent('chatbot_opened', { context: context.zone });
     await tick();
@@ -421,10 +454,16 @@
       class="sales-trigger"
       aria-expanded="false"
       aria-controls="sales-assistant-panel"
-      aria-label={CHAT_AGENT.openLabel}
+      aria-label={attentionVisible ? `${CHAT_AGENT.openLabel}. 1 unread` : CHAT_AGENT.openLabel}
+      title={attentionVisible ? 'Need help?' : undefined}
       on:click={openChat}
     >
-      <ChatAvatar tone="launcher" size={28} />
+      <span class="sales-trigger-avatar">
+        <ChatAvatar tone="launcher" size={28} />
+        {#if attentionVisible}
+          <span class="sales-attention-badge" aria-hidden="true">1</span>
+        {/if}
+      </span>
       <span class="sales-trigger-label">{CHAT_AGENT.launcherLabel}</span>
     </button>
   {/if}
@@ -504,6 +543,7 @@
     font-weight: 700;
     --chat-launcher-avatar-border: color-mix(in oklab, var(--color-paper) 72%, #16331f);
     --chat-launcher-avatar-ring: color-mix(in oklab, var(--color-paper) 28%, transparent);
+    overflow: visible;
     box-shadow: 0 12px 30px color-mix(in oklab, var(--color-ink) 24%, transparent);
     transition: transform 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
   }
@@ -511,6 +551,35 @@
   .sales-trigger-label {
     padding-right: 2px;
     letter-spacing: -0.01em;
+  }
+
+  .sales-trigger-avatar {
+    position: relative;
+    display: inline-flex;
+    flex: 0 0 auto;
+  }
+
+  .sales-attention-badge {
+    position: absolute;
+    top: -5px;
+    right: -6px;
+    z-index: 1;
+    display: inline-flex;
+    min-width: 16px;
+    height: 16px;
+    align-items: center;
+    justify-content: center;
+    padding: 0 4px;
+    border: 2px solid var(--color-ink);
+    border-radius: 999px;
+    background: #e11d2a;
+    color: #fff;
+    font-size: 9px;
+    font-weight: 800;
+    line-height: 1;
+    box-shadow: 0 0 0 1px color-mix(in oklab, #fb923c 80%, white);
+    pointer-events: none;
+    animation: sales-attention-pop 280ms ease-out, sales-attention-pulse 1.6s ease-out 280ms 2;
   }
 
   .sales-trigger:hover {
@@ -604,6 +673,11 @@
     box-shadow: 0 16px 32px rgba(30, 103, 48, 0.3), 0 0 0 1px rgba(255, 255, 255, 0.18);
   }
 
+  :global(:root[data-theme='light'] .rd-root:not(.dark)) .sales-attention-badge {
+    border-color: #238638;
+    box-shadow: 0 0 0 1px rgba(255, 196, 120, 0.9);
+  }
+
   @media (min-width: 640px) {
     .sales-widget { right: 24px; bottom: calc(24px + env(safe-area-inset-bottom)); }
   }
@@ -637,5 +711,17 @@
 
   @media (prefers-reduced-motion: reduce) {
     .sales-trigger { transition: none; }
+    .sales-attention-badge { animation: none; }
+  }
+
+  @keyframes sales-attention-pop {
+    0% { transform: scale(0.45); opacity: 0; }
+    72% { transform: scale(1.14); opacity: 1; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+
+  @keyframes sales-attention-pulse {
+    0%, 100% { box-shadow: 0 0 0 1px color-mix(in oklab, #fb923c 80%, white); }
+    50% { box-shadow: 0 0 0 5px color-mix(in oklab, #fb923c 0%, transparent); }
   }
 </style>

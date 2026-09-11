@@ -1,5 +1,31 @@
 const CHAT_KEY = 'loginscout.assistant.session.v5';
 const TEASER_KEY = 'loginscout.assistant.teaser-dismissed.v2';
+const ATTENTION_KEY = 'loginscout.assistant.attention.v1';
+
+export const ATTENTION_DELAY_MS = 10_000;
+
+export function loadAttentionState() {
+  try {
+    const value = sessionStorage.getItem(ATTENTION_KEY);
+    return value === 'shown' || value === 'dismissed' ? value : '';
+  } catch (_) {
+    return '';
+  }
+}
+
+export function saveAttentionState(state) {
+  try {
+    if (state === 'shown' || state === 'dismissed') {
+      sessionStorage.setItem(ATTENTION_KEY, state);
+    }
+  } catch (_) {
+    /* Session memory is optional when storage is unavailable. */
+  }
+}
+
+export function attentionBadgeVisible({ state = '', open = false, suppressed = false } = {}) {
+  return state === 'shown' && !open && !suppressed;
+}
 
 export function loadChatSession() {
   try {
