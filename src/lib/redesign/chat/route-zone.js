@@ -1,5 +1,5 @@
 /**
- * Map the current path to Marcel's help zone without resetting the conversation.
+ * Map the current path to the chat agent's help zone without resetting the conversation.
  * Homepage keeps a separate in-page observer for pricing / closing sections.
  */
 export function zoneFromPath(pathname) {

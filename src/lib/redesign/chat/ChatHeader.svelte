@@ -1,16 +1,18 @@
 <script>
   import { createEventDispatcher } from 'svelte';
   import { IconMinus, IconRefresh, IconX } from '../icons.js';
+  import ChatAvatar from './ChatAvatar.svelte';
+  import { CHAT_AGENT } from './agent.js';
 
   const dispatch = createEventDispatcher();
 </script>
 
 <header class="chat-header">
   <div class="flex min-w-0 items-center gap-3">
-    <img class="assistant-mark" src="/marcel-guide.webp" alt="" width="34" height="34" />
+    <ChatAvatar tone="ring" size={34} />
     <div class="min-w-0">
-      <h2 id="sales-assistant-title" class="truncate text-[14px] font-semibold tracking-[-0.02em] text-ink">Marcel</h2>
-      <p class="mt-0.5 truncate text-[11px] text-mute">LoginScout Agent</p>
+      <h2 id="sales-assistant-title" class="truncate text-[14px] font-semibold tracking-[-0.02em] text-ink">{CHAT_AGENT.name}</h2>
+      <p class="mt-0.5 truncate text-[11px] text-mute">{CHAT_AGENT.title}</p>
     </div>
   </div>
 
@@ -38,16 +40,6 @@
     border-bottom: 1px solid var(--chat-line);
     background: var(--chat-header);
     padding: 12px 14px;
-  }
-
-  .assistant-mark {
-    height: 34px;
-    width: 34px;
-    flex: 0 0 auto;
-    border: 1px solid var(--chat-accent-line);
-    border-radius: 50%;
-    object-fit: cover;
-    box-shadow: 0 0 0 2px var(--chat-accent-soft);
   }
 
   .header-icon-button,

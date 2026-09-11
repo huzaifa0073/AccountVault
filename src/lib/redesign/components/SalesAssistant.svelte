@@ -11,6 +11,8 @@
   import OnboardingProgress from '../chat/OnboardingProgress.svelte';
   import QuickReplies from '../chat/QuickReplies.svelte';
   import TypingIndicator from '../chat/TypingIndicator.svelte';
+  import { CHAT_AGENT } from '../chat/agent.js';
+  import ChatAvatar from '../chat/ChatAvatar.svelte';
   import { applyAction, createMessage, getAction, getNode, matchIntent } from '../chat/conversation.js';
   import { SCROLL_TARGET_ROUTES, zoneFromPath } from '../chat/route-zone.js';
   import {
@@ -366,10 +368,10 @@
 <div class:sales-widget-open={open} class="sales-widget" data-marcel-root="true" hidden={suppressed && !open}>
   {#if teaserVisible && !open && !suppressed && context.zone !== 'auth'}
     <div class="chat-teaser" role="status" transition:fly={{ y: 8, duration: reducedMotion ? 0 : 180 }}>
-      <button type="button" class="teaser-message" aria-label="Open Marcel, the automated LoginScout guide" on:click={openChat}>
-        <img class="teaser-avatar" src="/marcel-guide.webp" alt="" width="34" height="34" />
+      <button type="button" class="teaser-message" aria-label={CHAT_AGENT.openLabel} on:click={openChat}>
+        <ChatAvatar tone="ring" size={34} />
         <span class="teaser-copy">
-          <strong>Marcel</strong>
+          <strong>{CHAT_AGENT.name}</strong>
           <span>{teaserCopy}</span>
         </span>
       </button>
@@ -419,11 +421,11 @@
       class="sales-trigger"
       aria-expanded="false"
       aria-controls="sales-assistant-panel"
-      aria-label="Open Marcel, the automated LoginScout guide"
+      aria-label={CHAT_AGENT.openLabel}
       on:click={openChat}
     >
       <IconMessage size={18} stroke={1.9} />
-      <span class="hidden sm:inline">Ask Marcel</span>
+      <span class="hidden sm:inline">{CHAT_AGENT.launcherLabel}</span>
     </button>
   {/if}
 </div>
@@ -526,14 +528,6 @@
     gap: 10px;
     padding: 13px 38px 13px 14px;
     text-align: left;
-  }
-
-  .teaser-avatar {
-    height: 34px;
-    width: 34px;
-    border: 1px solid var(--chat-accent-line);
-    border-radius: 50%;
-    object-fit: cover;
   }
 
   .teaser-copy { display: grid; min-width: 0; gap: 2px; }

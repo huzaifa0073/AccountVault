@@ -1,5 +1,6 @@
 <script>
   import { createEventDispatcher } from 'svelte';
+  import ChatAvatar from './ChatAvatar.svelte';
   import ProductRecommendation from './ProductRecommendation.svelte';
 
   export let message;
@@ -9,13 +10,13 @@
 
 {#if message.kind === 'recommendation'}
   <div class="assistant-row rich-row">
-    <img class:invisible={!showAvatar} class="message-avatar" src="/marcel-guide.webp" alt="" width="24" height="24" />
+    <ChatAvatar size={24} visible={showAvatar} />
     <ProductRecommendation planId={message.plan} on:action={(event) => dispatch('action', event.detail)} />
   </div>
 {:else}
   <div class:assistant-row={message.role === 'assistant'} class:user-row={message.role === 'user'}>
     {#if message.role === 'assistant'}
-      <img class:invisible={!showAvatar} class="message-avatar" src="/marcel-guide.webp" alt="" width="24" height="24" />
+      <ChatAvatar size={24} visible={showAvatar} />
     {/if}
     <p class:assistant-bubble={message.role === 'assistant'} class:user-bubble={message.role === 'user'} class="message-bubble">{message.text}</p>
   </div>
@@ -31,15 +32,6 @@
 
   .user-row { justify-content: flex-end; }
   .rich-row { align-items: flex-start; }
-
-  .message-avatar {
-    height: 24px;
-    width: 24px;
-    flex: 0 0 auto;
-    border: 1px solid var(--chat-line);
-    border-radius: 50%;
-    object-fit: cover;
-  }
 
   .message-bubble {
     max-width: min(84%, 300px);
@@ -61,8 +53,6 @@
     background: var(--chat-user-bubble);
     color: var(--chat-user-text);
   }
-
-  .invisible { visibility: hidden; }
 
   @media (max-width: 639px) {
     .message-bubble { max-width: min(86%, 330px); font-size: 14px; }

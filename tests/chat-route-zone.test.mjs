@@ -18,6 +18,10 @@ test('route zones cover marketing, auth, dashboard, and billing paths', () => {
 });
 
 test('welcome copy and replies follow the current page zone', () => {
+  const welcome = getNode('welcome', { zone: 'home' });
+  assert.match(welcome.messages[0].text, /I'm Dani/);
+  assert.doesNotMatch(welcome.messages[0].text, /Marcel/);
+
   const dashboard = getNode('welcome', { zone: 'dashboard' });
   assert.match(dashboard.messages[1].text, /add accounts/i);
   assert.equal(dashboard.replies[0].id, 'dashboard-help');

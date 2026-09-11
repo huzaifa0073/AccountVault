@@ -1,17 +1,15 @@
-<div class="typing-row" role="status" aria-label="Marcel is typing">
-  <img class="typing-avatar" src="/marcel-guide.webp" alt="" width="24" height="24" />
+<script>
+  import ChatAvatar from './ChatAvatar.svelte';
+  import { CHAT_AGENT } from './agent.js';
+</script>
+
+<div class="typing-row" role="status" aria-label={CHAT_AGENT.typingLabel}>
+  <ChatAvatar size={24} />
   <div class="typing-bubble"><i></i><i></i><i></i></div>
 </div>
 
 <style>
   .typing-row { display: flex; align-items: flex-end; gap: 8px; }
-  .typing-avatar {
-    height: 24px;
-    width: 24px;
-    border: 1px solid var(--chat-line);
-    border-radius: 50%;
-    object-fit: cover;
-  }
   .typing-bubble {
     display: flex;
     width: fit-content;

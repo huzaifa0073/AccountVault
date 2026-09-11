@@ -1,3 +1,5 @@
+import { CHAT_AGENT } from './agent.js';
+
 export const CHAT_PLANS = {
   free: {
     id: 'free',
@@ -41,7 +43,7 @@ const defaultWelcomeReplies = [
 const nodes = {
   welcome: {
     messages: (context) => [
-      text("Hey! Welcome to LoginScout. I'm Marcel, and I'm here to help you find what you need."),
+      text(CHAT_AGENT.greeting),
       text(
         context.zone === 'pricing'
           ? 'I can help you compare Free and Premium, including the yearly trial. What would you like to know?'

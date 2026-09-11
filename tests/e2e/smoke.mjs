@@ -111,7 +111,7 @@ function chatbotRoots(page) {
 }
 
 async function assertSingleChatbot(page, failures, label) {
-  await page.getByRole('button', { name: /open marcel|ask marcel/i }).first().waitFor({ timeout: 20_000 });
+  await page.getByRole('button', { name: /open dani|ask dani/i }).first().waitFor({ timeout: 20_000 });
   const count = await chatbotRoots(page).count();
   if (count !== 1) {
     failures.push(`${label} rendered ${count} chatbot instance(s); expected 1.`);
@@ -134,8 +134,8 @@ async function main() {
     }
 
     await assertSingleChatbot(page, failures, 'Homepage');
-    await page.getByRole('button', { name: /open marcel|ask marcel/i }).click();
-    await page.getByRole('dialog', { name: /marcel/i }).waitFor({ timeout: 10_000 });
+    await page.getByRole('button', { name: /open dani|ask dani/i }).click();
+    await page.getByRole('dialog', { name: /dani/i }).waitFor({ timeout: 10_000 });
     await page.getByRole('button', { name: /help me get started|see what loginscout does|find the right plan/i }).first().waitFor({ timeout: 15_000 });
     const chatInput = page.getByLabel(/ask loginscout anything/i);
     await chatInput.waitFor({ timeout: 10_000 });
@@ -146,8 +146,8 @@ async function main() {
 
     await page.goto(`${target.url}/pricing`, { waitUntil: 'load', timeout: 30_000 });
     await assertSingleChatbot(page, failures, 'Pricing');
-    await page.getByRole('button', { name: /open marcel|ask marcel/i }).click();
-    await page.getByRole('dialog', { name: /marcel/i }).waitFor({ timeout: 10_000 });
+    await page.getByRole('button', { name: /open dani|ask dani/i }).click();
+    await page.getByRole('dialog', { name: /dani/i }).waitFor({ timeout: 10_000 });
     if (!(await page.getByText('How much is Premium?').count())) {
       failures.push('Chat conversation did not persist from homepage to pricing.');
     }
@@ -162,8 +162,8 @@ async function main() {
     }
 
     await assertSingleChatbot(page, failures, 'Login');
-    await page.getByRole('button', { name: /open marcel|ask marcel/i }).click();
-    await page.getByRole('dialog', { name: /marcel/i }).waitFor({ timeout: 10_000 });
+    await page.getByRole('button', { name: /open dani|ask dani/i }).click();
+    await page.getByRole('dialog', { name: /dani/i }).waitFor({ timeout: 10_000 });
     if (!(await page.getByText('How much is Premium?').count())) {
       failures.push('Chat conversation did not persist from pricing to login.');
     }
