@@ -40,7 +40,7 @@
   let busy = false;
   let buying = false;
   let error = '';
-  /** @type {null | { plan?: string, period?: string, limit?: number, used?: number, remaining?: number, canBuy?: boolean, canBrowse?: boolean, reason?: string }} */
+  /** @type {null | { plan?: string, period?: string, limit?: number, used?: number, remaining?: number, extraCredits?: number, canBuy?: boolean, canBrowse?: boolean, reason?: string }} */
   let quota = null;
   /** @type {{ slug: string, name: string, operators?: string[] }[]} */
   let countries = [];
@@ -67,13 +67,11 @@
   $: userAvatar = snap.currentProfileAvatar || '';
   $: credentials = snap.mailCredentials || { username: '', authHash: '' };
   $: if (snap.upgradeOpen) paywallOpen = true;
+  $: extraCredits = Number(quota?.extraCredits || 0);
+  $: monthlyRemaining = Number(quota?.remaining || 0);
+  $: monthlyLimit = Number(quota?.limit || 0);
   $: canBuy = Boolean(quota?.canBuy) && Boolean(product) && !buying && !busy;
-  $: quotaLabel =
-    quota == null
-      ? '—'
-      : !quota.canBrowse
-        ? 'Premium'
-        : `${Number(quota.remaining || 0)} / ${Number(quota.limit || 0)} left`;
+  $: buyLabel = buying ? 'Buying…' : quota?.canBuy ? 'Buy number' : 'Quota used';
   $: selected = orders.find((n) => String(n.id) === String(selectedId)) || orders[0] || null;
   $: selectedCountry = countries.find((row) => row.slug === country) || null;
   $: operatorOptions = [
@@ -426,9 +424,20 @@
         class="rounded-full border border-[var(--color-line)] bg-[var(--color-paper-2)] px-3.5 py-2 text-right"
         title="Premium monthly burner quota"
       >
-        <p class="text-[10px] font-medium uppercase tracking-[0.08em] text-mute-2">This month</p>
-        <p class="text-[13px] font-semibold text-ink">{quotaLabel}</p>
+        <p class="text-[10px] font-medium uppercase tracking-[0.08em] text-mute-2">Monthly</p>
+        <p class="text-[13px] font-semibold text-ink">
+          {quota == null ? '—' : !quota.canBrowse ? 'Premium' : `${monthlyRemaining}/${monthlyLimit}`}
+        </p>
       </div>
+      {#if quota?.canBrowse}
+        <div
+          class="rounded-full border border-[var(--color-line)] bg-[var(--color-paper-2)] px-3.5 py-2 text-right"
+          title="Extra burner credits granted or purchased"
+        >
+          <p class="text-[10px] font-medium uppercase tracking-[0.08em] text-mute-2">Credits</p>
+          <p class="text-[13px] font-semibold text-ink">{extraCredits}</p>
+        </div>
+      {/if}
       <Button variant="secondary" disabled={busy || buying} on:click={refreshQuota}>
         <IconRefresh size={16} stroke={1.7} />
         Refresh
@@ -441,7 +450,7 @@
       {:else}
         <Button disabled={!canBuy} on:click={buyNumber}>
           <IconPlus size={16} stroke={1.9} />
-          {buying ? 'Buying…' : quota?.remaining > 0 ? 'Buy number' : 'Quota used'}
+          {buyLabel}
         </Button>
       {/if}
     </div>
@@ -456,11 +465,17 @@
         Upgrade
       </button>
     </div>
-  {:else if quota && quota.remaining <= 0}
+  {:else if quota && monthlyRemaining <= 0 && extraCredits <= 0}
     <div
       class="border-b border-[var(--color-line)] bg-[color-mix(in_oklab,var(--color-warn)_10%,transparent)] px-5 py-2 text-[12px] text-ink-2"
     >
-      You’ve used your 1 burner number for {quota.period}. Quota resets next month.
+      You’ve used your monthly quota and extra credits. Quota resets next month.
+    </div>
+  {:else if quota && monthlyRemaining <= 0 && extraCredits > 0}
+    <div
+      class="border-b border-[var(--color-line)] bg-[color-mix(in_oklab,var(--color-ok)_10%,transparent)] px-5 py-2 text-[12px] text-ink-2"
+    >
+      Monthly quota used. Extra credits will be spent for the next number.
     </div>
   {/if}
 
@@ -526,11 +541,11 @@
         {:else}
           <Button block disabled={!canBuy} on:click={buyNumber}>
             <IconPlus size={16} stroke={1.9} />
-            {buying ? 'Buying…' : quota?.remaining > 0 ? 'Buy number' : 'Quota used'}
+            {buyLabel}
           </Button>
         {/if}
         <p class="text-[11px] text-mute">
-          Premium includes 1 number / month. Unused quota does not roll over.
+          Premium includes 1 number / month. Extra credits are used after monthly quota.
         </p>
       </section>
 
@@ -737,14 +752,14 @@
           title={!quota?.canBrowse ? 'Premium feature' : 'Get a burner number'}
           body={!quota?.canBrowse
             ? 'Upgrade to Premium to unlock 1 disposable SMS number each month.'
-            : quota?.remaining <= 0
-              ? 'You’ve used this month’s burner number. Come back next month for another.'
-              : 'Choose a country and service, then buy a disposable number to receive verification texts.'}
+            : quota?.canBuy
+              ? 'Choose a country and service, then buy a disposable number to receive verification texts.'
+              : 'You’ve used this month’s burner number and extra credits. Come back next month for another.'}
         >
           <svelte:fragment slot="icon"><IconPhone size={20} stroke={1.6} /></svelte:fragment>
           {#if !quota?.canBrowse}
             <Button on:click={openUpgrade}>Upgrade to Premium</Button>
-          {:else if quota?.remaining > 0}
+          {:else if quota?.canBuy}
             <Button disabled={!canBuy} on:click={buyNumber}>
               <IconPlus size={16} stroke={1.9} />
               Buy number

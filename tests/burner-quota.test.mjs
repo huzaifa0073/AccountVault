@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
+import { grantNumberCredits } from '../functions/_shared/admin-ops.js';
 import {
   consumeBurnerBuy,
+  consumeBurnerPurchase,
   getBurnerAccess,
   reconcileBurnerOrder
 } from '../functions/_shared/burner-quota.js';
@@ -49,8 +51,13 @@ function testEnv() {
   return { DB: new D1TestDatabase(), FREE_PREMIUM_ALLOWLIST: 'burner-test' };
 }
 
-async function quota(env) {
-  return getBurnerAccess(env, 'burner-test');
+async function quota(env, userId = 'burner-test') {
+  return getBurnerAccess(env, userId);
+}
+
+async function grantCredits(env, credits, userId = 'burner-test') {
+  await getBurnerAccess(env, userId);
+  return grantNumberCredits(env, userId, credits);
 }
 
 test('an unused canceled burner order refunds one monthly credit exactly once', async () => {
@@ -79,7 +86,7 @@ test('an unused canceled burner order refunds one monthly credit exactly once', 
   });
 
   assert.deepEqual(first, { tracked: true, refunded: true });
-  assert.deepEqual(second, { tracked: false, refunded: false });
+  assert.deepEqual(second, { tracked: true, refunded: false });
   assert.equal((await quota(env)).remaining, 1);
   assert.equal((await quota(env)).used, 0);
 });
@@ -180,6 +187,227 @@ test('the cancellation API refunds only after the provider confirms cancellation
     assert.equal(body.order.status, 'CANCELED');
     assert.equal(body.quota.remaining, 1);
     assert.equal((await quota(env)).remaining, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('extra credits keep purchases available after monthly quota is used', async () => {
+  const env = testEnv();
+  await consumeBurnerBuy(env, 'burner-test', {
+    orderId: '2001',
+    product: 'google',
+    country: 'usa',
+    limit: 1
+  });
+  await grantCredits(env, 2);
+
+  const access = await quota(env);
+  assert.equal(access.remaining, 0);
+  assert.equal(access.used, 1);
+  assert.equal(access.extraCredits, 2);
+  assert.equal(access.canBuy, true);
+  assert.equal(access.reason, '');
+});
+
+test('burner purchases spend monthly quota before extra credits', async () => {
+  const env = testEnv();
+  await grantCredits(env, 2);
+
+  const first = await consumeBurnerPurchase(env, 'burner-test', {
+    orderId: '2101',
+    product: 'google',
+    country: 'usa',
+    limit: 1
+  });
+  assert.deepEqual(first, { consumed: true, source: 'quota' });
+  let access = await quota(env);
+  assert.equal(access.remaining, 0);
+  assert.equal(access.used, 1);
+  assert.equal(access.extraCredits, 2);
+  assert.equal(access.canBuy, true);
+
+  const second = await consumeBurnerPurchase(env, 'burner-test', {
+    orderId: '2102',
+    product: 'telegram',
+    country: 'usa',
+    limit: 1
+  });
+  assert.deepEqual(second, { consumed: true, source: 'credit' });
+  access = await quota(env);
+  assert.equal(access.remaining, 0);
+  assert.equal(access.used, 1);
+  assert.equal(access.extraCredits, 1);
+  assert.equal(access.canBuy, true);
+
+  const third = await consumeBurnerPurchase(env, 'burner-test', {
+    orderId: '2103',
+    product: 'discord',
+    country: 'usa',
+    limit: 1
+  });
+  assert.deepEqual(third, { consumed: true, source: 'credit' });
+  access = await quota(env);
+  assert.equal(access.extraCredits, 0);
+  assert.equal(access.canBuy, false);
+
+  const fourth = await consumeBurnerPurchase(env, 'burner-test', {
+    orderId: '2104',
+    product: 'whatsapp',
+    country: 'usa',
+    limit: 1
+  });
+  assert.deepEqual(fourth, { consumed: false, source: '' });
+});
+
+test('unused cancel of an extra-credit order refunds the credit once and leaves monthly quota unchanged', async () => {
+  const env = testEnv();
+  await consumeBurnerBuy(env, 'burner-test', {
+    orderId: '2201',
+    product: 'google',
+    country: 'usa',
+    limit: 1
+  });
+  await grantCredits(env, 2);
+  const purchase = await consumeBurnerPurchase(env, 'burner-test', {
+    orderId: '2202',
+    product: 'telegram',
+    country: 'usa',
+    limit: 1
+  });
+  assert.equal(purchase.source, 'credit');
+
+  const first = await reconcileBurnerOrder(
+    env,
+    'burner-test',
+    { id: '2202', status: 'CANCELED', sms: [] },
+    { trustedPurchase: true, spendSource: 'credit' }
+  );
+  const second = await reconcileBurnerOrder(env, 'burner-test', {
+    id: '2202',
+    status: 'CANCELED',
+    sms: []
+  });
+  const access = await quota(env);
+
+  assert.deepEqual(first, { tracked: true, refunded: true });
+  assert.deepEqual(second, { tracked: true, refunded: false });
+  assert.equal(access.remaining, 0);
+  assert.equal(access.used, 1);
+  assert.equal(access.extraCredits, 2);
+});
+
+test('a received SMS permanently prevents an extra-credit refund', async () => {
+  const env = testEnv();
+  await consumeBurnerBuy(env, 'burner-test', {
+    orderId: '2301',
+    product: 'google',
+    country: 'usa',
+    limit: 1
+  });
+  await grantCredits(env, 1);
+  await consumeBurnerPurchase(env, 'burner-test', {
+    orderId: '2302',
+    product: 'telegram',
+    country: 'usa',
+    limit: 1
+  });
+  await reconcileBurnerOrder(
+    env,
+    'burner-test',
+    {
+      id: '2302',
+      status: 'RECEIVED',
+      sms: [{ text: 'Your verification code is 654321' }],
+      latestCode: '654321'
+    },
+    { trustedPurchase: true, spendSource: 'credit' }
+  );
+
+  const canceled = await reconcileBurnerOrder(env, 'burner-test', {
+    id: '2302',
+    status: 'CANCELED',
+    sms: []
+  });
+  const access = await quota(env);
+
+  assert.deepEqual(canceled, { tracked: true, refunded: false });
+  assert.equal(access.remaining, 0);
+  assert.equal(access.used, 1);
+  assert.equal(access.extraCredits, 0);
+});
+
+test('admin-granted number credits are the same balance the user burner page reads', async () => {
+  const env = {
+    ...testEnv(),
+    FREE_PREMIUM_ALLOWLIST: 'burner-test,loginscout3@gmail.com'
+  };
+  await getBurnerAccess(env, 'loginscout3@gmail.com');
+  const grant = await grantNumberCredits(env, 'LoginScout3@gmail.com', 2);
+
+  const access = await getBurnerAccess(env, 'loginscout3@gmail.com');
+  assert.equal(grant.userId, 'loginscout3@gmail.com');
+  assert.equal(grant.balance, 2);
+  assert.equal(access.extraCredits, 2);
+  assert.equal(access.remaining, 1);
+  assert.equal(access.canBuy, true);
+});
+
+test('the cancellation API refunds extra credits after the provider confirms cancellation', async () => {
+  const env = { ...testEnv(), FIVESIM_API_KEY: 'test-key' };
+  const username = 'burner-test';
+  const authHash = 'a'.repeat(64);
+  env.DB.database.exec(
+    `CREATE TABLE vault_users (username TEXT PRIMARY KEY, auth_hash TEXT NOT NULL);
+     INSERT INTO vault_users (username, auth_hash) VALUES ('${username}', '${authHash}');`
+  );
+  await consumeBurnerBuy(env, username, {
+    orderId: '2401',
+    product: 'google',
+    country: 'usa',
+    limit: 1
+  });
+  await grantCredits(env, 2);
+  const purchase = await consumeBurnerPurchase(env, username, {
+    orderId: '2402',
+    product: 'telegram',
+    country: 'usa',
+    limit: 1
+  });
+  await reconcileBurnerOrder(
+    env,
+    username,
+    { id: '2402', status: 'PENDING', sms: [] },
+    { trustedPurchase: true, spendSource: purchase.source }
+  );
+
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const path = new URL(url).pathname;
+    if (path.endsWith('/check/2402') || path.endsWith('/cancel/2402')) {
+      return Response.json({ id: 2402, status: 'CANCELED', sms: [] });
+    }
+    throw new Error(`Unexpected provider request: ${path}`);
+  };
+
+  try {
+    const canceled = await onRequestPost({
+      request: new Request('https://vault.example/api/phone/burner', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'cancel', id: '2402', username, authHash })
+      }),
+      env
+    });
+    const body = await canceled.json();
+    const access = await quota(env);
+
+    assert.equal(canceled.status, 200);
+    assert.equal(body.order.status, 'CANCELED');
+    assert.equal(body.quota.remaining, 0);
+    assert.equal(body.quota.extraCredits, 2);
+    assert.equal(access.used, 1);
+    assert.equal(access.extraCredits, 2);
   } finally {
     globalThis.fetch = originalFetch;
   }

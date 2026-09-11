@@ -1,7 +1,7 @@
 import { json } from '../../_shared/auth.js';
 import { resolveBillingUser } from '../../_shared/billing.js';
 import {
-  consumeBurnerBuy,
+  consumeBurnerPurchase,
   currentBurnerOrderId,
   getBurnerAccess,
   publicQuotaView,
@@ -178,7 +178,7 @@ export async function onRequestPost({ request, env }) {
       );
       const publicOrder = publicOrderView(order);
 
-      const consumed = await consumeBurnerBuy(env, user.userId, {
+      const purchase = await consumeBurnerPurchase(env, user.userId, {
         orderId: publicOrder?.id || '',
         product: publicOrder?.product || product,
         country: publicOrder?.country || country,
@@ -186,19 +186,22 @@ export async function onRequestPost({ request, env }) {
         limit: access.limit
       });
 
-      if (consumed) {
-        await reconcileBurnerOrder(env, user.userId, publicOrder, { trustedPurchase: true });
+      if (purchase.consumed) {
+        await reconcileBurnerOrder(env, user.userId, publicOrder, {
+          trustedPurchase: true,
+          spendSource: purchase.source
+        });
       }
 
       const nextAccess = await getBurnerAccess(env, user.userId);
-      if (!consumed) {
-        // Extremely rare race: 5sim succeeded but quota was already used.
-        // Still return the number so the user is not charged twice without value.
+      if (!purchase.consumed) {
+        // Extremely rare race: 5sim succeeded but quota and extra credits were
+        // already used. Still return the number so the user is not charged twice.
         return json({
           ready: true,
           order: publicOrder,
           quota: publicQuotaView(nextAccess),
-          warning: 'Monthly quota was already used; this purchase still succeeded.'
+          warning: 'Monthly quota and extra credits were already used; this purchase still succeeded.'
         });
       }
 

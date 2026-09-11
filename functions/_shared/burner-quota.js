@@ -59,6 +59,7 @@ export async function ensureBurnerTables(env) {
       period TEXT NOT NULL,
       status TEXT NOT NULL DEFAULT '',
       sms_received INTEGER NOT NULL DEFAULT 0,
+      spend_source TEXT NOT NULL DEFAULT 'quota',
       quota_refund_token TEXT NOT NULL DEFAULT '',
       quota_refunded_at TEXT,
       canceled_at TEXT,
@@ -68,8 +69,21 @@ export async function ensureBurnerTables(env) {
     )`),
     env.DB.prepare(
       `CREATE INDEX IF NOT EXISTS idx_burner_orders_user_period ON burner_orders(user_id, period, updated_at DESC)`
-    )
+    ),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS number_credits (
+      user_id TEXT PRIMARY KEY,
+      balance INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL
+    )`)
   ]);
+
+  try {
+    await env.DB.prepare(
+      `ALTER TABLE burner_orders ADD COLUMN spend_source TEXT NOT NULL DEFAULT 'quota'`
+    ).run();
+  } catch {
+    // Column already exists on newer databases.
+  }
 }
 
 function burnerOrderId(order) {
@@ -93,13 +107,46 @@ function refundToken(orderId, now) {
   return `${orderId}:${now}:${Math.random().toString(36).slice(2)}`;
 }
 
+function normalizeSpendSource(value) {
+  return String(value || '').trim().toLowerCase() === 'credit' ? 'credit' : 'quota';
+}
+
+export async function getExtraNumberCredits(env, userId) {
+  const id = normalizeUsername(userId);
+  if (!id || !env.DB) return 0;
+  await ensureBurnerTables(env);
+  const row = await env.DB.prepare('SELECT balance FROM number_credits WHERE user_id = ?')
+    .bind(id)
+    .first();
+  return Math.max(0, Number(row?.balance || 0));
+}
+
+async function consumeExtraNumberCredit(env, userId) {
+  const id = normalizeUsername(userId);
+  if (!id) return false;
+  await ensureBurnerTables(env);
+  const result = await env.DB.prepare(
+    `UPDATE number_credits
+     SET balance = balance - 1, updated_at = ?
+     WHERE user_id = ? AND balance > 0`
+  )
+    .bind(new Date().toISOString(), id)
+    .run();
+  return Number(result?.meta?.changes || 0) > 0;
+}
+
 /**
  * Stores the provider's current state for an order that belongs to this user.
  * Existing orders created before this table was introduced are adopted only
  * when they are the usage record's current order, so a caller cannot claim a
  * different customer's shared-provider order.
  */
-export async function syncBurnerOrder(env, userId, order, { trustedPurchase = false } = {}) {
+export async function syncBurnerOrder(
+  env,
+  userId,
+  order,
+  { trustedPurchase = false, spendSource = '' } = {}
+) {
   const orderId = burnerOrderId(order);
   if (!orderId) return false;
 
@@ -108,25 +155,37 @@ export async function syncBurnerOrder(env, userId, order, { trustedPurchase = fa
   const now = new Date().toISOString();
 
   if (!trustedPurchase) {
-    const usage = await env.DB.prepare(
-      `SELECT last_order_id FROM burner_usage
-       WHERE user_id = ? AND period = ? AND buy_count > 0`
+    const existing = await env.DB.prepare(
+      `SELECT order_id FROM burner_orders WHERE order_id = ? AND user_id = ?`
     )
-      .bind(userId, period)
+      .bind(orderId, userId)
       .first();
-    if (String(usage?.last_order_id || '') !== orderId) return false;
+    if (!existing) {
+      const usage = await env.DB.prepare(
+        `SELECT last_order_id FROM burner_usage
+         WHERE user_id = ? AND period = ? AND buy_count > 0`
+      )
+        .bind(userId, period)
+        .first();
+      if (String(usage?.last_order_id || '') !== orderId) return false;
+    }
   }
 
   const smsReceived = burnerOrderHasSms(order) ? 1 : 0;
+  const source = normalizeSpendSource(spendSource);
   await env.DB.prepare(
     `INSERT INTO burner_orders (
-       order_id, user_id, period, status, sms_received, created_at, updated_at
-     ) VALUES (?, ?, ?, ?, ?, ?, ?)
+       order_id, user_id, period, status, sms_received, spend_source, created_at, updated_at
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(order_id, user_id) DO UPDATE SET
        status = excluded.status,
        sms_received = CASE
          WHEN burner_orders.sms_received = 1 OR excluded.sms_received = 1 THEN 1
          ELSE 0
+       END,
+       spend_source = CASE
+         WHEN burner_orders.spend_source IN ('quota', 'credit') THEN burner_orders.spend_source
+         ELSE excluded.spend_source
        END,
        canceled_at = CASE
          WHEN upper(excluded.status) IN ('CANCELED', 'CANCELLED') THEN excluded.updated_at
@@ -134,16 +193,17 @@ export async function syncBurnerOrder(env, userId, order, { trustedPurchase = fa
        END,
        updated_at = excluded.updated_at`
   )
-    .bind(orderId, userId, period, String(order?.status || ''), smsReceived, now, now)
+    .bind(orderId, userId, period, String(order?.status || ''), smsReceived, source, now, now)
     .run();
 
   return true;
 }
 
 /**
- * Refunds a monthly credit exactly once for a confirmed, unused cancellation.
- * The order marker and usage decrement are in one D1 batch, making repeated
- * cancel requests harmless and keeping D1 as the quota authority.
+ * Refunds exactly the balance source that was consumed, once, for a confirmed
+ * unused cancellation. Monthly quota purchases restore monthly quota; extra
+ * credit purchases restore 1 extra credit. Repeated cancel requests are
+ * harmless because the refund token can only be written once.
  */
 export async function refundUnusedBurnerOrder(env, userId, order) {
   const orderId = burnerOrderId(order);
@@ -154,6 +214,7 @@ export async function refundUnusedBurnerOrder(env, userId, order) {
   const now = new Date().toISOString();
   const token = refundToken(orderId, now);
   const status = String(order?.status || 'Canceled');
+  const creditUserId = normalizeUsername(userId);
 
   const results = await env.DB.batch([
     env.DB.prepare(
@@ -171,8 +232,39 @@ export async function refundUnusedBurnerOrder(env, userId, order) {
            SELECT 1 FROM burner_orders
            WHERE order_id = ? AND user_id = ? AND period = ?
              AND quota_refund_token = ?
+             AND COALESCE(spend_source, 'quota') != 'credit'
          )`
-    ).bind(now, userId, period, orderId, userId, period, token)
+    ).bind(now, userId, period, orderId, userId, period, token),
+    env.DB.prepare(
+      `INSERT INTO number_credits (user_id, balance, updated_at)
+       SELECT ?, 1, ?
+       WHERE EXISTS (
+         SELECT 1 FROM burner_orders
+         WHERE order_id = ? AND user_id = ? AND period = ?
+           AND quota_refund_token = ?
+           AND spend_source = 'credit'
+       )
+       ON CONFLICT(user_id) DO UPDATE SET
+         balance = number_credits.balance + 1,
+         updated_at = excluded.updated_at
+       WHERE EXISTS (
+         SELECT 1 FROM burner_orders
+         WHERE order_id = ? AND user_id = ? AND period = ?
+           AND quota_refund_token = ?
+           AND spend_source = 'credit'
+       )`
+    ).bind(
+      creditUserId,
+      now,
+      orderId,
+      userId,
+      period,
+      token,
+      orderId,
+      userId,
+      period,
+      token
+    )
   ]);
 
   return Number(results?.[0]?.meta?.changes || 0) > 0;
@@ -183,9 +275,9 @@ export async function reconcileBurnerOrder(
   env,
   userId,
   order,
-  { allowRefund = true, ...syncOptions } = {}
+  { allowRefund = true, spendSource = '', ...syncOptions } = {}
 ) {
-  const tracked = await syncBurnerOrder(env, userId, order, syncOptions);
+  const tracked = await syncBurnerOrder(env, userId, order, { ...syncOptions, spendSource });
   if (!tracked) return { tracked: false, refunded: false };
   const refunded = allowRefund ? await refundUnusedBurnerOrder(env, userId, order) : false;
   return { tracked: true, refunded };
@@ -228,7 +320,9 @@ export async function getBurnerAccess(env, userId) {
   }
 
   const remaining = Math.max(0, limit - used);
+  const extraCredits = await getExtraNumberCredits(env, userId);
   const paid = isPaidBurnerPlan(plan);
+  const canBuy = paid && (remaining > 0 || extraCredits > 0);
 
   return {
     plan,
@@ -238,14 +332,50 @@ export async function getBurnerAccess(env, userId) {
     limit,
     used,
     remaining,
+    extraCredits,
     canBrowse: paid,
-    canBuy: paid && remaining > 0,
+    canBuy,
     reason: !paid
       ? 'Burner numbers are included with Premium.'
-      : remaining <= 0
-        ? 'You have used your 1 burner number for this month. Quota resets next month.'
+      : remaining <= 0 && extraCredits <= 0
+        ? 'You have used your monthly burner quota and have no extra credits remaining.'
         : ''
   };
+}
+
+async function rememberLastBurnerOrder(
+  env,
+  userId,
+  { orderId = '', product = '', country = '', price = null } = {}
+) {
+  const period = burnerPeriodKey();
+  const now = new Date().toISOString();
+  await env.DB.prepare(
+    `INSERT INTO burner_usage (user_id, period, buy_count, updated_at)
+     VALUES (?, ?, 0, ?)
+     ON CONFLICT(user_id, period) DO NOTHING`
+  )
+    .bind(userId, period, now)
+    .run();
+  await env.DB.prepare(
+    `UPDATE burner_usage
+     SET updated_at = ?,
+         last_order_id = ?,
+         last_product = ?,
+         last_country = ?,
+         last_price = ?
+     WHERE user_id = ? AND period = ?`
+  )
+    .bind(
+      now,
+      String(orderId || ''),
+      String(product || ''),
+      String(country || ''),
+      price == null || Number.isNaN(Number(price)) ? null : Number(price),
+      userId,
+      period
+    )
+    .run();
 }
 
 /**
@@ -302,6 +432,28 @@ export async function consumeBurnerBuy(
   return changed > 0;
 }
 
+/**
+ * Spend monthly included quota first. Once that is exhausted, spend 1 extra
+ * credit from the same `number_credits` table the admin grant UI writes.
+ */
+export async function consumeBurnerPurchase(
+  env,
+  userId,
+  { orderId = '', product = '', country = '', price = null, limit = 1 } = {}
+) {
+  const details = { orderId, product, country, price, limit };
+  const usedQuota = await consumeBurnerBuy(env, userId, details);
+  if (usedQuota) return { consumed: true, source: 'quota' };
+
+  const usedCredit = await consumeExtraNumberCredit(env, userId);
+  if (usedCredit) {
+    await rememberLastBurnerOrder(env, userId, details);
+    return { consumed: true, source: 'credit' };
+  }
+
+  return { consumed: false, source: '' };
+}
+
 export function publicQuotaView(access) {
   return {
     plan: access.plan,
@@ -309,6 +461,7 @@ export function publicQuotaView(access) {
     limit: access.limit,
     used: access.used,
     remaining: access.remaining,
+    extraCredits: Number(access.extraCredits || 0),
     canBuy: access.canBuy,
     canBrowse: access.canBrowse,
     reason: access.reason || ''
