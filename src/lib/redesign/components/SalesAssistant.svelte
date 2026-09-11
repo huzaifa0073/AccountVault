@@ -4,7 +4,7 @@
   import { onDestroy, onMount, tick } from 'svelte';
   import { fly } from 'svelte/transition';
   import { trackProductEvent } from '$lib/logrocket.js';
-  import { IconMessage, IconX } from '../icons.js';
+  import { IconX } from '../icons.js';
   import ChatComposer from '../chat/ChatComposer.svelte';
   import ChatHeader from '../chat/ChatHeader.svelte';
   import ChatMessage from '../chat/ChatMessage.svelte';
@@ -424,8 +424,8 @@
       aria-label={CHAT_AGENT.openLabel}
       on:click={openChat}
     >
-      <IconMessage size={18} stroke={1.9} />
-      <span class="hidden sm:inline">{CHAT_AGENT.launcherLabel}</span>
+      <ChatAvatar tone="launcher" size={28} />
+      <span class="sales-trigger-label">{CHAT_AGENT.launcherLabel}</span>
     </button>
   {/if}
 </div>
@@ -498,15 +498,28 @@
     border: 1px solid color-mix(in oklab, var(--color-accent) 40%, var(--color-line));
     border-radius: 999px;
     background: var(--color-ink);
-    padding: 0 16px;
+    padding: 0 14px 0 7px;
     color: var(--color-paper);
     font-size: 13px;
     font-weight: 700;
+    --chat-launcher-avatar-border: color-mix(in oklab, var(--color-paper) 72%, #16331f);
+    --chat-launcher-avatar-ring: color-mix(in oklab, var(--color-paper) 28%, transparent);
     box-shadow: 0 12px 30px color-mix(in oklab, var(--color-ink) 24%, transparent);
-    transition: transform 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+    transition: transform 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
   }
 
-  .sales-trigger:hover { transform: translateY(-2px); background: var(--color-ink-2); }
+  .sales-trigger-label {
+    padding-right: 2px;
+    letter-spacing: -0.01em;
+  }
+
+  .sales-trigger:hover {
+    transform: translateY(-1px);
+    background: var(--color-ink-2);
+    box-shadow:
+      0 16px 34px color-mix(in oklab, var(--color-ink) 28%, transparent),
+      0 0 0 1px color-mix(in oklab, var(--color-accent) 34%, transparent);
+  }
   .sales-trigger:active { transform: translateY(0) scale(0.98); }
   .sales-trigger:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
 
@@ -582,9 +595,14 @@
     background: #238638;
     color: #f8fbf8;
     box-shadow: 0 12px 28px rgba(30, 103, 48, 0.24), 0 2px 5px rgba(31, 58, 39, 0.09);
+    --chat-launcher-avatar-border: rgba(255, 255, 255, 0.9);
+    --chat-launcher-avatar-ring: rgba(8, 28, 14, 0.18);
   }
 
-  :global(:root[data-theme='light'] .rd-root:not(.dark)) .sales-trigger:hover { background: #1b742f; }
+  :global(:root[data-theme='light'] .rd-root:not(.dark)) .sales-trigger:hover {
+    background: #1b742f;
+    box-shadow: 0 16px 32px rgba(30, 103, 48, 0.3), 0 0 0 1px rgba(255, 255, 255, 0.18);
+  }
 
   @media (min-width: 640px) {
     .sales-widget { right: 24px; bottom: calc(24px + env(safe-area-inset-bottom)); }
@@ -612,7 +630,8 @@
       grid-template-rows: auto minmax(0, 1fr) auto auto;
     }
     .sales-messages { padding: 18px 16px; }
-    .sales-trigger { min-height: 50px; min-width: 50px; padding: 0; }
+    .sales-trigger { min-height: 46px; min-width: 0; padding: 0 12px 0 6px; gap: 7px; }
+    .sales-trigger-label { font-size: 12px; }
     :global(.chat-header) { padding-top: calc(12px + env(safe-area-inset-top)); }
   }
 

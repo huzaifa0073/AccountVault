@@ -36,6 +36,12 @@
     box-shadow: 0 0 0 2px var(--chat-accent-soft);
   }
 
+  .chat-agent-avatar.launcher {
+    pointer-events: none;
+    border: 1.5px solid var(--chat-launcher-avatar-border, color-mix(in oklab, var(--color-paper) 72%, #16331f));
+    box-shadow: 0 0 0 1px var(--chat-launcher-avatar-ring, color-mix(in oklab, var(--color-paper) 30%, transparent));
+  }
+
   .is-hidden {
     visibility: hidden;
   }
