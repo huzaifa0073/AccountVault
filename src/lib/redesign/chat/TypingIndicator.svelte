@@ -5,7 +5,10 @@
 
 <div class="typing-row" role="status" aria-label={CHAT_AGENT.typingLabel}>
   <ChatAvatar size={24} />
-  <div class="typing-bubble"><i></i><i></i><i></i></div>
+  <div class="typing-bubble">
+    <span class="typing-copy">Lilly is typing</span>
+    <span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+  </div>
 </div>
 
 <style>
@@ -14,11 +17,22 @@
     display: flex;
     width: fit-content;
     align-items: center;
-    gap: 4px;
+    gap: 7px;
     border: 1px solid var(--chat-line);
     border-radius: 13px 13px 13px 5px;
     background: var(--chat-assistant-bubble);
-    padding: 11px 12px;
+    padding: 9px 12px;
+  }
+  .typing-copy {
+    color: var(--color-mute);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+  }
+  .typing-dots {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
   }
   .typing-bubble i {
     height: 5px;

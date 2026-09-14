@@ -271,11 +271,22 @@
     return isValidEmail(draft.email) ? '' : 'email';
   }
 
+  async function addLillyReply(payload) {
+    const run = sequenceId;
+    typing = true;
+    await scrollToLatest(nearBottom);
+    await wait(typingDelay(payload));
+    if (run !== sequenceId) return false;
+    typing = false;
+    await addMessage(createMessage('assistant', payload), true);
+    return true;
+  }
+
   async function showDraftConfirmation() {
     accountDraftAwaiting = '';
     accountDraftMode = 'confirm';
     removeDraftCards();
-    await addMessage(createMessage('assistant', 'Here is what I will add. Check it before I save anything.'), true);
+    if (!(await addLillyReply('I have the details. Please take a quick look before I save anything.'))) return;
     await addMessage(
       createMessage('assistant', {
         kind: 'account-draft',
@@ -292,7 +303,7 @@
     if (missing) {
       accountDraftAwaiting = missing;
       accountDraftMode = 'collecting';
-      await addMessage(createMessage('assistant', missingAccountDraftPrompt(missing)), true);
+      await addLillyReply(missingAccountDraftPrompt(missing));
       return;
     }
     await showDraftConfirmation();
