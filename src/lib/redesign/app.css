@@ -877,6 +877,25 @@
     z-index: 30;
   }
 
+  /*
+    Mobile account/form overlay is a direct child of the shell so it can
+    stack above the header. Nested position:fixed inside the content pane
+    cannot: that pane is z-index 1, the header is z-index 30, and
+    backdrop-filter on .rd-shell-main makes `fixed` a containing-block
+    child of the shell rather than the viewport.
+  */
+  .rd-shell-main > .rd-mobile-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 40;
+    display: flex;
+    justify-content: flex-end;
+    overflow: hidden;
+    isolation: isolate;
+    pointer-events: auto;
+    overscroll-behavior: contain;
+  }
+
   .rd-root[data-background='grid'] .rd-shell-main::before {
     content: '';
     position: absolute;

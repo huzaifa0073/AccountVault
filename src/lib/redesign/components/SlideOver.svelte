@@ -50,7 +50,7 @@
   {/if}
 
   <div
-    class="relative z-30 flex h-full w-full {width} flex-col border-l border-[var(--color-line)] bg-[var(--color-paper)] {$$props.class ||
+    class="relative z-30 flex h-full min-h-0 w-full max-h-full {width} flex-col border-l border-[var(--color-line)] bg-[var(--color-paper)] {$$props.class ||
       ''}"
     in:fly={mode === 'overlay' ? { x: 40, duration: 320, easing: cubicOut, opacity: 0 } : { x: 0, duration: 0 }}
     out:fly={mode === 'overlay' ? { x: 28, duration: 260, easing: cubicOut, opacity: 0 } : { x: 0, duration: 0 }}
@@ -58,7 +58,12 @@
     aria-modal={mode === 'overlay' && backdrop && !backdropClass ? 'true' : 'false'}
     aria-label={ariaLabel || title || 'Panel'}
   >
-    <header class="flex items-start justify-between gap-3 border-b border-[var(--color-line)] px-5 py-4">
+    <header
+      class="flex items-start justify-between gap-3 border-b border-[var(--color-line)] px-5 py-4 {mode ===
+      'overlay'
+        ? 'max-lg:pt-[max(1rem,env(safe-area-inset-top,0px))]'
+        : ''}"
+    >
       <div class="min-w-0 flex-1">
         {#if title}
           <h2 class="truncate text-[17px] font-semibold tracking-[-0.03em] text-ink">{title}</h2>
@@ -70,7 +75,7 @@
       </div>
       <div class="flex shrink-0 items-center gap-0.5">
         <slot name="actions" />
-        <IconButton label="Close panel" size="sm" on:click={close}>
+        <IconButton label="Close panel" size="sm" class="relative z-10 shrink-0 max-lg:h-11 max-lg:w-11" on:click={close}>
           <IconX size={16} stroke={1.7} />
         </IconButton>
       </div>

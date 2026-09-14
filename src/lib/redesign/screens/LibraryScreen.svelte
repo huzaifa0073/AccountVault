@@ -71,6 +71,7 @@
   let railCloseTimer = null;
   let isDesktop = browser ? window.matchMedia('(min-width: 1024px)').matches : false;
   let desktopMq = null;
+  let panelHistoryPushed = false;
 
   const sortOptions = [
     { id: 'recent', label: 'Recently updated', icon: IconClock },
@@ -87,6 +88,12 @@
   let librarySearch = $page.url.search;
   afterNavigate(({ to }) => {
     if (to?.url) librarySearch = to.url.search;
+    // Library query-only navigations (Favorites, All Accounts, filters)
+    // keep this page mounted. Drop the overlay so back/nav cannot trap.
+    if (!isDesktop && panelOpen) {
+      panelHistoryPushed = false;
+      closePanels();
+    }
   });
   $: librarySearch = $page.url.search;
   $: libraryParams = new URLSearchParams(librarySearch);
@@ -118,6 +125,14 @@
   }`;
   $: sortLabel = sortOptions.find((o) => o.id === sort)?.label || '';
   $: panelOpen = Boolean(detailAccount) || formOpen;
+  $: if (browser && !isDesktop && panelOpen && !panelHistoryPushed) {
+    history.pushState({ ...(history.state || {}), rdLibraryPanel: 1 }, '');
+    panelHistoryPushed = true;
+  }
+  $: if (browser && !isDesktop && !panelOpen && panelHistoryPushed) {
+    panelHistoryPushed = false;
+    history.back();
+  }
   $: if (snap.upgradeOpen) paywallOpen = true;
   $: if (browser && vaultAccounts.length) {
     void hydrateMissingAccountLogos(vaultAccounts);
@@ -155,6 +170,18 @@
     }, PANEL_MS);
   }
 
+  function closePanels() {
+    detailAccount = null;
+    formOpen = false;
+  }
+
+  function closeMobileOverlay() {
+    const shouldPopHistory = panelHistoryPushed;
+    panelHistoryPushed = false;
+    closePanels();
+    if (shouldPopHistory && browser) history.back();
+  }
+
   onMount(() => {
     if (!browser) return;
     desktopMq = window.matchMedia('(min-width: 1024px)');
@@ -163,7 +190,16 @@
     };
     sync();
     desktopMq.addEventListener('change', sync);
-    return () => desktopMq.removeEventListener('change', sync);
+    const onPopState = () => {
+      if (!panelHistoryPushed) return;
+      panelHistoryPushed = false;
+      closePanels();
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => {
+      desktopMq.removeEventListener('change', sync);
+      window.removeEventListener('popstate', onPopState);
+    };
   });
 
   onDestroy(() => {
@@ -458,34 +494,36 @@
           {/if}
         </div>
       </aside>
-    {:else if panelOpen}
-      <!-- Mobile: overlay drawer with its own slide transition -->
-      <div class="fixed inset-0 z-40 flex justify-end" transition:fade={{ duration: 180 }}>
-        {#if detailAccount}
-          <AccountDetailPanel
-            open
-            account={detailAccount}
-            backdrop
-            mode="overlay"
-            on:close={() => (detailAccount = null)}
-            on:edit={(e) => openEdit(e.detail)}
-            on:delete={(e) => (deleteTarget = e.detail)}
-            on:favorite={(e) => toggleFavorite(e.detail)}
-          />
-        {:else if formOpen}
-          <AccountFormPanel
-            bind:open={formOpen}
-            mode={formMode}
-            account={formAccount}
-            backdrop
-            slideMode="overlay"
-            on:close={() => (formOpen = false)}
-            on:save={onSaved}
-          />
-        {/if}
-      </div>
     {/if}
   </div>
+
+  {#if !isDesktop && panelOpen}
+    <!-- Direct child of .rd-shell-main so it stacks above the library header. -->
+    <div class="rd-mobile-overlay" transition:fade={{ duration: 180 }}>
+      {#if detailAccount}
+        <AccountDetailPanel
+          open
+          account={detailAccount}
+          backdrop
+          mode="overlay"
+          on:close={closeMobileOverlay}
+          on:edit={(e) => openEdit(e.detail)}
+          on:delete={(e) => (deleteTarget = e.detail)}
+          on:favorite={(e) => toggleFavorite(e.detail)}
+        />
+      {:else if formOpen}
+        <AccountFormPanel
+          bind:open={formOpen}
+          mode={formMode}
+          account={formAccount}
+          backdrop
+          slideMode="overlay"
+          on:close={closeMobileOverlay}
+          on:save={onSaved}
+        />
+      {/if}
+    </div>
+  {/if}
 </AppShell>
 
 <DeleteConfirm
