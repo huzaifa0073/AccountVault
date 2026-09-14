@@ -205,8 +205,8 @@ export const billingOptions = [
     name: 'Yearly',
     badge: '3 days free',
     detail: 'Then $49 billed once a year',
-    price: '$4.17/mo',
-    save: 'Save 17%'
+    price: '$4.08/mo',
+    save: 'Save 18%'
   },
   {
     id: 'monthly',

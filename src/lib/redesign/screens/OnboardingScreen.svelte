@@ -1,5 +1,5 @@
 <script>
-  import { createEventDispatcher } from 'svelte';
+  import { createEventDispatcher, onMount } from 'svelte';
   import { fly } from 'svelte/transition';
   import { cubicOut } from 'svelte/easing';
   import Button from '../components/Button.svelte';
@@ -8,6 +8,7 @@
   import ThemeToggle from '../components/ThemeToggle.svelte';
   import { getRedesignTheme } from '../theme.js';
   import { billingOptions, onboardingSteps, paywallFeatures } from '../demo-data.js';
+  import { readCheckoutIntent } from '../pricing.js';
   import { IconCheck, IconChevronLeft, IconShieldLock, IconSparkles } from '../icons.js';
 
   export let step = 0;
@@ -20,6 +21,12 @@
   /** @type {string[]} */
   let useCases = ['gaming'];
   let billing = 'yearly';
+
+  // If the visitor picked Monthly/Annual on the marketing pricing page, start the plan step there.
+  onMount(() => {
+    const intent = readCheckoutIntent();
+    if (intent?.interval) billing = intent.interval;
+  });
 
   $: total = onboardingSteps.length;
   $: current = onboardingSteps[Math.min(step, total - 1)];

@@ -1,0 +1,107 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  CHECKOUT_INTENT_KEY,
+  PREMIUM_MONTHLY_PRICE,
+  PREMIUM_YEARLY_PRICE,
+  clearCheckoutIntent,
+  comparisonRows,
+  formatMoney,
+  premiumPricing,
+  pricingPlans,
+  readCheckoutIntent,
+  saveCheckoutIntent,
+  signupHrefFor
+} from '../src/lib/redesign/pricing.js';
+
+function memoryStorage() {
+  const map = new Map();
+  return {
+    getItem: (k) => (map.has(k) ? map.get(k) : null),
+    setItem: (k, v) => map.set(k, String(v)),
+    removeItem: (k) => map.delete(k),
+    map
+  };
+}
+
+test('prices match the published plans and are not altered', () => {
+  assert.equal(PREMIUM_MONTHLY_PRICE, 4.99);
+  assert.equal(PREMIUM_YEARLY_PRICE, 49);
+});
+
+test('monthly pricing shows $4.99 billed monthly', () => {
+  const p = premiumPricing('monthly');
+  assert.equal(p.interval, 'monthly');
+  assert.equal(p.perMonthLabel, '$4.99');
+  assert.equal(p.billedLabel, 'Billed monthly');
+  assert.equal(p.ctaLabel, 'Upgrade to Premium');
+});
+
+test('annual pricing shows $4.08/mo, billed $49, saving $10.88 (18%)', () => {
+  const p = premiumPricing('yearly');
+  assert.equal(p.interval, 'yearly');
+  assert.equal(p.perMonthLabel, '$4.08');
+  assert.equal(p.billedLabel, 'Billed $49 annually');
+  assert.equal(p.savingsPercent, 18);
+  assert.equal(p.savingsLabel, 'Save 18%');
+  assert.equal(p.yearlySavingsLabel, 'Save $10.88/year');
+  assert.equal(p.trialDays, 3);
+  assert.equal(p.ctaLabel, 'Upgrade to Premium');
+  assert.match(p.ctaHint, /3-day free trial, then \$49\/year/);
+});
+
+test('default interval is yearly and unknown values fall back safely', () => {
+  assert.equal(premiumPricing().interval, 'yearly');
+  assert.equal(premiumPricing('weekly').interval, 'monthly');
+});
+
+test('formatMoney trims .00 only when asked', () => {
+  assert.equal(formatMoney(49), '$49.00');
+  assert.equal(formatMoney(49, { trimZeros: true }), '$49');
+  assert.equal(formatMoney(4.083333), '$4.08');
+});
+
+test('plan CTAs route through the existing signup flow with a plan/interval hint', () => {
+  assert.equal(signupHrefFor('free'), '/signup');
+  assert.equal(signupHrefFor('free', 'monthly'), '/signup');
+  assert.equal(signupHrefFor('premium', 'monthly'), '/signup?plan=premium&interval=monthly');
+  assert.equal(signupHrefFor('premium', 'yearly'), '/signup?plan=premium&interval=yearly');
+  assert.equal(signupHrefFor('premium', 'bogus'), '/signup?plan=premium&interval=yearly');
+});
+
+test('checkout intent round-trips through storage and rejects garbage', () => {
+  const storage = memoryStorage();
+  assert.equal(readCheckoutIntent(storage), null);
+
+  assert.equal(saveCheckoutIntent({ plan: 'premium', interval: 'monthly' }, storage), true);
+  assert.deepEqual(readCheckoutIntent(storage), { plan: 'premium', interval: 'monthly' });
+
+  assert.equal(saveCheckoutIntent({ plan: 'free', interval: 'monthly' }, storage), false);
+  assert.equal(saveCheckoutIntent({ plan: 'premium', interval: 'daily' }, storage), false);
+  assert.deepEqual(readCheckoutIntent(storage), { plan: 'premium', interval: 'monthly' });
+
+  storage.setItem(CHECKOUT_INTENT_KEY, '{not json');
+  assert.equal(readCheckoutIntent(storage), null);
+
+  saveCheckoutIntent({ plan: 'premium', interval: 'yearly' }, storage);
+  clearCheckoutIntent(storage);
+  assert.equal(readCheckoutIntent(storage), null);
+
+  assert.equal(saveCheckoutIntent({ plan: 'premium', interval: 'yearly' }, null), false);
+  assert.equal(readCheckoutIntent(null), null);
+});
+
+test('plan content stays within the documented feature set', () => {
+  const premium = pricingPlans.find((p) => p.id === 'premium');
+  const free = pricingPlans.find((p) => p.id === 'free');
+  assert.ok(premium.featured && !free.featured);
+  assert.deepEqual(
+    free.features.map((f) => f.label),
+    ['Up to 5 accounts', 'Local encryption', 'Temp mail', 'Encrypted backups']
+  );
+  for (const label of ['Up to 100 accounts', 'Encrypted cloud sync', 'Private temp mailbox', 'Quick links']) {
+    assert.ok(premium.features.some((f) => f.label === label), `missing ${label}`);
+  }
+  assert.ok(comparisonRows.length >= 6);
+  assert.ok(comparisonRows.every((r) => r.label && 'free' in r && 'premium' in r));
+});

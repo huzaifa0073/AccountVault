@@ -18,7 +18,7 @@
     isUnlocked={snap.isUnlocked}
     billingBusy={snap.billingBusy}
     on:createVault={(e) => vault.createVaultFromOnboarding(e.detail)}
-    on:checkout={(e) => vault.beginCheckout(e.detail)}
+    on:checkout={(e) => vault.beginCheckout('premium', e.detail)}
     on:finish={(e) => vault.finishOnboarding(e.detail)}
   />
 {/if}

@@ -3,6 +3,7 @@ export {
   IconAlertTriangle,
   IconArchive,
   IconArrowLeft,
+  IconArrowRight,
   IconArrowUp,
   IconArrowsSort,
   IconAt,
