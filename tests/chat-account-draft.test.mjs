@@ -22,6 +22,16 @@ test('detects and parses a natural-language account request', () => {
   assert.equal(missingAccountDraftField(draft), '');
 });
 
+test('does not mistake an article for the account platform', () => {
+  const draft = parseAccountDraft('Please add an Steam account. Email: scout@example.com, password: "S3cret value!"');
+  assert.equal(draft.platform, 'Steam');
+});
+
+test('prefers a known platform in natural sentence wording', () => {
+  const draft = parseAccountDraft('Please add an account for Steam. Email: scout@example.com, password: "S3cret value!"');
+  assert.equal(draft.platform, 'Steam');
+});
+
 test('asks for required fields one at a time and accepts direct replies', () => {
   let draft = parseAccountDraft('Add a Discord account');
   assert.equal(draft.platform, 'Discord');

@@ -67,6 +67,24 @@ function canonicalPlatform(value = '') {
   return PLATFORM_ALIASES.get(lower) || PLATFORM_ALIASES.get(compact) || cleaned.replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
+function escapePattern(value = '') {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function knownPlatformMention(input = '') {
+  const value = String(input);
+  const candidates = [...PLATFORM_ALIASES.entries()]
+    .filter(([alias]) => alias.length > 1)
+    .sort(([left], [right]) => right.length - left.length);
+
+  for (const [alias, platform] of candidates) {
+    const pattern = new RegExp(`(^|[^a-z0-9])${escapePattern(alias)}(?=$|[^a-z0-9])`, 'i');
+    if (pattern.test(value)) return platform;
+  }
+
+  return '';
+}
+
 function inferredCategory(platform = '') {
   const value = platform.toLowerCase();
   if (/gmail|outlook|proton|icloud|mail/.test(value)) return 'Email';
@@ -86,10 +104,15 @@ export function parseAccountDraft(value, { expectedField = '', base = {} } = {})
   const input = String(value || '').trim();
   const next = { ...base };
 
-  let platform = labeledValue(input, ['platform', 'service', 'game']);
+  // A recognized product name is more reliable than sentence filler in phrases
+  // such as "add an account for Steam".
+  let platform = knownPlatformMention(input) || labeledValue(input, ['platform', 'service', 'game']);
   if (!platform) {
-    const intentMatch = input.match(/\b(?:add|save|store|create)\s+(?:(?:an|a|my)\s+)?([a-z0-9][a-z0-9 .+_-]{0,38}?)\s+(?:account|login|credentials?)\b/i);
-    platform = intentMatch?.[1] || '';
+    // Keep the article outside the captured platform. A single optional group here
+    // lets the lazy platform capture settle on "an" in phrases like
+    // "add an Steam account".
+    const intentMatch = input.match(/\b(?:add|save|store|create)\s+(?:(?:an?|my)\s+([a-z0-9][a-z0-9 .+_-]{0,38}?)|([a-z0-9][a-z0-9 .+_-]{0,38}?))\s+(?:account|login|credentials?)\b/i);
+    platform = intentMatch?.[1] || intentMatch?.[2] || '';
   }
   const email = input.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0] || labeledValue(input, ['email', 'e-mail']);
   const password = labeledValue(input, ['password', 'pass']);
