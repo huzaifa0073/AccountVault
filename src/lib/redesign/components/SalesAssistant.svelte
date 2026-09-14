@@ -25,7 +25,7 @@
     parseAccountDraft,
     publicAccountDraft
   } from '../chat/account-draft.js';
-  import { applyAction, createMessage, getAction, getNode, matchIntent } from '../chat/conversation.js';
+  import { applyAction, createMessage, getAction, getNode, matchCasualConversation, matchIntent } from '../chat/conversation.js';
   import { SCROLL_TARGET_ROUTES, zoneFromPath } from '../chat/route-zone.js';
   import {
     ATTENTION_DELAY_MS,
@@ -580,6 +580,12 @@
     }
     if (isAccountCreationIntent(value)) {
       await beginAccountDraft(value);
+      return;
+    }
+    const userTurn = messages.filter((message) => message.role === 'user').length;
+    const casual = matchCasualConversation(value, { turn: userTurn });
+    if (casual) {
+      await runNode(casual, true);
       return;
     }
     const intent = matchIntent(value);

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   duplicateAccount,
   isAccountCreationIntent,
+  missingAccountDraftPrompt,
   missingAccountDraftField,
   parseAccountDraft,
   publicAccountDraft
@@ -25,6 +26,13 @@ test('detects and parses a natural-language account request', () => {
 test('does not mistake an article for the account platform', () => {
   const draft = parseAccountDraft('Please add an Steam account. Email: scout@example.com, password: "S3cret value!"');
   assert.equal(draft.platform, 'Steam');
+});
+
+test('starts an account draft from conversational Steam wording', () => {
+  assert.equal(isAccountCreationIntent('can you add my Steam account?'), true);
+  assert.equal(parseAccountDraft('can you add my Steam account?').platform, 'Steam');
+  assert.match(missingAccountDraftPrompt('email'), /Got it\. What email address/i);
+  assert.match(missingAccountDraftPrompt('password'), /what password should I save/i);
 });
 
 test('prefers a known platform in natural sentence wording', () => {

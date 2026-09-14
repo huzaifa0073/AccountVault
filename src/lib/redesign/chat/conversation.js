@@ -292,10 +292,12 @@ const nodes = {
     replies: []
   },
   fallback: {
-    messages: [
-      text('I do not want to give you the wrong answer. I can help with LoginScout features, pricing, setup, billing, and account support.')
-    ],
-    replies: [reply('product-overview', 'What is LoginScout?'), reply('view-pricing', 'View pricing'), reply('support', 'Get support'), reply('ask-question', 'Try another question')]
+    messages: [text('Hmm, can you give me a little more detail?')],
+    replies: [reply('product-overview', 'What is LoginScout?'), reply('view-pricing', 'View pricing'), reply('support', 'Get support')]
+  },
+  forgotPassword: {
+    messages: [text('No worries. If you forgot your LoginScout PIN, use “Forgot PIN” on the sign-in page. If you mean a password saved in your vault, unlock it and open that account card to view or copy it.')],
+    replies: [reply('sign-in', 'Open sign in', 'primary'), reply('dashboard-help', 'Manage saved accounts')]
   },
   handoffSignup: {
     messages: [text('I will take you to secure vault setup. You can begin on the Free plan without a card.')],
@@ -362,6 +364,7 @@ const actions = {
 
 const intents = [
   { id: 'add-account', pattern: /\b(add account|new account|save (a )?login|create (an )?account entry)\b/i, node: 'dashboardHelp' },
+  { id: 'forgot-password', pattern: /\b(forgot|lost|reset)\b[\s\S]{0,36}\b(password|pin)\b/i, node: 'forgotPassword' },
   { id: 'auth', pattern: /\b(google|continue with google|sign in|log in|login|pin|unlock)\b/i, node: 'authHelp' },
   { id: 'billing', pattern: /\b(bill|billing|invoice|payment|cancel|subscription|manage plan)\b/i, node: 'billing' },
   { id: 'trial', pattern: /\b(trial|3 day|three day)\b/i, node: 'trial' },
@@ -401,6 +404,49 @@ export function matchIntent(value) {
   const input = String(value || '').trim();
   if (!input) return { id: 'fallback', node: 'fallback' };
   return intents.find((intent) => intent.pattern.test(input)) || { id: 'fallback', node: 'fallback' };
+}
+
+const CASUAL_RESPONSES = {
+  greeting: ['Hey! How can I help?', 'Hey again 😄 What do you need?', 'Hi! What can I help you with?'],
+  wellbeing: ['Doing good! What can I help you with?', 'All good here — what can I help with?'],
+  thanks: ['No problem!', 'Anytime!', 'You got it!'],
+  acknowledgement: ['Sounds good.', 'Got it.', 'Perfect.'],
+  capabilities: ['I can help you manage your LoginScout accounts, add new ones, answer questions about the site, and work through anything that is giving you trouble.'],
+  help: ['Of course — what are you trying to do?']
+};
+
+function casualNode(id, message) {
+  return { id: `casual-${id}`, messages: [text(message)], replies: [], progress: null };
+}
+
+/**
+ * Handles brief human conversation before the product-intent router. `turn` is
+ * supplied by the widget so repeated greetings do not receive the same reply.
+ */
+export function matchCasualConversation(value, { turn = 0 } = {}) {
+  const input = String(value || '').trim().toLowerCase().replace(/[!?.,]+$/g, '');
+  const choose = (responses) => responses[Math.max(0, turn - 1) % responses.length];
+
+  if (/^(?:hi|hello|hey|hiya|yo|good morning|good afternoon|good evening)$/.test(input)) {
+    return casualNode('greeting', choose(CASUAL_RESPONSES.greeting));
+  }
+  if (/^(?:how are you|how are things|hows it going|how's it going)$/.test(input)) {
+    return casualNode('wellbeing', choose(CASUAL_RESPONSES.wellbeing));
+  }
+  if (/^(?:thanks|thank you|thx|ty)$/.test(input)) {
+    return casualNode('thanks', choose(CASUAL_RESPONSES.thanks));
+  }
+  if (/^(?:ok|okay|k|sounds good|got it|alright)$/.test(input)) {
+    return casualNode('acknowledgement', choose(CASUAL_RESPONSES.acknowledgement));
+  }
+  if (/^(?:what can you do|what do you do|how can you help)$/.test(input)) {
+    return casualNode('capabilities', CASUAL_RESPONSES.capabilities[0]);
+  }
+  if (/^(?:help|can you help me)$/.test(input)) {
+    return casualNode('help', CASUAL_RESPONSES.help[0]);
+  }
+
+  return null;
 }
 
 export function createMessage(role, payload) {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { getNode, matchIntent } from '../src/lib/redesign/chat/conversation.js';
+import { getNode, matchCasualConversation, matchIntent } from '../src/lib/redesign/chat/conversation.js';
 import { SCROLL_TARGET_ROUTES, zoneFromPath } from '../src/lib/redesign/chat/route-zone.js';
 
 test('route zones cover marketing, auth, dashboard, and billing paths', () => {
@@ -37,4 +37,22 @@ test('welcome copy and replies follow the current page zone', () => {
 test('typed questions about adding accounts and Google sign-in resolve to help nodes', () => {
   assert.equal(matchIntent('How do I add account?').node, 'dashboardHelp');
   assert.equal(matchIntent('Continue with Google is not working').node, 'authHelp');
+});
+
+test('Lilly handles casual chat before the product-intent fallback', () => {
+  assert.match(matchCasualConversation('hi', { turn: 1 }).messages[0].text, /^Hey!/);
+  assert.match(matchCasualConversation('hello', { turn: 2 }).messages[0].text, /Hey again|Hi!/);
+  assert.match(matchCasualConversation('hey', { turn: 3 }).messages[0].text, /Hi!|Hey!/);
+  assert.match(matchCasualConversation('how are you').messages[0].text, /Doing good|All good/);
+  assert.match(matchCasualConversation('thanks').messages[0].text, /No problem|Anytime|You got it/);
+  assert.match(matchCasualConversation('ok').messages[0].text, /Sounds good|Got it|Perfect/);
+  assert.match(matchCasualConversation('what can you do').messages[0].text, /manage your LoginScout accounts/i);
+  assert.match(matchCasualConversation('help').messages[0].text, /what are you trying to do/i);
+  assert.equal(matchCasualConversation('purple bicycle tomorrow'), null);
+  assert.match(getNode(matchIntent('purple bicycle tomorrow').node).messages[0].text, /give me a little more detail/i);
+});
+
+test('password recovery and pricing keep their dedicated product routes', () => {
+  assert.equal(matchIntent('I forgot my password').node, 'forgotPassword');
+  assert.equal(matchIntent('pricing').node, 'pricing');
 });

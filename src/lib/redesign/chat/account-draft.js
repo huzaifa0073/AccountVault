@@ -165,7 +165,12 @@ export function missingAccountDraftField(draft = {}) {
 }
 
 export function missingAccountDraftPrompt(field) {
-  return field ? `What ${FIELD_LABELS[field] || field} should I use?` : '';
+  const prompts = {
+    platform: 'Sure — which game or platform is this for?',
+    email: 'Got it. What email address should I use?',
+    password: 'And what password should I save?'
+  };
+  return prompts[field] || (field ? `What ${FIELD_LABELS[field] || field} should I use?` : '');
 }
 
 export function publicAccountDraft(draft = {}) {
