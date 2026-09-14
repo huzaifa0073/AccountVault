@@ -47,10 +47,13 @@ export function loadChatSession() {
 
 export function saveChatSession(state) {
   try {
+    // Account drafts can include credential-derived UI state. Never persist
+    // confirmation cards or their secrets outside the unlocked vault flow.
+    const safeMessages = state.messages.filter((message) => message?.kind !== 'account-draft');
     sessionStorage.setItem(
       CHAT_KEY,
       JSON.stringify({
-        messages: state.messages.slice(-80),
+        messages: safeMessages.slice(-80),
         nodeId: state.nodeId,
         context: state.context,
         introduced: state.introduced,

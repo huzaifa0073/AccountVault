@@ -74,7 +74,7 @@ const nodes = {
       }
       if (context.zone === 'dashboard') {
         return [
-          reply('dashboard-help', 'How do I add an account?', 'primary'),
+          reply('start-account-draft', 'Add an account', 'primary'),
           reply('feature-details', 'What can I store?'),
           reply('choose-plan', 'Upgrade or plans'),
           reply('ask-question', 'I have a question')
@@ -267,6 +267,7 @@ const nodes = {
       text('After it is saved, click the card to view, copy, edit, or delete it. Search and filters stay at the top of the library.')
     ],
     replies: [
+      reply('start-account-draft', 'Add an account with Lilly', 'primary'),
       reply('feature-details', 'What else can I store?'),
       reply('choose-plan', 'Need more than 5 accounts?'),
       reply('ask-question', 'I have another question')

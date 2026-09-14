@@ -1,6 +1,7 @@
 <script>
   import { createEventDispatcher } from 'svelte';
   import ChatAvatar from './ChatAvatar.svelte';
+  import AccountDraftCard from './AccountDraftCard.svelte';
   import ProductRecommendation from './ProductRecommendation.svelte';
 
   export let message;
@@ -8,7 +9,12 @@
   const dispatch = createEventDispatcher();
 </script>
 
-{#if message.kind === 'recommendation'}
+{#if message.kind === 'account-draft'}
+  <div class="assistant-row rich-row">
+    <ChatAvatar size={24} visible={showAvatar} />
+    <AccountDraftCard draft={message.draft} busy={message.busy} on:action={(event) => dispatch('action', event.detail)} />
+  </div>
+{:else if message.kind === 'recommendation'}
   <div class="assistant-row rich-row">
     <ChatAvatar size={24} visible={showAvatar} />
     <ProductRecommendation planId={message.plan} on:action={(event) => dispatch('action', event.detail)} />

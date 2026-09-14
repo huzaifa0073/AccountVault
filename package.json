@@ -21,7 +21,7 @@
     "indexnow": "node scripts/submit-indexnow.mjs",
     "deploy": "npm run build && wrangler pages deploy dist --project-name=accountvault --commit-dirty=true && node scripts/submit-indexnow.mjs",
     "prepare": "svelte-kit sync || echo \"svelte-kit sync skipped\"",
-    "test": "node --test ./tests/button-events.test.mjs ./tests/add-account-form.test.mjs ./tests/account-identity.test.mjs ./tests/vault-auth.test.mjs ./tests/chat-route-zone.test.mjs ./tests/chat-attention.test.mjs ./tests/admin-shared-brand.test.mjs ./tests/admin-mailbox-read.test.mjs ./tests/burner-quota.test.mjs ./tests/marketing-auth.test.mjs ./tests/temp-mail-address.test.mjs ./tests/website-logo.test.mjs",
+    "test": "node --test ./tests/button-events.test.mjs ./tests/add-account-form.test.mjs ./tests/account-identity.test.mjs ./tests/vault-auth.test.mjs ./tests/chat-route-zone.test.mjs ./tests/chat-attention.test.mjs ./tests/chat-account-draft.test.mjs ./tests/admin-shared-brand.test.mjs ./tests/admin-mailbox-read.test.mjs ./tests/burner-quota.test.mjs ./tests/marketing-auth.test.mjs ./tests/temp-mail-address.test.mjs ./tests/website-logo.test.mjs",
     "test:smoke": "npm test && node tests/e2e/smoke.mjs"
   },
   "devDependencies": {

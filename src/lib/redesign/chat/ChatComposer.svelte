@@ -35,6 +35,9 @@
     rows="1"
     maxlength="400"
     placeholder="Ask LoginScout anything..."
+    autocomplete="off"
+    autocapitalize="sentences"
+    data-private="true"
     aria-describedby="chat-input-help"
     {disabled}
     on:keydown={keydown}

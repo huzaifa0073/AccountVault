@@ -1,7 +1,8 @@
 <script>
   import { afterNavigate, goto } from '$app/navigation';
   import { page } from '$app/stores';
-  import { onDestroy, onMount, tick } from 'svelte';
+  import { getContext, onDestroy, onMount, tick } from 'svelte';
+  import { get } from 'svelte/store';
   import { fly } from 'svelte/transition';
   import { trackProductEvent } from '$lib/logrocket.js';
   import { IconX } from '../icons.js';
@@ -13,6 +14,17 @@
   import TypingIndicator from '../chat/TypingIndicator.svelte';
   import { CHAT_AGENT } from '../chat/agent.js';
   import ChatAvatar from '../chat/ChatAvatar.svelte';
+  import { VAULT_CONTEXT_KEY } from '$lib/vault-context.js';
+  import { isValidEmail } from '../../../app/accounts.js';
+  import { toAddForm } from '../account-adapter.js';
+  import {
+    duplicateAccount,
+    isAccountCreationIntent,
+    missingAccountDraftField,
+    missingAccountDraftPrompt,
+    parseAccountDraft,
+    publicAccountDraft
+  } from '../chat/account-draft.js';
   import { applyAction, createMessage, getAction, getNode, matchIntent } from '../chat/conversation.js';
   import { SCROLL_TARGET_ROUTES, zoneFromPath } from '../chat/route-zone.js';
   import {
@@ -48,6 +60,13 @@
   let ready = false;
   let suppressed = false;
   let attentionState = '';
+  const vault = getContext(VAULT_CONTEXT_KEY);
+  let accountDraft = null;
+  let accountDraftAwaiting = '';
+  let accountDraftMode = '';
+  let accountSaveBusy = false;
+  let lastAccountSaveAt = 0;
+  let vaultSessionUnsubscribe = () => {};
   let uiObserver;
   $: pagePath = $page.url.pathname;
   $: attentionVisible = attentionBadgeVisible({ state: attentionState, open, suppressed });
@@ -91,6 +110,15 @@
     }
 
     ready = true;
+    if (vault?.sessionStore) {
+      vaultSessionUnsubscribe = vault.sessionStore.subscribe((session) => {
+        if (!session.isUnlocked && accountDraft) {
+          messages = messages.filter((message) => message.kind !== 'account-draft');
+          clearAccountDraft();
+          persist();
+        }
+      });
+    }
     applyRouteZone($page.url.pathname);
     installPriorityUiObserver();
     scheduleAttentionBadge();
@@ -102,7 +130,10 @@
       timers = [...timers, teaserTimer];
     }
 
-    return () => mediaQuery?.removeEventListener?.('change', updateMotion);
+    return () => {
+      mediaQuery?.removeEventListener?.('change', updateMotion);
+      vaultSessionUnsubscribe();
+    };
   });
 
   afterNavigate(() => {
@@ -125,6 +156,10 @@
     }
     zoneObserver?.disconnect();
     zoneObserver = null;
+    if (zone !== 'dashboard' && accountDraft) {
+      messages = messages.filter((message) => message.kind !== 'account-draft');
+      clearAccountDraft();
+    }
     if (context.zone !== zone) {
       context = { ...context, zone };
       persist();
@@ -210,7 +245,156 @@
     introduced = false;
     typing = false;
     nearBottom = true;
+    clearAccountDraft();
     if (persistNow) persist();
+  }
+
+  function clearAccountDraft() {
+    accountDraft = null;
+    accountDraftAwaiting = '';
+    accountDraftMode = '';
+    accountSaveBusy = false;
+  }
+
+  function removeDraftCards() {
+    messages = messages.filter((message) => message.kind !== 'account-draft');
+    persist();
+  }
+
+  function canCreateVaultAccount() {
+    return Boolean(vault && get(vault.sessionStore)?.isUnlocked && context.zone === 'dashboard');
+  }
+
+  function nextDraftField(draft) {
+    const missing = missingAccountDraftField(draft);
+    if (missing) return missing;
+    return isValidEmail(draft.email) ? '' : 'email';
+  }
+
+  async function showDraftConfirmation() {
+    accountDraftAwaiting = '';
+    accountDraftMode = 'confirm';
+    removeDraftCards();
+    await addMessage(createMessage('assistant', 'Here is what I will add. Check it before I save anything.'), true);
+    await addMessage(
+      createMessage('assistant', {
+        kind: 'account-draft',
+        draft: publicAccountDraft(accountDraft),
+        busy: false
+      }),
+      true
+    );
+  }
+
+  async function continueAccountDraft(value, expectedField = '') {
+    accountDraft = parseAccountDraft(value, { expectedField, base: accountDraft || {} });
+    const missing = nextDraftField(accountDraft);
+    if (missing) {
+      accountDraftAwaiting = missing;
+      accountDraftMode = 'collecting';
+      await addMessage(createMessage('assistant', missingAccountDraftPrompt(missing)), true);
+      return;
+    }
+    await showDraftConfirmation();
+  }
+
+  async function beginAccountDraft(value) {
+    if (!canCreateVaultAccount()) {
+      const node = getNode(context.zone === 'auth' ? 'authHelp' : 'dashboardHelp', context);
+      await runNode(node);
+      return;
+    }
+    const snap = get(vault.state) || {};
+    if (snap.atAccountLimit) {
+      await addMessage(createMessage('assistant', 'Your vault is at its account limit. Open Plans to add more room.'), true);
+      return;
+    }
+    clearAccountDraft();
+    await continueAccountDraft(value);
+  }
+
+  async function handleAccountDraftAction(actionId) {
+    if (actionId === 'start-account-draft') {
+      if (!canCreateVaultAccount()) return false;
+      clearAccountDraft();
+      accountDraftMode = 'collecting';
+      accountDraftAwaiting = 'platform';
+      await addMessage(createMessage('assistant', missingAccountDraftPrompt('platform')), true);
+      await tick();
+      composer?.focus();
+      return true;
+    }
+    if (actionId === 'cancel-account-draft') {
+      removeDraftCards();
+      clearAccountDraft();
+      await addMessage(createMessage('assistant', 'Canceled. Nothing was saved.'), true);
+      return true;
+    }
+    if (actionId === 'edit-account-draft') {
+      removeDraftCards();
+      accountDraftMode = 'editing';
+      await addMessage(createMessage('assistant', 'Tell me what to change, such as “email: new@example.com” or “category: Work”.'), true);
+      await tick();
+      composer?.focus();
+      return true;
+    }
+    if (actionId !== 'confirm-account-draft') return false;
+    if (!accountDraft || accountSaveBusy) return true;
+    if (!canCreateVaultAccount()) {
+      removeDraftCards();
+      clearAccountDraft();
+      await addMessage(createMessage('assistant', 'Your vault is locked. Sign in again, then send the account details once more.'), true);
+      return true;
+    }
+    if (Date.now() - lastAccountSaveAt < 3000) return true;
+
+    const snap = get(vault.state) || {};
+    const duplicate = duplicateAccount(snap.accounts || [], accountDraft);
+    if (duplicate) {
+      removeDraftCards();
+      accountDraftMode = 'editing';
+      await addMessage(createMessage('assistant', `That ${accountDraft.platform} login already appears to be in your vault. Change the email or username if this is a different account.`), true);
+      return true;
+    }
+
+    accountSaveBusy = true;
+    messages = messages.map((message) =>
+      message.kind === 'account-draft' ? { ...message, busy: true } : message
+    );
+    await scrollToLatest(true);
+    try {
+      vault.form.set(
+        toAddForm({
+          title: accountDraft.platform,
+          platform: accountDraft.platform,
+          username: accountDraft.username || accountDraft.displayName || '',
+          email: accountDraft.email,
+          password: accountDraft.password,
+          category: accountDraft.category,
+          tags: accountDraft.tags,
+          websiteUrl: accountDraft.websiteUrl,
+          notes: accountDraft.notes,
+          status: 'Active'
+        })
+      );
+      const saved = await vault.addAccount();
+      const error = get(vault.accountCredentialError) || get(vault.platformFieldError);
+      if (saved === false || error) throw new Error(error || 'Could not save this account.');
+      const platform = accountDraft.platform;
+      lastAccountSaveAt = Date.now();
+      removeDraftCards();
+      clearAccountDraft();
+      trackProductEvent('chat_account_created', { context: context.zone });
+      await addMessage(createMessage('assistant', `${platform} was added to Saved accounts.`), true);
+    } catch (error) {
+      accountSaveBusy = false;
+      messages = messages.map((message) =>
+        message.kind === 'account-draft' ? { ...message, busy: false } : message
+      );
+      persist();
+      await addMessage(createMessage('assistant', error?.message || 'I could not save that account. Your draft is still here so you can try again.'), true);
+    }
+    return true;
   }
 
   async function restart() {
@@ -337,6 +521,7 @@
 
   async function handleAction(actionId, fallbackLabel = '') {
     if (typing) return;
+    if (await handleAccountDraftAction(actionId)) return;
     const action = getAction(actionId);
     if (!action) return;
 
@@ -369,7 +554,23 @@
   async function submitQuestion(value) {
     if (typing) return;
     nearBottom = true;
-    await addMessage(createMessage('user', value), true);
+    const accountDraftRequest = Boolean(accountDraftMode) || isAccountCreationIntent(value);
+    await addMessage(
+      createMessage('user', accountDraftRequest ? 'Account details provided.' : value),
+      true
+    );
+    if (accountDraftMode === 'collecting') {
+      await continueAccountDraft(value, accountDraftAwaiting);
+      return;
+    }
+    if (accountDraftMode === 'editing') {
+      await continueAccountDraft(value);
+      return;
+    }
+    if (isAccountCreationIntent(value)) {
+      await beginAccountDraft(value);
+      return;
+    }
     const intent = matchIntent(value);
     const node = getNode(intent.node, context);
     await runNode(node, intent.id === 'fallback');
