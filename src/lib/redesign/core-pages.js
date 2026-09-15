@@ -98,6 +98,7 @@ export const corePages = {
       { href: '/authenticator', label: 'Authenticator' },
       { href: '/temporary-email', label: 'Temporary email' },
       { href: '/burner-numbers', label: 'Burner numbers' },
+      { href: '/integrations', label: 'Integrations' },
       { href: '/guides/organize-gaming-alt-accounts', label: 'Organize gaming alts' },
       { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' },
       { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' },
@@ -200,6 +201,7 @@ export const corePages = {
       { href: '/pricing', label: 'Pricing' },
       { href: '/faq', label: 'FAQ' },
       { href: '/help', label: 'Help center' },
+      { href: '/integrations', label: 'Integrations' },
       { href: '/guides/organize-gaming-alt-accounts', label: 'Organize gaming alts' },
       { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' },
       { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' },
@@ -292,6 +294,7 @@ export const corePages = {
     related: [
       { href: '/how-it-works', label: 'How it works' },
       { href: '/privacy', label: 'Privacy' },
+      { href: '/integrations', label: 'Integrations' },
       { href: '/blog/mfa-import-checklist', label: 'MFA import checklist' }
     ]
   },
@@ -414,6 +417,7 @@ export const corePages = {
       { href: '/help', label: 'Help Center' },
       { href: '/pricing', label: 'Pricing' },
       { href: '/what-is-loginscout', label: 'What is LoginScout' },
+      { href: '/integrations', label: 'Integrations' },
       { href: '/guides/organize-gaming-alt-accounts', label: 'Organize gaming alts' },
       { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' },
       { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' },
@@ -600,14 +604,15 @@ export const corePages = {
     related: [
       { href: '/features', label: 'Features' },
       { href: '/blog/mfa-import-checklist', label: 'MFA checklist' },
-      { href: '/security', label: 'Security' }
+      { href: '/security', label: 'Security' },
+      { href: '/integrations', label: 'Integrations' }
     ]
   },
   integrations: {
     path: '/integrations',
     kicker: 'Integrations',
     title: 'LoginScout integrations: Google sign-in, Stripe, and 5sim',
-    metaTitle: 'Integrations | LoginScout',
+    metaTitle: 'Integrations: Google sign-in, Stripe, and 5sim | LoginScout',
     description:
       'LoginScout uses Google for optional sign-in, Stripe for Premium billing, and 5sim for burner numbers. There is no marketplace of hundreds of apps.',
     lede:
@@ -657,6 +662,21 @@ export const corePages = {
     ],
     sections: [
       {
+        heading: 'What you will actually see in the product',
+        paragraphs: [
+          'Google is an optional sign-in button when you create a vault. It is not a Chrome password importer and it does not read Gmail. Convenience mode stores a vault key for that Google session — Security and Privacy spell out that this is not zero-knowledge.',
+          'Stripe appears only when you upgrade to Premium. Checkout is Stripe-hosted. We do not keep the full card number; billing identifiers are what Privacy already lists.',
+          '5sim is how Premium burner SMS is purchased. The short-lived number and inbound texts show in the vault so you can finish a signup you own. There is no 5sim account screen inside LoginScout, and availability follows that provider.',
+          'Temp mail is issued by LoginScout for Premium vaults. It is listed here so nobody mistakes it for a Guerrilla Mail or Temp-Mail.org API. Free still stores whichever recovery address you type on the card.'
+        ],
+        links: [
+          { href: '/features', label: 'Features' },
+          { href: '/temporary-email', label: 'Temporary email' },
+          { href: '/burner-numbers', label: 'Burner numbers' },
+          { href: '/pricing', label: 'Pricing' }
+        ]
+      },
+      {
         heading: 'Policies',
         paragraphs: [
           'Privacy describes what we keep for billing and optional tools. Terms covers provider outages.'
@@ -681,9 +701,12 @@ export const corePages = {
       }
     ],
     related: [
+      { href: '/features', label: 'Features' },
       { href: '/security', label: 'Security' },
       { href: '/pricing', label: 'Pricing' },
+      { href: '/temporary-email', label: 'Temporary email' },
       { href: '/burner-numbers', label: 'Burner numbers' },
+      { href: '/authenticator', label: 'Authenticator' },
       { href: '/resources', label: 'Resources' },
       { href: '/compare/loginscout-vs-proton-pass', label: 'LoginScout vs Proton Pass' },
       { href: '/compare/loginscout-vs-temp-mail', label: 'LoginScout vs public temp-mail' }

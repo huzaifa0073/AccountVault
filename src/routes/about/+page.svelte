@@ -31,6 +31,7 @@
     Product facts live on
     <a class="font-medium text-ink underline underline-offset-4" href="/features">Features</a>,
     <a class="font-medium text-ink underline underline-offset-4" href="/security">Security</a>,
+    <a class="font-medium text-ink underline underline-offset-4" href="/integrations">Integrations</a>,
     and
     <a class="font-medium text-ink underline underline-offset-4" href="/pricing">Pricing</a>.
   </p>

@@ -73,7 +73,9 @@ export function organizationNode() {
     sameAs: [INSTAGRAM_URL],
     logo: {
       '@type': 'ImageObject',
-      url: absoluteUrl(ORG_LOGO)
+      url: absoluteUrl(ORG_LOGO),
+      width: 128,
+      height: 128
     },
     address: {
       '@type': 'PostalAddress',

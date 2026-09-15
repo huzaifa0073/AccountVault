@@ -123,13 +123,19 @@
         <div class="lp-reveal hero-mascot is-visible" style="--reveal-delay: 100ms">
           <div class="mascot-stage">
             <picture>
-              <source srcset="/raccoon-scout.webp?v=20260915" type="image/webp" />
+              <source
+                type="image/webp"
+                srcset="/raccoon-scout-560.webp?v=20260915 560w, /raccoon-scout.webp?v=20260915 900w"
+                sizes="(max-width: 768px) 90vw, 560px"
+              />
               <img
                 class="hero-raccoon"
-                src="/raccoon-scout.png?v=20260915"
+                src="/raccoon-scout-560.png?v=20260915"
+                srcset="/raccoon-scout-560.png?v=20260915 560w, /raccoon-scout.png?v=20260915 900w"
+                sizes="(max-width: 768px) 90vw, 560px"
                 alt="LoginScout raccoon mascot holding a key, standing beside the gaming login vault headline"
-                width="900"
-                height="900"
+                width="560"
+                height="560"
                 fetchpriority="high"
                 loading="eager"
                 decoding="async"

@@ -25,6 +25,8 @@ export const footerGroups = [
       { href: '/how-it-works', label: 'How it works' },
       { href: '/pricing', label: 'Pricing' },
       { href: '/security', label: 'Security' },
+      { href: '/authenticator', label: 'Authenticator' },
+      { href: '/integrations', label: 'Integrations' },
       { href: '/use-cases', label: 'Use cases' },
       { href: '/signup', label: 'Create free vault' }
     ]
@@ -35,6 +37,8 @@ export const footerGroups = [
       { href: '/resources', label: 'All resources' },
       { href: '/guides', label: 'Guides' },
       { href: '/blog', label: 'Blog' },
+      { href: '/temporary-email', label: 'Temporary email' },
+      { href: '/burner-numbers', label: 'Burner numbers' },
       { href: '/glossary', label: 'Glossary' },
       { href: '/faq', label: 'FAQ' },
       { href: '/help', label: 'Help center' },
