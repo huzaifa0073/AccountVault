@@ -87,7 +87,10 @@ export const corePages = {
       { href: '/pricing', label: 'Pricing' },
       { href: '/authenticator', label: 'Authenticator' },
       { href: '/temporary-email', label: 'Temporary email' },
-      { href: '/burner-numbers', label: 'Burner numbers' }
+      { href: '/burner-numbers', label: 'Burner numbers' },
+      { href: '/guides/organize-gaming-alt-accounts', label: 'Organize gaming alts' },
+      { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' },
+      { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' }
     ]
   },
   'how-it-works': {
@@ -179,7 +182,10 @@ export const corePages = {
       { href: '/security', label: 'Security' },
       { href: '/pricing', label: 'Pricing' },
       { href: '/faq', label: 'FAQ' },
-      { href: '/help', label: 'Help center' }
+      { href: '/help', label: 'Help center' },
+      { href: '/guides/organize-gaming-alt-accounts', label: 'Organize gaming alts' },
+      { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' },
+      { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' }
     ]
   },
   security: {
@@ -381,6 +387,7 @@ export const corePages = {
       { href: '/what-is-loginscout', label: 'What is LoginScout' },
       { href: '/guides/organize-gaming-alt-accounts', label: 'Organize gaming alts' },
       { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' },
+      { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' },
       { href: '/glossary', label: 'Glossary' }
     ]
   },

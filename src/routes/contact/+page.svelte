@@ -21,6 +21,7 @@
   lede="Questions, billing, or press — we read everything."
   breadcrumbs={crumbs}
 >
+  <h2 class="text-[18px] font-semibold tracking-[-0.03em] text-ink">Instagram and email</h2>
   <p>
     The fastest way to reach us is Instagram:
     <a class="font-medium text-ink underline underline-offset-4" href="https://www.instagram.com/login_scout" target="_blank" rel="noopener noreferrer">@login_scout</a>.
@@ -29,11 +30,21 @@
     For account or billing help, email
     <a class="font-medium text-ink underline underline-offset-4" href="mailto:hello@loginscout.com">hello@loginscout.com</a>.
   </p>
+
+  <h2 class="text-[18px] font-semibold tracking-[-0.03em] text-ink">Help first</h2>
   <p>
     How-to and product docs:
     <a class="font-medium text-ink underline underline-offset-4" href="/help">Help Center</a>,
     <a class="font-medium text-ink underline underline-offset-4" href="/faq">FAQ</a>,
-    <a class="font-medium text-ink underline underline-offset-4" href="/resources">Resources</a>.
+    <a class="font-medium text-ink underline underline-offset-4" href="/resources">Resources</a>,
+    and
+    <a class="font-medium text-ink underline underline-offset-4" href="/guides">guides</a>
+    (including
+    <a class="font-medium text-ink underline underline-offset-4" href="/guides/burner-sms-for-game-signups">burner SMS for game signups</a>).
+    Company facts we can document live on
+    <a class="font-medium text-ink underline underline-offset-4" href="/about">About</a>.
   </p>
-  <p>LoginScout is made in Texas, USA.</p>
+
+  <h2 class="text-[18px] font-semibold tracking-[-0.03em] text-ink">Where LoginScout is made</h2>
+  <p>LoginScout is made in Texas, USA. We do not publish a public street address or phone number on this page.</p>
 </MarketingDocScreen>

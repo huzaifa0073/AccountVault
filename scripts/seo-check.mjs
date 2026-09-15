@@ -2,7 +2,7 @@
  * Fail the build if public pages lose titles, canonicals, or leak into the
  * sitemap from private routes.
  */
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { blogPosts } from '../src/lib/redesign/landing-content.js';
@@ -170,6 +170,18 @@ for (const entry of uniquePublicCatalog) {
     errors.push(`${entry.path} should have exactly one H1 (found ${h1Count})`);
   }
 
+  const h2Texts = [...html.matchAll(/<h2\b[^>]*>([\s\S]*?)<\/h2>/gi)].map((match) =>
+    decodeEntities(match[1].replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim()
+  );
+  const seenH2 = new Set();
+  for (const heading of h2Texts) {
+    if (!heading) continue;
+    if (seenH2.has(heading)) {
+      errors.push(`${entry.path} duplicate H2 "${heading}"`);
+    }
+    seenH2.add(heading);
+  }
+
   const ogImage = attr(html, /property="og:image"[^>]+content="([^"]+)"/i) ||
     attr(html, /content="([^"]+)"[^>]+property="og:image"/i);
   if (!ogImage) errors.push(`${entry.path} missing og:image`);
@@ -282,7 +294,13 @@ if (homeHtml) {
 
 const compareHtml = existsSync(htmlPathFor('/compare')) ? readFileSync(htmlPathFor('/compare'), 'utf8') : '';
 if (compareHtml) {
-  for (const path of ['/compare/loginscout-vs-1password', '/compare/loginscout-vs-bitwarden', '/guides/organize-gaming-alt-accounts']) {
+  for (const path of [
+    '/compare/loginscout-vs-1password',
+    '/compare/loginscout-vs-bitwarden',
+    '/guides/organize-gaming-alt-accounts',
+    '/guides/temp-email-for-game-signups',
+    '/guides/burner-sms-for-game-signups'
+  ]) {
     if (!compareHtml.includes(`href="${path}"`)) {
       errors.push(`compare hub missing internal link to ${path}`);
     }
@@ -294,6 +312,77 @@ if (resourcesHtml) {
   for (const page of Object.values(guidePages)) {
     if (!resourcesHtml.includes(`href="${page.path}"`)) {
       errors.push(`resources missing internal link to ${page.path}`);
+    }
+  }
+}
+
+const burnerSmsPath = '/guides/burner-sms-for-game-signups';
+const pagesThatMustLinkBurnerSms = [
+  '/about',
+  '/faq',
+  '/features',
+  '/how-it-works',
+  '/help',
+  '/contact',
+  '/compare/loginscout-vs-1password',
+  '/compare/loginscout-vs-bitwarden',
+  '/how-to-make-a-fortnite-account',
+  '/blog/temp-mail-for-signups'
+];
+for (const path of pagesThatMustLinkBurnerSms) {
+  const file = htmlPathFor(path);
+  if (!existsSync(file)) {
+    errors.push(`missing HTML for burner-sms link check: ${path}`);
+    continue;
+  }
+  const html = readFileSync(file, 'utf8');
+  if (!html.includes(`href="${burnerSmsPath}"`)) {
+    errors.push(`${path} missing internal link to ${burnerSmsPath}`);
+  }
+}
+
+const aboutHtml = existsSync(htmlPathFor('/about')) ? readFileSync(htmlPathFor('/about'), 'utf8') : '';
+if (aboutHtml && !/Where LoginScout is made/.test(aboutHtml)) {
+  errors.push('about page should use a unique location heading (Where LoginScout is made)');
+}
+
+const llmsTxt = existsSync(join(dist, 'llms.txt')) ? readFileSync(join(dist, 'llms.txt'), 'utf8') : '';
+if (!llmsTxt) {
+  errors.push('dist/llms.txt missing');
+} else {
+  for (const page of Object.values(guidePages)) {
+    if (!llmsTxt.includes(page.path)) {
+      errors.push(`llms.txt missing ${page.path}`);
+    }
+  }
+  if (!llmsTxt.includes('/compare/loginscout-vs-bitwarden')) {
+    errors.push('llms.txt missing /compare/loginscout-vs-bitwarden');
+  }
+  if (!llmsTxt.includes('/compare/loginscout-vs-1password')) {
+    errors.push('llms.txt missing /compare/loginscout-vs-1password');
+  }
+}
+
+function pngDimensions(file) {
+  const buf = readFileSync(file);
+  if (buf.length < 24 || buf[0] !== 0x89 || buf[1] !== 0x50) return [0, 0];
+  return [buf.readUInt32BE(16), buf.readUInt32BE(20)];
+}
+
+const brandsDir = join(dist, 'brands');
+if (!existsSync(brandsDir)) {
+  errors.push('dist/brands missing');
+} else {
+  for (const name of readdirSync(brandsDir)) {
+    if (!name.endsWith('.png')) continue;
+    const file = join(brandsDir, name);
+    const size = statSync(file).size;
+    if (size > 80 * 1024) {
+      errors.push(`brand PNG too large for marquee/vault tiles: ${name} (${Math.round(size / 1024)}KB)`);
+    }
+    const [width, height] = pngDimensions(file);
+    if (Math.max(width, height) > 320 && size > 25 * 1024) {
+      errors.push(`brand PNG still oversized: ${name} ${width}x${height}`);
     }
   }
 }

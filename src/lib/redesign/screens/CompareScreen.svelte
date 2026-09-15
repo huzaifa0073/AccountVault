@@ -107,6 +107,7 @@
       <Button variant="secondary" href="/pricing">LoginScout pricing</Button>
       <Button variant="secondary" href="/guides/organize-gaming-alt-accounts">Organize gaming alts</Button>
       <Button variant="secondary" href="/guides/temp-email-for-game-signups">Temp email for signups</Button>
+      <Button variant="secondary" href="/guides/burner-sms-for-game-signups">Burner SMS for signups</Button>
       <Button variant="secondary" href="/compare">All comparisons</Button>
     </div>
   </section>

@@ -24,6 +24,8 @@ export const compareHub = {
   ],
   related: [
     { href: '/guides/organize-gaming-alt-accounts', label: 'Organize gaming alt accounts' },
+    { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' },
+    { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' },
     { href: '/gaming-password-manager', label: 'Gaming password manager' },
     { href: '/use-cases', label: 'Who LoginScout is for' },
     { href: '/pricing', label: 'LoginScout pricing' }

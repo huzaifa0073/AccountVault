@@ -34,8 +34,12 @@
     <a class="font-medium text-ink underline underline-offset-4" href="/pricing">Pricing</a>.
   </p>
 
-  <h2 class="text-[18px] font-semibold tracking-[-0.03em] text-ink">Where</h2>
-  <p>LoginScout is made in Texas, USA. That is the location already stated on the contact page.</p>
+  <h2 class="text-[18px] font-semibold tracking-[-0.03em] text-ink">Where LoginScout is made</h2>
+  <p>
+    LoginScout is made in Texas, USA. That is the location already stated on the
+    <a class="font-medium text-ink underline underline-offset-4" href="/contact">contact</a>
+    page.
+  </p>
 
   <h2 class="text-[18px] font-semibold tracking-[-0.03em] text-ink">Who it is for</h2>
   <p>
@@ -43,11 +47,12 @@
     <a class="font-medium text-ink underline underline-offset-4" href="/use-cases">Use cases</a>
     and
     <a class="font-medium text-ink underline underline-offset-4" href="/compare">compare</a>
-    pages explain how that differs from a general password manager.
+    pages explain how that differs from a general password manager. Practical walkthroughs:
+    <a class="font-medium text-ink underline underline-offset-4" href="/guides/organize-gaming-alt-accounts">organize gaming alts</a>,
+    <a class="font-medium text-ink underline underline-offset-4" href="/guides/temp-email-for-game-signups">temp email for game signups</a>,
+    and
+    <a class="font-medium text-ink underline underline-offset-4" href="/guides/burner-sms-for-game-signups">burner SMS for game signups</a>.
   </p>
-
-  <h2 class="text-[18px] font-semibold tracking-[-0.03em] text-ink">Where</h2>
-  <p>LoginScout is made in Texas, USA. That is the location already stated on the contact page.</p>
 
   <h2 class="text-[18px] font-semibold tracking-[-0.03em] text-ink">Contact</h2>
   <p>

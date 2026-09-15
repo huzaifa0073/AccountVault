@@ -24,6 +24,8 @@ It is not Scouts Canada, MyScouts, Scoutbook, Skout, or Help Scout. Searches for
 - Authenticator: https://loginscout.com/authenticator
 - Account generator (signup kit, not a shop): https://loginscout.com/account-generator
 - Guides: https://loginscout.com/guides
+- Compare LoginScout vs Bitwarden: https://loginscout.com/compare/loginscout-vs-bitwarden
+- Compare LoginScout vs 1Password: https://loginscout.com/compare/loginscout-vs-1password
 
 ## Contact
 
