@@ -12,6 +12,7 @@
   title="About LoginScout — private vault for gaming logins"
   description="LoginScout is account-storage software made in Texas. Contact hello@loginscout.com or Instagram @login_scout. We do not invent a founding myth on this page."
   path="/about"
+  pageType="AboutPage"
   breadcrumbs={crumbs}
 />
 
@@ -47,7 +48,11 @@
     <a class="font-medium text-ink underline underline-offset-4" href="/use-cases">Use cases</a>
     and
     <a class="font-medium text-ink underline underline-offset-4" href="/compare">compare</a>
-    pages explain how that differs from a general password manager. Practical walkthroughs:
+    pages explain how that differs from a general password manager, including
+    <a class="font-medium text-ink underline underline-offset-4" href="/compare/loginscout-vs-proton-pass">LoginScout vs Proton Pass</a>
+    and
+    <a class="font-medium text-ink underline underline-offset-4" href="/compare/loginscout-vs-temp-mail">LoginScout vs public temp-mail</a>.
+    Practical walkthroughs:
     <a class="font-medium text-ink underline underline-offset-4" href="/guides/organize-gaming-alt-accounts">organize gaming alts</a>,
     <a class="font-medium text-ink underline underline-offset-4" href="/guides/temp-email-for-game-signups">temp email for game signups</a>,
     and

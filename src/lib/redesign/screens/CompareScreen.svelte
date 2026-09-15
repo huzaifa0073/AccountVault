@@ -4,8 +4,8 @@
   import LandingFooter from '../components/LandingFooter.svelte';
   import LandingHeader from '../components/LandingHeader.svelte';
   import Seo from '../components/Seo.svelte';
-  import { compareRows } from '../compare-data.js';
-  import { faqJsonLd, organizationJsonLd } from '$lib/seo.js';
+  import { compareHub, compareRows } from '../compare-data.js';
+  import { canonicalUrl, faqJsonLd, organizationJsonLd } from '$lib/seo.js';
 
   /** @type {(typeof import('../compare-data.js').comparePages)[string]} */
   export let page;
@@ -34,13 +34,14 @@
     { href: '/compare', name: 'Compare' },
     { href: page.path, name: page.title }
   ];
+  $: siblingCompares = compareHub.links.filter((link) => link.href !== page.path);
 </script>
 
 <Seo
   title={page.metaTitle}
   description={page.description}
   path={page.path}
-  jsonLd={[organizationJsonLd(), faqJsonLd(faqs)]}
+  jsonLd={[organizationJsonLd(), faqJsonLd(faqs, canonicalUrl(page.path))]}
   breadcrumbs={crumbs}
 />
 
@@ -120,6 +121,13 @@
       <Button variant="secondary" href="/guides/burner-sms-for-game-signups">Burner SMS for signups</Button>
       <Button variant="secondary" href="/compare">All comparisons</Button>
     </div>
+    {#if siblingCompares.length}
+      <nav class="mt-8 flex flex-wrap gap-4 text-[14px] text-mute" aria-label="Other comparisons">
+        {#each siblingCompares as link}
+          <a class="underline underline-offset-4 hover:text-ink" href={link.href}>{link.title}</a>
+        {/each}
+      </nav>
+    {/if}
   </section>
 
   <LandingFooter />

@@ -27,14 +27,19 @@
           class="group overflow-hidden rounded-[18px] border border-[var(--color-line)] bg-[var(--color-paper)] transition-[border-color,transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-[var(--color-mute-2)] hover:shadow-[0_18px_48px_rgba(0,0,0,0.08)]"
         >
           <div class="relative aspect-[16/9] overflow-hidden bg-[var(--color-paper-2)]">
-            <img
-              src={post.image}
-              alt={post.imageAlt || ''}
-              width="800"
-              height="450"
-              class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-              loading="lazy"
-            />
+            <picture>
+              {#if post.imageWebp}
+                <source srcset={post.imageWebp} type="image/webp" />
+              {/if}
+              <img
+                src={post.image}
+                alt={post.imageAlt || ''}
+                width="800"
+                height="450"
+                class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                loading="lazy"
+              />
+            </picture>
             <span
               class="absolute left-3 top-3 rounded-full bg-[color-mix(in_oklab,var(--color-ink)_72%,transparent)] px-2.5 py-1 text-[11px] font-medium text-paper backdrop-blur-sm"
             >
@@ -46,7 +51,7 @@
               <span>{post.readTime}</span>
               <span>·</span>
               <span
-                >{formatPostDate(post.date)}</span
+                >{formatPostDate(post.updated || post.date)}</span
               >
             </div>
             <h2 class="mt-2 text-[20px] font-semibold tracking-[-0.035em] text-ink md:text-[22px]">

@@ -6,7 +6,7 @@
   import { blogPosts } from '$redesign/landing-content.js';
   import { editorialGuideLinks } from '$redesign/guide-pages.js';
   import { guideLinks } from '$lib/seo-catalog.js';
-  import { organizationJsonLd } from '$lib/seo.js';
+  import { itemListJsonLd, organizationJsonLd } from '$lib/seo.js';
 
   const crumbs = [
     { href: '/', name: 'Home' },
@@ -21,7 +21,19 @@
   title="Guides — game signups, temp email, and vault storage | LoginScout"
   description="How to make game accounts on official sites, plus LoginScout guides for organizing alts, temp email, burner SMS, MFA, and vault storage."
   path="/guides"
-  jsonLd={organizationJsonLd()}
+  jsonLd={[
+    organizationJsonLd(),
+    itemListJsonLd({
+      name: 'LoginScout guides',
+      description: 'Official game signups, then store the login — plus editorial guides for alts, temp email, and burner SMS.',
+      path: '/guides',
+      items: [...editorialGuideLinks, ...otherGuides].map((link) => ({
+        href: link.href,
+        title: link.label || link.title
+      }))
+    })
+  ]}
+  pageType="CollectionPage"
   breadcrumbs={crumbs}
 />
 

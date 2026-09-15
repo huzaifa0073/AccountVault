@@ -4,7 +4,7 @@
   import LandingHeader from '$redesign/components/LandingHeader.svelte';
   import Seo from '$redesign/components/Seo.svelte';
   import { blogPosts } from '$redesign/landing-content.js';
-  import { organizationJsonLd } from '$lib/seo.js';
+  import { itemListJsonLd, organizationJsonLd } from '$lib/seo.js';
 
   const crumbs = [
     { href: '/', name: 'Home' },
@@ -68,7 +68,16 @@
   title="Resources — guides, FAQ, blog, and glossary | LoginScout"
   description="Guides, FAQ, blog, glossary, and product docs for LoginScout — vaults, temp email, burner numbers, and encryption."
   path="/resources"
-  jsonLd={organizationJsonLd()}
+  jsonLd={[
+    organizationJsonLd(),
+    itemListJsonLd({
+      name: 'LoginScout resources',
+      description: 'Guides, FAQ, blog, glossary, and product docs for LoginScout.',
+      path: '/resources',
+      items: groups.flatMap((group) => group.links).map((link) => ({ href: link.href, title: link.label }))
+    })
+  ]}
+  pageType="CollectionPage"
   breadcrumbs={crumbs}
 />
 

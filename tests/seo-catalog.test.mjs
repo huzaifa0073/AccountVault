@@ -95,6 +95,14 @@ test('new compare URLs are in the public catalog', () => {
   assert.ok(comparePagePaths.includes('/compare/loginscout-vs-temp-mail'));
 });
 
+test('blog posts ship FAQs and a WebP on-page image', () => {
+  for (const post of blogPosts) {
+    assert.ok(post.faqs?.length >= 3, post.slug);
+    assert.ok(post.imageWebp?.endsWith('.webp'), post.slug);
+    assert.ok(contentLastmod(post).startsWith('2026-09-15'), post.slug);
+  }
+});
+
 test('public catalog never includes private vault routes', () => {
   for (const entry of uniquePublicCatalog) {
     assert.equal(

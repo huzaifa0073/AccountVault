@@ -26,7 +26,7 @@
     saveCheckoutIntent,
     signupHrefFor
   } from '$redesign/pricing.js';
-  import { faqJsonLd, organizationJsonLd } from '$lib/seo.js';
+  import { canonicalUrl, faqJsonLd, organizationJsonLd } from '$lib/seo.js';
 
   const faqs = [
     {
@@ -184,7 +184,7 @@
   title="Pricing — Free and Premium vaults | LoginScout"
   description="LoginScout Free is $0 for up to 5 accounts. Premium is $4.99/month or $49/year with a larger library, encrypted sync, temp mail, and burner SMS. Start without a card."
   path="/pricing"
-  jsonLd={[organizationJsonLd(), faqJsonLd(faqs)]}
+  jsonLd={[organizationJsonLd(), faqJsonLd(faqs, canonicalUrl('/pricing'))]}
   breadcrumbs={crumbs}
 />
 

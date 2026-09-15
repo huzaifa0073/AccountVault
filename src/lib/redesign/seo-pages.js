@@ -213,6 +213,7 @@ export const keywordPages = {
       { href: '/temporary-email', label: 'Temporary email' },
       { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' },
       { href: '/account-generator', label: 'Account generator' },
+      { href: '/compare/loginscout-vs-temp-mail', label: 'LoginScout vs public temp-mail' },
       { href: '/help', label: 'Help Center' }
     ]
   },
@@ -307,6 +308,7 @@ export const keywordPages = {
       { href: '/burner-numbers', label: 'Burner numbers' },
       { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' },
       { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' },
+      { href: '/compare/loginscout-vs-temp-mail', label: 'LoginScout vs public temp-mail' },
       { href: '/account-storage', label: 'Account storage' },
       { href: '/how-to-make-a-fortnite-account', label: 'How to make a Fortnite account' },
       { href: '/blog/organize-gaming-logins', label: 'Organize gaming logins' }
@@ -401,7 +403,8 @@ export const keywordPages = {
     related: [
       { href: '/account-storage', label: 'Account storage' },
       { href: '/gaming-password-manager', label: 'Gaming password manager' },
-      { href: '/temporary-email', label: 'Temporary email' }
+      { href: '/temporary-email', label: 'Temporary email' },
+      { href: '/compare/loginscout-vs-temp-mail', label: 'LoginScout vs public temp-mail' }
     ]
   },
   'account-storage': {
@@ -493,7 +496,9 @@ export const keywordPages = {
     related: [
       { href: '/gaming-password-manager', label: 'Gaming password manager' },
       { href: '/account-generator', label: 'Account generator' },
-      { href: '/what-is-loginscout', label: 'What is LoginScout?' }
+      { href: '/what-is-loginscout', label: 'What is LoginScout?' },
+      { href: '/compare/loginscout-vs-proton-pass', label: 'LoginScout vs Proton Pass' },
+      { href: '/compare/loginscout-vs-temp-mail', label: 'LoginScout vs public temp-mail' }
     ]
   },
   'gaming-password-manager': {
@@ -587,6 +592,10 @@ export const keywordPages = {
       { href: '/account-storage', label: 'Account storage' },
       { href: '/account-generator', label: 'Account generator' },
       { href: '/guides/organize-gaming-alt-accounts', label: 'Organize gaming alt accounts' },
+      { href: '/compare/loginscout-vs-bitwarden', label: 'LoginScout vs Bitwarden' },
+      { href: '/compare/loginscout-vs-1password', label: 'LoginScout vs 1Password' },
+      { href: '/compare/loginscout-vs-proton-pass', label: 'LoginScout vs Proton Pass' },
+      { href: '/compare/loginscout-vs-temp-mail', label: 'LoginScout vs public temp-mail' },
       ...gameAccountHowTos,
       { href: '/blog/organize-gaming-logins', label: 'Organize gaming logins' }
     ]

@@ -12,6 +12,7 @@
   title="Contact us · LoginScout"
   description="Get in touch with the LoginScout team about vaults, billing, temporary email, or burner numbers."
   path="/contact"
+  pageType="ContactPage"
   breadcrumbs={crumbs}
 />
 
@@ -40,7 +41,10 @@
     and
     <a class="font-medium text-ink underline underline-offset-4" href="/guides">guides</a>
     (including
-    <a class="font-medium text-ink underline underline-offset-4" href="/guides/burner-sms-for-game-signups">burner SMS for game signups</a>).
+    <a class="font-medium text-ink underline underline-offset-4" href="/guides/burner-sms-for-game-signups">burner SMS for game signups</a>,
+    <a class="font-medium text-ink underline underline-offset-4" href="/compare/loginscout-vs-proton-pass">vs Proton Pass</a>,
+    and
+    <a class="font-medium text-ink underline underline-offset-4" href="/compare/loginscout-vs-temp-mail">vs public temp-mail</a>).
     Company facts we can document live on
     <a class="font-medium text-ink underline underline-offset-4" href="/about">About</a>.
   </p>

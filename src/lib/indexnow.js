@@ -2,6 +2,7 @@
  * IndexNow delta helpers. Submit only public indexable URLs that were created,
  * updated, or deleted since the last successful ping. Never private/app URLs.
  */
+import { createHash } from 'node:crypto';
 import { isPrivatePath, uniquePublicCatalog } from './seo-catalog.js';
 import { SITE_URL, canonicalUrl } from './seo.js';
 
@@ -19,15 +20,45 @@ export function isIndexNowUrl(url) {
   }
 }
 
-/** @param {import('./seo-catalog.js').CatalogEntry[]} [catalog] */
-export function catalogUrlMap(catalog = uniquePublicCatalog) {
+/**
+ * Stable IndexNow fingerprint from prerendered HTML so same-day copy/schema
+ * edits still notify Bing even when sitemap lastmod is date-only.
+ * @param {string} html
+ */
+export function htmlContentFingerprint(html) {
+  const source = String(html || '');
+  const title = (source.match(/<title>([^<]*)<\/title>/i) || [])[1] || '';
+  const canonical = (source.match(/rel="canonical" href="([^"]+)"/i) || [])[1] || '';
+  const h1 = (source.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i) || [])[1] || '';
+  const ld = [...source.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/gi)]
+    .map((match) => match[1])
+    .join('\n');
+  const visible = source
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 4000);
+  return createHash('sha256')
+    .update(`${title}\n${canonical}\n${h1}\n${ld}\n${visible}`)
+    .digest('hex')
+    .slice(0, 16);
+}
+
+/**
+ * @param {import('./seo-catalog.js').CatalogEntry[]} [catalog]
+ * @param {Record<string, string>} [fingerprints] per-URL or per-path content hashes
+ */
+export function catalogUrlMap(catalog = uniquePublicCatalog, fingerprints = {}) {
   /** @type {Record<string, string>} */
   const map = {};
   for (const entry of catalog) {
     if (isPrivatePath(entry.path)) continue;
     const url = canonicalUrl(entry.path);
     if (!isIndexNowUrl(url)) continue;
-    map[url] = entry.lastmod;
+    const fingerprint = fingerprints[url] || fingerprints[entry.path] || '';
+    map[url] = fingerprint ? `${entry.lastmod}:${fingerprint}` : entry.lastmod;
   }
   return map;
 }

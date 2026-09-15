@@ -3,7 +3,7 @@
   import BlogPostScreen from '$redesign/screens/BlogPostScreen.svelte';
   import { page } from '$app/stores';
   import { getBlogPost } from '$redesign/landing-content.js';
-  import { articleJsonLd, DEFAULT_DESCRIPTION } from '$lib/seo.js';
+  import { articleJsonLd, canonicalUrl, DEFAULT_DESCRIPTION, faqJsonLd } from '$lib/seo.js';
 
   $: post = getBlogPost($page.params.slug || '');
   $: crumbs = post
@@ -25,7 +25,10 @@
     path={`/blog/${post.slug}`}
     image={post.image}
     ogType="article"
-    jsonLd={articleJsonLd(post)}
+    jsonLd={[
+      articleJsonLd(post),
+      ...(post.faqs?.length ? [faqJsonLd(post.faqs, canonicalUrl(`/blog/${post.slug}`))] : [])
+    ]}
     breadcrumbs={crumbs}
     publishedTime={post.date}
     modifiedTime={post.updated || post.date}

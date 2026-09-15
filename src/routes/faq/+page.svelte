@@ -5,7 +5,7 @@
   import LandingHeader from '$redesign/components/LandingHeader.svelte';
   import Seo from '$redesign/components/Seo.svelte';
   import { corePages } from '$redesign/core-pages.js';
-  import { faqJsonLd, organizationJsonLd } from '$lib/seo.js';
+  import { canonicalUrl, faqJsonLd, organizationJsonLd } from '$lib/seo.js';
 
   const page = corePages.faq;
   const crumbs = page.breadcrumbs;
@@ -15,7 +15,7 @@
   title={page.metaTitle}
   description={page.description}
   path={page.path}
-  jsonLd={[organizationJsonLd(), faqJsonLd(page.faqs)]}
+  jsonLd={[organizationJsonLd(), faqJsonLd(page.faqs, canonicalUrl(page.path))]}
   breadcrumbs={crumbs}
 />
 
