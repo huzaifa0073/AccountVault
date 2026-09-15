@@ -40,6 +40,22 @@ export const glossaryTerms = [
     linkLabel: 'Temporary email guide'
   },
   {
+    id: 'hide-my-email',
+    term: 'Hide my email',
+    definition:
+      'An alias that typically forwards into your real inbox (Proton Pass documents this on proton.me/pass). It is not the same as a LoginScout-issued disposable mailbox, which is Premium and sits in the vault next to the login.',
+    href: '/compare/loginscout-vs-proton-pass',
+    linkLabel: 'LoginScout vs Proton Pass'
+  },
+  {
+    id: 'public-temp-mail',
+    term: 'Public temp-mail',
+    definition:
+      'A shared disposable inbox on a site such as Guerrilla Mail or Temp-Mail.org. Anyone with the address can often read it, and the mailbox is short-lived. LoginScout Premium issues a private vault-tied inbox instead; Free can still store whichever address you used.',
+    href: '/compare/loginscout-vs-temp-mail',
+    linkLabel: 'LoginScout vs public temp-mail'
+  },
+  {
     id: 'burner-number',
     term: 'Burner number',
     definition:

@@ -30,6 +30,8 @@ Do not target “login scout” (two words) as a winnable #1 query. Treat it as 
 | `/compare` | Category comparison hub |
 | `/compare/loginscout-vs-1password` | vs 1Password |
 | `/compare/loginscout-vs-bitwarden` | vs Bitwarden |
+| `/compare/loginscout-vs-proton-pass` | vs Proton Pass (hide-my-email adjacency) |
+| `/compare/loginscout-vs-temp-mail` | vs public dumps (Guerrilla Mail, Temp-Mail.org) — not a second temp-email product URL |
 | `/gaming-password-manager` | PWM for games |
 | `/account-storage` | Account storage tool |
 | `/account-generator` | Signup kit vs stolen-account generators |
@@ -55,6 +57,7 @@ Game how-tos (`/how-to-make-a-*-account`), FAQ entries, blog checklists.
 ## Cannibalization rules
 
 - Do **not** add a second temp-email URL for “disposable email” — aliases 301 to `/temporary-email`.
+- `/compare/loginscout-vs-temp-mail` is commercial investigation (public dump vs vault-bound inbox), not a clone of `/temporary-email` or `/guides/temp-email-for-game-signups`.
 - `/help` is getting-started; `/faq` is the Q&A cluster. Cross-link, do not clone.
 - `/glossary` is one page, not a thin term per slug.
 - Do not clone `/what-is-loginscout`.

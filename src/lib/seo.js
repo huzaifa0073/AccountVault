@@ -173,6 +173,31 @@ export function breadcrumbJsonLd(items) {
 }
 
 /**
+ * @param {{
+ *   name: string,
+ *   description?: string,
+ *   path: string,
+ *   items: { href: string, title?: string, name?: string }[]
+ * }} list
+ */
+export function itemListJsonLd(list) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    name: list.name,
+    ...(list.description ? { description: list.description } : {}),
+    url: canonicalUrl(list.path),
+    numberOfItems: list.items.length,
+    itemListElement: list.items.map((item, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      name: item.title || item.name,
+      url: canonicalUrl(item.href)
+    }))
+  };
+}
+
+/**
  * @param {{ question: string, answer: string }[]} faqs
  * @param {string} [pageUrl]
  */

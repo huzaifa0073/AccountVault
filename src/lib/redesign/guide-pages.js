@@ -4,6 +4,7 @@ export const guidePages = {
   'organize-gaming-alt-accounts': {
     path: '/guides/organize-gaming-alt-accounts',
     date: '2026-09-15',
+    updated: '2026-09-15',
     kicker: 'Gaming alts',
     title: 'How to organize gaming alt accounts without a messy notes app',
     metaTitle: 'How to Organize Gaming Alt Accounts (Without Sticky Notes) | LoginScout',
@@ -64,6 +65,62 @@ export const guidePages = {
         body: 'Steam Guard, Epic 2FA, and Roblox 2-step all have a spare-key moment. Photographing the code in your camera roll is how it disappears. Put the recovery codes on the same record as the login.'
       }
     ],
+    checklistHeading: 'Practical checklist: one card per alt',
+    checklistIntro:
+      'Copy this into a note if you want, then tick it on each library card. It is the same system as the steps above — fields, not a new URL or a gated PDF.',
+    checklist: [
+      {
+        title: 'Platform name',
+        body: 'Steam, Epic, Roblox, Discord, Xbox, PlayStation — not one blob labeled “PC games.”'
+      },
+      {
+        title: 'Short label you will still understand',
+        body: '“Ranked alt”, “family Switch”, “old Fortnite.” Not “asdf” or last week’s joke.'
+      },
+      {
+        title: 'Username',
+        body: 'The one the launcher actually shows, including discriminators if Discord still uses them.'
+      },
+      {
+        title: 'Unique password',
+        body: 'Do not reuse it across alts. A notes dump titled “games” is how one leak burns the pile.'
+      },
+      {
+        title: 'Recovery email on this card',
+        body: 'The inbox the launcher will actually use. Free stores the address you type. A LoginScout-issued disposable inbox is Premium — not a Free mailbox claim.'
+      },
+      {
+        title: 'Authenticator secret or backup codes',
+        body: 'Steam Guard, Epic 2FA, Roblox 2-step. Camera-roll screenshots disappear. Keep them on the same record.'
+      },
+      {
+        title: 'Status',
+        body: 'Active, locked, or a household share you are allowed to use. Bought or borrowed logins do not belong here.'
+      },
+      {
+        title: 'SMS / phone used at signup (if any)',
+        body: 'Write the number on the card. Ordering a burner line is Premium. Free can still store a number you already used.'
+      },
+      {
+        title: 'Linked profiles',
+        body: 'Discord, tracker, console profile tied to this alt — so you do not open the wrong identity in a party.'
+      },
+      {
+        title: 'One note: why this alt exists',
+        body: 'A sentence. Future-you will not remember “the one from April.”'
+      }
+    ],
+    planSplitHeading: 'Free vs Premium for this checklist',
+    planSplit: [
+      {
+        title: 'Free vault',
+        body: 'Up to five accounts, local encryption, notes, authenticator codes, encrypted backups, and the recovery email you store on each card. Soft next step: create the vault and fill five cards. No LoginScout-issued temp inbox on Free.'
+      },
+      {
+        title: 'Premium',
+        body: 'Room for a larger library, optional encrypted sync, a private disposable inbox bound to the vault, and burner SMS. Upgrade only if you need an issued mailbox or a line — not to “unlock” notes or MFA.'
+      }
+    ],
     sections: [
       {
         heading: 'Why notes apps fail for gaming alts',
@@ -98,9 +155,11 @@ export const guidePages = {
         ],
         links: [
           { href: '/compare/loginscout-vs-bitwarden', label: 'LoginScout vs Bitwarden for gamers' },
-      { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' },
-      { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' },
-      { href: '/pricing', label: 'Pricing' }
+          { href: '/compare/loginscout-vs-proton-pass', label: 'LoginScout vs Proton Pass' },
+          { href: '/compare/loginscout-vs-temp-mail', label: 'LoginScout vs public temp-mail' },
+          { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' },
+          { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' },
+          { href: '/pricing', label: 'Pricing' }
         ]
       }
     ],
@@ -124,6 +183,11 @@ export const guidePages = {
         question: 'Can I store accounts I bought or found online?',
         answer:
           'No. Only logins you own. Bought “aged” accounts get pulled back by the original email. LoginScout is not a marketplace.'
+      },
+      {
+        question: 'Can I run this checklist on the free plan?',
+        answer:
+          'Yes. Free holds five library cards with notes, authenticator codes, and the recovery email you store on each card. A LoginScout-issued disposable inbox and burner SMS are Premium. Create a free vault and fill the cards — upgrade only if you need the issued mailbox or a line.'
       }
     ],
     related: [
@@ -131,6 +195,8 @@ export const guidePages = {
       { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' },
       { href: '/gaming-password-manager', label: 'Gaming password manager' },
       { href: '/compare/loginscout-vs-bitwarden', label: 'LoginScout vs Bitwarden' },
+      { href: '/compare/loginscout-vs-proton-pass', label: 'LoginScout vs Proton Pass' },
+      { href: '/compare/loginscout-vs-temp-mail', label: 'LoginScout vs public temp-mail' },
       { href: '/authenticator', label: 'Authenticator codes' },
       { href: '/blog/organize-gaming-logins', label: 'Blog: messy spreadsheets' },
       { href: '/glossary', label: 'Glossary' }
@@ -205,6 +271,7 @@ export const guidePages = {
         ],
         links: [
           { href: '/temporary-email', label: 'LoginScout temporary email' },
+          { href: '/compare/loginscout-vs-temp-mail', label: 'LoginScout vs public temp-mail' },
           { href: '/blog/temp-mail-for-signups', label: 'Why disposable inboxes belong in a vault' }
         ]
       },
@@ -258,6 +325,7 @@ export const guidePages = {
     ],
     related: [
       { href: '/temporary-email', label: 'Temporary email product' },
+      { href: '/compare/loginscout-vs-temp-mail', label: 'LoginScout vs public temp-mail' },
       { href: '/guides/organize-gaming-alt-accounts', label: 'Organize gaming alt accounts' },
       { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' },
       { href: '/burner-numbers', label: 'Burner numbers for SMS' },

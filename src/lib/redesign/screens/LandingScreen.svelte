@@ -312,6 +312,8 @@
             <a href="/guides/burner-sms-for-game-signups" class="lp-text-link">Burner SMS for game signups</a>
             <a href="/compare/loginscout-vs-bitwarden" class="lp-text-link">LoginScout vs Bitwarden</a>
             <a href="/compare/loginscout-vs-1password" class="lp-text-link">LoginScout vs 1Password</a>
+            <a href="/compare/loginscout-vs-proton-pass" class="lp-text-link">LoginScout vs Proton Pass</a>
+            <a href="/compare/loginscout-vs-temp-mail" class="lp-text-link">LoginScout vs public temp-mail</a>
           </div>
         </div>
 

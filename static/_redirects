@@ -23,6 +23,14 @@
 /mfa /authenticator 301
 /vs /compare 301
 /comparisons /compare 301
+/compare/loginscout-vs-proton /compare/loginscout-vs-proton-pass 301
+/compare/vs-proton-pass /compare/loginscout-vs-proton-pass 301
+/compare/loginscout-vs-protonpass /compare/loginscout-vs-proton-pass 301
+/compare/loginscout-vs-guerrilla-mail /compare/loginscout-vs-temp-mail 301
+/compare/loginscout-vs-guerrillamail /compare/loginscout-vs-temp-mail 301
+/compare/loginscout-vs-temp-mail-org /compare/loginscout-vs-temp-mail 301
+/compare/loginscout-vs-tempmail /compare/loginscout-vs-temp-mail 301
+/compare/vs-temp-mail /compare/loginscout-vs-temp-mail 301
 /docs /resources 301
 /support /help 301
 /about-us /about 301

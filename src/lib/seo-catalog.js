@@ -48,6 +48,8 @@ export const publicCatalog = [
   { path: '/compare', lastmod: TODAY, changefreq: 'monthly', priority: 0.7 },
   { path: '/compare/loginscout-vs-1password', lastmod: TODAY, changefreq: 'monthly', priority: 0.6 },
   { path: '/compare/loginscout-vs-bitwarden', lastmod: TODAY, changefreq: 'monthly', priority: 0.6 },
+  { path: '/compare/loginscout-vs-proton-pass', lastmod: TODAY, changefreq: 'monthly', priority: 0.6 },
+  { path: '/compare/loginscout-vs-temp-mail', lastmod: TODAY, changefreq: 'monthly', priority: 0.6 },
   { path: '/editorial-policy', lastmod: TODAY, changefreq: 'yearly', priority: 0.3 },
   { path: '/privacy', lastmod: TODAY, changefreq: 'yearly', priority: 0.3 },
   { path: '/terms', lastmod: TODAY, changefreq: 'yearly', priority: 0.3 },

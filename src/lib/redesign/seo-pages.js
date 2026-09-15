@@ -35,7 +35,7 @@ export const keywordPages = {
     description:
       'Get a temporary email address for game and service signups, catch verification codes in LoginScout, and save the login beside the inbox. Private disposable mail, not a public dump.',
     lede:
-      'Most temporary email sites are public inboxes anyone can guess. LoginScout gives you a disposable address next to the password, MFA code, and recovery notes for that account.',
+      'Most temporary email sites are public inboxes anyone can guess. Premium LoginScout vaults can issue a disposable address next to the password, MFA code, and recovery notes for that account. Free vaults still store a recovery email you already have — they do not issue a LoginScout mailbox.',
     primaryCta: 'Create a free vault',
     primaryHref: '/signup',
     secondaryCta: 'See burner numbers',
@@ -44,7 +44,7 @@ export const keywordPages = {
     benefits: [
       {
         title: 'Made for verification codes',
-        body: 'Create an address, wait for the signup email, copy the code, and store the new login in the same library card.'
+        body: 'On Premium, create an address, wait for the signup email, copy the code, and store the new login in the same library card. Free still stores the address you type without issuing a mailbox.'
       },
       {
         title: 'Tied to your vault, not a public dump',
@@ -117,6 +117,8 @@ export const keywordPages = {
       { href: '/account-generator', label: 'Account generator' },
       { href: '/burner-numbers', label: 'Burner numbers' },
       { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' },
+      { href: '/compare/loginscout-vs-temp-mail', label: 'LoginScout vs public temp-mail' },
+      { href: '/compare/loginscout-vs-proton-pass', label: 'LoginScout vs Proton Pass' },
       { href: '/blog/temp-mail-for-signups', label: 'Why disposable inboxes belong in a vault' }
     ]
   },

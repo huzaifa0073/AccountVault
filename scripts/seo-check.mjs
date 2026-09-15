@@ -8,6 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { blogPosts } from '../src/lib/redesign/landing-content.js';
 import { guidePages } from '../src/lib/redesign/guide-pages.js';
 import { homeFaqs } from '../src/lib/redesign/seo-pages.js';
+import { comparePagePaths } from '../src/lib/redesign/compare-data.js';
+import { glossaryTerms } from '../src/lib/redesign/glossary-terms.js';
 import {
   contentLastmod,
   guideLinks,
@@ -276,6 +278,12 @@ if (homeHtml) {
   if (!homeHtml.includes('href="/compare/loginscout-vs-1password"')) {
     errors.push('homepage missing internal link to /compare/loginscout-vs-1password');
   }
+  if (!homeHtml.includes('href="/compare/loginscout-vs-proton-pass"')) {
+    errors.push('homepage missing internal link to /compare/loginscout-vs-proton-pass');
+  }
+  if (!homeHtml.includes('href="/compare/loginscout-vs-temp-mail"')) {
+    errors.push('homepage missing internal link to /compare/loginscout-vs-temp-mail');
+  }
 
   const homeFreeList = homeHtml.match(/aria-label="Free plan includes"[\s\S]*?<\/ul>/i)?.[0] || '';
   const homePremiumList = homeHtml.match(/aria-label="Premium plan includes"[\s\S]*?<\/ul>/i)?.[0] || '';
@@ -362,8 +370,7 @@ if (featuresHtml) {
 const compareHtml = existsSync(htmlPathFor('/compare')) ? readFileSync(htmlPathFor('/compare'), 'utf8') : '';
 if (compareHtml) {
   for (const path of [
-    '/compare/loginscout-vs-1password',
-    '/compare/loginscout-vs-bitwarden',
+    ...comparePagePaths,
     '/guides/organize-gaming-alt-accounts',
     '/guides/temp-email-for-game-signups',
     '/guides/burner-sms-for-game-signups'
@@ -371,6 +378,16 @@ if (compareHtml) {
     if (!compareHtml.includes(`href="${path}"`)) {
       errors.push(`compare hub missing internal link to ${path}`);
     }
+  }
+  const compareJson = parseJsonLd(compareHtml);
+  if (!compareJson.some((block) => hasType(block, 'ItemList'))) {
+    errors.push('compare hub missing ItemList JSON-LD');
+  }
+  if (!compareJson.some((block) => hasType(block, 'FAQPage'))) {
+    errors.push('compare hub missing FAQPage JSON-LD');
+  }
+  if (!/Does Free include a LoginScout-issued temp inbox/i.test(compareHtml)) {
+    errors.push('compare hub should say Free does not include an issued temp inbox');
   }
 }
 
@@ -381,6 +398,77 @@ if (resourcesHtml) {
       errors.push(`resources missing internal link to ${page.path}`);
     }
   }
+  for (const path of comparePagePaths) {
+    if (!resourcesHtml.includes(`href="${path}"`)) {
+      errors.push(`resources missing internal link to ${path}`);
+    }
+  }
+}
+
+const organizePath = '/guides/organize-gaming-alt-accounts';
+const organizeHtml = existsSync(htmlPathFor(organizePath)) ? readFileSync(htmlPathFor(organizePath), 'utf8') : '';
+if (!organizeHtml) {
+  errors.push('missing HTML for organize-gaming-alt-accounts checklist check');
+} else {
+  if (!/Practical checklist: one card per alt/i.test(organizeHtml)) {
+    errors.push('organize guide missing practical checklist heading');
+  }
+  if (!/Can I run this checklist on the free plan/i.test(organizeHtml)) {
+    errors.push('organize guide missing FAQ that the checklist works on Free');
+  }
+  if (!/No LoginScout-issued temp inbox on Free/i.test(organizeHtml)) {
+    errors.push('organize guide checklist must say Free does not get an issued inbox');
+  }
+  if (!organizeHtml.includes('href="/compare/loginscout-vs-proton-pass"')) {
+    errors.push('organize guide missing internal link to /compare/loginscout-vs-proton-pass');
+  }
+  if (!organizeHtml.includes('href="/compare/loginscout-vs-temp-mail"')) {
+    errors.push('organize guide missing internal link to /compare/loginscout-vs-temp-mail');
+  }
+}
+
+for (const path of ['/compare/loginscout-vs-proton-pass', '/compare/loginscout-vs-temp-mail']) {
+  const file = htmlPathFor(path);
+  if (!existsSync(file)) {
+    errors.push(`missing HTML for ${path}`);
+    continue;
+  }
+  const html = readFileSync(file, 'utf8');
+  const jsonBlocks = parseJsonLd(html);
+  if (!jsonBlocks.some((block) => hasType(block, 'FAQPage'))) {
+    errors.push(`${path} missing FAQPage JSON-LD`);
+  }
+  if (/aggregateRating/i.test(html) || /"@type":"Review"/i.test(html)) {
+    errors.push(`${path} has review/rating JSON-LD (not allowed)`);
+  }
+  if (!/Premium/i.test(html) || !/does not issue|do not get|not get that issued|Issued LoginScout inboxes are Premium|issued inbox are Premium|Free does not/i.test(html)) {
+    errors.push(`${path} must keep Premium-issued inbox messaging honest`);
+  }
+  if (!/do not copy their prices|Not listed here/i.test(html)) {
+    errors.push(`${path} must not invent competitor prices`);
+  }
+  if (!html.includes('href="/guides/burner-sms-for-game-signups"')) {
+    errors.push(`${path} missing internal link to burner SMS guide`);
+  }
+}
+
+const tempEmailHtml = existsSync(htmlPathFor('/temporary-email'))
+  ? readFileSync(htmlPathFor('/temporary-email'), 'utf8')
+  : '';
+if (tempEmailHtml) {
+  if (!/they do not issue a LoginScout mailbox/i.test(tempEmailHtml)) {
+    errors.push('temporary-email should say Free does not issue a LoginScout mailbox');
+  }
+  if (!tempEmailHtml.includes('href="/compare/loginscout-vs-temp-mail"')) {
+    errors.push('temporary-email missing internal link to /compare/loginscout-vs-temp-mail');
+  }
+}
+
+if (!glossaryTerms.some((term) => term.id === 'hide-my-email')) {
+  errors.push('glossary missing hide-my-email term');
+}
+if (!glossaryTerms.some((term) => term.id === 'public-temp-mail')) {
+  errors.push('glossary missing public-temp-mail term');
 }
 
 const burnerSmsPath = '/guides/burner-sms-for-game-signups';
@@ -427,6 +515,12 @@ if (!llmsTxt) {
   }
   if (!llmsTxt.includes('/compare/loginscout-vs-1password')) {
     errors.push('llms.txt missing /compare/loginscout-vs-1password');
+  }
+  if (!llmsTxt.includes('/compare/loginscout-vs-proton-pass')) {
+    errors.push('llms.txt missing /compare/loginscout-vs-proton-pass');
+  }
+  if (!llmsTxt.includes('/compare/loginscout-vs-temp-mail')) {
+    errors.push('llms.txt missing /compare/loginscout-vs-temp-mail');
   }
 }
 
@@ -478,6 +572,30 @@ const ogDefault = join(dist, 'og-image.jpg');
 if (!existsSync(ogDefault)) errors.push('dist/og-image.jpg missing');
 if (!existsSync(join(dist, 'raccoon-scout.webp'))) errors.push('dist/raccoon-scout.webp missing');
 if (!existsSync(join(dist, 'raccoon-scout.png'))) errors.push('dist/raccoon-scout.png missing');
+
+const markPng = join(dist, 'login-scout-mark.png');
+const markWebp = join(dist, 'login-scout-mark.webp');
+if (!existsSync(markPng)) {
+  errors.push('dist/login-scout-mark.png missing');
+} else {
+  const markSize = statSync(markPng).size;
+  if (markSize > 28 * 1024) {
+    errors.push(`header/org mark PNG too large: ${Math.round(markSize / 1024)}KB`);
+  }
+  const [markW, markH] = pngDimensions(markPng);
+  if (Math.min(markW, markH) < 112) {
+    errors.push(`Organization logo mark should be at least 112px (found ${markW}x${markH})`);
+  }
+}
+if (!existsSync(markWebp)) {
+  errors.push('dist/login-scout-mark.webp missing');
+} else if (statSync(markWebp).size > 12 * 1024) {
+  errors.push(`header mark WebP too large: ${Math.round(statSync(markWebp).size / 1024)}KB`);
+}
+const logoMarkSource = readFileSync(join(root, 'src/lib/redesign/components/LogoMark.svelte'), 'utf8');
+if (!logoMarkSource.includes('login-scout-mark.webp')) {
+  errors.push('LogoMark should serve login-scout-mark.webp');
+}
 
 function walkHtml(dir) {
   const out = [];
