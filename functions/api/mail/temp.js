@@ -1,5 +1,5 @@
 import { json } from '../../_shared/auth.js';
-import { resolveBillingUser } from '../../_shared/billing.js';
+import { getEntitlement, isPaidPlan, resolveBillingUser } from '../../_shared/billing.js';
 import {
   allocateTempAddress,
   ensureTempMailTables,
@@ -157,7 +157,30 @@ async function keepMailbox(env, userId, address, label = '') {
   return mailboxByAddress(env, address, userId);
 }
 
-async function claimMailbox(env, userId, address) {
+function premiumRequiredPayload(entitlement, extra = {}) {
+  return {
+    error: 'Premium is required to create a LoginScout disposable inbox.',
+    code: 'premium_required',
+    premiumRequired: true,
+    plan: entitlement?.plan || 'free',
+    ...extra
+  };
+}
+
+function premiumRequiredResponse(entitlement) {
+  return json(premiumRequiredPayload(entitlement), 403);
+}
+
+function withPlan(entitlement, payload = {}) {
+  const paid = isPaidPlan(entitlement?.plan);
+  return {
+    ...payload,
+    premiumRequired: !paid,
+    plan: entitlement?.plan || 'free'
+  };
+}
+
+async function claimMailbox(env, userId, address, { paid = false } = {}) {
   const normalized = normalizeRecipientAddress(address);
   const existing = await mailboxByAddress(env, normalized, userId);
   if (existing) {
@@ -173,6 +196,10 @@ async function claimMailbox(env, userId, address) {
   const prefix = localPartFromUserId(userId);
   if (!localPart.startsWith(prefix)) {
     return { error: 'You can only reopen temp addresses created for your vault user.', status: 403 };
+  }
+
+  if (!paid) {
+    return { ...premiumRequiredPayload(), status: 403 };
   }
 
   const now = new Date().toISOString();
@@ -211,10 +238,13 @@ export async function onRequestPost({ request, env }) {
   await ensureTempMailTables(env);
   await purgeExpiredTempMail(env);
 
+  const entitlement = await getEntitlement(env, user.userId);
+  const paid = isPaidPlan(entitlement.plan);
   const action = String(body.action || 'status').toLowerCase();
   const requestedAddress = normalizeRecipientAddress(body.address || '');
 
   if (action === 'create') {
+    if (!paid) return premiumRequiredResponse(entitlement);
     // Keep old inboxes; just create a new active one.
     const mailbox = await createMailbox(env, user.userId, {
       name: String(body.displayName || body.name || user.name || ''),
@@ -222,12 +252,14 @@ export async function onRequestPost({ request, env }) {
     });
     const messages = await messagesForAddress(env, mailbox.address, user.userId);
     const mailboxes = await listMailboxesForUser(env, user.userId);
-    return json({
-      ready: true,
-      domain: tempMailDomain(env),
-      mailbox: mailboxPublicView(mailbox, messages),
-      mailboxes: mailboxes.map((row) => mailboxPublicView(row, []))
-    });
+    return json(
+      withPlan(entitlement, {
+        ready: true,
+        domain: tempMailDomain(env),
+        mailbox: mailboxPublicView(mailbox, messages),
+        mailboxes: mailboxes.map((row) => mailboxPublicView(row, []))
+      })
+    );
   }
 
   if (action === 'select') {
@@ -237,11 +269,13 @@ export async function onRequestPost({ request, env }) {
     await setActiveMailbox(env, user.userId, requestedAddress);
     const mailbox = await mailboxByAddress(env, requestedAddress, user.userId);
     const messages = await messagesForAddress(env, requestedAddress, user.userId);
-    return json({
-      ready: true,
-      domain: tempMailDomain(env),
-      mailbox: mailboxPublicView(mailbox, messages)
-    });
+    return json(
+      withPlan(entitlement, {
+        ready: true,
+        domain: tempMailDomain(env),
+        mailbox: mailboxPublicView(mailbox, messages)
+      })
+    );
   }
 
   if (action === 'keep') {
@@ -249,24 +283,35 @@ export async function onRequestPost({ request, env }) {
     const mailbox = await keepMailbox(env, user.userId, requestedAddress, String(body.label || ''));
     if (!mailbox) return json({ error: 'Inbox not found.' }, 404);
     const messages = await messagesForAddress(env, requestedAddress, user.userId);
-    return json({
-      ready: true,
-      mailbox: mailboxPublicView(mailbox, messages)
-    });
+    return json(
+      withPlan(entitlement, {
+        ready: true,
+        mailbox: mailboxPublicView(mailbox, messages)
+      })
+    );
   }
 
   if (action === 'claim') {
     if (!requestedAddress) return json({ error: 'Address is required.' }, 400);
-    const claimed = await claimMailbox(env, user.userId, requestedAddress);
-    if (claimed.error) return json({ error: claimed.error }, claimed.status || 400);
+    const claimed = await claimMailbox(env, user.userId, requestedAddress, { paid });
+    if (claimed.error) {
+      return json(
+        claimed.code === 'premium_required'
+          ? premiumRequiredPayload(entitlement)
+          : { error: claimed.error, code: claimed.code },
+        claimed.status || 400
+      );
+    }
     const messages = await messagesForAddress(env, claimed.mailbox.address, user.userId);
     const mailboxes = await listMailboxesForUser(env, user.userId);
-    return json({
-      ready: true,
-      domain: tempMailDomain(env),
-      mailbox: mailboxPublicView(claimed.mailbox, messages),
-      mailboxes: mailboxes.map((row) => mailboxPublicView(row, []))
-    });
+    return json(
+      withPlan(entitlement, {
+        ready: true,
+        domain: tempMailDomain(env),
+        mailbox: mailboxPublicView(claimed.mailbox, messages),
+        mailboxes: mailboxes.map((row) => mailboxPublicView(row, []))
+      })
+    );
   }
 
   if (action === 'discard') {
@@ -282,7 +327,7 @@ export async function onRequestPost({ request, env }) {
         .bind(user.userId)
         .run();
     }
-    return json({ ready: true, mailbox: null });
+    return json(withPlan(entitlement, { ready: true, mailbox: null }));
   }
 
   if (action === 'delete-message') {
@@ -304,17 +349,19 @@ export async function onRequestPost({ request, env }) {
     const mailbox = await mailboxByAddress(env, address, user.userId);
     const messages = mailbox ? await messagesForAddress(env, address, user.userId) : [];
     const mailboxes = await listMailboxesForUser(env, user.userId);
-    return json({
-      ready: true,
-      domain: tempMailDomain(env),
-      mailbox: mailbox ? mailboxPublicView(mailbox, messages) : null,
-      mailboxes: mailboxes.map((row) => mailboxPublicView(row, []))
-    });
+    return json(
+      withPlan(entitlement, {
+        ready: true,
+        domain: tempMailDomain(env),
+        mailbox: mailbox ? mailboxPublicView(mailbox, messages) : null,
+        mailboxes: mailboxes.map((row) => mailboxPublicView(row, []))
+      })
+    );
   }
 
   if (action === 'delete') {
     const target = requestedAddress || (await activeMailboxForUser(env, user.userId))?.address;
-    if (!target) return json({ ready: true, mailbox: null, mailboxes: [] });
+    if (!target) return json(withPlan(entitlement, { ready: true, mailbox: null, mailboxes: [] }));
     await env.DB.prepare('DELETE FROM temp_mail_messages WHERE address = ? AND user_id = ?')
       .bind(target, user.userId)
       .run();
@@ -322,11 +369,13 @@ export async function onRequestPost({ request, env }) {
       .bind(target, user.userId)
       .run();
     const mailboxes = await listMailboxesForUser(env, user.userId);
-    return json({
-      ready: true,
-      mailbox: null,
-      mailboxes: mailboxes.map((row) => mailboxPublicView(row, []))
-    });
+    return json(
+      withPlan(entitlement, {
+        ready: true,
+        mailbox: null,
+        mailboxes: mailboxes.map((row) => mailboxPublicView(row, []))
+      })
+    );
   }
 
   if (action === 'list' || action === 'inbox' || action === 'status') {
@@ -338,22 +387,26 @@ export async function onRequestPost({ request, env }) {
     if (!mailbox) mailbox = await activeMailboxForUser(env, user.userId);
 
     if (!mailbox) {
-      return json({
-        ready: true,
-        domain: tempMailDomain(env),
-        mailbox: null,
-        mailboxes: mailboxes.map((row) => mailboxPublicView(row, []))
-      });
+      return json(
+        withPlan(entitlement, {
+          ready: true,
+          domain: tempMailDomain(env),
+          mailbox: null,
+          mailboxes: mailboxes.map((row) => mailboxPublicView(row, []))
+        })
+      );
     }
 
     const limit = action === 'inbox' || action === 'list' ? 50 : 12;
     const messages = await messagesForAddress(env, mailbox.address, user.userId, limit);
-    return json({
-      ready: true,
-      domain: tempMailDomain(env),
-      mailbox: mailboxPublicView(mailbox, messages),
-      mailboxes: mailboxes.map((row) => mailboxPublicView(row, []))
-    });
+    return json(
+      withPlan(entitlement, {
+        ready: true,
+        domain: tempMailDomain(env),
+        mailbox: mailboxPublicView(mailbox, messages),
+        mailboxes: mailboxes.map((row) => mailboxPublicView(row, []))
+      })
+    );
   }
 
   return json({ error: 'Unknown temp-mail action.' }, 400);

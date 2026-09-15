@@ -6,6 +6,11 @@ export const PLAN_LIMITS = Object.freeze({
   pro: null
 });
 
+/** Premium and Pro (including complimentary Premium via getEntitlement). */
+export function isPaidPlan(plan) {
+  return plan === 'premium' || plan === 'pro';
+}
+
 const ACTIVE_STATUSES = new Set(['active', 'trialing']);
 
 /** Automatic complimentary Premium via FREE_PREMIUM_ALLOWLIST / COMPED_USERS. */

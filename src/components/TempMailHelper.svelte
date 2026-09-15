@@ -14,8 +14,10 @@
   export let open = false;
   export let credentials = { username: '', authHash: '' };
   export let preferredAddress = '';
+  export let canCreate = true;
   export let onAddress = (_address) => {};
   export let onClose = () => {};
+  export let onPremiumRequired = () => {};
 
   let busy = false;
   let error = '';
@@ -55,8 +57,10 @@
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
+      if (data.code === 'premium_required') onPremiumRequired();
       const nextError = new Error(data.error || 'Temporary mail is unavailable.');
       nextError.status = response.status;
+      nextError.code = data.code || '';
       throw nextError;
     }
     return data;
@@ -109,13 +113,24 @@
       if (status.mailbox?.address) {
         applyPayload(status);
       } else if (mode === 'compact') {
-        const created = await tempMailApi('create');
-        applyPayload(created);
+        if (!canCreate) {
+          onPremiumRequired();
+          applyPayload(status, { announceAddress: false });
+        } else {
+          const created = await tempMailApi('create');
+          applyPayload(created);
+        }
       } else {
         applyPayload(status, { announceAddress: false });
       }
       startPolling();
     } catch (err) {
+      if (err.code === 'premium_required') {
+        error = '';
+        onPremiumRequired();
+        mailbox = null;
+        return;
+      }
       error = err.message || 'Could not start temporary mail.';
       mailbox = null;
     } finally {
@@ -143,6 +158,10 @@
   }
 
   async function regenerate() {
+    if (!canCreate) {
+      onPremiumRequired();
+      return;
+    }
     busy = true;
     error = '';
     try {
@@ -151,6 +170,11 @@
       applyPayload(created);
       startPolling();
     } catch (err) {
+      if (err.code === 'premium_required') {
+        error = '';
+        onPremiumRequired();
+        return;
+      }
       error = err.message || 'Could not create a new address.';
     } finally {
       busy = false;
@@ -185,6 +209,11 @@
       applyPayload(claimed);
       startPolling();
     } catch (err) {
+      if (err.code === 'premium_required') {
+        error = '';
+        onPremiumRequired();
+        return;
+      }
       error = err.message || 'Could not reopen that address.';
     } finally {
       busy = false;
@@ -407,15 +436,23 @@
       {/if}
 
       <div class="temp-mail-footer-actions">
-        <button class="temp-mail-regenerate" type="button" disabled={busy} on:click={regenerate}>
-          New address
-        </button>
+        {#if canCreate}
+          <button class="temp-mail-regenerate" type="button" disabled={busy} on:click={regenerate}>
+            New address
+          </button>
+        {:else}
+          <button class="temp-mail-regenerate" type="button" on:click={onPremiumRequired}>
+            Upgrade to Premium
+          </button>
+        {/if}
         <button class="temp-mail-regenerate" type="button" disabled={busy || mailbox.kept} on:click={keepCurrent}>
           {mailbox.kept ? 'Kept for accounts' : 'Keep for accounts'}
         </button>
       </div>
     {:else if busy}
       <p class="temp-mail-waiting">Loading temporary inbox…</p>
+    {:else if !canCreate}
+      <p class="temp-mail-waiting">Premium is required to create a LoginScout disposable inbox.</p>
     {:else if mode === 'inbox'}
       <p class="temp-mail-waiting">No saved temp inboxes yet. Create one from Simple mode.</p>
     {/if}
