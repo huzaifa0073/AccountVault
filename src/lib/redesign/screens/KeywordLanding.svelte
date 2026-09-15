@@ -109,7 +109,7 @@
   {/each}
 
   {#if page.checklist?.length}
-    <section id="checklist" class="border-t border-[var(--color-line)] bg-[var(--color-paper-2)] py-16 md:py-20">
+    <section id="checklist" class="scroll-mt-24 border-t border-[var(--color-line)] bg-[var(--color-paper-2)] py-16 md:py-20">
       <div class="mx-auto max-w-3xl px-5">
         <h2 class="text-[clamp(1.6rem,3vw,2.2rem)] font-semibold tracking-[-0.04em] text-ink">
           {page.checklistHeading || 'Checklist'}

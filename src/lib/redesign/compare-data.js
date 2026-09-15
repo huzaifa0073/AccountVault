@@ -4,7 +4,7 @@
  */
 
 export const compareHub = {
-  title: 'LoginScout next to password managers and disposable inboxes',
+  title: 'Compare LoginScout to password managers and temp-mail',
   metaTitle: 'Compare LoginScout vs password managers and temp-mail | LoginScout',
   description:
     'Balanced comparisons of LoginScout vs 1Password, Bitwarden, Proton Pass, and public temp-mail. No invented competitor prices. Premium issues the vault inbox; Free does not.',
