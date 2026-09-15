@@ -29,6 +29,7 @@
         { href: '/guides', label: 'All guides' },
         { href: '/guides/organize-gaming-alt-accounts', label: 'Organize gaming alt accounts' },
         { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' },
+        { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' },
         { href: '/temporary-email', label: 'Temporary email' },
         { href: '/burner-numbers', label: 'Burner numbers' },
         { href: '/account-generator', label: 'Account generator' },
@@ -37,6 +38,14 @@
         { href: '/account-storage', label: 'Account storage' },
         { href: '/use-cases', label: 'Use cases' },
         { href: '/integrations', label: 'Integrations' }
+      ]
+    },
+    {
+      title: 'Compare',
+      links: [
+        { href: '/compare', label: 'Compare hub' },
+        { href: '/compare/loginscout-vs-bitwarden', label: 'LoginScout vs Bitwarden' },
+        { href: '/compare/loginscout-vs-1password', label: 'LoginScout vs 1Password' }
       ]
     },
     {
@@ -72,7 +81,7 @@
       Everything public that is worth bookmarking. Private app screens are not listed.
     </p>
 
-    <div class="mt-12 grid gap-10 md:grid-cols-3">
+    <div class="mt-12 grid gap-10 md:grid-cols-2 lg:grid-cols-4">
       {#each groups as group}
         <section>
           <h2 class="text-[16px] font-semibold">{group.title}</h2>

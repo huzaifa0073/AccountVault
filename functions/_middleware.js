@@ -7,7 +7,7 @@
  * Convert those mistaken HTML responses into real 404s that must not be cached.
  * Vault/app HTML stays uncacheable; public marketing HTML may be cached briefly.
  */
-import { htmlCacheControl, isVaultPath, VAULT_HTML_CACHE } from './_shared/html-cache.js';
+import { htmlCacheControl, htmlRobotsTag, isVaultPath, VAULT_HTML_CACHE } from './_shared/html-cache.js';
 
 export async function onRequest(context) {
   const incoming = new URL(context.request.url);
@@ -59,8 +59,9 @@ export async function onRequest(context) {
     } else {
       headers.delete('pragma');
     }
-    if (previewHost) {
-      headers.set('x-robots-tag', 'noindex, nofollow');
+    const robotsTag = htmlRobotsTag(pathname, { previewHost });
+    if (robotsTag) {
+      headers.set('x-robots-tag', robotsTag);
     }
     return new Response(response.body, {
       status: response.status,

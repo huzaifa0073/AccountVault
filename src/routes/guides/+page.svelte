@@ -4,6 +4,7 @@
   import LandingHeader from '$redesign/components/LandingHeader.svelte';
   import Seo from '$redesign/components/Seo.svelte';
   import { blogPosts } from '$redesign/landing-content.js';
+  import { editorialGuideLinks } from '$redesign/guide-pages.js';
   import { guideLinks } from '$lib/seo-catalog.js';
   import { organizationJsonLd } from '$lib/seo.js';
 
@@ -11,11 +12,14 @@
     { href: '/', name: 'Home' },
     { href: '/guides', name: 'Guides' }
   ];
+
+  const editorialHrefs = new Set(editorialGuideLinks.map((link) => link.href));
+  const otherGuides = guideLinks.filter((link) => !editorialHrefs.has(link.href));
 </script>
 
 <Seo
   title="Guides — game signups, temp email, and vault storage | LoginScout"
-  description="How to make game accounts on official sites, plus LoginScout guides for temp email, burner numbers, MFA, and vault storage."
+  description="How to make game accounts on official sites, plus LoginScout guides for organizing alts, temp email, burner SMS, MFA, and vault storage."
   path="/guides"
   jsonLd={organizationJsonLd()}
   breadcrumbs={crumbs}
@@ -33,10 +37,22 @@
     <p class="mt-4 text-[17px] leading-relaxed text-mute">
       Game how-tos describe the platform’s own account creation. LoginScout stores the result. We do not sell accounts.
     </p>
+    <p class="mt-4 text-[16px] leading-relaxed text-ink-2">
+      Start with the editorial guides if you are organizing alts or using disposable mail/SMS for a signup you own. Use a how-to only for the official launcher flow, then save the login in the vault.
+    </p>
 
-    <h2 class="mt-12 text-[20px] font-semibold">Product and signup guides</h2>
+    <h2 class="mt-12 text-[20px] font-semibold">Editorial guides</h2>
+    <ul class="mt-4 grid gap-4">
+      {#each editorialGuideLinks as link}
+        <li class="rounded-[16px] border border-[var(--color-line)] p-4">
+          <a class="text-[16px] font-semibold underline-offset-4 hover:underline" href={link.href}>{link.label}</a>
+        </li>
+      {/each}
+    </ul>
+
+    <h2 class="mt-12 text-[20px] font-semibold">Official game signups, then storage</h2>
     <ul class="mt-4 grid gap-2 text-[15px]">
-      {#each guideLinks as link}
+      {#each otherGuides as link}
         <li>
           <a class="underline underline-offset-4 hover:text-ink" href={link.href}>{link.label}</a>
         </li>

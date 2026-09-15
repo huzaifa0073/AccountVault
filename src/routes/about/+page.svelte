@@ -27,6 +27,23 @@
     <a class="font-medium text-ink underline underline-offset-4" href="/">loginscout.com</a>
     for storing logins you own — not a scout troop portal, not Skout, not Help Scout. See
     <a class="font-medium text-ink underline underline-offset-4" href="/what-is-loginscout">What is LoginScout</a>.
+    Product facts live on
+    <a class="font-medium text-ink underline underline-offset-4" href="/features">Features</a>,
+    <a class="font-medium text-ink underline underline-offset-4" href="/security">Security</a>,
+    and
+    <a class="font-medium text-ink underline underline-offset-4" href="/pricing">Pricing</a>.
+  </p>
+
+  <h2 class="text-[18px] font-semibold tracking-[-0.03em] text-ink">Where</h2>
+  <p>LoginScout is made in Texas, USA. That is the location already stated on the contact page.</p>
+
+  <h2 class="text-[18px] font-semibold tracking-[-0.03em] text-ink">Who it is for</h2>
+  <p>
+    People who keep gaming and service logins they own, including alts, recovery notes, and optional Premium temp mail or burner SMS.
+    <a class="font-medium text-ink underline underline-offset-4" href="/use-cases">Use cases</a>
+    and
+    <a class="font-medium text-ink underline underline-offset-4" href="/compare">compare</a>
+    pages explain how that differs from a general password manager.
   </p>
 
   <h2 class="text-[18px] font-semibold tracking-[-0.03em] text-ink">Where</h2>

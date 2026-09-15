@@ -29,5 +29,11 @@
     For account or billing help, email
     <a class="font-medium text-ink underline underline-offset-4" href="mailto:hello@loginscout.com">hello@loginscout.com</a>.
   </p>
+  <p>
+    How-to and product docs:
+    <a class="font-medium text-ink underline underline-offset-4" href="/help">Help Center</a>,
+    <a class="font-medium text-ink underline underline-offset-4" href="/faq">FAQ</a>,
+    <a class="font-medium text-ink underline underline-offset-4" href="/resources">Resources</a>.
+  </p>
   <p>LoginScout is made in Texas, USA.</p>
 </MarketingDocScreen>

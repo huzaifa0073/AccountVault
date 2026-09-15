@@ -9,11 +9,25 @@ const VAULT_PREFIXES = ['/login', '/signup', '/onboarding', '/admin', '/app', '/
 export const VAULT_HTML_CACHE = 'no-store, no-cache, must-revalidate';
 export const MARKETING_HTML_CACHE =
   'public, max-age=120, s-maxage=300, stale-while-revalidate=86400';
+export const VAULT_ROBOTS_TAG = 'noindex, nofollow';
 
 /** @param {string} pathname */
 export function isVaultPath(pathname) {
   const path = String(pathname || '').split('?')[0];
   return VAULT_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
+}
+
+/**
+ * X-Robots-Tag for HTML. Preview hosts stay noindex everywhere; production
+ * vault/auth shells stay noindex even when `_headers` is stripped by the HTML
+ * middleware rewrite.
+ *
+ * @param {string} pathname
+ * @param {{ previewHost?: boolean }} [opts]
+ */
+export function htmlRobotsTag(pathname, opts = {}) {
+  if (opts.previewHost || isVaultPath(pathname)) return VAULT_ROBOTS_TAG;
+  return null;
 }
 
 /** @param {string} pathname */

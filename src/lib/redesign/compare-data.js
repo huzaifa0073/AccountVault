@@ -6,17 +6,27 @@
 export const compareHub = {
   intro:
     'These pages compare LoginScout to general password managers people already know. They are not “we win every row” scorecards. Check the other product’s site for its current price and plans.',
+  whoThisIsFor:
+    'Use a compare page when you already trust a password manager and you are trying to decide whether a gaming login library is a second tool — not a replacement for banks, family sharing, or browser autofill.',
+  howToRead:
+    'LoginScout’s job is a private web vault for Steam, Epic, Roblox, and other logins you own, plus optional Premium temp mail and burner SMS. 1Password and Bitwarden’s job is general passwords with official apps and autofill. Many people should keep both.',
   links: [
     {
       href: '/compare/loginscout-vs-1password',
       title: 'LoginScout vs 1Password',
-      body: 'Consumer password manager vs a gaming login library with temp mail and burner SMS.'
+      body: 'Consumer password manager with autofill vs a gaming login library with temp mail and burner SMS.'
     },
     {
       href: '/compare/loginscout-vs-bitwarden',
       title: 'LoginScout vs Bitwarden',
-      body: 'Open-source password manager vs LoginScout’s vault-plus-signup-tools model.'
+      body: 'Open-source password manager vs LoginScout’s vault-plus-signup-tools model for alts you own.'
     }
+  ],
+  related: [
+    { href: '/guides/organize-gaming-alt-accounts', label: 'Organize gaming alt accounts' },
+    { href: '/gaming-password-manager', label: 'Gaming password manager' },
+    { href: '/use-cases', label: 'Who LoginScout is for' },
+    { href: '/pricing', label: 'LoginScout pricing' }
   ]
 };
 
@@ -36,7 +46,23 @@ export const comparePages = {
         heading: 'When a gaming library is the missing piece',
         paragraphs: [
           '1Password is a general password manager. LoginScout is a web vault for launcher alts, recovery notes, TOTP, and — on Premium — a disposable inbox or SMS line for a signup you own.',
+          'People who already like 1Password still lose Steam Guard backups, Epic reset inboxes, and “this Roblox is the SMS one” in a notes app. That messy context is the job LoginScout is built for — not a claim that it autofills Chrome the way 1Password does.',
           'Do not migrate payroll or banking here to “replace” 1Password. Check 1password.com for their current plans. We do not invent their prices.'
+        ]
+      },
+      {
+        heading: 'LoginScout vs 1Password for gamers',
+        paragraphs: [
+          'If your problem is “Steam, Epic, and Roblox alts plus the recovery inbox and authenticator for each,” 1Password can store the passwords and TOTP. The surrounding story — which temp mail got the verify link, which burner line got the SMS, whether that alt is locked — usually still lives somewhere else.',
+          'LoginScout keeps that gaming library on one card per account you own, with optional Premium temp mail and burner SMS next to it. You copy credentials out of the vault. It does not replace 1Password’s browser extensions, desktop apps, or family/business sharing.',
+          'Household sharing of a console profile you own is fine to record. Bought or borrowed logins are not. A vault will not make those legitimate, and 1Password would not either.'
+        ]
+      },
+      {
+        heading: 'Keep 1Password for money. Use LoginScout for the pile of launchers.',
+        paragraphs: [
+          'A practical split: 1Password (or another manager you already audit) for banks, email, and identity. LoginScout for the gaming library and the signup tools a general manager does not try to be.',
+          'If you only need one tool and you live in the browser all day, 1Password is the closer fit. If the pain is alts, recovery mail, and SMS checks for games you created yourself, start with the gaming alt guide and LoginScout’s free five-account vault.'
         ]
       }
     ]
@@ -58,6 +84,13 @@ export const comparePages = {
           'If your problem is “Steam, Epic, and Roblox alts plus the recovery inbox and authenticator for each,” Bitwarden can store the passwords. The messy context — which temp mail got the verify link, which phone got the SMS, whether that alt is locked — usually still lives in a notes app.',
           'LoginScout is built as a library for those gaming logins you own, with optional Premium temp mail and burner SMS next to the card. It does not auto-fill the browser the way Bitwarden does. Keep Bitwarden (or another manager you already audit) for banks and identity.',
           'This is not a marketplace and not a claim that LoginScout is “Bitwarden but better.” Different jobs. Check bitwarden.com for their current features and prices — we do not copy them here.'
+        ]
+      },
+      {
+        heading: 'Open-source manager vs a gaming signup kit',
+        paragraphs: [
+          'Bitwarden is a strong default if you want an audited, general password manager with official apps. LoginScout is a web vault for the gaming pile: launcher alts you own, recovery notes, TOTP next to the card, and — on Premium — a disposable inbox or SMS line.',
+          'If you already self-host or pay for Bitwarden Families, keep it. Add LoginScout only if the missing piece is organizing alts and signup tools, not replacing autofill.'
         ]
       }
     ]

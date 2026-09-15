@@ -206,6 +206,7 @@ export const keywordPages = {
     ],
     related: [
       { href: '/temporary-email', label: 'Temporary email' },
+      { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' },
       { href: '/account-generator', label: 'Account generator' },
       { href: '/help', label: 'Help Center' }
     ]
@@ -1375,7 +1376,7 @@ export const homeFaqs = [
   {
     question: 'Can I get a burner number for SMS verification?',
     answer:
-      'Premium includes a monthly burner-number quota for SMS codes. Numbers are short-lived verification lines, not a personal phone plan, and they are meant for accounts you own.'
+      'Premium includes a monthly burner-number quota for SMS codes. Numbers are short-lived verification lines, not a personal phone plan, and they are meant for accounts you own. The burner SMS guide covers when a launcher will reject a virtual number.'
   },
   {
     question: 'Is LoginScout an account generator?',

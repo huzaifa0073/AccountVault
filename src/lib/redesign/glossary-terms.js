@@ -44,8 +44,8 @@ export const glossaryTerms = [
     term: 'Burner number',
     definition:
       'A short-lived phone line used to receive one SMS verification code. LoginScout buys these through 5sim for Premium vaults, with a monthly quota. Not a personal phone plan.',
-    href: '/burner-numbers',
-    linkLabel: 'Burner numbers guide'
+    href: '/guides/burner-sms-for-game-signups',
+    linkLabel: 'Burner SMS for game signups'
   },
   {
     id: 'totp',

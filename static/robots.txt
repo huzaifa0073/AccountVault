@@ -53,3 +53,6 @@ User-agent: Google-Extended
 Allow: /
 
 Sitemap: https://loginscout.com/sitemap.xml
+
+# IndexNow key file is public by protocol (Bing/IndexNow):
+# https://loginscout.com/b19ceec9e553ed0b257ac6e5a0289c1a.txt

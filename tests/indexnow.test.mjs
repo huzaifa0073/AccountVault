@@ -10,6 +10,7 @@ import {
 
 test('IndexNow never accepts private or non-canonical hosts', () => {
   assert.equal(isIndexNowUrl('https://loginscout.com/guides/organize-gaming-alt-accounts'), true);
+  assert.equal(isIndexNowUrl('https://loginscout.com/guides/burner-sms-for-game-signups'), true);
   assert.equal(isIndexNowUrl('https://loginscout.com/'), true);
   assert.equal(isIndexNowUrl('https://loginscout.com/login'), false);
   assert.equal(isIndexNowUrl('https://loginscout.com/signup'), false);

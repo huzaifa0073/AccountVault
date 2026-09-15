@@ -44,14 +44,17 @@ test('nested resource paths include blog posts, compare pages, and hubs', () => 
   assert.equal(isNestedResourcePath('/guides'), true);
   assert.equal(isNestedResourcePath('/guides/organize-gaming-alt-accounts'), true);
   assert.equal(isNestedResourcePath('/guides/temp-email-for-game-signups'), true);
+  assert.equal(isNestedResourcePath('/guides/burner-sms-for-game-signups'), true);
   assert.equal(isNestedResourcePath('/glossary'), true);
 });
 
 test('editorial guides are in the public catalog and hub links', () => {
   assert.ok(byPath.has('/guides/organize-gaming-alt-accounts'));
   assert.ok(byPath.has('/guides/temp-email-for-game-signups'));
+  assert.ok(byPath.has('/guides/burner-sms-for-game-signups'));
   assert.ok(guideLinks.some((link) => link.href === '/guides/organize-gaming-alt-accounts'));
   assert.ok(guideLinks.some((link) => link.href === '/guides/temp-email-for-game-signups'));
+  assert.ok(guideLinks.some((link) => link.href === '/guides/burner-sms-for-game-signups'));
 });
 
 test('public catalog never includes private vault routes', () => {
