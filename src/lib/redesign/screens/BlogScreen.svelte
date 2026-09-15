@@ -51,7 +51,7 @@
               <span>{post.readTime}</span>
               <span>·</span>
               <span
-                >{formatPostDate(post.date)}</span
+                >{formatPostDate(post.updated || post.date)}</span
               >
             </div>
             <h2 class="mt-2 text-[20px] font-semibold tracking-[-0.035em] text-ink md:text-[22px]">
