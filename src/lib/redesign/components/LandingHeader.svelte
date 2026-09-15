@@ -39,7 +39,7 @@
 <header class:lp-header-scrolled={scrolled} class="lp-header sticky top-0 z-40 border-b border-[var(--color-line)]/80 bg-[color-mix(in_oklab,var(--color-paper)_86%,transparent)] backdrop-blur-xl">
   <div class="mx-auto flex h-[68px] max-w-6xl items-center justify-between gap-4 px-5">
     <a href="/" class="flex shrink-0 items-center gap-2.5 text-ink" aria-label="LoginScout home">
-      <LogoMark size={31} />
+      <LogoMark size={36} />
       <span class="text-[15px] font-semibold tracking-[-0.03em]">LoginScout</span>
     </a>
 

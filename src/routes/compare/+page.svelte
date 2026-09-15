@@ -4,7 +4,7 @@
   import LandingHeader from '$redesign/components/LandingHeader.svelte';
   import Seo from '$redesign/components/Seo.svelte';
   import { compareHub } from '$redesign/compare-data.js';
-  import { organizationJsonLd } from '$lib/seo.js';
+  import { canonicalUrl, faqJsonLd, itemListJsonLd, organizationJsonLd } from '$lib/seo.js';
 
   const crumbs = [
     { href: '/', name: 'Home' },
@@ -13,10 +13,19 @@
 </script>
 
 <Seo
-  title="Compare LoginScout vs password managers"
-  description="Balanced comparisons of LoginScout vs general password managers. No invented competitor prices. LoginScout is a gaming login library, not a browser autofill suite."
+  title={compareHub.metaTitle}
+  description={compareHub.description}
   path="/compare"
-  jsonLd={organizationJsonLd()}
+  jsonLd={[
+    organizationJsonLd(),
+    itemListJsonLd({
+      name: 'LoginScout comparisons',
+      description: compareHub.description,
+      path: '/compare',
+      items: compareHub.links
+    }),
+    faqJsonLd(compareHub.faqs, canonicalUrl('/compare'))
+  ]}
   breadcrumbs={crumbs}
 />
 
@@ -27,7 +36,7 @@
   <main class="mx-auto max-w-3xl px-5 py-12 md:py-16">
     <p class="text-[12px] font-medium uppercase tracking-[0.14em] text-mute">Compare</p>
     <h1 class="mt-3 text-[clamp(2rem,4vw,3.2rem)] font-semibold tracking-[-0.05em]">
-      LoginScout next to password managers
+      {compareHub.title}
     </h1>
     <p class="mt-4 text-[17px] leading-relaxed text-mute">{compareHub.intro}</p>
     <p class="mt-4 text-[16px] leading-relaxed text-ink-2">{compareHub.whoThisIsFor}</p>
@@ -42,6 +51,16 @@
         </li>
       {/each}
     </ul>
+
+    <h2 class="mt-12 text-[20px] font-semibold tracking-[-0.04em]">Questions people ask</h2>
+    <dl class="mt-6 grid gap-6">
+      {#each compareHub.faqs as item}
+        <div>
+          <dt class="font-semibold text-ink">{item.question}</dt>
+          <dd class="mt-2 text-mute">{item.answer}</dd>
+        </div>
+      {/each}
+    </dl>
 
     <h2 class="mt-12 text-[20px] font-semibold tracking-[-0.04em]">Related guides</h2>
     <nav class="mt-6 flex flex-wrap gap-4 text-[14px] text-mute" aria-label="Related">

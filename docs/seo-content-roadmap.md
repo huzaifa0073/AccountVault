@@ -18,6 +18,8 @@ CTA: Create free vault / see pricing.
 | --- | --- | --- |
 | `/compare/loginscout-vs-1password` | Compare | Exists. No fake 1Password prices. |
 | `/compare/loginscout-vs-bitwarden` | Compare | Exists. |
+| `/compare/loginscout-vs-proton-pass` | Compare | Exists. Hide-my-email adjacency; no invented Proton prices. Issued inbox is Premium. |
+| `/compare/loginscout-vs-temp-mail` | Compare | Exists. Guerrilla Mail + Temp-Mail.org on one URL. Not a second `/temporary-email`. |
 | Possible later: vs LastPass | Compare | Only if we can stay factual. |
 
 ## P2 — Problem-aware

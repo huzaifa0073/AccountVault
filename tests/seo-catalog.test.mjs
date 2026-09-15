@@ -3,7 +3,8 @@ import test from 'node:test';
 import { blogPosts } from '../src/lib/redesign/landing-content.js';
 import { glossaryTerms } from '../src/lib/redesign/glossary-terms.js';
 import { howToRelated } from '../src/lib/redesign/seo-pages.js';
-import { editorialGuideLinks } from '../src/lib/redesign/guide-pages.js';
+import { editorialGuideLinks, guidePages } from '../src/lib/redesign/guide-pages.js';
+import { comparePagePaths } from '../src/lib/redesign/compare-data.js';
 import {
   contentLastmod,
   guideLinks,
@@ -21,6 +22,8 @@ test('sitemap catalog includes every public blog, guide, and glossary URL', () =
   assert.ok(glossaryTerms.some((term) => term.id === 'gaming-alt'));
   assert.ok(glossaryTerms.some((term) => term.id === 'steam-guard-backup'));
   assert.ok(glossaryTerms.some((term) => term.id === 'launcher-recovery-email'));
+  assert.ok(glossaryTerms.some((term) => term.id === 'hide-my-email'));
+  assert.ok(glossaryTerms.some((term) => term.id === 'public-temp-mail'));
 
   for (const post of blogPosts) {
     const entry = byPath.get(`/blog/${post.slug}`);
@@ -43,6 +46,13 @@ test('nested resource paths include blog posts, compare pages, and hubs', () => 
   assert.equal(isNestedResourcePath('/pricing'), false);
   assert.equal(isNestedResourcePath('/blog/organize-gaming-logins'), true);
   assert.equal(isNestedResourcePath('/compare/loginscout-vs-1password'), true);
+  assert.equal(isNestedResourcePath('/compare/loginscout-vs-bitwarden'), true);
+  assert.ok(byPath.has('/compare/loginscout-vs-1password'));
+  assert.ok(byPath.has('/compare/loginscout-vs-bitwarden'));
+  assert.ok(byPath.has('/compare/loginscout-vs-proton-pass'));
+  assert.ok(byPath.has('/compare/loginscout-vs-temp-mail'));
+  assert.equal(isNestedResourcePath('/compare/loginscout-vs-proton-pass'), true);
+  assert.equal(isNestedResourcePath('/compare/loginscout-vs-temp-mail'), true);
   assert.equal(isNestedResourcePath('/guides'), true);
   assert.equal(isNestedResourcePath('/guides/organize-gaming-alt-accounts'), true);
   assert.equal(isNestedResourcePath('/guides/temp-email-for-game-signups'), true);
@@ -67,6 +77,22 @@ test('game how-to related links include every editorial guide', () => {
       `how-to related missing ${link.href}`
     );
   }
+});
+
+test('organize-gaming-alt-accounts ships a practical checklist with honest Free vs Premium', () => {
+  const page = guidePages['organize-gaming-alt-accounts'];
+  assert.ok(page.checklist?.length >= 8);
+  assert.match(page.checklistHeading, /checklist/i);
+  assert.ok(page.planSplit?.some((plan) => /No LoginScout-issued temp inbox on Free/i.test(plan.body)));
+  assert.ok(page.faqs?.some((faq) => /checklist on the free plan/i.test(faq.question)));
+});
+
+test('new compare URLs are in the public catalog', () => {
+  for (const path of comparePagePaths) {
+    assert.ok(byPath.has(path), path);
+  }
+  assert.ok(comparePagePaths.includes('/compare/loginscout-vs-proton-pass'));
+  assert.ok(comparePagePaths.includes('/compare/loginscout-vs-temp-mail'));
 });
 
 test('public catalog never includes private vault routes', () => {

@@ -108,6 +108,47 @@
     {/if}
   {/each}
 
+  {#if page.checklist?.length}
+    <section id="checklist" class="scroll-mt-24 border-t border-[var(--color-line)] bg-[var(--color-paper-2)] py-16 md:py-20">
+      <div class="mx-auto max-w-3xl px-5">
+        <h2 class="text-[clamp(1.6rem,3vw,2.2rem)] font-semibold tracking-[-0.04em] text-ink">
+          {page.checklistHeading || 'Checklist'}
+        </h2>
+        {#if page.checklistIntro}
+          <p class="mt-4 text-[16px] leading-[1.75] text-ink-2">{page.checklistIntro}</p>
+        {/if}
+        <ol class="mt-8 grid gap-3">
+          {#each page.checklist as item, i}
+            <li class="rounded-[16px] border border-[var(--color-line)] bg-[var(--color-paper)] p-5">
+              <p class="text-[12px] font-medium uppercase tracking-[0.12em] text-mute">
+                {i + 1 < 10 ? `0${i + 1}` : i + 1}
+              </p>
+              <h3 class="mt-1 text-[17px] font-semibold tracking-[-0.03em] text-ink">{item.title}</h3>
+              <p class="mt-2 text-[15px] leading-relaxed text-mute">{item.body}</p>
+            </li>
+          {/each}
+        </ol>
+        {#if page.planSplit?.length}
+          <h3 class="mt-10 text-[18px] font-semibold tracking-[-0.03em] text-ink">
+            {page.planSplitHeading || 'Free vs Premium'}
+          </h3>
+          <div class="mt-4 grid gap-4 md:grid-cols-2">
+            {#each page.planSplit as plan}
+              <div class="rounded-[16px] border border-[var(--color-line)] bg-[var(--color-paper)] p-5">
+                <p class="text-[16px] font-semibold tracking-[-0.03em] text-ink">{plan.title}</p>
+                <p class="mt-2 text-[15px] leading-relaxed text-mute">{plan.body}</p>
+              </div>
+            {/each}
+          </div>
+          <div class="mt-6 flex flex-wrap gap-3">
+            <Button href="/signup">Create a free vault</Button>
+            <Button variant="secondary" href="/pricing">See pricing</Button>
+          </div>
+        {/if}
+      </div>
+    </section>
+  {/if}
+
   {#each page.sections as section}
     <section class="border-t border-[var(--color-line)] py-16 md:py-20">
       <div class="mx-auto max-w-3xl px-5">

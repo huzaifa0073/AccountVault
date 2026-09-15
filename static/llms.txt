@@ -26,6 +26,8 @@ It is not Scouts Canada, MyScouts, Scoutbook, Skout, or Help Scout. Searches for
 - Guides: https://loginscout.com/guides
 - Compare LoginScout vs Bitwarden: https://loginscout.com/compare/loginscout-vs-bitwarden
 - Compare LoginScout vs 1Password: https://loginscout.com/compare/loginscout-vs-1password
+- Compare LoginScout vs Proton Pass: https://loginscout.com/compare/loginscout-vs-proton-pass
+- Compare LoginScout vs public temp-mail: https://loginscout.com/compare/loginscout-vs-temp-mail
 
 ## Contact
 

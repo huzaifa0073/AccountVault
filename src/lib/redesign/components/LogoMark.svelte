@@ -5,15 +5,21 @@
   export let variant = 'icon';
 
   const src = '/login-scout-mark.png';
+  const webp = '/login-scout-mark.webp';
 </script>
 
-<img
-  {src}
-  alt=""
-  width={size}
-  height={size}
-  class="inline-block shrink-0 overflow-hidden rounded-[calc(var(--radius-md)*0.85)] object-cover {$$props.class || ''}"
+<picture
+  class="inline-block shrink-0 {$$props.class || ''}"
   style="width:{size}px;height:{size}px"
-  aria-hidden="true"
-  draggable="false"
-/>
+>
+  <source srcset={webp} type="image/webp" />
+  <img
+    {src}
+    alt=""
+    width={size}
+    height={size}
+    class="h-full w-full overflow-hidden rounded-[calc(var(--radius-md)*0.85)] object-cover"
+    aria-hidden="true"
+    draggable="false"
+  />
+</picture>

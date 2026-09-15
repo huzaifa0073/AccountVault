@@ -10,7 +10,11 @@
   /** @type {(typeof import('../compare-data.js').comparePages)[string]} */
   export let page;
 
-  const faqs = [
+  $: rows = page.rows || compareRows;
+  $: officialLinks = page.competitorLinks || (page.competitorUrl
+    ? [{ label: page.competitor, href: page.competitorUrl }]
+    : []);
+  $: faqs = page.faqs || [
     {
       question: `Is LoginScout a replacement for ${page.competitor}?`,
       answer: `No. ${page.competitor} is a general password manager. LoginScout is a web vault for gaming and service logins plus optional Premium temp mail and burner SMS. Use ${page.competitor} (or another manager) for banks if that is what you already trust.`
@@ -20,7 +24,11 @@
       answer: `${page.competitor} does. We do not copy their prices here because they change. Open their official site.`
     }
   ];
-
+  $: choiceHeading = page.choiceHeading || 'How to choose';
+  $: choiceParagraphs = page.choiceParagraphs || [
+    `Keep ${page.competitor} (or Bitwarden, or another manager you already audit) for money and identity. Use LoginScout when the missing pieces are a gaming library, TOTP next to the launcher login, and — on Premium — a disposable inbox or SMS line for a signup you own.`,
+    `LoginScout will not auto-fill the ${page.competitor} browser extension’s job. Do not migrate a bank login here as a “better” vault without understanding the encryption mode you picked.`
+  ];
   $: crumbs = [
     { href: '/', name: 'Home' },
     { href: '/compare', name: 'Compare' },
@@ -44,12 +52,17 @@
     <p class="text-[12px] font-medium uppercase tracking-[0.14em] text-mute">Compare</p>
     <h1 class="mt-3 max-w-4xl text-[clamp(2rem,4vw,3.2rem)] font-semibold tracking-[-0.05em]">{page.title}</h1>
     <p class="mt-4 max-w-2xl text-[17px] leading-relaxed text-mute">{page.lede}</p>
-    <p class="mt-3 text-[14px] text-mute">
-      Official {page.competitor} site:
-      <a class="underline underline-offset-4 hover:text-ink" href={page.competitorUrl} rel="noopener noreferrer" target="_blank"
-        >{page.competitorUrl.replace('https://', '')}</a
-      >
-    </p>
+    {#if officialLinks.length}
+      <p class="mt-3 text-[14px] text-mute">
+        Official {officialLinks.length > 1 ? 'sites' : `${page.competitor} site`}:
+        {#each officialLinks as link, i}
+          {#if i > 0}<span class="px-1">·</span>{/if}
+          <a class="underline underline-offset-4 hover:text-ink" href={link.href} rel="noopener noreferrer" target="_blank"
+            >{link.label}</a
+          >
+        {/each}
+      </p>
+    {/if}
   </section>
 
   <section class="border-y border-[var(--color-line)] py-12">
@@ -64,7 +77,7 @@
           </tr>
         </thead>
         <tbody>
-          {#each compareRows as row}
+          {#each rows as row}
             <tr class="border-b border-[var(--color-line)] align-top">
               <th class="py-4 pr-4 font-semibold text-ink">{row.label}</th>
               <td class="py-4 pr-4 text-ink-2">{row.loginscout}</td>
@@ -87,13 +100,10 @@
         </section>
       {/each}
     {/if}
-    <h2 class="text-[22px] font-semibold tracking-[-0.04em]">How to choose</h2>
-    <p class="mt-4 text-[16px] leading-relaxed text-ink-2">
-      Keep {page.competitor} (or Bitwarden, or another manager you already audit) for money and identity. Use LoginScout when the missing pieces are a gaming library, TOTP next to the launcher login, and — on Premium — a disposable inbox or SMS line for a signup you own.
-    </p>
-    <p class="mt-4 text-[16px] leading-relaxed text-ink-2">
-      LoginScout will not auto-fill the {page.competitor} browser extension’s job. Do not migrate a bank login here as a “better” vault without understanding the encryption mode you picked.
-    </p>
+    <h2 class="text-[22px] font-semibold tracking-[-0.04em]">{choiceHeading}</h2>
+    {#each choiceParagraphs as paragraph}
+      <p class="mt-4 text-[16px] leading-relaxed text-ink-2">{paragraph}</p>
+    {/each}
     <dl class="mt-10 grid gap-6">
       {#each faqs as item}
         <div>
