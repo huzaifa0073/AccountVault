@@ -10,6 +10,7 @@ import { homeFaqs } from '../src/lib/redesign/seo-pages.js';
 import {
   contentLastmod,
   guideLinks,
+  isPrivatePath,
   uniquePublicCatalog
 } from '../src/lib/seo-catalog.js';
 import { SITE_URL, canonicalUrl } from '../src/lib/seo.js';
