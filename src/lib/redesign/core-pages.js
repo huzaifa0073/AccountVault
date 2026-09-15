@@ -46,7 +46,7 @@ export const corePages = {
     steps: [
       {
         title: 'Create a free vault',
-        body: 'Sign up with a username and PIN, or continue with Google. The free plan holds up to five accounts with local encryption and encrypted backups.'
+        body: 'Sign up with a username and PIN, or continue with Google. The free plan holds up to five accounts with local encryption, notes, authenticator codes, and encrypted backups.'
       },
       {
         title: 'Add the logins you already have',
@@ -62,7 +62,7 @@ export const corePages = {
         heading: 'What LoginScout is not',
         paragraphs: [
           'It is not a browser extension that auto-fills Steam or Chrome. It is not a shop that generates or sells game accounts. It does not claim SOC 2, ISO, or insurance certifications on this site.',
-          'Use a general password manager for banks and identity if you already have one. LoginScout is built for the pile of gaming and service logins, plus the temp mail and SMS checks those signups demand.'
+          'Use a general password manager for banks and identity if you already have one. LoginScout is built for the pile of gaming and service logins, plus optional Premium temp mail and SMS checks those signups demand.'
         ],
         links: [
           { href: '/account-generator', label: 'Account generator (signup kit)' },
@@ -74,7 +74,7 @@ export const corePages = {
       {
         question: 'Is temp mail on the free plan?',
         answer:
-          'The product treats a private temp mailbox and burner numbers as Premium tools with usage limits. The free vault still stores logins, notes, and authenticator codes within the five-account limit. See Pricing for current plans.'
+          'No. A LoginScout-issued disposable inbox and burner numbers are Premium. The free vault still stores logins, notes, authenticator codes, and the recovery email you put on each library card — it does not issue a vault-tied temp mailbox. See Pricing for current plans.'
       },
       {
         question: 'Does LoginScout auto-fill passwords in games?',
@@ -87,7 +87,10 @@ export const corePages = {
       { href: '/pricing', label: 'Pricing' },
       { href: '/authenticator', label: 'Authenticator' },
       { href: '/temporary-email', label: 'Temporary email' },
-      { href: '/burner-numbers', label: 'Burner numbers' }
+      { href: '/burner-numbers', label: 'Burner numbers' },
+      { href: '/guides/organize-gaming-alt-accounts', label: 'Organize gaming alts' },
+      { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' },
+      { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' }
     ]
   },
   'how-it-works': {
@@ -154,7 +157,7 @@ export const corePages = {
       {
         heading: 'Free vs Premium in this flow',
         paragraphs: [
-          'Free: up to five accounts, local encryption, encrypted backups. Premium: up to 100 accounts, encrypted cloud sync, private temp mailbox, quick links, and burner numbers via 5sim with a monthly quota.',
+          'Free: up to five accounts, local encryption, notes and authenticator codes, recovery email stored on each card, encrypted backups. Premium: up to 100 accounts, encrypted cloud sync, a private vault-tied disposable inbox, quick links, and burner numbers via 5sim with a monthly quota.',
           'Prices are on the pricing page. Features and limits can change; Terms says so explicitly.'
         ],
         links: [
@@ -179,7 +182,10 @@ export const corePages = {
       { href: '/security', label: 'Security' },
       { href: '/pricing', label: 'Pricing' },
       { href: '/faq', label: 'FAQ' },
-      { href: '/help', label: 'Help center' }
+      { href: '/help', label: 'Help center' },
+      { href: '/guides/organize-gaming-alt-accounts', label: 'Organize gaming alts' },
+      { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' },
+      { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' }
     ]
   },
   security: {
@@ -307,7 +313,7 @@ export const corePages = {
     benefits: [
       {
         title: 'Free plan',
-        body: 'Up to five saved accounts, local encryption, encrypted backups. Authenticator codes fit in that library.'
+        body: 'Up to five saved accounts, local encryption, notes, authenticator codes, recovery email stored on each card, and encrypted backups. A LoginScout-issued disposable inbox is Premium.'
       },
       {
         title: 'Premium',
@@ -349,7 +355,12 @@ export const corePages = {
       {
         question: 'Is there a temporary email address I can use for signups?',
         answer:
-          'Premium vaults include disposable inboxes so you can sign up without handing every launcher your real email. Verification messages land next to the saved password. Do not use them for banks or identity.'
+          'Premium vaults include a private disposable inbox so you can sign up without handing every launcher your real email. Free still lets you store the recovery address you already use on the library card. Do not use disposable inboxes for banks or identity.'
+      },
+      {
+        question: 'Is temp mail on the free plan?',
+        answer:
+          'No. A LoginScout-issued disposable inbox and burner numbers are Premium. The free vault still stores logins, notes, authenticator codes, and the recovery email you put on each library card.'
       },
       {
         question: 'Can I get a burner number for SMS verification?',
@@ -381,6 +392,7 @@ export const corePages = {
       { href: '/what-is-loginscout', label: 'What is LoginScout' },
       { href: '/guides/organize-gaming-alt-accounts', label: 'Organize gaming alts' },
       { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' },
+      { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' },
       { href: '/glossary', label: 'Glossary' }
     ]
   },

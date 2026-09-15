@@ -43,8 +43,8 @@
     },
     {
       icon: IconMail,
-      title: 'Temp mail when you need it',
-      body: 'Spin up disposable inboxes for sign-ups and verification codes, then save them to an account.'
+      title: 'Premium temp mail when you need it',
+      body: 'Premium vaults can spin up a private disposable inbox for sign-ups and verification codes, then save it to an account.'
     },
     {
       icon: IconCloudLock,
@@ -60,7 +60,7 @@
       price: '$0',
       period: 'forever',
       blurb: 'Start a private library with everything you need for a handful of accounts.',
-      features: ['Up to 5 accounts', 'Local PIN encryption', 'Temp mail inbox', 'Encrypted backups'],
+      features: ['Up to 5 accounts', 'Local PIN encryption', 'Notes & authenticator codes', 'Encrypted backups'],
       cta: 'Create free vault',
       featured: false
     },
@@ -74,8 +74,8 @@
       features: [
         'Up to 100 accounts',
         'Encrypted cloud sync',
-        'Quick links & reminders',
-        'Priority vault features'
+        'Private temp mailbox',
+        'Burner SMS numbers'
       ],
       cta: 'Start with Premium',
       featured: true
@@ -282,7 +282,7 @@
           <span>03</span>
           <div>
             <h3>Add accounts</h3>
-            <p>Save platforms, credentials, recovery notes, and temp mail in one place.</p>
+            <p>Save platforms, credentials, recovery notes, and authenticator codes in one place.</p>
           </div>
         </li>
       </ol>

@@ -1,5 +1,7 @@
 /** Marketing copy for crawlable keyword landings. Keep claims aligned with the product. */
 
+import { editorialGuideLinks } from './guide-pages.js';
+
 export const gameAccountHowTos = [
   { href: '/how-to-make-a-fortnite-account', label: 'How to make a Fortnite account' },
   { href: '/how-to-make-a-gta-5-account', label: 'How to make a GTA 5 account' },
@@ -13,10 +15,11 @@ export const gameAccountHowTos = [
 ];
 
 /** @param {string} path */
-function howToRelated(path) {
+export function howToRelated(path) {
   return [
     { href: '/', label: 'LoginScout home' },
     { href: '/gaming-password-manager', label: 'Gaming password manager' },
+    ...editorialGuideLinks,
     { href: '/temporary-email', label: 'Temporary email' },
     { href: '/account-storage', label: 'Account storage' },
     ...gameAccountHowTos.filter((item) => item.href !== path)
@@ -300,6 +303,8 @@ export const keywordPages = {
     related: [
       { href: '/temporary-email', label: 'Temporary email' },
       { href: '/burner-numbers', label: 'Burner numbers' },
+      { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' },
+      { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' },
       { href: '/account-storage', label: 'Account storage' },
       { href: '/how-to-make-a-fortnite-account', label: 'How to make a Fortnite account' },
       { href: '/blog/organize-gaming-logins', label: 'Organize gaming logins' }
@@ -327,7 +332,7 @@ export const keywordPages = {
       },
       {
         title: 'A library for logins you own',
-        body: 'Store Steam, Epic, Discord, and other accounts with notes, MFA, optional temp mail, and burner SMS — encrypted on this device.'
+        body: 'Store Steam, Epic, Discord, and other accounts with notes, MFA, optional Premium temp mail, and burner SMS — encrypted on this device.'
       },
       {
         title: 'Not a scout troop login page',
@@ -349,7 +354,7 @@ export const keywordPages = {
       },
       {
         title: 'Add the accounts you already have',
-        body: 'Save platform, password, recovery notes, and authenticator secrets. Use temp mail or a burner number only for new signups you own.'
+        body: 'Save platform, password, recovery notes, and authenticator secrets. Use Premium temp mail or a burner number only for new signups you own.'
       }
     ],
     sections: [
@@ -679,9 +684,9 @@ export const keywordPages = {
           'LoginScout will not log into Fortnite for you. It keeps the Epic identity next to your other launcher logins so “which email was this alt?” has an answer.'
         ],
         links: [
-          { href: '/temporary-email', label: 'Temporary email' },
-          { href: '/account-storage', label: 'Account storage' },
-          { href: '/how-to-make-an-ark-survival-evolved-account', label: 'ARK Survival Evolved account' }
+          { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' },
+          { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' },
+          { href: '/guides/organize-gaming-alt-accounts', label: 'Organize gaming alt accounts' }
         ]
       }
     ],
@@ -809,9 +814,9 @@ export const keywordPages = {
           'If you keep several Rockstar-linked games, one vault card per Social Club identity is enough — plus a note for which PC store owns GTA V.'
         ],
         links: [
-          { href: '/temporary-email', label: 'Temporary email' },
-          { href: '/account-storage', label: 'Account storage' },
-          { href: '/how-to-make-an-ark-survival-evolved-account', label: 'ARK Survival Evolved account' }
+          { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' },
+          { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' },
+          { href: '/guides/organize-gaming-alt-accounts', label: 'Organize gaming alt accounts' }
         ]
       }
     ],
@@ -939,9 +944,9 @@ export const keywordPages = {
           'If you play both Evolved and Ascended, two cards (or one card with a clear note) beat a single untitled “ark” row.'
         ],
         links: [
-          { href: '/temporary-email', label: 'Temporary email' },
-          { href: '/account-storage', label: 'Account storage' },
-          { href: '/how-to-make-a-gta-5-account', label: 'How to make a GTA 5 account' }
+          { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' },
+          { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' },
+          { href: '/guides/organize-gaming-alt-accounts', label: 'Organize gaming alt accounts' }
         ]
       }
     ],
@@ -1067,7 +1072,8 @@ export const keywordPages = {
           'LoginScout can hold that card with optional MFA notes. Temporary email and burner SMS are for low-stakes signups you own — not for the Rockstar ID you will use on launch night.'
         ],
         links: [
-          { href: '/temporary-email', label: 'Temporary email' },
+          { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' },
+          { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' },
           { href: '/account-storage', label: 'Account storage' }
         ]
       }
@@ -1194,7 +1200,8 @@ export const keywordPages = {
           'Optional disposable email or a burner number only help if you are creating a Microsoft ID you own and the form still accepts them. The account you actually play on should use a real inbox.'
         ],
         links: [
-          { href: '/temporary-email', label: 'Temporary email' },
+          { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' },
+          { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' },
           { href: '/account-storage', label: 'Account storage' }
         ]
       }
@@ -1321,7 +1328,8 @@ export const keywordPages = {
           'Optional temporary email or a burner number only make sense for a throwaway Roblox user you created yourself, and only if Roblox still accepts them. The main account should stay on a real inbox.'
         ],
         links: [
-          { href: '/temporary-email', label: 'Temporary email' },
+          { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' },
+          { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' },
           { href: '/account-storage', label: 'Account storage' }
         ]
       }

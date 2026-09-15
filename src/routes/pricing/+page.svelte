@@ -32,11 +32,16 @@
     {
       question: 'Do I need a card to start?',
       answer:
-        'No. The free vault is five accounts, local encryption, and encrypted backups. Upgrade when you need more room or Premium tools.'
+        'No. The free vault is five accounts, local encryption, notes, authenticator codes, recovery email stored on each card, and encrypted backups. Upgrade when you need a LoginScout-issued mailbox, burner SMS, or more room.'
     },
     {
       question: 'What does Premium cost?',
       answer: `Premium is $4.99 per month, or $49 per year (about $4.08 a month). Yearly billing currently includes a ${PREMIUM_YEARLY_TRIAL_DAYS}-day free trial. Terms says prices can change.`
+    },
+    {
+      question: 'Does Free include temp mail?',
+      answer:
+        'Free stores the recovery email you save on each library card, plus notes and authenticator codes. A LoginScout-issued disposable inbox and burner SMS are Premium.'
     },
     {
       question: 'What are burner numbers billed as?',

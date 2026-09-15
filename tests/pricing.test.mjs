@@ -13,6 +13,7 @@ import {
   saveCheckoutIntent,
   signupHrefFor
 } from '../src/lib/redesign/pricing.js';
+import { demoPlans } from '../src/lib/redesign/demo-data.js';
 
 function memoryStorage() {
   const map = new Map();
@@ -97,11 +98,44 @@ test('plan content stays within the documented feature set', () => {
   assert.ok(premium.featured && !free.featured);
   assert.deepEqual(
     free.features.map((f) => f.label),
-    ['Up to 5 accounts', 'Local encryption', 'Temp mail', 'Encrypted backups']
+    ['Up to 5 accounts', 'Local encryption', 'Notes & authenticator codes', 'Encrypted backups']
+  );
+  assert.equal(
+    free.features.some((f) => /temp mail|mailbox|burner/i.test(f.label)),
+    false,
+    'Free must not advertise temp mail or burner SMS'
   );
   for (const label of ['Up to 100 accounts', 'Encrypted cloud sync', 'Private temp mailbox', 'Quick links']) {
     assert.ok(premium.features.some((f) => f.label === label), `missing ${label}`);
   }
+  assert.ok(premium.features.some((f) => /burner/i.test(f.label)), 'Premium must list burner SMS');
+  const mailbox = comparisonRows.find((r) => /temp mail|mailbox/i.test(r.label));
+  assert.ok(mailbox, 'comparison should include the private mailbox row');
+  assert.equal(mailbox.free, false);
+  assert.notEqual(mailbox.premium, false);
+  const recoveryEmail = comparisonRows.find((r) => /recovery email/i.test(r.label));
+  assert.ok(recoveryEmail, 'comparison should distinguish storing recovery email from an issued mailbox');
+  assert.equal(recoveryEmail.free, true);
+  assert.equal(recoveryEmail.premium, true);
+  const burner = comparisonRows.find((r) => /burner/i.test(r.label));
+  assert.equal(burner?.free, false);
+  assert.notEqual(burner?.premium, false);
   assert.ok(comparisonRows.length >= 6);
   assert.ok(comparisonRows.every((r) => r.label && 'free' in r && 'premium' in r));
+
+  const homeFree = demoPlans.find((p) => p.id === 'free');
+  const homePremium = demoPlans.find((p) => p.id === 'premium');
+  assert.deepEqual(homeFree.features, [
+    'Up to 5 accounts',
+    'Local encryption',
+    'Notes & authenticator codes',
+    'Encrypted backups'
+  ]);
+  assert.equal(
+    homeFree.features.some((f) => /temp mail|mailbox|burner/i.test(f)),
+    false,
+    'homepage Free card must not advertise temp mail or burner SMS'
+  );
+  assert.ok(homePremium.features.includes('Private temp mailbox'));
+  assert.ok(homePremium.features.includes('Burner SMS numbers'));
 });

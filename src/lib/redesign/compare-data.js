@@ -14,7 +14,7 @@ export const compareHub = {
     {
       href: '/compare/loginscout-vs-1password',
       title: 'LoginScout vs 1Password',
-      body: 'Consumer password manager with autofill vs a gaming login library with temp mail and burner SMS.'
+      body: 'Consumer password manager with autofill vs a gaming login library with Premium temp mail and burner SMS.'
     },
     {
       href: '/compare/loginscout-vs-bitwarden',
@@ -24,6 +24,8 @@ export const compareHub = {
   ],
   related: [
     { href: '/guides/organize-gaming-alt-accounts', label: 'Organize gaming alt accounts' },
+    { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' },
+    { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' },
     { href: '/gaming-password-manager', label: 'Gaming password manager' },
     { href: '/use-cases', label: 'Who LoginScout is for' },
     { href: '/pricing', label: 'LoginScout pricing' }

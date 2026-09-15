@@ -2,7 +2,7 @@
 
 Do not add extra invasive trackers beyond what the product already uses. Privacy Policy already mentions product analytics.
 
-Search Console and Bing numbers are **not in this repository**. If a report is empty, that is a dashboard/access issue, not missing code.
+Search Console and Bing numbers are **not in this repository**. If a report is empty, that is a dashboard/access issue, not missing code. SEO pass 4 (2026-09-15) still cannot log into those products.
 
 ## Funnel events (when analytics exists)
 

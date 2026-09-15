@@ -13,7 +13,7 @@
   const faqs = [
     {
       question: `Is LoginScout a replacement for ${page.competitor}?`,
-      answer: `No. ${page.competitor} is a general password manager. LoginScout is a web vault for gaming and service logins plus optional temp mail and burner SMS. Use ${page.competitor} (or another manager) for banks if that is what you already trust.`
+      answer: `No. ${page.competitor} is a general password manager. LoginScout is a web vault for gaming and service logins plus optional Premium temp mail and burner SMS. Use ${page.competitor} (or another manager) for banks if that is what you already trust.`
     },
     {
       question: `Who publishes ${page.competitor} pricing?`,
@@ -107,6 +107,7 @@
       <Button variant="secondary" href="/pricing">LoginScout pricing</Button>
       <Button variant="secondary" href="/guides/organize-gaming-alt-accounts">Organize gaming alts</Button>
       <Button variant="secondary" href="/guides/temp-email-for-game-signups">Temp email for signups</Button>
+      <Button variant="secondary" href="/guides/burner-sms-for-game-signups">Burner SMS for signups</Button>
       <Button variant="secondary" href="/compare">All comparisons</Button>
     </div>
   </section>

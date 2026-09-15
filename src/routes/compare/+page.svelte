@@ -33,7 +33,8 @@
     <p class="mt-4 text-[16px] leading-relaxed text-ink-2">{compareHub.whoThisIsFor}</p>
     <p class="mt-4 text-[16px] leading-relaxed text-ink-2">{compareHub.howToRead}</p>
 
-    <ul class="mt-10 grid gap-4">
+    <h2 class="mt-12 text-[20px] font-semibold tracking-[-0.04em]">Comparisons</h2>
+    <ul class="mt-6 grid gap-4">
       {#each compareHub.links as item}
         <li class="rounded-[16px] border border-[var(--color-line)] p-5">
           <a class="text-[18px] font-semibold tracking-[-0.03em] hover:underline" href={item.href}>{item.title}</a>
@@ -42,7 +43,8 @@
       {/each}
     </ul>
 
-    <nav class="mt-10 flex flex-wrap gap-4 text-[14px] text-mute" aria-label="Related">
+    <h2 class="mt-12 text-[20px] font-semibold tracking-[-0.04em]">Related guides</h2>
+    <nav class="mt-6 flex flex-wrap gap-4 text-[14px] text-mute" aria-label="Related">
       {#each compareHub.related as link}
         <a class="underline underline-offset-4 hover:text-ink" href={link.href}>{link.label}</a>
       {/each}

@@ -185,7 +185,7 @@ export const demoPlans = [
     name: 'Free',
     price: '$0',
     period: 'forever',
-    features: ['Up to 5 accounts', 'Local encryption', 'Temp mail', 'Encrypted backups'],
+    features: ['Up to 5 accounts', 'Local encryption', 'Notes & authenticator codes', 'Encrypted backups'],
     featured: false
   },
   {
@@ -194,7 +194,7 @@ export const demoPlans = [
     price: '$4.99',
     period: '/month',
     note: 'or $49/year',
-    features: ['Up to 100 accounts', 'Encrypted cloud sync', 'Private temp mailbox', 'Quick links'],
+    features: ['Up to 100 accounts', 'Encrypted cloud sync', 'Private temp mailbox', 'Burner SMS numbers'],
     featured: true
   }
 ];

@@ -86,12 +86,24 @@
             <a class="underline underline-offset-4 hover:text-ink" href="/guides/organize-gaming-alt-accounts"
               >How to organize gaming alt accounts</a
             >
+            ·
+            <a class="underline underline-offset-4 hover:text-ink" href="/guides/temp-email-for-game-signups"
+              >Temp email for game signups</a
+            >
+            ·
+            <a class="underline underline-offset-4 hover:text-ink" href="/guides/burner-sms-for-game-signups"
+              >Burner SMS for game signups</a
+            >
           </p>
         {:else if post.slug === 'temp-mail-for-signups'}
           <p class="mt-4 text-[13px] text-mute">
             Related:
             <a class="underline underline-offset-4 hover:text-ink" href="/guides/temp-email-for-game-signups"
               >Temp email for game signups</a
+            >
+            ·
+            <a class="underline underline-offset-4 hover:text-ink" href="/guides/burner-sms-for-game-signups"
+              >Burner SMS for game signups</a
             >
           </p>
         {/if}

@@ -2,7 +2,7 @@
  * Fail the build if public pages lose titles, canonicals, or leak into the
  * sitemap from private routes.
  */
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { blogPosts } from '../src/lib/redesign/landing-content.js';
@@ -170,6 +170,18 @@ for (const entry of uniquePublicCatalog) {
     errors.push(`${entry.path} should have exactly one H1 (found ${h1Count})`);
   }
 
+  const h2Texts = [...html.matchAll(/<h2\b[^>]*>([\s\S]*?)<\/h2>/gi)].map((match) =>
+    decodeEntities(match[1].replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim()
+  );
+  const seenH2 = new Set();
+  for (const heading of h2Texts) {
+    if (!heading) continue;
+    if (seenH2.has(heading)) {
+      errors.push(`${entry.path} duplicate H2 "${heading}"`);
+    }
+    seenH2.add(heading);
+  }
+
   const ogImage = attr(html, /property="og:image"[^>]+content="([^"]+)"/i) ||
     attr(html, /content="([^"]+)"[^>]+property="og:image"/i);
   if (!ogImage) errors.push(`${entry.path} missing og:image`);
@@ -264,6 +276,29 @@ if (homeHtml) {
   if (!homeHtml.includes('href="/compare/loginscout-vs-1password"')) {
     errors.push('homepage missing internal link to /compare/loginscout-vs-1password');
   }
+
+  const homeFreeList = homeHtml.match(/aria-label="Free plan includes"[\s\S]*?<\/ul>/i)?.[0] || '';
+  const homePremiumList = homeHtml.match(/aria-label="Premium plan includes"[\s\S]*?<\/ul>/i)?.[0] || '';
+  if (!homeFreeList) {
+    errors.push('homepage missing Free plan feature list');
+  } else {
+    if (/Temp mail/i.test(homeFreeList)) {
+      errors.push('homepage Free plan must not list Temp mail (Premium-only mailbox)');
+    }
+    if (!/Notes &amp; authenticator codes|Notes & authenticator codes/i.test(homeFreeList)) {
+      errors.push('homepage Free plan should list Notes & authenticator codes');
+    }
+  }
+  if (!homePremiumList) {
+    errors.push('homepage missing Premium plan feature list');
+  } else {
+    if (!/Private temp mailbox/i.test(homePremiumList)) {
+      errors.push('homepage Premium plan missing private temp mailbox');
+    }
+    if (!/Burner SMS/i.test(homePremiumList)) {
+      errors.push('homepage Premium plan missing burner SMS');
+    }
+  }
   if (!/hero-raccoon/.test(homeHtml)) {
     errors.push('homepage missing hero-raccoon image');
   }
@@ -280,9 +315,59 @@ if (homeHtml) {
   }
 }
 
+const pricingHtml = existsSync(htmlPathFor('/pricing')) ? readFileSync(htmlPathFor('/pricing'), 'utf8') : '';
+if (pricingHtml) {
+  const pricingFreeList = pricingHtml.match(/aria-label="Free includes"[\s\S]*?<\/ul>/i)?.[0] || '';
+  const pricingPremiumList = pricingHtml.match(/aria-label="Premium includes"[\s\S]*?<\/ul>/i)?.[0] || '';
+  if (!pricingFreeList) {
+    errors.push('pricing missing Free plan feature list');
+  } else {
+    if (/Temp mail/i.test(pricingFreeList)) {
+      errors.push('pricing Free plan must not list Temp mail (Premium-only mailbox)');
+    }
+    if (!/Notes &amp; authenticator codes|Notes & authenticator codes/i.test(pricingFreeList)) {
+      errors.push('pricing Free plan should list Notes & authenticator codes');
+    }
+  }
+  if (!pricingPremiumList) {
+    errors.push('pricing missing Premium plan feature list');
+  } else {
+    if (!/Private temp mailbox/i.test(pricingPremiumList)) {
+      errors.push('pricing Premium plan missing private temp mailbox');
+    }
+    if (!/Burner SMS/i.test(pricingPremiumList)) {
+      errors.push('pricing Premium plan missing burner SMS');
+    }
+  }
+  if (!/Private temp mailbox[\s\S]*?Not included[\s\S]*?Included/i.test(pricingHtml)) {
+    errors.push('pricing comparison must mark private temp mailbox as not included on Free');
+  }
+  if (!/Store recovery email on the card/i.test(pricingHtml)) {
+    errors.push('pricing comparison should list storing recovery email on the card');
+  }
+  if (!/Does Free include temp mail/i.test(pricingHtml)) {
+    errors.push('pricing missing FAQ that Free does not include issued temp mail');
+  }
+}
+
+const featuresHtml = existsSync(htmlPathFor('/features')) ? readFileSync(htmlPathFor('/features'), 'utf8') : '';
+if (featuresHtml) {
+  if (!/Is temp mail on the free plan/i.test(featuresHtml)) {
+    errors.push('features missing FAQ: Is temp mail on the free plan');
+  } else if (!/LoginScout-issued disposable inbox/i.test(featuresHtml)) {
+    errors.push('features FAQ should say a LoginScout-issued disposable inbox is Premium');
+  }
+}
+
 const compareHtml = existsSync(htmlPathFor('/compare')) ? readFileSync(htmlPathFor('/compare'), 'utf8') : '';
 if (compareHtml) {
-  for (const path of ['/compare/loginscout-vs-1password', '/compare/loginscout-vs-bitwarden', '/guides/organize-gaming-alt-accounts']) {
+  for (const path of [
+    '/compare/loginscout-vs-1password',
+    '/compare/loginscout-vs-bitwarden',
+    '/guides/organize-gaming-alt-accounts',
+    '/guides/temp-email-for-game-signups',
+    '/guides/burner-sms-for-game-signups'
+  ]) {
     if (!compareHtml.includes(`href="${path}"`)) {
       errors.push(`compare hub missing internal link to ${path}`);
     }
@@ -294,6 +379,77 @@ if (resourcesHtml) {
   for (const page of Object.values(guidePages)) {
     if (!resourcesHtml.includes(`href="${page.path}"`)) {
       errors.push(`resources missing internal link to ${page.path}`);
+    }
+  }
+}
+
+const burnerSmsPath = '/guides/burner-sms-for-game-signups';
+const pagesThatMustLinkBurnerSms = [
+  '/about',
+  '/faq',
+  '/features',
+  '/how-it-works',
+  '/help',
+  '/contact',
+  '/compare/loginscout-vs-1password',
+  '/compare/loginscout-vs-bitwarden',
+  '/how-to-make-a-fortnite-account',
+  '/blog/temp-mail-for-signups'
+];
+for (const path of pagesThatMustLinkBurnerSms) {
+  const file = htmlPathFor(path);
+  if (!existsSync(file)) {
+    errors.push(`missing HTML for burner-sms link check: ${path}`);
+    continue;
+  }
+  const html = readFileSync(file, 'utf8');
+  if (!html.includes(`href="${burnerSmsPath}"`)) {
+    errors.push(`${path} missing internal link to ${burnerSmsPath}`);
+  }
+}
+
+const aboutHtml = existsSync(htmlPathFor('/about')) ? readFileSync(htmlPathFor('/about'), 'utf8') : '';
+if (aboutHtml && !/Where LoginScout is made/.test(aboutHtml)) {
+  errors.push('about page should use a unique location heading (Where LoginScout is made)');
+}
+
+const llmsTxt = existsSync(join(dist, 'llms.txt')) ? readFileSync(join(dist, 'llms.txt'), 'utf8') : '';
+if (!llmsTxt) {
+  errors.push('dist/llms.txt missing');
+} else {
+  for (const page of Object.values(guidePages)) {
+    if (!llmsTxt.includes(page.path)) {
+      errors.push(`llms.txt missing ${page.path}`);
+    }
+  }
+  if (!llmsTxt.includes('/compare/loginscout-vs-bitwarden')) {
+    errors.push('llms.txt missing /compare/loginscout-vs-bitwarden');
+  }
+  if (!llmsTxt.includes('/compare/loginscout-vs-1password')) {
+    errors.push('llms.txt missing /compare/loginscout-vs-1password');
+  }
+}
+
+function pngDimensions(file) {
+  const buf = readFileSync(file);
+  if (buf.length < 24 || buf[0] !== 0x89 || buf[1] !== 0x50) return [0, 0];
+  return [buf.readUInt32BE(16), buf.readUInt32BE(20)];
+}
+
+const brandsDir = join(dist, 'brands');
+if (!existsSync(brandsDir)) {
+  errors.push('dist/brands missing');
+} else {
+  for (const name of readdirSync(brandsDir)) {
+    if (!name.endsWith('.png')) continue;
+    const file = join(brandsDir, name);
+    const size = statSync(file).size;
+    if (size > 80 * 1024) {
+      errors.push(`brand PNG too large for marquee/vault tiles: ${name} (${Math.round(size / 1024)}KB)`);
+    }
+    const [width, height] = pngDimensions(file);
+    if (Math.max(width, height) > 320 && size > 25 * 1024) {
+      errors.push(`brand PNG still oversized: ${name} ${width}x${height}`);
     }
   }
 }

@@ -79,7 +79,7 @@ export const glossaryTerms = [
     id: 'account-generator',
     term: 'Account generator',
     definition:
-      'In search, this often means a site that spits out stolen logins. LoginScout’s account-generator page is a signup kit: password storage, optional temp mail, optional SMS — you still create the account on the real platform.',
+      'In search, this often means a site that spits out stolen logins. LoginScout’s account-generator page is a signup kit: password storage, optional Premium temp mail, optional SMS — you still create the account on the real platform.',
     href: '/account-generator',
     linkLabel: 'Account generator page'
   },
