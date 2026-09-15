@@ -23,7 +23,16 @@ It is not Scouts Canada, MyScouts, Scoutbook, Skout, or Help Scout. Searches for
 - Burner numbers: https://loginscout.com/burner-numbers
 - Authenticator: https://loginscout.com/authenticator
 - Account generator (signup kit, not a shop): https://loginscout.com/account-generator
+- Account storage: https://loginscout.com/account-storage
+- Gaming password manager: https://loginscout.com/gaming-password-manager
+- Integrations (Google, Stripe, 5sim): https://loginscout.com/integrations
 - Guides: https://loginscout.com/guides
+- How to make a Fortnite account: https://loginscout.com/how-to-make-a-fortnite-account
+- How to make a GTA 5 account: https://loginscout.com/how-to-make-a-gta-5-account
+- How to make a GTA 6 account: https://loginscout.com/how-to-make-a-gta-6-account
+- How to make a Minecraft account: https://loginscout.com/how-to-make-a-minecraft-account
+- How to make a Roblox account: https://loginscout.com/how-to-make-a-roblox-account
+- How to make an ARK Survival Evolved account: https://loginscout.com/how-to-make-an-ark-survival-evolved-account
 - Compare LoginScout vs Bitwarden: https://loginscout.com/compare/loginscout-vs-bitwarden
 - Compare LoginScout vs 1Password: https://loginscout.com/compare/loginscout-vs-1password
 - Compare LoginScout vs Proton Pass: https://loginscout.com/compare/loginscout-vs-proton-pass

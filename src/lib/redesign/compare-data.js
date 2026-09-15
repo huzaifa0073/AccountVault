@@ -7,7 +7,7 @@ export const compareHub = {
   title: 'Compare LoginScout to password managers and temp-mail',
   metaTitle: 'Compare LoginScout vs password managers and temp-mail | LoginScout',
   description:
-    'Balanced comparisons of LoginScout vs 1Password, Bitwarden, Proton Pass, and public temp-mail. No invented competitor prices. Premium issues the vault inbox; Free does not.',
+    'Compare LoginScout with 1Password, Bitwarden, Proton Pass, and public temp-mail. No invented competitor prices. Premium issues the vault inbox; Free does not.',
   intro:
     'These pages compare LoginScout to tools people already know: general password managers, hide-my-email aliases, and public disposable inboxes. They are not “we win every row” scorecards. Check the other product’s site for its current price and plans.',
   whoThisIsFor:
@@ -67,7 +67,7 @@ export const comparePages = {
     title: 'LoginScout vs 1Password',
     metaTitle: 'LoginScout vs 1Password: who each tool is for | LoginScout',
     description:
-      'LoginScout is a gaming-oriented login library with optional temp email and burner SMS. 1Password is a general password manager with browser autofill. Different jobs — check 1Password.com for their pricing.',
+      'LoginScout is a gaming login library with optional temp email and SMS. 1Password is a general password manager. Check 1Password.com for pricing.',
     lede:
       'If you need autofill in the browser and a mature family or business vault, look at 1Password. If you need a library for game logins plus disposable mail and SMS checks, look at LoginScout. Many people can use both.',
     sections: [
@@ -103,7 +103,7 @@ export const comparePages = {
     title: 'LoginScout vs Bitwarden',
     metaTitle: 'LoginScout vs Bitwarden: who each tool is for | LoginScout',
     description:
-      'Bitwarden is a well-known open-source password manager. LoginScout is a web vault for gaming logins, authenticator codes, and Premium temp mail / burner numbers. Not a drop-in replacement.',
+      'Bitwarden is an open-source password manager. LoginScout is a web vault for gaming logins and Premium temp mail — not a drop-in Bitwarden replacement.',
     lede:
       'Bitwarden is a strong default for general passwords and browser autofill. LoginScout does not try to be that. It stores the gaming library and signup tools that a general manager often leaves in another tab.',
     sections: [
@@ -131,7 +131,7 @@ export const comparePages = {
     title: 'LoginScout vs Proton Pass',
     metaTitle: 'LoginScout vs Proton Pass: hide-my-email vs a vault inbox | LoginScout',
     description:
-      'Proton Pass is a general password manager with Hide my email aliases. LoginScout is a gaming login library; only Premium issues a disposable inbox tied to the vault. Check proton.me/pass for Proton’s prices.',
+      'Proton Pass aliases forward to your Proton inbox. LoginScout Premium issues a vault-tied inbox for game signups. Check proton.me/pass for Proton’s prices.',
     lede:
       'If you already live in Proton and want aliases that forward to your Proton inbox, that is Hide my email. If you need a library for Steam / Epic / Roblox alts plus a disposable inbox that sits on the same card as the login, that is LoginScout Premium. They are adjacent, not the same product.',
     rows: [
@@ -231,7 +231,7 @@ export const comparePages = {
     title: 'LoginScout vs public temp-mail (Guerrilla Mail, Temp-Mail.org)',
     metaTitle: 'LoginScout vs Guerrilla Mail & Temp-Mail.org | LoginScout',
     description:
-      'Public temp-mail dumps are shared and short-lived. LoginScout Premium issues a private vault-tied inbox next to the saved login. Free does not get a LoginScout-issued mailbox. Check their sites for current behavior.',
+      'Guerrilla Mail and Temp-Mail.org are public dumps. LoginScout Premium issues a private vault-tied inbox; Free does not. Check their sites for current behavior.',
     lede:
       'Guerrilla Mail and Temp-Mail.org are useful when you need a throwaway address for one download you will never see again. They are a weak recovery plan for a Steam, Epic, or Discord user you might reopen next season. LoginScout Premium keeps a private inbox on the same library card as the password.',
     rows: [

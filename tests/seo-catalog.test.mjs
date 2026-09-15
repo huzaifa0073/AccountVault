@@ -1,10 +1,15 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { blogPosts } from '../src/lib/redesign/landing-content.js';
 import { glossaryTerms } from '../src/lib/redesign/glossary-terms.js';
 import { howToRelated } from '../src/lib/redesign/seo-pages.js';
 import { editorialGuideLinks, guidePages } from '../src/lib/redesign/guide-pages.js';
-import { comparePagePaths } from '../src/lib/redesign/compare-data.js';
+import { compareHub, comparePagePaths, comparePages } from '../src/lib/redesign/compare-data.js';
+import { organizationNode } from '../src/lib/seo.js';
+import { corePages } from '../src/lib/redesign/core-pages.js';
 import {
   contentLastmod,
   guideLinks,
@@ -101,6 +106,32 @@ test('blog posts ship FAQs and a WebP on-page image', () => {
     assert.ok(post.imageWebp?.endsWith('.webp'), post.slug);
     assert.ok(contentLastmod(post).startsWith('2026-09-15'), post.slug);
   }
+});
+
+test('footer exposes the previously orphaned integrations URL and signup tools', () => {
+  const navSource = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/lib/redesign/nav.js'), 'utf8');
+  assert.match(navSource, /href: '\/integrations'/);
+  assert.match(navSource, /href: '\/authenticator'/);
+  assert.match(navSource, /href: '\/temporary-email'/);
+  assert.match(navSource, /href: '\/burner-numbers'/);
+});
+
+test('integrations title names the real providers', () => {
+  assert.match(corePages.integrations.metaTitle, /Google sign-in, Stripe, and 5sim/);
+  assert.ok(corePages.integrations.sections?.some((section) => /actually see in the product/i.test(section.heading)));
+});
+
+test('compare meta descriptions stay snippet-length', () => {
+  assert.ok(compareHub.description.length <= 165, compareHub.description.length);
+  for (const page of Object.values(comparePages)) {
+    assert.ok(page.description.length <= 165, `${page.path} ${page.description.length}`);
+  }
+});
+
+test('Organization logo JSON-LD includes 128px dimensions', () => {
+  const logo = organizationNode().logo;
+  assert.equal(logo.width, 128);
+  assert.equal(logo.height, 128);
 });
 
 test('public catalog never includes private vault routes', () => {

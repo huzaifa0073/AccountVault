@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { blogPosts } from '../src/lib/redesign/landing-content.js';
 import { guidePages } from '../src/lib/redesign/guide-pages.js';
-import { homeFaqs } from '../src/lib/redesign/seo-pages.js';
+import { gameAccountHowTos, homeFaqs } from '../src/lib/redesign/seo-pages.js';
 import { comparePagePaths } from '../src/lib/redesign/compare-data.js';
 import { glossaryTerms } from '../src/lib/redesign/glossary-terms.js';
 import {
@@ -320,6 +320,12 @@ if (homeHtml) {
   if (!/raccoon-scout\.webp/i.test(homeHtml)) {
     errors.push('homepage missing raccoon WebP source');
   }
+  if (!/raccoon-scout-560\.webp/i.test(homeHtml)) {
+    errors.push('homepage missing 560w raccoon WebP srcset');
+  }
+  if (!/560w/.test(homeHtml)) {
+    errors.push('homepage raccoon missing 560w srcset descriptor');
+  }
   const raccoonTag = homeHtml.match(/<img\b[^>]*hero-raccoon[^>]*>/i);
   if (!raccoonTag) {
     errors.push('homepage raccoon img tag missing');
@@ -327,6 +333,12 @@ if (homeHtml) {
     if (!/\balt="[^"]+"/i.test(raccoonTag[0])) errors.push('homepage raccoon missing alt');
     if (!/\bwidth="/i.test(raccoonTag[0])) errors.push('homepage raccoon missing width');
     if (!/\bheight="/i.test(raccoonTag[0])) errors.push('homepage raccoon missing height');
+  }
+  if (!homeHtml.includes('href="/integrations"')) {
+    errors.push('homepage missing internal link to /integrations');
+  }
+  if (!/"width":128/.test(homeHtml) || !homeHtml.includes('login-scout-mark.png')) {
+    errors.push('Organization logo JSON-LD should include width 128');
   }
 }
 
@@ -577,6 +589,47 @@ if (featuresHtml && !/Is LoginScout the same as Guerrilla Mail or Temp-Mail.org/
   errors.push('features missing FAQ vs public temp-mail');
 }
 
+const integrationsFile = htmlPathFor('/integrations');
+if (existsSync(integrationsFile)) {
+  const integrationsHtml = readFileSync(integrationsFile, 'utf8');
+  const integrationsTitle = attr(integrationsHtml, /<title>([^<]+)<\/title>/i);
+  if (!/Google sign-in, Stripe, and 5sim/i.test(integrationsTitle)) {
+    errors.push('integrations title should name Google, Stripe, and 5sim');
+  }
+  if (!/What you will actually see in the product/i.test(integrationsHtml)) {
+    errors.push('integrations missing product-surface section');
+  }
+}
+
+for (const path of [
+  '/compare',
+  '/compare/loginscout-vs-1password',
+  '/compare/loginscout-vs-bitwarden',
+  '/compare/loginscout-vs-proton-pass',
+  '/compare/loginscout-vs-temp-mail'
+]) {
+  const file = htmlPathFor(path);
+  if (!existsSync(file)) continue;
+  const html = readFileSync(file, 'utf8');
+  const description =
+    attr(html, /<meta[^>]+name="description"[^>]+content="([^"]*)"/i) ||
+    attr(html, /<meta[^>]+content="([^"]*)"[^>]+name="description"/i);
+  if (description.length > 165) {
+    errors.push(`${path} description ${description.length} chars (keep compare snippets ≤165)`);
+  }
+}
+
+for (const entry of uniquePublicCatalog) {
+  const file = htmlPathFor(entry.path);
+  if (!existsSync(file)) continue;
+  const html = readFileSync(file, 'utf8');
+  for (const target of ['/integrations', '/authenticator', '/temporary-email', '/burner-numbers']) {
+    if (!html.includes(`href="${target}"`)) {
+      errors.push(`${entry.path} missing footer/tool link to ${target}`);
+    }
+  }
+}
+
 const favicon192 = join(dist, 'favicon-192.png');
 if (existsSync(favicon192) && statSync(favicon192).size > 40 * 1024) {
   errors.push(`favicon-192.png too large (${Math.round(statSync(favicon192).size / 1024)}KB)`);
@@ -602,6 +655,14 @@ if (!llmsTxt) {
   }
   if (!llmsTxt.includes('/compare/loginscout-vs-temp-mail')) {
     errors.push('llms.txt missing /compare/loginscout-vs-temp-mail');
+  }
+  if (!llmsTxt.includes('/integrations')) {
+    errors.push('llms.txt missing /integrations');
+  }
+  for (const item of gameAccountHowTos) {
+    if (!llmsTxt.includes(item.href)) {
+      errors.push(`llms.txt missing ${item.href}`);
+    }
   }
 }
 
@@ -653,6 +714,31 @@ const ogDefault = join(dist, 'og-image.jpg');
 if (!existsSync(ogDefault)) errors.push('dist/og-image.jpg missing');
 if (!existsSync(join(dist, 'raccoon-scout.webp'))) errors.push('dist/raccoon-scout.webp missing');
 if (!existsSync(join(dist, 'raccoon-scout.png'))) errors.push('dist/raccoon-scout.png missing');
+const raccoon560Webp = join(dist, 'raccoon-scout-560.webp');
+const raccoon560Png = join(dist, 'raccoon-scout-560.png');
+if (!existsSync(raccoon560Webp)) {
+  errors.push('dist/raccoon-scout-560.webp missing');
+} else if (statSync(raccoon560Webp).size > 45 * 1024) {
+  errors.push(`raccoon 560 WebP too large: ${Math.round(statSync(raccoon560Webp).size / 1024)}KB`);
+}
+if (!existsSync(raccoon560Png)) {
+  errors.push('dist/raccoon-scout-560.png missing');
+}
+
+const manifestFile = join(dist, 'site.webmanifest');
+if (!existsSync(manifestFile)) {
+  errors.push('dist/site.webmanifest missing');
+} else {
+  try {
+    const manifest = JSON.parse(readFileSync(manifestFile, 'utf8'));
+    const markIcon = (manifest.icons || []).find((icon) => String(icon.src || '').includes('login-scout-mark.png'));
+    if (!markIcon || markIcon.sizes !== '128x128') {
+      errors.push('site.webmanifest mark icon sizes should be 128x128');
+    }
+  } catch {
+    errors.push('site.webmanifest is not valid JSON');
+  }
+}
 
 const markPng = join(dist, 'login-scout-mark.png');
 const markWebp = join(dist, 'login-scout-mark.webp');

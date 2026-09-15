@@ -20,8 +20,10 @@
   <link
     rel="preload"
     as="image"
-    href="/raccoon-scout.webp?v=20260915"
+    href="/raccoon-scout-560.webp?v=20260915"
     type="image/webp"
+    imagesrcset="/raccoon-scout-560.webp?v=20260915 560w, /raccoon-scout.webp?v=20260915 900w"
+    imagesizes="(max-width: 768px) 90vw, 560px"
     fetchpriority="high"
   />
 </svelte:head>
