@@ -225,8 +225,12 @@ test('temp-mail UI hard-gates issued inboxes and leaves recovery/notes/MFA field
   assert.match(form, /bind:value=\{form\.recovery\}/);
   assert.match(form, /bind:value=\{form\.notes\}/);
   assert.match(form, /placeholder="2FA app, backup codes, recovery email/);
-  assert.doesNotMatch(form, /if \(!paidPlan\).*form\.recovery/s);
-  assert.doesNotMatch(form, /if \(!paidPlan\).*form\.notes/s);
+  const recoveryIdx = form.indexOf('title="Recovery"');
+  const notesIdx = form.indexOf('id="rd-form-notes"');
+  assert.ok(recoveryIdx > 0);
+  assert.ok(notesIdx > recoveryIdx);
+  assert.doesNotMatch(form.slice(recoveryIdx, notesIdx + 400), /paidPlan/);
+  assert.doesNotMatch(form.slice(notesIdx, notesIdx + 500), /paidPlan/);
 
   assert.match(mfa, /function addEntry/);
   assert.doesNotMatch(mfa, /if \(!paidPlan\)/);
