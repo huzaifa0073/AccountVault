@@ -33,6 +33,7 @@
   description={page.description}
   path={page.path}
   jsonLd={[organizationJsonLd(), faqJsonLd(faqs)]}
+  breadcrumbs={crumbs}
 />
 
 <div class="min-h-[100dvh] bg-[var(--color-paper)] text-ink">

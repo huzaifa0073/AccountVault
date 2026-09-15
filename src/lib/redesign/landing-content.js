@@ -1,4 +1,9 @@
-/** Marketing copy and fixtures for the landing + blog. */
+/**
+ * Marketing copy and fixtures for the landing + blog.
+ *
+ * Sitemap lastmod for `/blog/{slug}` uses `updated` if set, otherwise `date`.
+ * Set `updated` (YYYY-MM-DD) when the substance of a post changes.
+ */
 
 export const trustedPlatforms = [
   { name: 'Steam', logo: '/brands/steam.png' },

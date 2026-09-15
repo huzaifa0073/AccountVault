@@ -1,22 +1,25 @@
 <script>
   import Seo from '$redesign/components/Seo.svelte';
   import MarketingDocScreen from '$redesign/screens/MarketingDocScreen.svelte';
+
+  const crumbs = [
+    { href: '/', name: 'Home' },
+    { href: '/editorial-policy', name: 'Editorial policy' }
+  ];
 </script>
 
 <Seo
   title="Editorial policy | LoginScout"
   description="How LoginScout publishes guides: accuracy, no fake reviews, no farmed accounts, dates only change when content changes."
   path="/editorial-policy"
+  breadcrumbs={crumbs}
 />
 
 <MarketingDocScreen
   kicker="Company"
   title="Editorial policy"
   lede="Public pages should be useful and true. This is the bar for guides, comparisons, and glossary entries."
-  breadcrumbs={[
-    { href: '/', name: 'Home' },
-    { href: '/editorial-policy', name: 'Editorial policy' }
-  ]}
+  breadcrumbs={crumbs}
 >
   <h2 class="text-[18px] font-semibold tracking-[-0.03em] text-ink">What we publish</h2>
   <p>

@@ -7,6 +7,7 @@
     OG_IMAGE_WIDTH,
     SITE_NAME,
     absoluteUrl,
+    breadcrumbJsonLd,
     canonicalUrl
   } from '$lib/seo.js';
 
@@ -18,11 +19,16 @@
   /** @type {Record<string, any> | Record<string, any>[] | null} */
   export let jsonLd = null;
   export let ogType = 'website';
+  /** @type {{ href: string, name: string }[]} */
+  export let breadcrumbs = [];
 
   $: canonical = canonicalUrl(path);
   $: imageUrl = absoluteUrl(image);
   $: robots = noindex ? 'noindex, nofollow' : 'index, follow';
-  $: jsonLdList = Array.isArray(jsonLd) ? jsonLd : jsonLd ? [jsonLd] : [];
+  $: jsonLdList = [
+    ...(Array.isArray(jsonLd) ? jsonLd : jsonLd ? [jsonLd] : []),
+    ...(breadcrumbs.length >= 2 ? [breadcrumbJsonLd(breadcrumbs)] : [])
+  ];
 </script>
 
 <svelte:head>

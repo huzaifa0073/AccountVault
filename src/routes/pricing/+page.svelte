@@ -180,6 +180,7 @@
   description="LoginScout Free is $0 for up to 5 accounts. Premium is $4.99/month or $49/year with a larger library, encrypted sync, temp mail, and burner SMS. Start without a card."
   path="/pricing"
   jsonLd={[organizationJsonLd(), faqJsonLd(faqs)]}
+  breadcrumbs={crumbs}
 />
 
 <div class="pricing-page min-h-[100dvh] bg-[var(--color-paper)] text-ink">

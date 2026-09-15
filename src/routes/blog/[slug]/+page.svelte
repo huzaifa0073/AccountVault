@@ -6,6 +6,16 @@
   import { articleJsonLd, DEFAULT_DESCRIPTION } from '$lib/seo.js';
 
   $: post = getBlogPost($page.params.slug || '');
+  $: crumbs = post
+    ? [
+        { href: '/', name: 'Home' },
+        { href: '/blog', name: 'Blog' },
+        { href: `/blog/${post.slug}`, name: post.title }
+      ]
+    : [
+        { href: '/', name: 'Home' },
+        { href: '/blog', name: 'Blog' }
+      ];
 </script>
 
 {#if post}
@@ -16,6 +26,7 @@
     image={post.image}
     ogType="article"
     jsonLd={articleJsonLd(post)}
+    breadcrumbs={crumbs}
   />
 {:else}
   <Seo
@@ -23,6 +34,7 @@
     description={DEFAULT_DESCRIPTION}
     path={`/blog/${$page.params.slug || ''}`}
     noindex={true}
+    breadcrumbs={crumbs}
   />
 {/if}
 

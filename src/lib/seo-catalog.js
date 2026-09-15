@@ -1,7 +1,8 @@
 import { blogPosts } from './redesign/landing-content.js';
 import { gameAccountHowTos, keywordPages } from './redesign/seo-pages.js';
 
-const TODAY = '2026-08-27';
+/** Fallback lastmod for evergreen marketing URLs. Bump when those pages change. */
+const TODAY = '2026-09-15';
 
 /**
  * Indexable public URLs. Vault, app, admin, redesign, and auth are excluded.
@@ -9,6 +10,20 @@ const TODAY = '2026-08-27';
  *
  * @typedef {{ path: string, lastmod: string, changefreq: string, priority: number }} CatalogEntry
  */
+
+/** @param {...(string | undefined | null)} dates */
+export function latestDate(...dates) {
+  const values = dates.map((value) => String(value || '').trim()).filter((value) => /^\d{4}-\d{2}-\d{2}/.test(value));
+  return values.sort().at(-1) || TODAY;
+}
+
+/** @param {{ date?: string, updated?: string }} post */
+export function contentLastmod(post) {
+  return latestDate(post.updated, post.date);
+}
+
+const blogLastmods = blogPosts.map((post) => contentLastmod(post));
+const latestBlog = latestDate(...blogLastmods);
 
 /** @type {CatalogEntry[]} */
 export const publicCatalog = [
@@ -25,7 +40,7 @@ export const publicCatalog = [
   { path: '/contact', lastmod: TODAY, changefreq: 'yearly', priority: 0.4 },
   { path: '/help', lastmod: TODAY, changefreq: 'monthly', priority: 0.6 },
   { path: '/resources', lastmod: TODAY, changefreq: 'weekly', priority: 0.8 },
-  { path: '/guides', lastmod: TODAY, changefreq: 'weekly', priority: 0.8 },
+  { path: '/guides', lastmod: latestDate(TODAY, latestBlog), changefreq: 'weekly', priority: 0.8 },
   { path: '/glossary', lastmod: TODAY, changefreq: 'monthly', priority: 0.6 },
   { path: '/compare', lastmod: TODAY, changefreq: 'monthly', priority: 0.7 },
   { path: '/compare/loginscout-vs-1password', lastmod: TODAY, changefreq: 'monthly', priority: 0.6 },
@@ -33,7 +48,7 @@ export const publicCatalog = [
   { path: '/editorial-policy', lastmod: TODAY, changefreq: 'yearly', priority: 0.3 },
   { path: '/privacy', lastmod: TODAY, changefreq: 'yearly', priority: 0.3 },
   { path: '/terms', lastmod: TODAY, changefreq: 'yearly', priority: 0.3 },
-  { path: '/blog', lastmod: TODAY, changefreq: 'weekly', priority: 0.8 },
+  { path: '/blog', lastmod: latestBlog, changefreq: 'weekly', priority: 0.8 },
   ...Object.values(keywordPages).map((page) => ({
     path: page.path,
     lastmod: TODAY,
@@ -42,7 +57,7 @@ export const publicCatalog = [
   })),
   ...blogPosts.map((post) => ({
     path: `/blog/${post.slug}`,
-    lastmod: post.updated || post.date,
+    lastmod: contentLastmod(post),
     changefreq: 'monthly',
     priority: 0.7
   }))
@@ -81,3 +96,14 @@ export const guideLinks = [
   { href: '/authenticator', label: 'Authenticator codes in the vault' },
   { href: '/gaming-password-manager', label: 'Gaming password manager' }
 ];
+
+/** Paths that must appear in the sitemap as nested resource URLs. */
+export const nestedResourcePrefixes = ['/blog/', '/compare/', '/how-to-'];
+export const nestedResourceHubs = ['/guides', '/glossary', '/blog', '/compare', '/resources'];
+
+/** @param {string} path */
+export function isNestedResourcePath(path) {
+  const pathname = String(path || '').split('?')[0];
+  if (nestedResourceHubs.includes(pathname)) return true;
+  return nestedResourcePrefixes.some((prefix) => pathname.startsWith(prefix));
+}

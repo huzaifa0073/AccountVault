@@ -26,10 +26,11 @@
 </script>
 
 <Seo
-  title="Glossary | LoginScout"
+  title="Glossary — vault, temp email, and TOTP terms | LoginScout"
   description="Definitions for LoginScout terms: account library, temporary email, burner number, TOTP, PIN vault, and LoginScout vs login scout."
   path="/glossary"
   jsonLd={[organizationJsonLd(), definedTermSet]}
+  breadcrumbs={crumbs}
 />
 
 <div class="min-h-[100dvh] bg-[var(--color-paper)] text-ink">

@@ -1,22 +1,25 @@
 <script>
   import Seo from '$redesign/components/Seo.svelte';
   import MarketingDocScreen from '$redesign/screens/MarketingDocScreen.svelte';
+
+  const crumbs = [
+    { href: '/', name: 'Home' },
+    { href: '/help', name: 'Help' }
+  ];
 </script>
 
 <Seo
   title="Help Center · LoginScout"
   description="Answers for LoginScout vaults, encryption, temporary email, MFA, account generator tools, and burner numbers."
   path="/help"
+  breadcrumbs={crumbs}
 />
 
 <MarketingDocScreen
   kicker="Resources"
   title="Help Center"
   lede="Short answers for the things people ask most. Need a walkthrough? Take the product tour."
-  breadcrumbs={[
-    { href: '/', name: 'Home' },
-    { href: '/help', name: 'Help' }
-  ]}
+  breadcrumbs={crumbs}
 >
   <h2 class="mt-2 text-[18px] font-semibold tracking-[-0.03em] text-ink">How do I get started?</h2>
   <p>

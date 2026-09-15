@@ -10,6 +10,7 @@
   import ProductShowcase from '../components/ProductShowcase.svelte';
   import { demoPlans } from '../demo-data.js';
   import { showcaseFeatures, trustedPlatforms } from '../landing-content.js';
+  import { homeFaqs } from '../seo-pages.js';
   import {
     IconCheck,
     IconChevronDown,
@@ -34,7 +35,7 @@
   const platformLogos = trustedPlatforms.slice(0, 16);
   const valueProps = [
     { icon: IconShieldLock, title: 'Private by design', body: 'Your vault unlocks on the device in front of you.' },
-    { icon: IconSearch, title: 'Find it faster', body: 'Search the account and context you need in one place.' },
+    { icon: IconSearch, title: 'Find it faster', body: 'Search Steam, Epic, Roblox, and every other login without rebuilding the story around it.' },
     { icon: IconKey, title: 'Keep the whole picture', body: 'Logins, recovery notes, links, and status stay connected.' },
     { icon: IconSparkles, title: 'Make it yours', body: 'Adjust the appearance so your vault feels familiar.' }
   ];
@@ -57,28 +58,8 @@
     }
   ];
 
-  const faqs = [
-    {
-      question: 'What is LoginScout?',
-      answer:
-        'LoginScout is a private account library for the credentials and supporting details you own, including platform context, notes, recovery information, and authenticator codes.'
-    },
-    {
-      question: 'What is included with a free vault?',
-      answer:
-        'The free plan includes up to five saved accounts, local encryption, temporary mail, and encrypted backups. You can upgrade when you need more room.'
-    },
-    {
-      question: 'How does Premium work?',
-      answer:
-        'Premium expands the library to 100 accounts and adds encrypted cloud sync, quick links, and priority features. Start with a vault, then choose the plan that fits.'
-    },
-    {
-      question: 'Do I need a card to create a vault?',
-      answer:
-        'No. You can create a free vault first, add your own accounts, and decide later whether Premium is useful for your library.'
-    }
-  ];
+  const faqs = homeFaqs;
+
 
   /** Reveal meaningful groups as they enter view without scroll listeners. */
   function reveal(node) {
@@ -125,11 +106,12 @@
       <div class="hero-wash pointer-events-none absolute inset-0" aria-hidden="true"></div>
       <div class="hero-layout relative mx-auto grid max-w-6xl items-center gap-8 px-5 pb-10 pt-14 md:grid-cols-[minmax(0,1.05fr)_minmax(360px,0.95fr)] md:pb-12 md:pt-16 lg:gap-12">
         <div class="lp-reveal is-visible max-w-xl">
-          <h1 class="text-[clamp(4rem,9.3vw,7.25rem)] font-semibold leading-[0.88] tracking-[-0.075em] text-ink">
-            LoginScout
+          <h1 class="hero-heading">
+            <span class="hero-brand">LoginScout</span>
+            <span class="hero-tagline">Private vault for gaming logins</span>
           </h1>
           <p class="mt-6 max-w-lg text-[17px] leading-relaxed text-mute md:text-[19px]">
-            The private library for gaming and service logins. Encrypted on this device, ready when you are.
+            A gaming password manager to organize alt accounts for Steam, Epic, Roblox, and the rest of your library. Encrypted on this device, ready when you are.
           </p>
           <div class="mt-8 flex min-h-12 flex-wrap items-center gap-3" class:auth-ctas-pending={authPending} aria-hidden={authPending}>
             {#each heroButtons as cta (cta.label)}
@@ -186,7 +168,7 @@
       <div class="mx-auto max-w-6xl px-5">
         <div class="product-intro lp-reveal" use:reveal>
           <p class="eyebrow">Inside LoginScout</p>
-          <h2>More than a password field.</h2>
+          <h2>A gaming password manager that keeps the rest of the login too.</h2>
           <p>Keep the account, its recovery path, and the small details that make it usable in one calm library.</p>
         </div>
 
@@ -329,9 +311,14 @@
                 <span>{faq.question}</span>
                 <IconChevronDown size={19} stroke={1.8} class="shrink-0 text-mute transition-transform duration-200 {openFaq === index ? 'rotate-180' : ''}" />
               </button>
-              {#if openFaq === index}
-                <div id="faq-panel-{index}" class="faq-answer pb-5 text-[14px] leading-relaxed text-mute">{faq.answer}</div>
-              {/if}
+              <div
+                id="faq-panel-{index}"
+                class="faq-answer pb-5 text-[14px] leading-relaxed text-mute"
+                class:faq-answer-open={openFaq === index}
+                hidden={openFaq !== index}
+              >
+                {faq.answer}
+              </div>
             </div>
           {/each}
         </div>
@@ -431,6 +418,34 @@
   :global(:root[data-theme='light'] .rd-root:not(.dark)) .lp-root :global(.rd-btn-secondary:hover) {
     background: #edf2ee;
     border-color: #bfcfc4;
+  }
+
+  .hero-heading {
+    margin: 0;
+    color: var(--color-ink);
+  }
+
+  .hero-brand {
+    display: block;
+    font-size: clamp(3.6rem, 9.3vw, 7.25rem);
+    font-weight: 600;
+    line-height: 0.88;
+    letter-spacing: -0.075em;
+  }
+
+  .hero-tagline {
+    display: block;
+    margin-top: 0.42em;
+    max-width: 14.5em;
+    font-size: clamp(1.35rem, 2.9vw, 2.05rem);
+    font-weight: 600;
+    line-height: 1.12;
+    letter-spacing: -0.048em;
+    color: var(--color-ink-2);
+  }
+
+  .faq-answer[hidden] {
+    display: none !important;
   }
 
   .hero-section {
@@ -741,6 +756,10 @@
 
   .faq-answer {
     animation: faq-in 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .faq-answer:not(.faq-answer-open) {
+    animation: none;
   }
 
   @keyframes faq-in {
