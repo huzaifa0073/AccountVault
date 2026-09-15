@@ -111,6 +111,7 @@ export const comparisonRows = [
   { label: 'Local encryption', free: true, premium: true },
   { label: 'Encrypted backups', free: true, premium: true },
   { label: 'Notes and authenticator codes', free: true, premium: true },
+  { label: 'Store recovery email on the card', free: true, premium: true },
   { label: 'Private temp mailbox', free: false, premium: true },
   { label: 'Encrypted cloud sync', free: false, premium: true },
   { label: 'Quick links', free: false, premium: true },

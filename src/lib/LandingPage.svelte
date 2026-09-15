@@ -43,8 +43,8 @@
     },
     {
       icon: IconMail,
-      title: 'Temp mail when you need it',
-      body: 'Spin up disposable inboxes for sign-ups and verification codes, then save them to an account.'
+      title: 'Premium temp mail when you need it',
+      body: 'Premium vaults can spin up a private disposable inbox for sign-ups and verification codes, then save it to an account.'
     },
     {
       icon: IconCloudLock,
@@ -282,7 +282,7 @@
           <span>03</span>
           <div>
             <h3>Add accounts</h3>
-            <p>Save platforms, credentials, recovery notes, and temp mail in one place.</p>
+            <p>Save platforms, credentials, recovery notes, and authenticator codes in one place.</p>
           </div>
         </li>
       </ol>

@@ -14,7 +14,7 @@ export const compareHub = {
     {
       href: '/compare/loginscout-vs-1password',
       title: 'LoginScout vs 1Password',
-      body: 'Consumer password manager with autofill vs a gaming login library with temp mail and burner SMS.'
+      body: 'Consumer password manager with autofill vs a gaming login library with Premium temp mail and burner SMS.'
     },
     {
       href: '/compare/loginscout-vs-bitwarden',

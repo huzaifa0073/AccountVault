@@ -342,6 +342,21 @@ if (pricingHtml) {
   if (!/Private temp mailbox[\s\S]*?Not included[\s\S]*?Included/i.test(pricingHtml)) {
     errors.push('pricing comparison must mark private temp mailbox as not included on Free');
   }
+  if (!/Store recovery email on the card/i.test(pricingHtml)) {
+    errors.push('pricing comparison should list storing recovery email on the card');
+  }
+  if (!/Does Free include temp mail/i.test(pricingHtml)) {
+    errors.push('pricing missing FAQ that Free does not include issued temp mail');
+  }
+}
+
+const featuresHtml = existsSync(htmlPathFor('/features')) ? readFileSync(htmlPathFor('/features'), 'utf8') : '';
+if (featuresHtml) {
+  if (!/Is temp mail on the free plan/i.test(featuresHtml)) {
+    errors.push('features missing FAQ: Is temp mail on the free plan');
+  } else if (!/LoginScout-issued disposable inbox/i.test(featuresHtml)) {
+    errors.push('features FAQ should say a LoginScout-issued disposable inbox is Premium');
+  }
 }
 
 const compareHtml = existsSync(htmlPathFor('/compare')) ? readFileSync(htmlPathFor('/compare'), 'utf8') : '';

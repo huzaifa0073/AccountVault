@@ -113,6 +113,10 @@ test('plan content stays within the documented feature set', () => {
   assert.ok(mailbox, 'comparison should include the private mailbox row');
   assert.equal(mailbox.free, false);
   assert.notEqual(mailbox.premium, false);
+  const recoveryEmail = comparisonRows.find((r) => /recovery email/i.test(r.label));
+  assert.ok(recoveryEmail, 'comparison should distinguish storing recovery email from an issued mailbox');
+  assert.equal(recoveryEmail.free, true);
+  assert.equal(recoveryEmail.premium, true);
   const burner = comparisonRows.find((r) => /burner/i.test(r.label));
   assert.equal(burner?.free, false);
   assert.notEqual(burner?.premium, false);

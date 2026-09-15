@@ -35,7 +35,7 @@
 
   <h2 class="text-[18px] font-semibold tracking-[-0.03em] text-ink">What is Premium for?</h2>
   <p>
-    Premium raises your account limit and unlocks tools like temp mail and burner numbers.     Plans and prices are on the
+    Premium raises your account limit and unlocks a private vault-tied disposable inbox and burner numbers. Free still stores notes, authenticator codes, and the recovery email you save on each card. Plans and prices are on the
     <a class="font-medium text-ink underline underline-offset-4" href="/pricing">pricing</a>
     page.
   </p>

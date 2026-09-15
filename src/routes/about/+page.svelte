@@ -18,7 +18,7 @@
 <MarketingDocScreen
   kicker="Company"
   title="About LoginScout"
-  lede="LoginScout is a private vault for gaming and service logins, with optional temporary email and burner numbers. This page is only what we can document."
+  lede="LoginScout is a private vault for gaming and service logins, with optional Premium temporary email and burner numbers. This page is only what we can document."
   breadcrumbs={crumbs}
 >
   <h2 class="text-[18px] font-semibold tracking-[-0.03em] text-ink">What we make</h2>

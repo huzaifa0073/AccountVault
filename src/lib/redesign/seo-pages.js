@@ -332,7 +332,7 @@ export const keywordPages = {
       },
       {
         title: 'A library for logins you own',
-        body: 'Store Steam, Epic, Discord, and other accounts with notes, MFA, optional temp mail, and burner SMS — encrypted on this device.'
+        body: 'Store Steam, Epic, Discord, and other accounts with notes, MFA, optional Premium temp mail, and burner SMS — encrypted on this device.'
       },
       {
         title: 'Not a scout troop login page',
@@ -354,7 +354,7 @@ export const keywordPages = {
       },
       {
         title: 'Add the accounts you already have',
-        body: 'Save platform, password, recovery notes, and authenticator secrets. Use temp mail or a burner number only for new signups you own.'
+        body: 'Save platform, password, recovery notes, and authenticator secrets. Use Premium temp mail or a burner number only for new signups you own.'
       }
     ],
     sections: [
