@@ -44,13 +44,18 @@
   <p>
     Premium vaults can create a disposable inbox for sign-ups. Verification messages land next to the saved password so you are not hunting through a public temp-mail site. Read the
     <a class="font-medium text-ink underline underline-offset-4" href="/temporary-email">temporary email</a>
+    product page and the
+    <a class="font-medium text-ink underline underline-offset-4" href="/guides/temp-email-for-game-signups">temp email for game signups</a>
     guide.
   </p>
 
   <h2 class="text-[18px] font-semibold tracking-[-0.03em] text-ink">Burner numbers</h2>
   <p>
     When a site wants SMS, Premium can buy a short-lived line through 5sim and show the text in your vault. That is for accounts you own — not spam or stolen logins. Details on
-    <a class="font-medium text-ink underline underline-offset-4" href="/burner-numbers">burner numbers</a>.
+    <a class="font-medium text-ink underline underline-offset-4" href="/burner-numbers">burner numbers</a>
+    and the
+    <a class="font-medium text-ink underline underline-offset-4" href="/guides/burner-sms-for-game-signups">burner SMS for game signups</a>
+    guide.
   </p>
 
   <h2 class="text-[18px] font-semibold tracking-[-0.03em] text-ink">Is this an account generator?</h2>

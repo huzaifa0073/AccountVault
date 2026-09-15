@@ -98,8 +98,9 @@ export const guidePages = {
         ],
         links: [
           { href: '/compare/loginscout-vs-bitwarden', label: 'LoginScout vs Bitwarden for gamers' },
-          { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' },
-          { href: '/pricing', label: 'Pricing' }
+      { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' },
+      { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' },
+      { href: '/pricing', label: 'Pricing' }
         ]
       }
     ],
@@ -127,6 +128,7 @@ export const guidePages = {
     ],
     related: [
       { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' },
+      { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' },
       { href: '/gaming-password-manager', label: 'Gaming password manager' },
       { href: '/compare/loginscout-vs-bitwarden', label: 'LoginScout vs Bitwarden' },
       { href: '/authenticator', label: 'Authenticator codes' },
@@ -213,8 +215,9 @@ export const guidePages = {
           'Do not use disposable inboxes to attack other people, bypass bans on accounts you do not own, or stuff generated accounts. LoginScout is for accounts you own.'
         ],
         links: [
-          { href: '/guides/organize-gaming-alt-accounts', label: 'Organize gaming alt accounts' },
-          { href: '/account-generator', label: 'Account generator (signup kit, not a shop)' },
+      { href: '/guides/organize-gaming-alt-accounts', label: 'Organize gaming alt accounts' },
+      { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' },
+      { href: '/account-generator', label: 'Account generator (signup kit, not a shop)' },
           { href: '/how-to-make-a-minecraft-account', label: 'How to make a Minecraft account' }
         ]
       },
@@ -256,14 +259,143 @@ export const guidePages = {
     related: [
       { href: '/temporary-email', label: 'Temporary email product' },
       { href: '/guides/organize-gaming-alt-accounts', label: 'Organize gaming alt accounts' },
+      { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' },
       { href: '/burner-numbers', label: 'Burner numbers for SMS' },
       { href: '/blog/temp-mail-for-signups', label: 'Blog: disposable inboxes in a vault' },
+      { href: '/gaming-password-manager', label: 'Gaming password manager' }
+    ]
+  },
+  'burner-sms-for-game-signups': {
+    path: '/guides/burner-sms-for-game-signups',
+    date: '2026-09-15',
+    kicker: 'Burner SMS',
+    title: 'Burner SMS for game signups without losing the login later',
+    metaTitle: 'Burner SMS for Game Signups (Without Losing the Login) | LoginScout',
+    description:
+      'Use a disposable SMS number for Steam, Epic, or Discord verification, then store that number next to the saved login so you can finish signup and recover later.',
+    lede:
+      'Launchers and Discord-style apps often want a phone number before they will create or unlock an account. A burner SMS line can keep that off your personal SIM. The part that fails later is forgetting which number got the code, or needing a second SMS after the line is gone.',
+    primaryCta: 'Create a free vault',
+    primaryHref: '/signup',
+    secondaryCta: 'Burner numbers product',
+    secondaryHref: '/burner-numbers',
+    image: '/product-previews/burner.webp',
+    ogImage: '/og-image.jpg',
+    howTo: {
+      name: 'How to use burner SMS for game signups without losing the login',
+      description:
+        'Create the launcher account you own, catch one SMS on a disposable line, and save the number with the login before the line expires.'
+    },
+    stepsHeading: 'Do this when a game wants a phone',
+    benefitsHeading: 'Treat the SMS line as part of the account',
+    benefits: [
+      {
+        title: 'The number is a credential',
+        body: 'If Steam, Epic, Xbox, or Discord texts a code, that line is as important as the password until you change the phone on the account. Write it on the same library card.'
+      },
+      {
+        title: 'Public “receive SMS” sites leak the code',
+        body: 'Shared web inboxes for texts are readable by strangers. Fine for a throwaway you will never reopen. A poor recovery plan for a Fortnite or Steam user you might want next season.'
+      },
+      {
+        title: 'Not every launcher accepts virtual numbers',
+        body: 'Stores block VoIP ranges. If this is the account with purchases, use a number you actually control. Burner SMS is for signups you own and can afford to retry — not for banks or the main Steam wallet.'
+      },
+      {
+        title: 'LoginScout keeps the pair together',
+        body: 'Premium burner lines arrive next to the vault so the SMS is not a screenshot in camera roll. Free vaults can still store which number you used even if ordering a line is Premium.'
+      }
+    ],
+    steps: [
+      {
+        title: 'Create the account on the real launcher',
+        body: 'Sign up at Steam, Epic, Roblox, Discord, or the official store — not a generator. LoginScout does not create or sell game accounts, and a burner number will not make a bought login yours.'
+      },
+      {
+        title: 'Order SMS only if the form requires a phone',
+        body: 'Skip the number if email is enough. Burner quota is limited. Use temp mail first when the launcher accepts it; add SMS only for the field that actually demands a phone.'
+      },
+      {
+        title: 'Save the login and which number got the code',
+        body: 'Platform, username, password, and the exact line belong on one card before you close the tab. If the line is short-lived, the note is the only record of what you used.'
+      },
+      {
+        title: 'Promote or retire the phone on purpose',
+        body: 'If the game is a keeper, move the phone to a number you control while the launcher still lets you. If it was a trial, mark the alt retired instead of mixing five Discord numbers into one note titled “phones.”'
+      }
+    ],
+    sections: [
+      {
+        heading: 'A code is easy. The second SMS is the product.',
+        paragraphs: [
+          'People search “burner number for Steam” or “SMS verification for Epic” after a launcher blocked their real SIM, or after a public receive-SMS site ate the only code. The first text is the easy part.',
+          'The failure mode is the same as public temp mail: the line disappears, the store wants another code, and you cannot prove which Fortnite user used which number. If you are going to use burner SMS for a signup you care about, treat the number like part of the account record from minute one.',
+          'LoginScout’s Premium lines are purchased through 5sim for your vault, with a monthly quota. They are not a personal phone plan, iMessage, or a number you keep for years. Terms already says third-party numbers are not guaranteed.'
+        ],
+        links: [
+          { href: '/burner-numbers', label: 'LoginScout burner numbers' },
+          { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' }
+        ]
+      },
+      {
+        heading: 'Steam, Epic, Discord — and when to skip SMS',
+        paragraphs: [
+          'Steam Guard and account recovery are built around an email and authenticator you control. A disposable SMS line can get you through a one-time phone check; it is a weak forever recovery path. If the Steam wallet matters, do not make a burner the only phone on the account.',
+          'Epic and Discord are picky about virtual numbers. If the form rejects the line, stop retrying with random countries — that looks like abuse and burns quota. Use a real number or skip the signup.',
+          'Roblox and stores with parental controls are worse: do not use burner SMS to fake an age or to put a child on an adult profile. Follow the official family tools.'
+        ],
+        links: [
+          { href: '/how-to-make-a-fortnite-account', label: 'How to make a Fortnite account' },
+          { href: '/guides/organize-gaming-alt-accounts', label: 'Organize gaming alt accounts' },
+          { href: '/glossary', label: 'Glossary: burner number, recovery email' }
+        ]
+      },
+      {
+        heading: 'What not to do',
+        paragraphs: [
+          'Do not use a public SMS dump and never write down the number. Do not use burner lines to attack other people, bypass bans on accounts you do not own, or stuff generated accounts. Do not use them for banks, payroll, or the one login that holds real money.',
+          'Do not expect the same 5sim number to still receive password resets next year. If you might need the account again, change the phone to something you control while the launcher still allows it.'
+        ],
+        links: [
+          { href: '/account-generator', label: 'Account generator (signup kit, not a shop)' },
+          { href: '/pricing', label: 'Pricing' },
+          { href: '/faq', label: 'FAQ' }
+        ]
+      }
+    ],
+    faqs: [
+      {
+        question: 'Can I use a burner number for every game signup?',
+        answer:
+          'No. Keep a real phone for purchases, identity, and accounts you cannot replace. Use disposable SMS for launches you do not trust yet, and save which number it was.'
+      },
+      {
+        question: 'What if the line is gone when the launcher texts again?',
+        answer:
+          'Then you do not have that recovery path. That is why the number has to live next to the saved login, and why keepers should move to a phone they control while the store still lets them.'
+      },
+      {
+        question: 'Is LoginScout a public receive-SMS website?',
+        answer:
+          'No. Burner numbers are a Premium vault tool with a monthly quota via 5sim. They are tied to your account, not a shared inbox on a homepage.'
+      },
+      {
+        question: 'Will Steam or Epic always accept a virtual number?',
+        answer:
+          'No. Many stores block VoIP ranges. LoginScout can show the SMS when the provider delivers it; it cannot force a launcher to accept the line.'
+      }
+    ],
+    related: [
+      { href: '/burner-numbers', label: 'Burner numbers product' },
+      { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' },
+      { href: '/guides/organize-gaming-alt-accounts', label: 'Organize gaming alt accounts' },
+      { href: '/authenticator', label: 'Authenticator codes' },
       { href: '/gaming-password-manager', label: 'Gaming password manager' }
     ]
   }
 };
 
-/** Hub links for the two editorial guides (also included in guideLinks). */
+/** Hub links for editorial /guides pages (also included in guideLinks). */
 export const editorialGuideLinks = Object.values(guidePages).map((page) => ({
   href: page.path,
   label: page.title

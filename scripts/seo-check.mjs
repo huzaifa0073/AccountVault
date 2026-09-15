@@ -6,6 +6,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { blogPosts } from '../src/lib/redesign/landing-content.js';
+import { guidePages } from '../src/lib/redesign/guide-pages.js';
 import { homeFaqs } from '../src/lib/redesign/seo-pages.js';
 import {
   contentLastmod,
@@ -206,6 +207,27 @@ for (const entry of uniquePublicCatalog) {
   }
 }
 
+for (const page of Object.values(guidePages)) {
+  const file = htmlPathFor(page.path);
+  if (!existsSync(file)) {
+    errors.push(`editorial guide missing HTML: ${page.path}`);
+    continue;
+  }
+  const html = readFileSync(file, 'utf8');
+  const jsonBlocks = parseJsonLd(html);
+  if (!jsonBlocks.some((block) => hasType(block, 'HowTo'))) {
+    errors.push(`${page.path} missing HowTo JSON-LD`);
+  }
+  if (!jsonBlocks.some((block) => hasType(block, 'FAQPage'))) {
+    errors.push(`${page.path} missing FAQPage JSON-LD`);
+  }
+  const h1 = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
+  const h1Text = h1 ? decodeEntities(h1[1].replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim() : '';
+  if (h1Text && page.title && h1Text !== page.title) {
+    errors.push(`${page.path} H1 "${h1Text}" != catalog title "${page.title}"`);
+  }
+}
+
 const homeHtml = existsSync(htmlPathFor('/')) ? readFileSync(htmlPathFor('/'), 'utf8') : '';
 if (homeHtml) {
   const homeVisible = visibleHtml(homeHtml);
@@ -231,11 +253,55 @@ if (homeHtml) {
   if (/http-equiv="Cache-Control"/i.test(homeHtml) && /no-store/i.test(homeHtml)) {
     errors.push('homepage HTML still sets no-store via http-equiv Cache-Control');
   }
+  for (const page of Object.values(guidePages)) {
+    if (!homeHtml.includes(`href="${page.path}"`)) {
+      errors.push(`homepage missing internal link to ${page.path}`);
+    }
+  }
+  if (!homeHtml.includes('href="/compare/loginscout-vs-bitwarden"')) {
+    errors.push('homepage missing internal link to /compare/loginscout-vs-bitwarden');
+  }
+  if (!homeHtml.includes('href="/compare/loginscout-vs-1password"')) {
+    errors.push('homepage missing internal link to /compare/loginscout-vs-1password');
+  }
+  if (!/class="hero-raccoon"/i.test(homeHtml)) {
+    errors.push('homepage missing hero-raccoon image');
+  }
+  if (!/raccoon-scout\.webp/i.test(homeHtml)) {
+    errors.push('homepage missing raccoon WebP source');
+  }
+  const raccoonTag = homeHtml.match(/<img\b[^>]*class="hero-raccoon"[^>]*>/i);
+  if (raccoonTag) {
+    if (!/\balt="[^"]+"/i.test(raccoonTag[0])) errors.push('homepage raccoon missing alt');
+    if (!/\bwidth="/i.test(raccoonTag[0])) errors.push('homepage raccoon missing width');
+    if (!/\bheight="/i.test(raccoonTag[0])) errors.push('homepage raccoon missing height');
+  }
+}
+
+const compareHtml = existsSync(htmlPathFor('/compare')) ? readFileSync(htmlPathFor('/compare'), 'utf8') : '';
+if (compareHtml) {
+  for (const path of ['/compare/loginscout-vs-1password', '/compare/loginscout-vs-bitwarden', '/guides/organize-gaming-alt-accounts']) {
+    if (!compareHtml.includes(`href="${path}"`)) {
+      errors.push(`compare hub missing internal link to ${path}`);
+    }
+  }
+}
+
+const resourcesHtml = existsSync(htmlPathFor('/resources')) ? readFileSync(htmlPathFor('/resources'), 'utf8') : '';
+if (resourcesHtml) {
+  for (const page of Object.values(guidePages)) {
+    if (!resourcesHtml.includes(`href="${page.path}"`)) {
+      errors.push(`resources missing internal link to ${page.path}`);
+    }
+  }
 }
 
 const robotsTxt = readFileSync(join(dist, 'robots.txt'), 'utf8');
 if (!/Sitemap:\s*https:\/\/loginscout\.com\/sitemap\.xml/i.test(robotsTxt)) {
   errors.push('robots.txt missing Sitemap: https://loginscout.com/sitemap.xml');
+}
+if (!robotsTxt.includes(`${DEFAULT_INDEXNOW_KEY}.txt`)) {
+  errors.push('robots.txt should mention the IndexNow key filename');
 }
 for (const disallowed of ['/app', '/admin', '/onboarding', '/redesign', '/api/']) {
   if (!robotsTxt.includes(`Disallow: ${disallowed}`)) {
@@ -252,6 +318,8 @@ if (!existsSync(indexNowKeyFile)) {
 
 const ogDefault = join(dist, 'og-image.jpg');
 if (!existsSync(ogDefault)) errors.push('dist/og-image.jpg missing');
+if (!existsSync(join(dist, 'raccoon-scout.webp'))) errors.push('dist/raccoon-scout.webp missing');
+if (!existsSync(join(dist, 'raccoon-scout.png'))) errors.push('dist/raccoon-scout.png missing');
 
 function walkHtml(dir) {
   const out = [];

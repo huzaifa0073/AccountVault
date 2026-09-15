@@ -25,6 +25,7 @@ export const footerGroups = [
       { href: '/how-it-works', label: 'How it works' },
       { href: '/pricing', label: 'Pricing' },
       { href: '/security', label: 'Security' },
+      { href: '/use-cases', label: 'Use cases' },
       { href: '/signup', label: 'Create free vault' }
     ]
   },

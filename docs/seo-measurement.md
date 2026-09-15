@@ -2,6 +2,8 @@
 
 Do not add extra invasive trackers beyond what the product already uses. Privacy Policy already mentions product analytics.
 
+Search Console and Bing numbers are **not in this repository**. If a report is empty, that is a dashboard/access issue, not missing code.
+
 ## Funnel events (when analytics exists)
 
 | Event | Meaning |
@@ -15,12 +17,12 @@ Do not add extra invasive trackers beyond what the product already uses. Privacy
 
 If you add events, prefer first-party analytics that matches the privacy policy. Do not dump full vault contents into third parties.
 
-## Weekly (Search Console + Bing)
+## Weekly (Search Console + Bing) — human login required
 
 - Impressions, clicks, CTR, average position
 - Indexed vs not indexed
 - Top queries and landing pages
-- New how-to / commercial URLs appearing
+- New how-to / commercial URLs appearing (`/guides/*`, `/compare/*`)
 
 ## Monthly (business)
 

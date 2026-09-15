@@ -30,6 +30,8 @@
       LoginScout next to password managers
     </h1>
     <p class="mt-4 text-[17px] leading-relaxed text-mute">{compareHub.intro}</p>
+    <p class="mt-4 text-[16px] leading-relaxed text-ink-2">{compareHub.whoThisIsFor}</p>
+    <p class="mt-4 text-[16px] leading-relaxed text-ink-2">{compareHub.howToRead}</p>
 
     <ul class="mt-10 grid gap-4">
       {#each compareHub.links as item}
@@ -39,6 +41,12 @@
         </li>
       {/each}
     </ul>
+
+    <nav class="mt-10 flex flex-wrap gap-4 text-[14px] text-mute" aria-label="Related">
+      {#each compareHub.related as link}
+        <a class="underline underline-offset-4 hover:text-ink" href={link.href}>{link.label}</a>
+      {/each}
+    </nav>
   </main>
 
   <LandingFooter />

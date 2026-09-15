@@ -379,6 +379,8 @@ export const corePages = {
       { href: '/help', label: 'Help Center' },
       { href: '/pricing', label: 'Pricing' },
       { href: '/what-is-loginscout', label: 'What is LoginScout' },
+      { href: '/guides/organize-gaming-alt-accounts', label: 'Organize gaming alts' },
+      { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' },
       { href: '/glossary', label: 'Glossary' }
     ]
   },
@@ -458,6 +460,8 @@ export const corePages = {
       { href: '/features', label: 'Features' },
       { href: '/guides', label: 'Guides' },
       { href: '/guides/organize-gaming-alt-accounts', label: 'Organize gaming alt accounts' },
+      { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' },
+      { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' },
       { href: '/compare', label: 'Compare' }
     ]
   },

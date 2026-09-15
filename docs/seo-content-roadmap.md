@@ -29,6 +29,9 @@ Temp email, burner numbers, authenticator, gaming PWM, account storage — **alr
 | Idea | URL | Notes |
 | --- | --- | --- |
 | Game how-tos | `/how-to-make-a-*-account` | Ship only for titles we will maintain. |
+| Organize alts | `/guides/organize-gaming-alt-accounts` | Shipped. |
+| Temp email for games | `/guides/temp-email-for-game-signups` | Shipped. Distinct from `/temporary-email`. |
+| Burner SMS for games | `/guides/burner-sms-for-game-signups` | Shipped. Distinct from `/burner-numbers`. |
 | Encryption / MFA posts | `/blog/*` | Expand when operations change. |
 | Glossary | `/glossary` | Add terms to the **same** page. |
 

@@ -17,6 +17,13 @@
 
 <svelte:head>
   <meta name="av-asset-epoch" content={assetEpoch} />
+  <link
+    rel="preload"
+    as="image"
+    href="/raccoon-scout.webp?v=20260915"
+    type="image/webp"
+    fetchpriority="high"
+  />
 </svelte:head>
 
 <ClientSessionRedirect />

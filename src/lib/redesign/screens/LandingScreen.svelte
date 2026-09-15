@@ -122,16 +122,19 @@
 
         <div class="lp-reveal hero-mascot is-visible" style="--reveal-delay: 100ms">
           <div class="mascot-stage">
-            <img
-              class="hero-raccoon"
-              src="/raccoon-scout.png"
-              alt="LoginScout mascot holding a key"
-              width="1024"
-              height="1024"
-              fetchpriority="high"
-              loading="eager"
-              decoding="async"
-            />
+            <picture>
+              <source srcset="/raccoon-scout.webp?v=20260915" type="image/webp" />
+              <img
+                class="hero-raccoon"
+                src="/raccoon-scout.png?v=20260915"
+                alt="LoginScout raccoon mascot holding a key, standing beside the gaming login vault headline"
+                width="900"
+                height="900"
+                fetchpriority="high"
+                loading="eager"
+                decoding="async"
+              />
+            </picture>
           </div>
         </div>
       </div>
@@ -306,6 +309,9 @@
             <a href="/help" class="lp-text-link">Visit the help center</a>
             <a href="/guides/organize-gaming-alt-accounts" class="lp-text-link">Organize gaming alt accounts</a>
             <a href="/guides/temp-email-for-game-signups" class="lp-text-link">Temp email for game signups</a>
+            <a href="/guides/burner-sms-for-game-signups" class="lp-text-link">Burner SMS for game signups</a>
+            <a href="/compare/loginscout-vs-bitwarden" class="lp-text-link">LoginScout vs Bitwarden</a>
+            <a href="/compare/loginscout-vs-1password" class="lp-text-link">LoginScout vs 1Password</a>
           </div>
         </div>
 
