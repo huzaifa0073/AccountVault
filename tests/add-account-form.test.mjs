@@ -158,6 +158,77 @@ test('addAccount leaves existing accounts in place', async () => {
   assert.equal(harness.accounts[0].gameName, 'Steam');
 });
 
+test('addAccount stores recovery notes without requiring a Premium mailbox', async () => {
+  installWindowStub();
+  let form = {
+    ...blankForm(),
+    gameChoice: 'Steam',
+    loginEmail: 'recovery@example.com',
+    password: 'correct-horse-battery',
+    recovery: 'backup@example.com · authenticator in vault MFA',
+    notes: 'Keep this alt even on Free'
+  };
+  let accounts = [];
+  const savedSnapshots = [];
+  const controller = createAddAccountFormController({
+    getForm: () => form,
+    setForm: (next) => {
+      form = next;
+    },
+    getFormSections: () => ({ linked: false, links: false, recovery: true }),
+    setFormSections: () => {},
+    getAddAccountMode: () => 'simple',
+    setAddAccountModeValue: () => {},
+    getPlatformQuery: () => '',
+    setPlatformQuery: () => {},
+    getGamePickerOpen: () => false,
+    setGamePickerOpen: () => {},
+    getPlatformSuggestIndex: () => 0,
+    setPlatformSuggestIndex: () => {},
+    setPlatformFieldError: () => {},
+    setAccountCredentialError: () => {},
+    getPlatformMatches: () => [],
+    getCustomGameCatalog: () => ({}),
+    getAccounts: () => accounts,
+    saveAccounts: async (next) => {
+      savedSnapshots.push(next);
+      accounts = next;
+      return { ok: true };
+    },
+    setAccounts: (next) => {
+      accounts = next;
+    },
+    setSelectedId: () => {},
+    setSyncStatus: () => {},
+    getAtAccountLimit: () => false,
+    openUpgrade: () => {
+      throw new Error('Free vault card fields must not open the Premium paywall');
+    },
+    tick: async () => {},
+    getAddPanelElement: () => undefined,
+    getShowAddPanel: () => true,
+    onAccountCreated: () => {},
+    onOpenAddPanel: () => {},
+    onCloseAddPanel: () => {},
+    getAccountCreateBusy: () => false,
+    setAccountCreateBusy: () => {},
+    setShowFormPassword: () => {},
+    beginPanelOpen: () => {},
+    beginPanelClose: (onClosed) => onClosed?.(),
+    getAddPanelTrigger: () => undefined,
+    setAddPanelTrigger: () => {},
+    setMobileSidebarOpen: () => {}
+  });
+
+  const ok = await controller.addAccount();
+  assert.equal(ok, true);
+  assert.equal(accounts.length, 1);
+  assert.equal(accounts[0].loginEmail, 'recovery@example.com');
+  assert.equal(accounts[0].recovery, 'backup@example.com · authenticator in vault MFA');
+  assert.equal(accounts[0].notes, 'Keep this alt even on Free');
+  assert.equal(savedSnapshots.length, 1);
+});
+
 test('addAccount keeps the form open and reports failure when save throws', async () => {
   let credentialError = '';
   const harness = createController({

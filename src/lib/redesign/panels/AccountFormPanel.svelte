@@ -110,6 +110,7 @@
   let lastWebsiteOrigin = '';
 
   $: credentials = ($state ?? {}).mailCredentials || { username: '', authHash: '' };
+  $: paidPlan = ($state ?? {}).billing?.plan === 'premium' || ($state ?? {}).billing?.plan === 'pro';
   $: latestCode =
     mailbox?.latestCode ||
     mailbox?.messages?.find((message) => message.code)?.code ||
@@ -214,7 +215,10 @@
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-      throw new Error(data.error || 'Temporary mail is unavailable.');
+      const nextError = new Error(data.error || 'Temporary mail is unavailable.');
+      nextError.status = response.status;
+      nextError.code = data.code || '';
+      throw nextError;
     }
     return data;
   }
@@ -245,6 +249,11 @@
   }
 
   async function provisionTempMail() {
+    if (!paidPlan) {
+      useTempMail = false;
+      vault.openUpgrade?.();
+      return;
+    }
     if (tempMailBusy) return;
     tempMailBusy = true;
     tempMailError = '';
@@ -269,6 +278,14 @@
       }
       startTempMailPolling();
     } catch (err) {
+      if (err.code === 'premium_required') {
+        useTempMail = false;
+        mailbox = null;
+        tempMailError = '';
+        stopTempMailPolling();
+        vault.openUpgrade?.();
+        return;
+      }
       tempMailError = err.message || 'Could not create temp mail.';
       useTempMail = false;
       mailbox = null;
@@ -279,6 +296,11 @@
   }
 
   function onTempMailChange(enabled) {
+    if (enabled && !paidPlan) {
+      useTempMail = false;
+      vault.openUpgrade?.();
+      return;
+    }
     useTempMail = enabled;
     if (enabled) {
       void provisionTempMail();
@@ -535,6 +557,10 @@
           disabled={tempMailBusy}
           on:click={() => {
             if (useTempMail) {
+              if (!paidPlan) {
+                vault.openUpgrade?.();
+                return;
+              }
               void provisionTempMail();
               return;
             }
@@ -550,7 +576,9 @@
         checked={useTempMail}
         disabled={tempMailBusy}
         label="Use a temp mail address"
-        detail="Create a disposable inbox and save it with this account."
+        detail={paidPlan
+          ? 'Create a disposable inbox and save it with this account.'
+          : 'Premium is required to issue a LoginScout disposable inbox.'}
         on:change={(e) => onTempMailChange(Boolean(e.detail))}
       />
       {#if useTempMail || tempMailError}

@@ -47,6 +47,7 @@
   $: userName = snap.currentProfileName || 'Vault';
   $: userAvatar = snap.currentProfileAvatar || '';
   $: credentials = snap.mailCredentials || { username: '', authHash: '' };
+  $: paidPlan = snap.billing?.plan === 'premium' || snap.billing?.plan === 'pro';
   $: preferredAddress = $tempMailPreferredAddress || '';
   $: messages = mailbox?.messages || [];
   $: selectedMessage = messages.find((m) => m.id === selectedMessageId) || null;
@@ -73,6 +74,11 @@
     setTimeout(() => (toast = ''), 1800);
   }
 
+  function openUpgrade() {
+    vault.openUpgrade();
+    paywallOpen = true;
+  }
+
   async function tempMailApi(action, payload = {}) {
     const response = await fetch('/api/mail/temp', {
       method: 'POST',
@@ -82,7 +88,11 @@
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-      throw new Error(data.error || 'Temporary mail is unavailable.');
+      if (data.code === 'premium_required') paywallOpen = true;
+      const nextError = new Error(data.error || 'Temporary mail is unavailable.');
+      nextError.status = response.status;
+      nextError.code = data.code || '';
+      throw nextError;
     }
     return data;
   }
@@ -103,12 +113,19 @@
         try {
           applyPayload(await tempMailApi('claim', { address: preferredAddress }));
           return;
-        } catch {
+        } catch (err) {
+          if (err.code === 'premium_required') {
+            error = '';
+          }
           /* fall through */
         }
       }
       applyPayload(await tempMailApi('inbox', { address: preferredAddress || undefined }));
     } catch (err) {
+      if (err.code === 'premium_required') {
+        error = '';
+        return;
+      }
       error = err.message || 'Could not load temp mail.';
     } finally {
       busy = false;
@@ -135,6 +152,10 @@
   }
 
   async function createAddress() {
+    if (!paidPlan) {
+      openUpgrade();
+      return;
+    }
     busy = true;
     error = '';
     selectedMessageId = '';
@@ -142,6 +163,10 @@
       applyPayload(await tempMailApi('create', { displayName: userName }));
       flash('New address created');
     } catch (err) {
+      if (err.code === 'premium_required') {
+        error = '';
+        return;
+      }
       error = err.message || 'Could not create address.';
     } finally {
       busy = false;
@@ -223,8 +248,7 @@
   {accountCount}
   {accountLimit}
   on:upgrade={() => {
-    vault.openUpgrade();
-    paywallOpen = true;
+    openUpgrade();
   }}
   on:lock={() => vault.lockVault()}
   on:export={() => vault.exportEncryptedBackup()}
@@ -249,12 +273,30 @@
         <IconRefresh size={16} stroke={1.7} />
         {busy ? 'Checking…' : 'Refresh'}
       </Button>
-      <Button disabled={busy} on:click={createAddress}>
-        <IconPlus size={16} stroke={1.9} />
-        New address
-      </Button>
+      {#if paidPlan}
+        <Button disabled={busy} on:click={createAddress}>
+          <IconPlus size={16} stroke={1.9} />
+          New address
+        </Button>
+      {:else}
+        <Button on:click={openUpgrade}>
+          <IconPlus size={16} stroke={1.9} />
+          Upgrade to Premium
+        </Button>
+      {/if}
     </div>
   </header>
+
+  {#if !paidPlan}
+    <div
+      class="border-b border-[var(--color-line)] bg-[color-mix(in_oklab,var(--color-warn)_10%,transparent)] px-5 py-2 text-[12px] text-ink-2"
+    >
+      Private disposable inboxes are included with Premium.
+      <button type="button" class="ml-1 font-medium text-ink underline" on:click={openUpgrade}>
+        Upgrade
+      </button>
+    </div>
+  {/if}
 
   {#if error}
     <div class="border-b border-[var(--color-line)] bg-[color-mix(in_oklab,var(--color-danger)_8%,transparent)] px-5 py-2 text-[13px] text-danger">
@@ -421,12 +463,21 @@
           </article>
         {/if}
       {:else}
-        <EmptyState title="No temp addresses yet" body="Create a disposable inbox to receive verification codes.">
+        <EmptyState
+          title={paidPlan ? 'No temp addresses yet' : 'Premium feature'}
+          body={paidPlan
+            ? 'Create a disposable inbox to receive verification codes.'
+            : 'Upgrade to Premium for a private vault-tied disposable inbox. You can still store a recovery email on any account card.'}
+        >
           <svelte:fragment slot="icon"><IconMail size={20} stroke={1.6} /></svelte:fragment>
-          <Button on:click={createAddress}>
-            <IconPlus size={16} stroke={1.9} />
-            New address
-          </Button>
+          {#if paidPlan}
+            <Button on:click={createAddress}>
+              <IconPlus size={16} stroke={1.9} />
+              New address
+            </Button>
+          {:else}
+            <Button on:click={openUpgrade}>Upgrade to Premium</Button>
+          {/if}
         </EmptyState>
       {/if}
     </div>
@@ -435,7 +486,7 @@
 
 <PaywallDialog
   bind:open={paywallOpen}
-  reason="Unlock unlimited temp addresses with Premium."
+  reason="Private disposable inboxes are included with Premium."
   busy={snap.billingBusy}
   on:close={() => {
     paywallOpen = false;

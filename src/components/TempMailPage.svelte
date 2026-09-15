@@ -14,6 +14,8 @@
 
   export let credentials = { username: '', authHash: '' };
   export let preferredAddress = '';
+  export let paidPlan = false;
+  export let onUpgrade = () => {};
 
   let busy = false;
   let error = '';
@@ -56,8 +58,10 @@
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
+      if (data.code === 'premium_required') onUpgrade();
       const nextError = new Error(data.error || 'Temporary mail is unavailable.');
       nextError.status = response.status;
+      nextError.code = data.code || '';
       throw nextError;
     }
     return data;
@@ -150,6 +154,11 @@
       }
       applyPayload(await tempMailApi('inbox', { address: preferredAddress || undefined }));
     } catch (err) {
+      if (err.code === 'premium_required') {
+        error = '';
+        onUpgrade();
+        return;
+      }
       error = err.message || 'Could not load temp mail.';
     } finally {
       busy = false;
@@ -176,12 +185,21 @@
   }
 
   async function createAddress() {
+    if (!paidPlan) {
+      onUpgrade();
+      return;
+    }
     busy = true;
     error = '';
     closeMessage();
     try {
       applyPayload(await tempMailApi('create'));
     } catch (err) {
+      if (err.code === 'premium_required') {
+        error = '';
+        onUpgrade();
+        return;
+      }
       error = err.message || 'Could not create address.';
     } finally {
       busy = false;
@@ -212,6 +230,11 @@
       applyPayload(await tempMailApi('claim', { address }));
       claimAddress = '';
     } catch (err) {
+      if (err.code === 'premium_required') {
+        error = '';
+        onUpgrade();
+        return;
+      }
       error = err.message || 'Could not reopen that address.';
     } finally {
       busy = false;
@@ -271,10 +294,17 @@
         <IconRefresh size={16} stroke={1.9} aria-hidden="true" />
         Refresh
       </button>
-      <button class="temp-mail-page-action primary" type="button" disabled={busy} on:click={createAddress}>
-        <IconPlus size={16} stroke={2} aria-hidden="true" />
-        New address
-      </button>
+      {#if paidPlan}
+        <button class="temp-mail-page-action primary" type="button" disabled={busy} on:click={createAddress}>
+          <IconPlus size={16} stroke={2} aria-hidden="true" />
+          New address
+        </button>
+      {:else}
+        <button class="temp-mail-page-action primary" type="button" on:click={onUpgrade}>
+          <IconPlus size={16} stroke={2} aria-hidden="true" />
+          Upgrade to Premium
+        </button>
+      {/if}
     </div>
   </header>
 
@@ -310,7 +340,11 @@
             </button>
           {/each}
         {:else}
-          <p class="temp-mail-page-empty">No temp addresses yet. Create one to start receiving codes.</p>
+          <p class="temp-mail-page-empty">
+            {paidPlan
+              ? 'No temp addresses yet. Create one to start receiving codes.'
+              : 'Premium is required to create a LoginScout disposable inbox.'}
+          </p>
         {/if}
       </div>
 
@@ -485,9 +519,17 @@
       {:else}
         <div class="temp-mail-page-blank">
           <IconMail size={28} stroke={1.7} aria-hidden="true" />
-          <h3>{busy ? 'Loading inboxes…' : 'No inbox selected'}</h3>
-          <p>Create a new temp address or reopen one you used for an account.</p>
-          <button class="primary" type="button" disabled={busy} on:click={createAddress}>New address</button>
+          <h3>{busy ? 'Loading inboxes…' : paidPlan ? 'No inbox selected' : 'Premium feature'}</h3>
+          <p>
+            {paidPlan
+              ? 'Create a new temp address or reopen one you used for an account.'
+              : 'Upgrade to Premium for a private vault-tied disposable inbox.'}
+          </p>
+          {#if paidPlan}
+            <button class="primary" type="button" disabled={busy} on:click={createAddress}>New address</button>
+          {:else}
+            <button class="primary" type="button" on:click={onUpgrade}>Upgrade to Premium</button>
+          {/if}
         </div>
       {/if}
     </div>

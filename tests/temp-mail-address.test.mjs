@@ -85,6 +85,8 @@ test('create path allocates from user identity and keeps the compact temp-mail U
   const ui = readFileSync(new URL('../src/lib/redesign/screens/TempMailScreen.svelte', import.meta.url), 'utf8');
   assert.match(api, /allocateTempAddress\(env, \{/);
   assert.match(api, /displayName/);
+  assert.match(api, /getEntitlement/);
+  assert.match(api, /premium_required/);
   assert.match(generate, /tempMailPrefixFromIdentity/);
   assert.doesNotMatch(generate, /TEMP_MAIL_LOCAL_PREFIX = 'ls'/);
   assert.match(ui, /displayName: userName/);

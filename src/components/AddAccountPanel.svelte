@@ -39,8 +39,11 @@
   export let accountCreateBusy = false;
   export let vaultUsername = '';
   export let mailCredentials = { username: '', authHash: '' };
+  export let billingPlan = 'free';
+  export let onUpgrade = () => {};
 
   let tempMailOpen = false;
+  $: canCreateTempMail = billingPlan === 'premium' || billingPlan === 'pro';
 
   export let closeAddAccountPanel = () => {};
   export let onOpenTempMail = (_address = '') => {};
@@ -312,16 +315,22 @@
           class="temp-mail-toggle"
           type="button"
           on:click={() => {
+            if (!canCreateTempMail) {
+              onUpgrade();
+              return;
+            }
             tempMailOpen = true;
             accountCredentialError = '';
           }}
         >
-          Use temp mail
+          {canCreateTempMail ? 'Use temp mail' : 'Upgrade for temp mail'}
         </button>
       {/if}
       <TempMailHelper
         open={tempMailOpen}
         credentials={mailCredentials}
+        canCreate={canCreateTempMail}
+        onPremiumRequired={onUpgrade}
         onAddress={(address) => {
           form = { ...form, loginEmail: address };
           accountCredentialError = '';
