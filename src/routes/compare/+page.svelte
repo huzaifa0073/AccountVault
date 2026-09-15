@@ -13,10 +13,11 @@
 </script>
 
 <Seo
-  title="Compare LoginScout | LoginScout"
+  title="Compare LoginScout vs password managers"
   description="Balanced comparisons of LoginScout vs general password managers. No invented competitor prices. LoginScout is a gaming login library, not a browser autofill suite."
   path="/compare"
   jsonLd={organizationJsonLd()}
+  breadcrumbs={crumbs}
 />
 
 <div class="min-h-[100dvh] bg-[var(--color-paper)] text-ink">

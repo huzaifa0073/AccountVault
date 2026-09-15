@@ -26,11 +26,17 @@
   $: stepsHeading = page.stepsHeading || page.howTo?.name || 'How it works';
   $: benefitsHeading = page.benefitsHeading || 'Why keep it in a vault';
   $: leadBlocks = page.howTo ? ['steps', 'benefits'] : ['benefits', 'steps'];
-  $: crumbs = page.breadcrumbs || [
-    { href: '/', name: 'Home' },
-    { href: '/resources', name: 'Resources' },
-    { href: page.path, name: page.kicker || page.title }
-  ];
+  $: crumbs = page.breadcrumbs || (page.howTo
+    ? [
+        { href: '/', name: 'Home' },
+        { href: '/guides', name: 'Guides' },
+        { href: page.path, name: page.kicker || page.title }
+      ]
+    : [
+        { href: '/', name: 'Home' },
+        { href: '/resources', name: 'Resources' },
+        { href: page.path, name: page.kicker || page.title }
+      ]);
 </script>
 
 <Seo
@@ -39,6 +45,7 @@
   path={page.path}
   image={page.ogImage || page.image}
   {jsonLd}
+  breadcrumbs={crumbs}
 />
 
 <div class="min-h-[100dvh] bg-[var(--color-paper)] text-ink">

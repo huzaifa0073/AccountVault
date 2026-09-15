@@ -5,13 +5,9 @@
  * marks it immutable — browsers then refuse the module (MIME text/html).
  *
  * Convert those mistaken HTML responses into real 404s that must not be cached.
- * Also keep HTML documents uncacheable so tabs pick up new chunk hashes quickly.
+ * Vault/app HTML stays uncacheable; public marketing HTML may be cached briefly.
  */
-const VAULT_PREFIXES = ['/login', '/signup', '/onboarding', '/admin', '/app', '/redesign'];
-
-function isVaultPath(pathname) {
-  return VAULT_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
-}
+import { htmlCacheControl, isVaultPath, VAULT_HTML_CACHE } from './_shared/html-cache.js';
 
 export async function onRequest(context) {
   const incoming = new URL(context.request.url);
@@ -54,11 +50,15 @@ export async function onRequest(context) {
     });
   }
 
-  // Document shells must always revalidate after deploys.
   if (contentType.includes('text/html')) {
     const headers = new Headers(response.headers);
-    headers.set('cache-control', 'no-store, no-cache, must-revalidate');
-    headers.set('pragma', 'no-cache');
+    const cacheControl = htmlCacheControl(pathname);
+    headers.set('cache-control', cacheControl);
+    if (cacheControl === VAULT_HTML_CACHE) {
+      headers.set('pragma', 'no-cache');
+    } else {
+      headers.delete('pragma');
+    }
     if (previewHost) {
       headers.set('x-robots-tag', 'noindex, nofollow');
     }

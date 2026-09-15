@@ -1,6 +1,6 @@
-# HTML / SPA shells must never be cached across deploys — hashed JS chunks change every build.
-/*
-  Cache-Control: no-cache
+# HTML cache is set in functions/_middleware.js:
+# marketing pages get a short public TTL; vault/app stay no-store.
+# Do not blanket no-store here — that blocks crawler/CDN caching of public HTML.
 
 # Fingerprinted build assets are safe to cache forever when they are real
 # JS/CSS. Missing hashes must NOT inherit this (see functions/_middleware.js) —
@@ -57,24 +57,32 @@
 
 /app
   X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store, no-cache, must-revalidate
 
 /app/*
   X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store, no-cache, must-revalidate
 
 /login
   X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store, no-cache, must-revalidate
 
 /signup
   X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store, no-cache, must-revalidate
 
 /onboarding
   X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store, no-cache, must-revalidate
 
 /admin
   X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store, no-cache, must-revalidate
 
 /redesign
   X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store, no-cache, must-revalidate
 
 /redesign/*
   X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store, no-cache, must-revalidate

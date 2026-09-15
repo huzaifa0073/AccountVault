@@ -94,7 +94,7 @@ export const corePages = {
     path: '/how-it-works',
     kicker: 'How it works',
     title: 'How LoginScout works: create a vault, save logins, unlock on this device',
-    metaTitle: 'How LoginScout works | LoginScout',
+    metaTitle: 'How LoginScout works: create a vault and save logins',
     description:
       'Create a PIN-protected vault, add gaming and service logins, then search them later. Optional Premium sync stores ciphertext. There is no PIN reset inbox.',
     lede:
@@ -274,7 +274,7 @@ export const corePages = {
     path: '/faq',
     kicker: 'FAQ',
     title: 'LoginScout FAQ: vaults, Premium, temp email, and “login scout” search',
-    metaTitle: 'FAQ | LoginScout',
+    metaTitle: 'FAQ — vault, temp email, and encryption | LoginScout',
     description:
       'Answers about LoginScout vaults, encryption, Premium limits, temporary email, burner numbers, and why Google rewrites LoginScout to Login Scout.',
     lede:
@@ -386,7 +386,7 @@ export const corePages = {
     path: '/use-cases',
     kicker: 'Use cases',
     title: 'Who LoginScout is for: gaming logins, alts you own, and signup kits',
-    metaTitle: 'Use cases | LoginScout',
+    metaTitle: 'Use cases — organize gaming alts and signups | LoginScout',
     description:
       'LoginScout is for people who keep many game and service logins they own — plus temp email and SMS checks for new signups. Not for stolen accounts or every industry vertical.',
     lede:

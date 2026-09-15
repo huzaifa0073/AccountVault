@@ -1,22 +1,25 @@
 <script>
   import Seo from '$redesign/components/Seo.svelte';
   import MarketingDocScreen from '$redesign/screens/MarketingDocScreen.svelte';
+
+  const crumbs = [
+    { href: '/', name: 'Home' },
+    { href: '/about', name: 'About' }
+  ];
 </script>
 
 <Seo
-  title="About LoginScout"
+  title="About LoginScout — private vault for gaming logins"
   description="LoginScout is account-storage software made in Texas. Contact hello@loginscout.com or Instagram @login_scout. We do not invent a founding myth on this page."
   path="/about"
+  breadcrumbs={crumbs}
 />
 
 <MarketingDocScreen
   kicker="Company"
   title="About LoginScout"
   lede="LoginScout is a private vault for gaming and service logins, with optional temporary email and burner numbers. This page is only what we can document."
-  breadcrumbs={[
-    { href: '/', name: 'Home' },
-    { href: '/about', name: 'About' }
-  ]}
+  breadcrumbs={crumbs}
 >
   <h2 class="text-[18px] font-semibold tracking-[-0.03em] text-ink">What we make</h2>
   <p>

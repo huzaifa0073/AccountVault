@@ -1,22 +1,25 @@
 <script>
   import Seo from '$redesign/components/Seo.svelte';
   import MarketingDocScreen from '$redesign/screens/MarketingDocScreen.svelte';
+
+  const crumbs = [
+    { href: '/', name: 'Home' },
+    { href: '/contact', name: 'Contact' }
+  ];
 </script>
 
 <Seo
   title="Contact us · LoginScout"
   description="Get in touch with the LoginScout team about vaults, billing, temporary email, or burner numbers."
   path="/contact"
+  breadcrumbs={crumbs}
 />
 
 <MarketingDocScreen
   kicker="Company"
   title="Contact us"
   lede="Questions, billing, or press — we read everything."
-  breadcrumbs={[
-    { href: '/', name: 'Home' },
-    { href: '/contact', name: 'Contact' }
-  ]}
+  breadcrumbs={crumbs}
 >
   <p>
     The fastest way to reach us is Instagram:

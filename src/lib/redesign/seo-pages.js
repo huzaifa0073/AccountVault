@@ -1358,12 +1358,17 @@ export const homeFaqs = [
   {
     question: 'What is LoginScout?',
     answer:
-      'LoginScout is a private library for gaming and service logins. It stores accounts on your device with encryption, and optional Premium tools add temporary email, burner numbers, and a larger library.'
+      'LoginScout is a private vault for gaming logins — a gaming password manager that stores Steam, Epic, Roblox, and other accounts you own. Each library card can hold the password, recovery notes, and authenticator codes for that login. Premium can add a larger library, temporary email, and burner numbers.'
+  },
+  {
+    question: 'Can I organize gaming alt accounts in one place?',
+    answer:
+      'Yes. LoginScout is built to organize gaming alt accounts without a spreadsheet: search by platform, tag the ones you actually play, and keep recovery email beside each login. It works as a Steam, Epic, and Roblox account organizer and for the rest of your library.'
   },
   {
     question: 'Is there a temporary email address I can use for signups?',
     answer:
-      'Yes. Premium vaults include disposable inboxes so you can sign up without handing every launcher your real email. Verification messages land next to the saved password.'
+      'Yes. Premium vaults include a disposable inbox so you can use a temp email for game signups without handing every launcher your real address. Verification messages land next to the saved password.'
   },
   {
     question: 'Can I get a burner number for SMS verification?',

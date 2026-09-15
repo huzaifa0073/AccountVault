@@ -14,10 +14,11 @@
 </script>
 
 <Seo
-  title="Guides | LoginScout"
+  title="Guides — game signups, temp email, and vault storage | LoginScout"
   description="How to make game accounts on official sites, plus LoginScout guides for temp email, burner numbers, MFA, and vault storage."
   path="/guides"
   jsonLd={organizationJsonLd()}
+  breadcrumbs={crumbs}
 />
 
 <div class="min-h-[100dvh] bg-[var(--color-paper)] text-ink">

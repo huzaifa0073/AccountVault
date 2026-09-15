@@ -1,18 +1,7 @@
 <script>
-  import { breadcrumbJsonLd } from '$lib/seo.js';
-
   /** @type {{ href: string, name: string }[]} */
   export let items = [];
-
-  $: jsonLd = items.length ? breadcrumbJsonLd(items) : null;
-  $: jsonLdHtml = jsonLd
-    ? `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, '\\u003c')}<\/script>`
-    : '';
 </script>
-
-<svelte:head>
-  {@html jsonLdHtml}
-</svelte:head>
 
 {#if items.length}
   <nav class="mx-auto max-w-6xl px-5 pt-6" aria-label="Breadcrumb">

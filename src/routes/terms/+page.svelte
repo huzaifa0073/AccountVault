@@ -1,22 +1,25 @@
 <script>
   import Seo from '$redesign/components/Seo.svelte';
   import MarketingDocScreen from '$redesign/screens/MarketingDocScreen.svelte';
+
+  const crumbs = [
+    { href: '/', name: 'Home' },
+    { href: '/terms', name: 'Terms' }
+  ];
 </script>
 
 <Seo
   title="Terms of Service · LoginScout"
   description="Terms for using LoginScout, including vaults, Premium, temporary email, and burner numbers."
   path="/terms"
+  breadcrumbs={crumbs}
 />
 
 <MarketingDocScreen
   kicker="Company"
   title="Terms of Service"
   lede="Last updated August 19, 2026. By creating a vault or using LoginScout, you agree to these terms."
-  breadcrumbs={[
-    { href: '/', name: 'Home' },
-    { href: '/terms', name: 'Terms' }
-  ]}
+  breadcrumbs={crumbs}
 >
   <h2 class="text-[18px] font-semibold tracking-[-0.03em] text-ink">The service</h2>
   <p>

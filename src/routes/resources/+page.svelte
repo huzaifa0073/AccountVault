@@ -50,10 +50,11 @@
 </script>
 
 <Seo
-  title="Resources | LoginScout"
+  title="Resources — guides, FAQ, blog, and glossary | LoginScout"
   description="Guides, FAQ, blog, glossary, and product docs for LoginScout — vaults, temp email, burner numbers, and encryption."
   path="/resources"
   jsonLd={organizationJsonLd()}
+  breadcrumbs={crumbs}
 />
 
 <div class="min-h-[100dvh] bg-[var(--color-paper)] text-ink">
