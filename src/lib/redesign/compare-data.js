@@ -30,7 +30,16 @@ export const comparePages = {
     description:
       'LoginScout is a gaming-oriented login library with optional temp email and burner SMS. 1Password is a general password manager with browser autofill. Different jobs — check 1Password.com for their pricing.',
     lede:
-      'If you need autofill in the browser and a mature family or business vault, look at 1Password. If you need a library for game logins plus disposable mail and SMS checks, look at LoginScout. Many people can use both.'
+      'If you need autofill in the browser and a mature family or business vault, look at 1Password. If you need a library for game logins plus disposable mail and SMS checks, look at LoginScout. Many people can use both.',
+    sections: [
+      {
+        heading: 'When a gaming library is the missing piece',
+        paragraphs: [
+          '1Password is a general password manager. LoginScout is a web vault for launcher alts, recovery notes, TOTP, and — on Premium — a disposable inbox or SMS line for a signup you own.',
+          'Do not migrate payroll or banking here to “replace” 1Password. Check 1password.com for their current plans. We do not invent their prices.'
+        ]
+      }
+    ]
   },
   'loginscout-vs-bitwarden': {
     path: '/compare/loginscout-vs-bitwarden',
@@ -41,7 +50,17 @@ export const comparePages = {
     description:
       'Bitwarden is a well-known open-source password manager. LoginScout is a web vault for gaming logins, authenticator codes, and Premium temp mail / burner numbers. Not a drop-in replacement.',
     lede:
-      'Bitwarden is a strong default for general passwords and browser autofill. LoginScout does not try to be that. It stores the gaming library and signup tools that a general manager often leaves in another tab.'
+      'Bitwarden is a strong default for general passwords and browser autofill. LoginScout does not try to be that. It stores the gaming library and signup tools that a general manager often leaves in another tab.',
+    sections: [
+      {
+        heading: 'LoginScout vs Bitwarden for gamers',
+        paragraphs: [
+          'If your problem is “Steam, Epic, and Roblox alts plus the recovery inbox and authenticator for each,” Bitwarden can store the passwords. The messy context — which temp mail got the verify link, which phone got the SMS, whether that alt is locked — usually still lives in a notes app.',
+          'LoginScout is built as a library for those gaming logins you own, with optional Premium temp mail and burner SMS next to the card. It does not auto-fill the browser the way Bitwarden does. Keep Bitwarden (or another manager you already audit) for banks and identity.',
+          'This is not a marketplace and not a claim that LoginScout is “Bitwarden but better.” Different jobs. Check bitwarden.com for their current features and prices — we do not copy them here.'
+        ]
+      }
+    ]
   }
 };
 

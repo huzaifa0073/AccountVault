@@ -27,12 +27,16 @@
       title: 'Product guides',
       links: [
         { href: '/guides', label: 'All guides' },
+        { href: '/guides/organize-gaming-alt-accounts', label: 'Organize gaming alt accounts' },
+        { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' },
         { href: '/temporary-email', label: 'Temporary email' },
         { href: '/burner-numbers', label: 'Burner numbers' },
         { href: '/account-generator', label: 'Account generator' },
         { href: '/authenticator', label: 'Authenticator' },
         { href: '/gaming-password-manager', label: 'Gaming password manager' },
-        { href: '/account-storage', label: 'Account storage' }
+        { href: '/account-storage', label: 'Account storage' },
+        { href: '/use-cases', label: 'Use cases' },
+        { href: '/integrations', label: 'Integrations' }
       ]
     },
     {

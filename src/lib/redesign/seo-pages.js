@@ -113,6 +113,7 @@ export const keywordPages = {
     related: [
       { href: '/account-generator', label: 'Account generator' },
       { href: '/burner-numbers', label: 'Burner numbers' },
+      { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' },
       { href: '/blog/temp-mail-for-signups', label: 'Why disposable inboxes belong in a vault' }
     ]
   },
@@ -577,6 +578,7 @@ export const keywordPages = {
     related: [
       { href: '/account-storage', label: 'Account storage' },
       { href: '/account-generator', label: 'Account generator' },
+      { href: '/guides/organize-gaming-alt-accounts', label: 'Organize gaming alt accounts' },
       ...gameAccountHowTos,
       { href: '/blog/organize-gaming-logins', label: 'Organize gaming logins' }
     ]

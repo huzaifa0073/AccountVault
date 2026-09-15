@@ -1,3 +1,4 @@
+import { editorialGuideLinks, guidePages } from './redesign/guide-pages.js';
 import { blogPosts } from './redesign/landing-content.js';
 import { gameAccountHowTos, keywordPages } from './redesign/seo-pages.js';
 
@@ -24,6 +25,8 @@ export function contentLastmod(post) {
 
 const blogLastmods = blogPosts.map((post) => contentLastmod(post));
 const latestBlog = latestDate(...blogLastmods);
+const guideLastmods = Object.values(guidePages).map((page) => contentLastmod(page));
+const latestGuide = latestDate(TODAY, ...guideLastmods);
 
 /** @type {CatalogEntry[]} */
 export const publicCatalog = [
@@ -40,7 +43,7 @@ export const publicCatalog = [
   { path: '/contact', lastmod: TODAY, changefreq: 'yearly', priority: 0.4 },
   { path: '/help', lastmod: TODAY, changefreq: 'monthly', priority: 0.6 },
   { path: '/resources', lastmod: TODAY, changefreq: 'weekly', priority: 0.8 },
-  { path: '/guides', lastmod: latestDate(TODAY, latestBlog), changefreq: 'weekly', priority: 0.8 },
+  { path: '/guides', lastmod: latestDate(latestGuide, latestBlog), changefreq: 'weekly', priority: 0.8 },
   { path: '/glossary', lastmod: TODAY, changefreq: 'monthly', priority: 0.6 },
   { path: '/compare', lastmod: TODAY, changefreq: 'monthly', priority: 0.7 },
   { path: '/compare/loginscout-vs-1password', lastmod: TODAY, changefreq: 'monthly', priority: 0.6 },
@@ -60,6 +63,12 @@ export const publicCatalog = [
     lastmod: contentLastmod(post),
     changefreq: 'monthly',
     priority: 0.7
+  })),
+  ...Object.values(guidePages).map((page) => ({
+    path: page.path,
+    lastmod: contentLastmod(page),
+    changefreq: 'monthly',
+    priority: 0.8
   }))
 ];
 
@@ -89,6 +98,7 @@ export function isPrivatePath(path) {
 }
 
 export const guideLinks = [
+  ...editorialGuideLinks,
   ...gameAccountHowTos,
   { href: '/temporary-email', label: 'Temporary email for signups' },
   { href: '/burner-numbers', label: 'Burner numbers for SMS' },
@@ -98,7 +108,7 @@ export const guideLinks = [
 ];
 
 /** Paths that must appear in the sitemap as nested resource URLs. */
-export const nestedResourcePrefixes = ['/blog/', '/compare/', '/how-to-'];
+export const nestedResourcePrefixes = ['/blog/', '/compare/', '/guides/', '/how-to-'];
 export const nestedResourceHubs = ['/guides', '/glossary', '/blog', '/compare', '/resources'];
 
 /** @param {string} path */

@@ -55,6 +55,8 @@
             height="900"
             class="aspect-[16/9] w-full object-cover"
             fetchpriority="high"
+            loading="eager"
+            decoding="async"
           />
         </div>
       </div>
@@ -76,7 +78,23 @@
           <Button href="/signup">Create free vault</Button>
           <Button variant="secondary" href="/temporary-email">Temporary email</Button>
           <Button variant="secondary" href="/burner-numbers">Burner numbers</Button>
+          <Button variant="secondary" href="/guides">Guides</Button>
         </div>
+        {#if post.slug === 'organize-gaming-logins'}
+          <p class="mt-4 text-[13px] text-mute">
+            Related:
+            <a class="underline underline-offset-4 hover:text-ink" href="/guides/organize-gaming-alt-accounts"
+              >How to organize gaming alt accounts</a
+            >
+          </p>
+        {:else if post.slug === 'temp-mail-for-signups'}
+          <p class="mt-4 text-[13px] text-mute">
+            Related:
+            <a class="underline underline-offset-4 hover:text-ink" href="/guides/temp-email-for-game-signups"
+              >Temp email for game signups</a
+            >
+          </p>
+        {/if}
       </div>
     </main>
   {:else}

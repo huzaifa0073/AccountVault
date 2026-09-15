@@ -13,7 +13,8 @@ import {
   isPrivatePath,
   uniquePublicCatalog
 } from '../src/lib/seo-catalog.js';
-import { SITE_URL, canonicalUrl } from '../src/lib/seo.js';
+import { SITE_URL, canonicalUrl, isStructuredDataImage } from '../src/lib/seo.js';
+import { DEFAULT_INDEXNOW_KEY } from '../src/lib/indexnow.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'dist');
@@ -163,8 +164,45 @@ for (const entry of uniquePublicCatalog) {
     errors.push(`${entry.path} missing BreadcrumbList JSON-LD`);
   }
 
-  if ((html.match(/<h1[\s>]/gi) || []).length > 2) {
-    errors.push(`${entry.path} has more than two H1s`);
+  const h1Count = (html.match(/<h1[\s>]/gi) || []).length;
+  if (h1Count !== 1) {
+    errors.push(`${entry.path} should have exactly one H1 (found ${h1Count})`);
+  }
+
+  const ogImage = attr(html, /property="og:image"[^>]+content="([^"]+)"/i) ||
+    attr(html, /content="([^"]+)"[^>]+property="og:image"/i);
+  if (!ogImage) errors.push(`${entry.path} missing og:image`);
+  else {
+    const ogPath = ogImage.replace(SITE_URL, '').split('?')[0];
+    if (!isStructuredDataImage(ogPath)) {
+      errors.push(`${entry.path} og:image is not an image file: ${ogImage}`);
+    }
+    const ogFile = join(dist, ogPath.replace(/^\//, ''));
+    if (ogPath.startsWith('/') && !existsSync(ogFile)) {
+      errors.push(`${entry.path} og:image 404 locally (${ogPath})`);
+    }
+  }
+
+  if (!/name="twitter:card"/i.test(html)) errors.push(`${entry.path} missing twitter:card`);
+  if (!/name="twitter:image:alt"/i.test(html)) errors.push(`${entry.path} missing twitter:image:alt`);
+
+  const robotsMeta = attr(html, /name="robots"[^>]+content="([^"]+)"/i) ||
+    attr(html, /content="([^"]+)"[^>]+name="robots"/i);
+  if (!/index\s*,\s*follow/i.test(robotsMeta) || /noindex/i.test(robotsMeta)) {
+    errors.push(`${entry.path} public page robots should be index, follow`);
+  }
+
+  const rawLd = jsonBlocks.map((block) => JSON.stringify(block)).join(' ');
+  if (/aggregateRating/i.test(rawLd) || /"@type":"Review"/i.test(rawLd)) {
+    errors.push(`${entry.path} has review/rating JSON-LD (not allowed)`);
+  }
+
+  for (const block of jsonBlocks) {
+    if (!hasType(block, 'HowTo')) continue;
+    const image = block.image || block['@graph']?.find((n) => n['@type'] === 'HowTo')?.image;
+    if (image && !isStructuredDataImage(typeof image === 'string' ? image : image.url || '')) {
+      errors.push(`${entry.path} HowTo image is not an image file`);
+    }
   }
 }
 
@@ -195,6 +233,26 @@ if (homeHtml) {
   }
 }
 
+const robotsTxt = readFileSync(join(dist, 'robots.txt'), 'utf8');
+if (!/Sitemap:\s*https:\/\/loginscout\.com\/sitemap\.xml/i.test(robotsTxt)) {
+  errors.push('robots.txt missing Sitemap: https://loginscout.com/sitemap.xml');
+}
+for (const disallowed of ['/app', '/admin', '/onboarding', '/redesign', '/api/']) {
+  if (!robotsTxt.includes(`Disallow: ${disallowed}`)) {
+    errors.push(`robots.txt missing Disallow: ${disallowed}`);
+  }
+}
+
+const indexNowKeyFile = join(dist, `${DEFAULT_INDEXNOW_KEY}.txt`);
+if (!existsSync(indexNowKeyFile)) {
+  errors.push(`IndexNow key file missing: /${DEFAULT_INDEXNOW_KEY}.txt`);
+} else if (readFileSync(indexNowKeyFile, 'utf8').trim() !== DEFAULT_INDEXNOW_KEY) {
+  errors.push('IndexNow key file contents do not match the key filename');
+}
+
+const ogDefault = join(dist, 'og-image.jpg');
+if (!existsSync(ogDefault)) errors.push('dist/og-image.jpg missing');
+
 function walkHtml(dir) {
   const out = [];
   for (const name of readdirSync(dir, { withFileTypes: true })) {
@@ -217,6 +275,10 @@ for (const file of walkHtml(dist)) {
   const loc = canonicalUrl(path);
   if (sitemapLocs.includes(loc)) {
     errors.push(`private HTML ${rel} listed in sitemap`);
+  }
+  const html = readFileSync(file, 'utf8');
+  if (!/noindex/i.test(html)) {
+    errors.push(`private HTML ${rel} missing noindex`);
   }
 }
 
