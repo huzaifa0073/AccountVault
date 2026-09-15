@@ -228,4 +228,16 @@
     <priority>0.7</priority>
     <lastmod>2026-07-28</lastmod>
   </url>
+  <url>
+    <loc>https://loginscout.com/guides/organize-gaming-alt-accounts</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <lastmod>2026-09-15</lastmod>
+  </url>
+  <url>
+    <loc>https://loginscout.com/guides/temp-email-for-game-signups</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <lastmod>2026-09-15</lastmod>
+  </url>
 </urlset>
