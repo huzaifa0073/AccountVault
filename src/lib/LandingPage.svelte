@@ -60,7 +60,7 @@
       price: '$0',
       period: 'forever',
       blurb: 'Start a private library with everything you need for a handful of accounts.',
-      features: ['Up to 5 accounts', 'Local PIN encryption', 'Temp mail inbox', 'Encrypted backups'],
+      features: ['Up to 5 accounts', 'Local PIN encryption', 'Notes & authenticator codes', 'Encrypted backups'],
       cta: 'Create free vault',
       featured: false
     },
@@ -74,8 +74,8 @@
       features: [
         'Up to 100 accounts',
         'Encrypted cloud sync',
-        'Quick links & reminders',
-        'Priority vault features'
+        'Private temp mailbox',
+        'Burner SMS numbers'
       ],
       cta: 'Start with Premium',
       featured: true

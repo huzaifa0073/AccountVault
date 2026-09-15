@@ -79,7 +79,7 @@ export const pricingPlans = [
     features: [
       { label: 'Up to 5 accounts' },
       { label: 'Local encryption' },
-      { label: 'Temp mail' },
+      { label: 'Notes & authenticator codes' },
       { label: 'Encrypted backups' }
     ],
     ctaLabel: 'Start free',
@@ -111,7 +111,7 @@ export const comparisonRows = [
   { label: 'Local encryption', free: true, premium: true },
   { label: 'Encrypted backups', free: true, premium: true },
   { label: 'Notes and authenticator codes', free: true, premium: true },
-  { label: 'Temp mail', free: 'Included', premium: 'Private mailbox' },
+  { label: 'Private temp mailbox', free: false, premium: true },
   { label: 'Encrypted cloud sync', free: false, premium: true },
   { label: 'Quick links', free: false, premium: true },
   { label: 'Burner SMS numbers', free: false, premium: 'Monthly quota' },

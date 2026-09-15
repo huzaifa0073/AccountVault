@@ -156,7 +156,7 @@
         <div class="max-w-xl">
           <h2 class="text-[22px] font-semibold tracking-[-0.04em] text-ink">Keep the identity with the login.</h2>
           <p class="mt-2 text-[15px] text-mute">
-            Create a free vault, then add temp mail and burner numbers when the library grows.
+            Create a free vault, then upgrade for a private temp mailbox and burner numbers when the library grows.
           </p>
         </div>
         <div class="flex flex-wrap gap-3">

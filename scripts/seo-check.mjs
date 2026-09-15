@@ -276,6 +276,29 @@ if (homeHtml) {
   if (!homeHtml.includes('href="/compare/loginscout-vs-1password"')) {
     errors.push('homepage missing internal link to /compare/loginscout-vs-1password');
   }
+
+  const homeFreeList = homeHtml.match(/aria-label="Free plan includes"[\s\S]*?<\/ul>/i)?.[0] || '';
+  const homePremiumList = homeHtml.match(/aria-label="Premium plan includes"[\s\S]*?<\/ul>/i)?.[0] || '';
+  if (!homeFreeList) {
+    errors.push('homepage missing Free plan feature list');
+  } else {
+    if (/Temp mail/i.test(homeFreeList)) {
+      errors.push('homepage Free plan must not list Temp mail (Premium-only mailbox)');
+    }
+    if (!/Notes &amp; authenticator codes|Notes & authenticator codes/i.test(homeFreeList)) {
+      errors.push('homepage Free plan should list Notes & authenticator codes');
+    }
+  }
+  if (!homePremiumList) {
+    errors.push('homepage missing Premium plan feature list');
+  } else {
+    if (!/Private temp mailbox/i.test(homePremiumList)) {
+      errors.push('homepage Premium plan missing private temp mailbox');
+    }
+    if (!/Burner SMS/i.test(homePremiumList)) {
+      errors.push('homepage Premium plan missing burner SMS');
+    }
+  }
   if (!/hero-raccoon/.test(homeHtml)) {
     errors.push('homepage missing hero-raccoon image');
   }
@@ -289,6 +312,35 @@ if (homeHtml) {
     if (!/\balt="[^"]+"/i.test(raccoonTag[0])) errors.push('homepage raccoon missing alt');
     if (!/\bwidth="/i.test(raccoonTag[0])) errors.push('homepage raccoon missing width');
     if (!/\bheight="/i.test(raccoonTag[0])) errors.push('homepage raccoon missing height');
+  }
+}
+
+const pricingHtml = existsSync(htmlPathFor('/pricing')) ? readFileSync(htmlPathFor('/pricing'), 'utf8') : '';
+if (pricingHtml) {
+  const pricingFreeList = pricingHtml.match(/aria-label="Free includes"[\s\S]*?<\/ul>/i)?.[0] || '';
+  const pricingPremiumList = pricingHtml.match(/aria-label="Premium includes"[\s\S]*?<\/ul>/i)?.[0] || '';
+  if (!pricingFreeList) {
+    errors.push('pricing missing Free plan feature list');
+  } else {
+    if (/Temp mail/i.test(pricingFreeList)) {
+      errors.push('pricing Free plan must not list Temp mail (Premium-only mailbox)');
+    }
+    if (!/Notes &amp; authenticator codes|Notes & authenticator codes/i.test(pricingFreeList)) {
+      errors.push('pricing Free plan should list Notes & authenticator codes');
+    }
+  }
+  if (!pricingPremiumList) {
+    errors.push('pricing missing Premium plan feature list');
+  } else {
+    if (!/Private temp mailbox/i.test(pricingPremiumList)) {
+      errors.push('pricing Premium plan missing private temp mailbox');
+    }
+    if (!/Burner SMS/i.test(pricingPremiumList)) {
+      errors.push('pricing Premium plan missing burner SMS');
+    }
+  }
+  if (!/Private temp mailbox[\s\S]*?Not included[\s\S]*?Included/i.test(pricingHtml)) {
+    errors.push('pricing comparison must mark private temp mailbox as not included on Free');
   }
 }
 
