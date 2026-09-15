@@ -9,6 +9,7 @@ import { howToRelated } from '../src/lib/redesign/seo-pages.js';
 import { editorialGuideLinks, guidePages } from '../src/lib/redesign/guide-pages.js';
 import { compareHub, comparePagePaths, comparePages } from '../src/lib/redesign/compare-data.js';
 import { organizationNode } from '../src/lib/seo.js';
+import { corePages } from '../src/lib/redesign/core-pages.js';
 import {
   contentLastmod,
   guideLinks,
