@@ -77,6 +77,16 @@
   </section>
 
   <section class="mx-auto max-w-3xl px-5 py-16">
+    {#if page.sections?.length}
+      {#each page.sections as section}
+        <section class="mb-12">
+          <h2 class="text-[22px] font-semibold tracking-[-0.04em]">{section.heading}</h2>
+          {#each section.paragraphs as paragraph}
+            <p class="mt-4 text-[16px] leading-relaxed text-ink-2">{paragraph}</p>
+          {/each}
+        </section>
+      {/each}
+    {/if}
     <h2 class="text-[22px] font-semibold tracking-[-0.04em]">How to choose</h2>
     <p class="mt-4 text-[16px] leading-relaxed text-ink-2">
       Keep {page.competitor} (or Bitwarden, or another manager you already audit) for money and identity. Use LoginScout when the missing pieces are a gaming library, TOTP next to the launcher login, and — on Premium — a disposable inbox or SMS line for a signup you own.
@@ -95,6 +105,7 @@
     <div class="mt-10 flex flex-wrap gap-3">
       <Button href="/signup">Create a free vault</Button>
       <Button variant="secondary" href="/pricing">LoginScout pricing</Button>
+      <Button variant="secondary" href="/guides/organize-gaming-alt-accounts">Organize gaming alts</Button>
       <Button variant="secondary" href="/compare">All comparisons</Button>
     </div>
   </section>

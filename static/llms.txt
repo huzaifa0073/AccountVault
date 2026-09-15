@@ -17,9 +17,12 @@ It is not Scouts Canada, MyScouts, Scoutbook, Skout, or Help Scout. Searches for
 ## Tools
 
 - Temporary email: https://loginscout.com/temporary-email
+- Temp email for game signups: https://loginscout.com/guides/temp-email-for-game-signups
+- Organize gaming alt accounts: https://loginscout.com/guides/organize-gaming-alt-accounts
 - Burner numbers: https://loginscout.com/burner-numbers
 - Authenticator: https://loginscout.com/authenticator
 - Account generator (signup kit, not a shop): https://loginscout.com/account-generator
+- Guides: https://loginscout.com/guides
 
 ## Contact
 

@@ -129,6 +129,7 @@
               width="1024"
               height="1024"
               fetchpriority="high"
+              loading="eager"
               decoding="async"
             />
           </div>
@@ -180,7 +181,7 @@
                 motion="/product-previews/library-animated.webp?v=20260824"
                 alt="LoginScout library showing a saved gaming account"
                 imageClass="absolute inset-0 h-full w-full bg-[var(--color-paper-2)] object-contain object-top md:object-cover"
-                loading="eager"
+                loading="lazy"
               />
             </DesktopFrame>
           </div>
@@ -301,7 +302,11 @@
         <div class="lp-reveal" use:reveal>
           <h2 class="text-[clamp(2rem,4vw,3.1rem)] font-semibold leading-[1] tracking-[-0.055em] text-ink">Questions before you begin.</h2>
           <p class="mt-4 max-w-sm text-[15px] leading-relaxed text-mute">If you need a deeper answer, the help center and product guides are ready when you are.</p>
-          <a href="/help" class="lp-text-link mt-6">Visit the help center</a>
+          <div class="mt-6 flex flex-col gap-2">
+            <a href="/help" class="lp-text-link">Visit the help center</a>
+            <a href="/guides/organize-gaming-alt-accounts" class="lp-text-link">Organize gaming alt accounts</a>
+            <a href="/guides/temp-email-for-game-signups" class="lp-text-link">Temp email for game signups</a>
+          </div>
         </div>
 
         <div class="lp-reveal border-t border-[var(--color-line)]" use:reveal>

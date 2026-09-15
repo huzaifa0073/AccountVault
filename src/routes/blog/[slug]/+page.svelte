@@ -27,6 +27,8 @@
     ogType="article"
     jsonLd={articleJsonLd(post)}
     breadcrumbs={crumbs}
+    publishedTime={post.date}
+    modifiedTime={post.updated || post.date}
   />
 {:else}
   <Seo

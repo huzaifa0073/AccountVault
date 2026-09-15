@@ -15,7 +15,7 @@ test('vault and app HTML stays uncacheable', () => {
 });
 
 test('public marketing HTML can be cached briefly', () => {
-  for (const path of ['/', '/pricing', '/features', '/blog/organize-gaming-logins', '/guides', '/glossary']) {
+  for (const path of ['/', '/pricing', '/features', '/blog/organize-gaming-logins', '/guides', '/glossary', '/guides/organize-gaming-alt-accounts']) {
     assert.equal(isVaultPath(path), false);
     assert.equal(htmlCacheControl(path), MARKETING_HTML_CACHE);
   }

@@ -2,6 +2,30 @@
 
 export const glossaryTerms = [
   {
+    id: 'gaming-alt',
+    term: 'Gaming alt',
+    definition:
+      'A second (or third) game or launcher identity you own — a Steam, Epic, or Roblox user besides your main. Each alt should have its own vault card with login, recovery, and MFA. Not someone else’s account.',
+    href: '/guides/organize-gaming-alt-accounts',
+    linkLabel: 'Organize gaming alt accounts'
+  },
+  {
+    id: 'steam-guard-backup',
+    term: 'Steam Guard backup',
+    definition:
+      'The spare codes or recovery options Steam gives you when you turn on Steam Guard. Store them next to the Steam login. Losing the authenticator without backups is how an alt gets locked out.',
+    href: '/authenticator',
+    linkLabel: 'Authenticator page'
+  },
+  {
+    id: 'launcher-recovery-email',
+    term: 'Launcher recovery email',
+    definition:
+      'The inbox a store (Steam, Epic, Xbox, PlayStation, Roblox) will use to reset a password or send a Guard code. If you used temp mail for signup, that inbox is the recovery email until you change it.',
+    href: '/guides/temp-email-for-game-signups',
+    linkLabel: 'Temp email for game signups'
+  },
+  {
     id: 'account-library',
     term: 'Account library',
     definition:

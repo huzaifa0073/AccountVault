@@ -14,14 +14,14 @@
     "deploy:email-bridge": "wrangler deploy -c workers/email-bridge/wrangler.toml",
     "logos:sync": "node scripts/fetch-1000logos.mjs",
     "demos:record": "node scripts/record-landing-demos.mjs",
-    "build": "node scripts/generate-sitemap.mjs && vite build && node scripts/write-404.mjs && node scripts/seo-check.mjs",
+    "build": "node scripts/generate-sitemap.mjs && vite build && node scripts/write-404.mjs && node scripts/stamp-private-html.mjs && node scripts/seo-check.mjs",
     "preview": "vite preview --host 127.0.0.1",
     "seo:sitemap": "node scripts/generate-sitemap.mjs",
     "seo:check": "node scripts/seo-check.mjs",
     "indexnow": "node scripts/submit-indexnow.mjs",
     "deploy": "npm run build && wrangler pages deploy dist --project-name=accountvault --commit-dirty=true && node scripts/submit-indexnow.mjs",
     "prepare": "svelte-kit sync || echo \"svelte-kit sync skipped\"",
-    "test": "node --test ./tests/button-events.test.mjs ./tests/add-account-form.test.mjs ./tests/account-identity.test.mjs ./tests/vault-auth.test.mjs ./tests/chat-route-zone.test.mjs ./tests/chat-attention.test.mjs ./tests/chat-account-draft.test.mjs ./tests/admin-shared-brand.test.mjs ./tests/admin-mailbox-read.test.mjs ./tests/burner-quota.test.mjs ./tests/marketing-auth.test.mjs ./tests/temp-mail-address.test.mjs ./tests/website-logo.test.mjs ./tests/pricing.test.mjs ./tests/html-cache.test.mjs ./tests/seo-catalog.test.mjs",
+    "test": "node --test ./tests/button-events.test.mjs ./tests/add-account-form.test.mjs ./tests/account-identity.test.mjs ./tests/vault-auth.test.mjs ./tests/chat-route-zone.test.mjs ./tests/chat-attention.test.mjs ./tests/chat-account-draft.test.mjs ./tests/admin-shared-brand.test.mjs ./tests/admin-mailbox-read.test.mjs ./tests/burner-quota.test.mjs ./tests/marketing-auth.test.mjs ./tests/temp-mail-address.test.mjs ./tests/website-logo.test.mjs ./tests/pricing.test.mjs ./tests/html-cache.test.mjs ./tests/seo-catalog.test.mjs ./tests/indexnow.test.mjs",
     "test:smoke": "npm test && node tests/e2e/smoke.mjs"
   },
   "devDependencies": {

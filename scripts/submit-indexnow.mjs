@@ -1,24 +1,27 @@
 /**
- * Notify IndexNow only for URLs that are new or whose lastmod changed since
- * the last successful submit. Do not spam unchanged URLs.
+ * Notify IndexNow only for URLs that are new, whose lastmod changed, or that
+ * left the public catalog (deletes). Never submit private/app URLs.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { uniquePublicCatalog } from '../src/lib/seo-catalog.js';
-import { canonicalUrl } from '../src/lib/seo.js';
+import {
+  DEFAULT_INDEXNOW_KEY,
+  INDEXNOW_ENDPOINT,
+  INDEXNOW_HOST,
+  catalogUrlMap,
+  indexNowKeyLocation,
+  indexNowUrlList
+} from '../src/lib/indexnow.js';
 
-const KEY = process.env.INDEXNOW_KEY || 'b19ceec9e553ed0b257ac6e5a0289c1a';
-const HOST = 'loginscout.com';
-const KEY_LOCATION = `https://${HOST}/${KEY}.txt`;
-const ENDPOINT = 'https://api.indexnow.org/indexnow';
+const KEY = process.env.INDEXNOW_KEY || DEFAULT_INDEXNOW_KEY;
+const HOST = INDEXNOW_HOST;
+const KEY_LOCATION = indexNowKeyLocation(KEY, HOST);
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const statePath = join(root, '.indexnow-state.json');
 
-const current = Object.fromEntries(
-  uniquePublicCatalog.map((entry) => [canonicalUrl(entry.path), entry.lastmod])
-);
+const current = catalogUrlMap();
 
 let previous = {};
 if (existsSync(statePath)) {
@@ -29,10 +32,10 @@ if (existsSync(statePath)) {
   }
 }
 
-const urlList = Object.keys(current).filter((url) => previous[url] !== current[url]);
+const urlList = indexNowUrlList(current, previous);
 
 if (urlList.length === 0) {
-  console.log('IndexNow: no new or updated URLs since last submit.');
+  console.log('IndexNow: no new, updated, or deleted public URLs since last submit.');
   process.exit(0);
 }
 
@@ -43,7 +46,7 @@ const body = JSON.stringify({
   urlList
 });
 
-const response = await fetch(ENDPOINT, {
+const response = await fetch(INDEXNOW_ENDPOINT, {
   method: 'POST',
   headers: { 'content-type': 'application/json; charset=utf-8' },
   body

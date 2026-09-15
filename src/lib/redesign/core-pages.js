@@ -457,6 +457,7 @@ export const corePages = {
     related: [
       { href: '/features', label: 'Features' },
       { href: '/guides', label: 'Guides' },
+      { href: '/guides/organize-gaming-alt-accounts', label: 'Organize gaming alt accounts' },
       { href: '/compare', label: 'Compare' }
     ]
   },
@@ -623,7 +624,8 @@ export const corePages = {
     related: [
       { href: '/security', label: 'Security' },
       { href: '/pricing', label: 'Pricing' },
-      { href: '/burner-numbers', label: 'Burner numbers' }
+      { href: '/burner-numbers', label: 'Burner numbers' },
+      { href: '/resources', label: 'Resources' }
     ]
   }
 };

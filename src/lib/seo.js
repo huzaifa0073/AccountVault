@@ -7,6 +7,8 @@ export const DEFAULT_DESCRIPTION =
 export const OG_IMAGE = '/og-image.jpg';
 export const OG_IMAGE_WIDTH = 1200;
 export const OG_IMAGE_HEIGHT = 630;
+/** Compact mark for Organization.logo — not the 2.4MB full lockup. */
+export const ORG_LOGO = '/login-scout-mark.png';
 export const CONTACT_EMAIL = 'hello@loginscout.com';
 export const INSTAGRAM_URL = 'https://www.instagram.com/login_scout';
 export const ORG_ID = `${SITE_URL}/#organization`;
@@ -54,6 +56,12 @@ export function absoluteUrl(path = '/') {
   return `${SITE_URL}${withSlash}`;
 }
 
+/** @param {string} path */
+export function isStructuredDataImage(path) {
+  const file = String(path || '').split('?')[0].toLowerCase();
+  return /\.(jpe?g|png|webp|gif|svg)$/.test(file);
+}
+
 export function organizationNode() {
   return {
     '@type': 'Organization',
@@ -65,7 +73,7 @@ export function organizationNode() {
     sameAs: [INSTAGRAM_URL],
     logo: {
       '@type': 'ImageObject',
-      url: absoluteUrl('/login-scout-logo.png')
+      url: absoluteUrl(ORG_LOGO)
     },
     address: {
       '@type': 'PostalAddress',
@@ -110,10 +118,17 @@ export function softwareApplicationNode() {
       },
       {
         '@type': 'Offer',
-        name: 'Premium',
+        name: 'Premium monthly',
         price: '4.99',
         priceCurrency: 'USD',
         unitText: 'MONTH'
+      },
+      {
+        '@type': 'Offer',
+        name: 'Premium yearly',
+        price: '49',
+        priceCurrency: 'USD',
+        unitText: 'YEAR'
       }
     ]
   };
@@ -195,7 +210,7 @@ export function howToJsonLd(page) {
     description: page.description,
     url,
     mainEntityOfPage: url,
-    ...(page.image ? { image: absoluteUrl(page.image) } : {}),
+    ...(page.image && isStructuredDataImage(page.image) ? { image: absoluteUrl(page.image) } : {}),
     step: page.steps.map((step, index) => ({
       '@type': 'HowToStep',
       position: index + 1,

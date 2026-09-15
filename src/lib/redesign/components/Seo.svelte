@@ -8,7 +8,8 @@
     SITE_NAME,
     absoluteUrl,
     breadcrumbJsonLd,
-    canonicalUrl
+    canonicalUrl,
+    isStructuredDataImage
   } from '$lib/seo.js';
 
   export let title = DEFAULT_TITLE;
@@ -21,9 +22,11 @@
   export let ogType = 'website';
   /** @type {{ href: string, name: string }[]} */
   export let breadcrumbs = [];
+  export let publishedTime = '';
+  export let modifiedTime = '';
 
   $: canonical = canonicalUrl(path);
-  $: imageUrl = absoluteUrl(image);
+  $: imageUrl = absoluteUrl(isStructuredDataImage(image) ? image : OG_IMAGE);
   $: robots = noindex ? 'noindex, nofollow' : 'index, follow';
   $: jsonLdList = [
     ...(Array.isArray(jsonLd) ? jsonLd : jsonLd ? [jsonLd] : []),
@@ -53,6 +56,14 @@
   <meta name="twitter:title" content={title} />
   <meta name="twitter:description" content={description} />
   <meta name="twitter:image" content={imageUrl} />
+  <meta name="twitter:image:alt" content={title} />
+
+  {#if publishedTime}
+    <meta property="article:published_time" content={publishedTime} />
+  {/if}
+  {#if modifiedTime}
+    <meta property="article:modified_time" content={modifiedTime} />
+  {/if}
 
   <link rel="alternate" hreflang="en" href={canonical} />
   <link rel="alternate" hreflang="x-default" href={canonical} />
