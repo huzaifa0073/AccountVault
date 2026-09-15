@@ -264,14 +264,16 @@ if (homeHtml) {
   if (!homeHtml.includes('href="/compare/loginscout-vs-1password"')) {
     errors.push('homepage missing internal link to /compare/loginscout-vs-1password');
   }
-  if (!/class="hero-raccoon"/i.test(homeHtml)) {
+  if (!/hero-raccoon/.test(homeHtml)) {
     errors.push('homepage missing hero-raccoon image');
   }
   if (!/raccoon-scout\.webp/i.test(homeHtml)) {
     errors.push('homepage missing raccoon WebP source');
   }
-  const raccoonTag = homeHtml.match(/<img\b[^>]*class="hero-raccoon"[^>]*>/i);
-  if (raccoonTag) {
+  const raccoonTag = homeHtml.match(/<img\b[^>]*hero-raccoon[^>]*>/i);
+  if (!raccoonTag) {
+    errors.push('homepage raccoon img tag missing');
+  } else {
     if (!/\balt="[^"]+"/i.test(raccoonTag[0])) errors.push('homepage raccoon missing alt');
     if (!/\bwidth="/i.test(raccoonTag[0])) errors.push('homepage raccoon missing width');
     if (!/\bheight="/i.test(raccoonTag[0])) errors.push('homepage raccoon missing height');
