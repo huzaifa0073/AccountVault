@@ -142,11 +142,15 @@ export function organizationJsonLd() {
   };
 }
 
-export function webPageJsonLd({ path, title, description }) {
+/**
+ * @param {{ path: string, title: string, description: string, type?: string }} page
+ */
+export function webPageJsonLd({ path, title, description, type = 'WebPage' }) {
   const url = canonicalUrl(path);
+  const pageType = type && type !== 'WebPage' ? [type, 'WebPage'] : 'WebPage';
   return {
     '@context': 'https://schema.org',
-    '@type': 'WebPage',
+    '@type': pageType,
     '@id': `${url}#webpage`,
     url,
     name: title,
@@ -154,6 +158,23 @@ export function webPageJsonLd({ path, title, description }) {
     isPartOf: { '@id': WEBSITE_ID },
     about: { '@id': APP_ID }
   };
+}
+
+/** @param {unknown} node */
+export function jsonLdHasType(node, type) {
+  if (!node || typeof node !== 'object') return false;
+  const value = /** @type {Record<string, unknown>} */ (node)['@type'];
+  if (value === type) return true;
+  if (Array.isArray(value) && value.includes(type)) return true;
+  const graph = /** @type {Record<string, unknown>} */ (node)['@graph'];
+  if (Array.isArray(graph)) return graph.some((item) => jsonLdHasType(item, type));
+  return false;
+}
+
+/** @param {unknown} jsonLd */
+export function jsonLdListHasType(jsonLd, type) {
+  const nodes = Array.isArray(jsonLd) ? jsonLd : jsonLd ? [jsonLd] : [];
+  return nodes.some((node) => jsonLdHasType(node, type));
 }
 
 /**

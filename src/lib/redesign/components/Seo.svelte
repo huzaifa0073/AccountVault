@@ -9,7 +9,10 @@
     absoluteUrl,
     breadcrumbJsonLd,
     canonicalUrl,
-    isStructuredDataImage
+    isStructuredDataImage,
+    jsonLdListHasType,
+    organizationJsonLd,
+    webPageJsonLd
   } from '$lib/seo.js';
 
   export let title = DEFAULT_TITLE;
@@ -20,6 +23,8 @@
   /** @type {Record<string, any> | Record<string, any>[] | null} */
   export let jsonLd = null;
   export let ogType = 'website';
+  /** CollectionPage | AboutPage | ContactPage | WebPage */
+  export let pageType = 'WebPage';
   /** @type {{ href: string, name: string }[]} */
   export let breadcrumbs = [];
   export let publishedTime = '';
@@ -28,10 +33,20 @@
   $: canonical = canonicalUrl(path);
   $: imageUrl = absoluteUrl(isStructuredDataImage(image) ? image : OG_IMAGE);
   $: robots = noindex ? 'noindex, nofollow' : 'index, follow';
-  $: jsonLdList = [
-    ...(Array.isArray(jsonLd) ? jsonLd : jsonLd ? [jsonLd] : []),
-    ...(breadcrumbs.length >= 2 ? [breadcrumbJsonLd(breadcrumbs)] : [])
-  ];
+  $: incomingJsonLd = Array.isArray(jsonLd) ? jsonLd : jsonLd ? [jsonLd] : [];
+  $: jsonLdList = noindex
+    ? [
+        ...incomingJsonLd,
+        ...(breadcrumbs.length >= 2 ? [breadcrumbJsonLd(breadcrumbs)] : [])
+      ]
+    : [
+        ...(jsonLdListHasType(incomingJsonLd, 'Organization') ? [] : [organizationJsonLd()]),
+        ...(jsonLdListHasType(incomingJsonLd, 'WebPage')
+          ? []
+          : [webPageJsonLd({ path, title, description, type: pageType })]),
+        ...incomingJsonLd,
+        ...(breadcrumbs.length >= 2 ? [breadcrumbJsonLd(breadcrumbs)] : [])
+      ];
 </script>
 
 <svelte:head>

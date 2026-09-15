@@ -26,6 +26,7 @@
     }),
     faqJsonLd(compareHub.faqs, canonicalUrl('/compare'))
   ]}
+  pageType="CollectionPage"
   breadcrumbs={crumbs}
 />
 

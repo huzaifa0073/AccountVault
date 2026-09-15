@@ -167,6 +167,13 @@ for (const entry of uniquePublicCatalog) {
     errors.push(`${entry.path} missing BreadcrumbList JSON-LD`);
   }
 
+  if (!jsonBlocks.some((block) => hasType(block, 'Organization'))) {
+    errors.push(`${entry.path} missing Organization JSON-LD`);
+  }
+  if (!jsonBlocks.some((block) => hasType(block, 'WebPage'))) {
+    errors.push(`${entry.path} missing WebPage JSON-LD`);
+  }
+
   const h1Count = (html.match(/<h1[\s>]/gi) || []).length;
   if (h1Count !== 1) {
     errors.push(`${entry.path} should have exactly one H1 (found ${h1Count})`);
@@ -496,9 +503,83 @@ for (const path of pagesThatMustLinkBurnerSms) {
   }
 }
 
+const pagesThatMustLinkNewCompares = [
+  '/about',
+  '/faq',
+  '/features',
+  '/help',
+  '/how-it-works',
+  '/gaming-password-manager',
+  '/account-storage',
+  '/blog/temp-mail-for-signups',
+  '/compare/loginscout-vs-1password',
+  '/compare/loginscout-vs-bitwarden'
+];
+for (const path of pagesThatMustLinkNewCompares) {
+  const file = htmlPathFor(path);
+  if (!existsSync(file)) {
+    errors.push(`missing HTML for new-compare link check: ${path}`);
+    continue;
+  }
+  const html = readFileSync(file, 'utf8');
+  for (const target of ['/compare/loginscout-vs-proton-pass', '/compare/loginscout-vs-temp-mail']) {
+    if (!html.includes(`href="${target}"`)) {
+      errors.push(`${path} missing internal link to ${target}`);
+    }
+  }
+}
+
 const aboutHtml = existsSync(htmlPathFor('/about')) ? readFileSync(htmlPathFor('/about'), 'utf8') : '';
 if (aboutHtml && !/Where LoginScout is made/.test(aboutHtml)) {
   errors.push('about page should use a unique location heading (Where LoginScout is made)');
+}
+
+const helpHtml = existsSync(htmlPathFor('/help')) ? readFileSync(htmlPathFor('/help'), 'utf8') : '';
+if (helpHtml) {
+  const helpJson = parseJsonLd(helpHtml);
+  if (!helpJson.some((block) => hasType(block, 'FAQPage'))) {
+    errors.push('help missing FAQPage JSON-LD');
+  }
+  if (!/Does Free include a LoginScout-issued temp inbox/i.test(helpHtml)) {
+    errors.push('help missing FAQ that Free does not include issued temp mail');
+  }
+}
+
+const blogHubHtml = existsSync(htmlPathFor('/blog')) ? readFileSync(htmlPathFor('/blog'), 'utf8') : '';
+if (blogHubHtml && !parseJsonLd(blogHubHtml).some((block) => hasType(block, 'ItemList'))) {
+  errors.push('blog hub missing ItemList JSON-LD');
+}
+
+for (const post of blogPosts) {
+  const path = `/blog/${post.slug}`;
+  const file = htmlPathFor(path);
+  if (!existsSync(file)) {
+    errors.push(`missing HTML for blog FAQ check: ${path}`);
+    continue;
+  }
+  const html = readFileSync(file, 'utf8');
+  const jsonBlocks = parseJsonLd(html);
+  if (!jsonBlocks.some((block) => hasType(block, 'FAQPage'))) {
+    errors.push(`${path} missing FAQPage JSON-LD`);
+  }
+  if (post.imageWebp && !html.includes(post.imageWebp)) {
+    errors.push(`${path} missing WebP source ${post.imageWebp}`);
+  }
+  const visible = visibleHtml(html);
+  for (const faq of post.faqs || []) {
+    if (!visible.includes(faq.question)) {
+      errors.push(`${path} visible HTML missing FAQ question: ${faq.question}`);
+    }
+  }
+}
+
+if (featuresHtml && !/Is LoginScout the same as Guerrilla Mail or Temp-Mail.org/i.test(featuresHtml)) {
+  errors.push('features missing FAQ vs public temp-mail');
+}
+
+const favicon192 = join(dist, 'favicon-192.png');
+if (existsSync(favicon192) && statSync(favicon192).size > 40 * 1024) {
+  errors.push(`favicon-192.png too large (${Math.round(statSync(favicon192).size / 1024)}KB)`);
 }
 
 const llmsTxt = existsSync(join(dist, 'llms.txt')) ? readFileSync(join(dist, 'llms.txt'), 'utf8') : '';

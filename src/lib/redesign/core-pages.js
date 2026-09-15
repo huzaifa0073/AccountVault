@@ -80,6 +80,16 @@ export const corePages = {
         question: 'Does LoginScout auto-fill passwords in games?',
         answer:
           'No. You copy from the library. That is intentional — the vault is a place you open on purpose.'
+      },
+      {
+        question: 'Is LoginScout a replacement for 1Password, Bitwarden, or Proton Pass?',
+        answer:
+          'No. Those are general password managers. LoginScout is a gaming login library with optional Premium temp mail and burner SMS. Keep the manager you already audit for banks. See the compare pages for Proton Pass hide-my-email vs a vault inbox, and for 1Password or Bitwarden.'
+      },
+      {
+        question: 'Is LoginScout the same as Guerrilla Mail or Temp-Mail.org?',
+        answer:
+          'No. Public temp-mail dumps are shared and short-lived. A LoginScout-issued inbox is Premium and tied to your vault next to the login. Free can still store whichever address you used.'
       }
     ],
     related: [
@@ -90,7 +100,9 @@ export const corePages = {
       { href: '/burner-numbers', label: 'Burner numbers' },
       { href: '/guides/organize-gaming-alt-accounts', label: 'Organize gaming alts' },
       { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' },
-      { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' }
+      { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' },
+      { href: '/compare/loginscout-vs-proton-pass', label: 'LoginScout vs Proton Pass' },
+      { href: '/compare/loginscout-vs-temp-mail', label: 'LoginScout vs public temp-mail' }
     ]
   },
   'how-it-works': {
@@ -176,6 +188,11 @@ export const corePages = {
         question: 'Can support recover my PIN?',
         answer:
           'No. That is the tradeoff of a vault that cannot be reset by email.'
+      },
+      {
+        question: 'Does Free issue a LoginScout temp inbox?',
+        answer:
+          'No. Free stores notes, authenticator codes, and the recovery email you type on each card. A LoginScout-issued disposable inbox and burner SMS are Premium.'
       }
     ],
     related: [
@@ -185,7 +202,9 @@ export const corePages = {
       { href: '/help', label: 'Help center' },
       { href: '/guides/organize-gaming-alt-accounts', label: 'Organize gaming alts' },
       { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' },
-      { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' }
+      { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' },
+      { href: '/compare/loginscout-vs-proton-pass', label: 'LoginScout vs Proton Pass' },
+      { href: '/compare/loginscout-vs-temp-mail', label: 'LoginScout vs public temp-mail' }
     ]
   },
   security: {
@@ -384,6 +403,11 @@ export const corePages = {
       {
         question: 'Where is LoginScout based?',
         answer: 'LoginScout is made in Texas, USA. Contact: hello@loginscout.com and Instagram @login_scout.'
+      },
+      {
+        question: 'Is LoginScout the same as Proton Hide my email or Guerrilla Mail?',
+        answer:
+          'No. Proton Pass hide-my-email aliases typically forward into Proton Mail. Guerrilla Mail and Temp-Mail.org are public dumps. LoginScout Premium issues a private vault-tied inbox; Free only stores the address you type. See the Proton Pass and public temp-mail compare pages.'
       }
     ],
     related: [
@@ -393,6 +417,8 @@ export const corePages = {
       { href: '/guides/organize-gaming-alt-accounts', label: 'Organize gaming alts' },
       { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' },
       { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' },
+      { href: '/compare/loginscout-vs-proton-pass', label: 'LoginScout vs Proton Pass' },
+      { href: '/compare/loginscout-vs-temp-mail', label: 'LoginScout vs public temp-mail' },
       { href: '/glossary', label: 'Glossary' }
     ]
   },
@@ -466,6 +492,11 @@ export const corePages = {
         question: 'Can teams use LoginScout as a company password manager?',
         answer:
           'The product is a personal vault with PIN or Google unlock, not a documented SSO admin console for enterprises. Do not treat it as 1Password Business.'
+      },
+      {
+        question: 'Can I keep Proton Hide my email or a public temp-mail address in LoginScout?',
+        answer:
+          'Yes. Free stores the recovery email you put on each card — including a Proton alias or a public dump you already used. A LoginScout-issued mailbox is Premium. See LoginScout vs Proton Pass and LoginScout vs public temp-mail.'
       }
     ],
     related: [
@@ -474,7 +505,9 @@ export const corePages = {
       { href: '/guides/organize-gaming-alt-accounts', label: 'Organize gaming alt accounts' },
       { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' },
       { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' },
-      { href: '/compare', label: 'Compare' }
+      { href: '/compare', label: 'Compare' },
+      { href: '/compare/loginscout-vs-proton-pass', label: 'LoginScout vs Proton Pass' },
+      { href: '/compare/loginscout-vs-temp-mail', label: 'LoginScout vs public temp-mail' }
     ]
   },
   authenticator: {
@@ -557,6 +590,11 @@ export const corePages = {
         question: 'Does this work offline on a phone?',
         answer:
           'LoginScout is a web app. Use it when you can open the vault. It is not marketed as an iOS/Android store authenticator with offline OS widgets.'
+      },
+      {
+        question: 'Where should recovery codes go?',
+        answer:
+          'Keep the service’s printed or downloaded recovery codes in vault notes next to that login. TOTP in LoginScout is the rotating code, not a replacement for the spare keys Steam, Epic, or Roblox give you.'
       }
     ],
     related: [
@@ -635,13 +673,20 @@ export const corePages = {
         question: 'Can I connect LastPass or Bitwarden with one click?',
         answer:
           'No documented one-click import from those products is on this site. You can copy items you own into LoginScout manually.'
+      },
+      {
+        question: 'Is Guerrilla Mail or Proton Hide my email an integration?',
+        answer:
+          'No. Those are other products. LoginScout Premium issues its own vault inbox; Free can store an address you already have. See the Proton Pass and public temp-mail compare pages — we do not wrap those APIs.'
       }
     ],
     related: [
       { href: '/security', label: 'Security' },
       { href: '/pricing', label: 'Pricing' },
       { href: '/burner-numbers', label: 'Burner numbers' },
-      { href: '/resources', label: 'Resources' }
+      { href: '/resources', label: 'Resources' },
+      { href: '/compare/loginscout-vs-proton-pass', label: 'LoginScout vs Proton Pass' },
+      { href: '/compare/loginscout-vs-temp-mail', label: 'LoginScout vs public temp-mail' }
     ]
   }
 };

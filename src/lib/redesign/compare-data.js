@@ -361,5 +361,10 @@ export const compareRows = [
   }
 ];
 
+export const compareRelatedLinks = compareHub.links.map((link) => ({
+  href: link.href,
+  label: link.title
+}));
+
 export const comparePageList = Object.values(comparePages);
 export const comparePagePaths = comparePageList.map((page) => page.path);

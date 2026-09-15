@@ -4,6 +4,7 @@ import { isPrivatePath } from '../src/lib/seo-catalog.js';
 import { isStructuredDataImage } from '../src/lib/seo.js';
 import {
   catalogUrlMap,
+  htmlContentFingerprint,
   indexNowUrlList,
   isIndexNowUrl
 } from '../src/lib/indexnow.js';
@@ -37,6 +38,14 @@ test('IndexNow delta includes new, changed, and deleted public URLs only', () =>
   assert.ok(!urls.includes('https://loginscout.com/login'));
 });
 
+test('IndexNow catalog map can attach same-day content fingerprints', () => {
+  const map = catalogUrlMap(
+    [{ path: '/help', lastmod: '2026-09-15', changefreq: 'monthly', priority: 0.6 }],
+    { '/help': 'abc123' }
+  );
+  assert.equal(map['https://loginscout.com/help'], '2026-09-15:abc123');
+});
+
 test('IndexNow catalog map skips private paths', () => {
   const map = catalogUrlMap([
     { path: '/', lastmod: '2026-09-15', changefreq: 'weekly', priority: 1 },
@@ -45,6 +54,22 @@ test('IndexNow catalog map skips private paths', () => {
   assert.ok(map['https://loginscout.com/']);
   assert.equal(map['https://loginscout.com/login'], undefined);
   assert.equal(isPrivatePath('/login'), true);
+});
+
+test('IndexNow fingerprints treat same-day HTML edits as updates', () => {
+  const current = {
+    'https://loginscout.com/help': '2026-09-15:aaa111'
+  };
+  const previous = {
+    'https://loginscout.com/help': '2026-09-15:bbb222'
+  };
+  assert.deepEqual(indexNowUrlList(current, previous), ['https://loginscout.com/help']);
+});
+
+test('htmlContentFingerprint is stable for the same HTML', () => {
+  const html = '<title>Help</title><link rel="canonical" href="https://loginscout.com/help"><h1>Help Center</h1><p>Free does not issue a mailbox.</p>';
+  assert.equal(htmlContentFingerprint(html), htmlContentFingerprint(html));
+  assert.notEqual(htmlContentFingerprint(html), htmlContentFingerprint(`${html} changed`));
 });
 
 test('unchanged catalog URLs are not resubmitted', () => {
