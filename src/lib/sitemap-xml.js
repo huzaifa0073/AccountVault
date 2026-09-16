@@ -126,7 +126,7 @@ export function sanitizeLastmod(value) {
 /** @param {unknown} value */
 export function sanitizePriority(value) {
   const num = typeof value === 'number' ? value : Number(value);
-  if (!Number.isFinite(num)) return 0.5;
+  if (!Number.isFinite(num)) return '0.5';
   return Math.min(1, Math.max(0, num)).toFixed(1);
 }
 

@@ -76,8 +76,8 @@ test('buildSitemapXml uses catalog lastmod when enrichment succeeds', () => {
     assert.match(xml, new RegExp(`<loc>https://loginscout\\.com${entry.path === '/' ? '/' : entry.path}</loc>`));
     assert.match(xml, new RegExp(`<lastmod>${entry.lastmod}</lastmod>`));
   }
-  assert.doesNotMatch(xml, /https:\/\/loginscout\.com\/login/);
-  assert.doesNotMatch(xml, /https:\/\/loginscout\.com\/app/);
+  assert.doesNotMatch(xml, /<loc>https:\/\/loginscout\.com\/login<\/loc>/);
+  assert.doesNotMatch(xml, /<loc>https:\/\/loginscout\.com\/app/);
 });
 
 test('buildSitemapXml never throws on poison catalog rows', () => {
@@ -102,8 +102,8 @@ test('buildSitemapXml never throws on poison catalog rows', () => {
   assert.match(xml, /<loc>https:\/\/loginscout\.com\/help<\/loc>/);
   assert.match(xml, /<loc>https:\/\/loginscout\.com\/features<\/loc>/);
   assert.match(xml, /<priority>0.5<\/priority>/);
-  assert.doesNotMatch(xml, /\/login/);
-  assert.doesNotMatch(xml, /\/app\/settings/);
+  assert.doesNotMatch(xml, /<loc>https:\/\/loginscout\.com\/login<\/loc>/);
+  assert.doesNotMatch(xml, /<loc>https:\/\/loginscout\.com\/app/);
 });
 
 test('empty or throwing catalogs fall back to the static public list', () => {
