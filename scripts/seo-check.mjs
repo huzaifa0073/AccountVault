@@ -18,6 +18,11 @@ import {
 } from '../src/lib/seo-catalog.js';
 import { SITE_URL, canonicalUrl, isStructuredDataImage } from '../src/lib/seo.js';
 import { DEFAULT_INDEXNOW_KEY } from '../src/lib/indexnow.js';
+import {
+  INDEXNOW_KEY_PATH,
+  SITEMAP_CACHE_CONTROL,
+  isValidSitemapXml
+} from '../src/lib/sitemap-xml.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'dist');
@@ -80,6 +85,12 @@ function hasType(node, type) {
 }
 
 const sitemap = readFileSync(join(dist, 'sitemap.xml'), 'utf8');
+if (!isValidSitemapXml(sitemap)) {
+  errors.push('dist/sitemap.xml is not a valid urlset (must not be HTML or empty)');
+}
+if (/<html[\s>]/i.test(sitemap)) {
+  errors.push('dist/sitemap.xml looks like HTML rather than a urlset');
+}
 const sitemapLocs = [...sitemap.matchAll(/<loc>\s*([^<]+)\s*<\/loc>/g)].map((m) => m[1].trim());
 const sitemapLastmod = new Map(
   [...sitemap.matchAll(/<loc>\s*([^<]+)\s*<\/loc>[\s\S]*?<lastmod>\s*([^<]+)\s*<\/lastmod>/g)].map((m) => [
@@ -708,6 +719,32 @@ if (!existsSync(indexNowKeyFile)) {
   errors.push(`IndexNow key file missing: /${DEFAULT_INDEXNOW_KEY}.txt`);
 } else if (readFileSync(indexNowKeyFile, 'utf8').trim() !== DEFAULT_INDEXNOW_KEY) {
   errors.push('IndexNow key file contents do not match the key filename');
+}
+if (INDEXNOW_KEY_PATH !== `/${DEFAULT_INDEXNOW_KEY}.txt`) {
+  errors.push('sitemap-xml IndexNow path drifted from DEFAULT_INDEXNOW_KEY');
+}
+
+const headersFile = readFileSync(join(root, 'static/_headers'), 'utf8');
+const sitemapHeaderBlock = (headersFile.match(/\/sitemap\.xml\n(?:[ \t]+[^\n]+\n)*/)?.[0] || '').trim();
+if (!sitemapHeaderBlock.startsWith('/sitemap.xml')) {
+  errors.push('static/_headers missing /sitemap.xml block');
+} else {
+  if (!/Cache-Control:\s*public/i.test(sitemapHeaderBlock)) {
+    errors.push('sitemap _headers Cache-Control must stay public for crawlers');
+  }
+  if (/no-store/i.test(sitemapHeaderBlock)) {
+    errors.push('sitemap _headers must not set no-store');
+  }
+  if (!sitemapHeaderBlock.includes('stale-if-error')) {
+    errors.push('sitemap _headers should keep stale-if-error for crawler retries');
+  }
+  if (!SITEMAP_CACHE_CONTROL.includes('public') || /no-store/i.test(SITEMAP_CACHE_CONTROL)) {
+    errors.push('SITEMAP_CACHE_CONTROL must stay public and must not be no-store');
+  }
+}
+
+if (!existsSync(join(root, 'functions/sitemap.xml.js'))) {
+  errors.push('functions/sitemap.xml.js missing (sitemap route must fail soft)');
 }
 
 const ogDefault = join(dist, 'og-image.jpg');
