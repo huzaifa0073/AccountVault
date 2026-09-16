@@ -24,6 +24,17 @@ These steps are dashboard-only. Code cannot complete them, and this repository s
 
 Request indexing only for URLs that are new or substantially rewritten. Then wait for Performance → Queries (often days to weeks). Empty Performance reports on a young property are normal — they are not a code bug.
 
+## If `/sitemap.xml` returns 5xx
+
+In-repo, `/sitemap.xml` is a static urlset generated at build (`scripts/generate-sitemap.mjs`) and fail-soft served by `functions/sitemap.xml.js` plus middleware. Catalog / lastmod errors must still return HTTP 200 XML. This repository still has **no Search Console coverage numbers**.
+
+If production still 500s after deploy, that is usually a Cloudflare Worker isolate error (1101) in front of Pages. Infrastructure Bot — dashboard only, not in git:
+
+1. Zone **loginscout.com** → Caching → Cache Rules → add a rule: hostname equals `loginscout.com` and URI Path equals `/sitemap.xml` (also `/robots.txt` and `/b19ceec9e553ed0b257ac6e5a0289c1a.txt`). Eligible for cache. Edge TTL 1 hour. Respect origin `stale-if-error`. Serve stale on origin error if the UI offers it.
+2. Security → WAF / Bot Fight Mode: skip or allowlisted exception for `/sitemap.xml`, `/robots.txt`, and the IndexNow `.txt` so Googlebot/Bingbot are not challenged. Do not put a JS challenge on those paths.
+3. Confirm there is no Transform Rule rewriting `/sitemap.xml` to HTML. Keep the existing www → apex 301 (middleware already does this; a zone Redirect Rule for `www` → `https://loginscout.com` is extra insurance).
+4. After deploy: `curl -sS -D - -o /tmp/sitemap.xml -w '%{http_code}\n' https://loginscout.com/sitemap.xml` must be `200`, `content-type: application/xml`, body starts with `<urlset`, and `cf-cache-status` should eventually be `HIT`/`EXPIRED`/`REVALIDATED` rather than a 5xx. Repeat for `https://loginscout.com/b19ceec9e553ed0b257ac6e5a0289c1a.txt` (200, body equals the filename).
+
 ## What engineering already shipped
 
 - Unique titles, descriptions, canonicals, and one H1 on public catalog URLs (build `seo-check`)
