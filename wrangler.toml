@@ -1,5 +1,6 @@
 name = "account-vault"
 compatibility_date = "2024-09-23"
+account_id = "6ad108657877669406a41cc47fe2b254"
 
 # pages_build_output_dir is set in the Cloudflare Pages project (dist).
 # Keeping it out of this file lets `wrangler pages dev -- <vite>` work locally.
