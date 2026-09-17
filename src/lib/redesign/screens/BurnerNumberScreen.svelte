@@ -114,7 +114,7 @@
   $: hasSelectedSms = Boolean(selected?.sms?.length);
   $: selectedStatus = displayStatus(selected?.status, selected?.sms);
   $: expiresInSeconds = secondsUntilExpiration(selected?.expires);
-  $: selectedExpired = expiresInSeconds === 0;
+  $: selectedExpired = expiresInSeconds === 0 || ['TIMEOUT', 'EXPIRED'].includes(selectedStatus);
   $: displaySelectedStatus =
     selectedExpired && !hasSelectedSms && !isTerminalStatus(selectedStatus)
       ? 'EXPIRED'
@@ -700,6 +700,8 @@
           <span class="font-medium {selectedExpired ? 'text-danger font-semibold' : expiresInSeconds != null && expiresInSeconds <= 300 ? 'text-warn font-semibold' : 'text-ink'}">
             {#if selectedExpired}
               Expired
+            {:else if isTerminalStatus(selectedStatus)}
+              {formatStatus(selectedStatus)}
             {:else if expiresInSeconds != null}
               Expires in {formatCountdown(expiresInSeconds)}
             {:else if selected.expires}
@@ -1125,11 +1127,11 @@
                 </p>
                 <div class="mt-2 flex flex-wrap items-center gap-2">
                   <Badge tone={statusTone(displaySelectedStatus)}>{formatStatus(displaySelectedStatus)}</Badge>
-                  {#if expiresInSeconds != null}
+                  {#if expiresInSeconds != null && !isTerminalStatus(selectedStatus)}
                     <span class="text-[12px] {expiresInSeconds <= 300 ? 'text-warn' : 'text-mute'}">
                       {selectedExpired ? 'Expired' : `Expires in ${formatCountdown(expiresInSeconds)}`}
                     </span>
-                  {:else if selected.expires}
+                  {:else if selected.expires && !isTerminalStatus(selectedStatus)}
                     <span class="text-[12px] text-mute">Expires {selected.expires}</span>
                   {/if}
                 </div>
@@ -1252,7 +1254,7 @@
               </ul>
             {:else}
               <EmptyState
-                title={selectedExpired ? 'Expired' : 'Waiting for SMS'}
+                title={selectedExpired ? 'Expired' : isTerminalStatus(selectedStatus) ? formatStatus(selectedStatus) : 'Waiting for SMS'}
                 body={waitingForSms
                   ? 'We’ll check automatically. Tap Pull SMS anytime.'
                   : selectedExpired
