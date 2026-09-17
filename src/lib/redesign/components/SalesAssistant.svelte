@@ -909,8 +909,12 @@
     z-index: 40;
   }
 
-  @media (max-width: 639px) {
-    .sales-widget { right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); }
+  @media (max-width: 768px) {
+    .sales-widget {
+      right: 12px;
+      bottom: calc(12px + env(safe-area-inset-bottom));
+      z-index: 30;
+    }
     .sales-widget.sales-widget-open { inset: 0; z-index: 70; display: block; }
     .sales-panel {
       position: fixed;
@@ -922,8 +926,18 @@
       grid-template-rows: auto minmax(0, 1fr) auto auto;
     }
     .sales-messages { padding: 18px 16px; }
-    .sales-trigger { min-height: 46px; min-width: 0; padding: 0 12px 0 6px; gap: 7px; }
-    .sales-trigger-label { font-size: 12px; }
+    .sales-trigger {
+      min-height: 42px;
+      height: 42px;
+      width: 42px;
+      min-width: 42px;
+      padding: 0;
+      border-radius: 9999px;
+      justify-content: center;
+      gap: 0;
+    }
+    .sales-trigger-label { display: none; }
+    .sales-trigger-avatar { display: flex; align-items: center; justify-content: center; }
     :global(.chat-header) { padding-top: calc(12px + env(safe-area-inset-top)); }
   }
 

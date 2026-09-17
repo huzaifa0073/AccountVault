@@ -127,7 +127,7 @@
   class="flex h-full shrink-0 flex-col transition-[width,box-shadow,transform] duration-200 lg:static lg:z-auto {collapsed
     ? 'lg:w-[72px]'
     : 'lg:w-[260px]'} {mobileOpen
-    ? 'fixed inset-y-0 left-0 z-40 w-[280px] rounded-none border-r border-[var(--color-line)] bg-[var(--color-paper)]'
+    ? 'fixed inset-y-0 left-0 z-50 w-[280px] rounded-none border-r border-[var(--color-line)] bg-[var(--color-paper)]'
     : 'max-lg:hidden'} {$$props.class || ''}"
   aria-label="Vault navigation"
 >
