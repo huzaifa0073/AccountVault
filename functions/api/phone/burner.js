@@ -76,6 +76,61 @@ function mergeStoredSms(publicOrder, storedOrder) {
   };
 }
 
+function activationHistoryRows(payload) {
+  if (Array.isArray(payload)) return payload;
+  if (!payload || typeof payload !== 'object') return [];
+  const rows = payload.Data ?? payload.data ?? payload.orders ?? payload.items;
+  return Array.isArray(rows) ? rows : [];
+}
+
+function mergeProviderSms(publicOrder, recoveredOrder) {
+  if (!publicOrder || publicOrder.sms?.length || !recoveredOrder?.sms?.length) return publicOrder;
+  const sms = recoveredOrder.sms;
+  const latestSms = sms[0] || null;
+  return {
+    ...publicOrder,
+    sms,
+    latestSms,
+    latestCode: recoveredOrder.latestCode || latestSms?.code || '',
+    messagePending: false
+  };
+}
+
+/**
+ * 5sim can briefly report an activation as RECEIVED before its check response
+ * includes the message. Its activation history is a second authoritative view
+ * of the same order and often already contains that payload. Match by the
+ * exact provider order id so an SMS from another activation can never leak.
+ */
+async function loadProviderOrder(env, orderId) {
+  const current = assertProviderOrder(
+    publicOrderView(await fivesimFetch(env, `/user/check/${orderId}`, { fresh: true })),
+    orderId
+  );
+  if (!current.messagePending) return current;
+
+  try {
+    const history = await fivesimFetch(env, '/user/orders', {
+      fresh: true,
+      searchParams: {
+        category: 'activation',
+        limit: 100,
+        offset: 0,
+        order: 'id',
+        reverse: true
+      }
+    });
+    const recovered = activationHistoryRows(history)
+      .map((item) => publicOrderView(item))
+      .find((item) => item?.id === orderId);
+    return mergeProviderSms(current, recovered);
+  } catch {
+    // Keep the valid check response. The next poll can retry recovery without
+    // turning a temporary history failure into a failed burner-number check.
+    return current;
+  }
+}
+
 async function loadCountries(env) {
   try {
     const payload = await fivesimFetch(env, '/guest/countries', { auth: false });
@@ -136,10 +191,9 @@ async function refreshedBurnerAccess(env, userId) {
   if (!orderId) return { access, verifiedOrderId: '' };
 
   try {
-    const providerOrder = await fivesimFetch(env, `/user/check/${orderId}`);
     const storedOrder = await getOwnedBurnerOrder(env, userId, orderId);
     const publicOrder = mergeStoredSms(
-      assertProviderOrder(publicOrderView(providerOrder), orderId),
+      await loadProviderOrder(env, orderId),
       storedOrder
     );
     await reconcileBurnerOrder(env, userId, publicOrder);
@@ -248,8 +302,7 @@ export async function onRequestPost({ request, env }) {
     if (action === 'check') {
       const id = sanitizeOrderId(body.id || body.orderId);
       const storedOrder = await requireOwnedOrder(env, user.userId, id);
-      const order = await fivesimFetch(env, `/user/check/${id}`);
-      const publicOrder = mergeStoredSms(assertProviderOrder(publicOrderView(order), id), storedOrder);
+      const publicOrder = mergeStoredSms(await loadProviderOrder(env, id), storedOrder);
       await reconcileBurnerOrder(env, user.userId, publicOrder);
       access = await getBurnerAccess(env, user.userId);
       quota = publicQuotaView(access);
@@ -264,7 +317,7 @@ export async function onRequestPost({ request, env }) {
         try {
           const storedOrder = await requireOwnedOrder(env, user.userId, id);
           const checkedOrder = mergeStoredSms(
-            assertProviderOrder(publicOrderView(await fivesimFetch(env, `/user/check/${id}`)), id),
+            await loadProviderOrder(env, id),
             storedOrder
           );
           await reconcileBurnerOrder(env, user.userId, checkedOrder);

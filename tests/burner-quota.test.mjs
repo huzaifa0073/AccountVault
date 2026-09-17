@@ -524,6 +524,127 @@ test('check API returns persisted SMS when a later 5sim response is received-but
   }
 });
 
+test('check API recovers an exact received SMS from 5sim activation history', async () => {
+  const env = { ...testEnv(), FIVESIM_API_KEY: 'test-key' };
+  const username = 'burner-test';
+  const authHash = 'd'.repeat(64);
+  env.DB.database.exec(
+    `CREATE TABLE vault_users (username TEXT PRIMARY KEY, auth_hash TEXT NOT NULL);
+     INSERT INTO vault_users (username, auth_hash) VALUES ('${username}', '${authHash}');`
+  );
+  await consumeBurnerBuy(env, username, {
+    orderId: '1093351339',
+    product: 'telegram',
+    country: 'usa',
+    limit: 1
+  });
+
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  globalThis.fetch = async (url, init) => {
+    const parsed = new URL(url);
+    requests.push({ parsed, init });
+    if (parsed.pathname.endsWith('/check/1093351339')) {
+      return Response.json({ id: 1093351339, status: 'RECEIVED', sms: [] });
+    }
+    if (parsed.pathname.endsWith('/user/orders')) {
+      return Response.json({
+        Data: [
+          { id: 1093351338, status: 'RECEIVED', sms: [{ text: 'Wrong code 111111' }] },
+          {
+            id: 1093351339,
+            status: 'RECEIVED',
+            sms: [{ sender: 'Telegram', text: 'Telegram code: 628194', code: '628194' }]
+          }
+        ]
+      });
+    }
+    throw new Error(`Unexpected provider request: ${parsed.pathname}`);
+  };
+
+  try {
+    const response = await onRequestPost({
+      request: new Request('https://vault.example/api/phone/burner', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          action: 'check',
+          id: '1093351339',
+          username,
+          authHash
+        })
+      }),
+      env
+    });
+    const body = await response.json();
+    const stored = await getOwnedBurnerOrder(env, username, '1093351339');
+
+    assert.equal(response.status, 200);
+    assert.equal(body.order.sms[0].text, 'Telegram code: 628194');
+    assert.equal(body.order.latestCode, '628194');
+    assert.equal(body.order.messagePending, false);
+    assert.equal(stored.smsReceived, true);
+    assert.equal(stored.latestCode, '628194');
+    assert.equal(requests.some(({ parsed }) => parsed.pathname.endsWith('/user/orders')), true);
+    assert.equal(requests.every(({ init }) => init.cache === 'no-store'), true);
+    assert.equal(
+      requests.every(({ init }) => init.headers['Cache-Control'] === 'no-cache, no-store'),
+      true
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('check API never substitutes SMS from a different activation history order', async () => {
+  const env = { ...testEnv(), FIVESIM_API_KEY: 'test-key' };
+  const username = 'burner-test';
+  const authHash = 'e'.repeat(64);
+  env.DB.database.exec(
+    `CREATE TABLE vault_users (username TEXT PRIMARY KEY, auth_hash TEXT NOT NULL);
+     INSERT INTO vault_users (username, auth_hash) VALUES ('${username}', '${authHash}');`
+  );
+  await consumeBurnerBuy(env, username, {
+    orderId: '3601',
+    product: 'telegram',
+    country: 'usa',
+    limit: 1
+  });
+
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const path = new URL(url).pathname;
+    if (path.endsWith('/check/3601')) {
+      return Response.json({ id: 3601, status: 'RECEIVED', sms: [] });
+    }
+    if (path.endsWith('/user/orders')) {
+      return Response.json({
+        data: [{ id: 3602, status: 'RECEIVED', sms: [{ text: 'Do not expose 445566' }] }]
+      });
+    }
+    throw new Error(`Unexpected provider request: ${path}`);
+  };
+
+  try {
+    const response = await onRequestPost({
+      request: new Request('https://vault.example/api/phone/burner', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'check', id: '3601', username, authHash })
+      }),
+      env
+    });
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(body.order.sms, []);
+    assert.equal(body.order.latestCode, '');
+    assert.equal(body.order.messagePending, true);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test('check API rejects another user order before contacting 5sim', async () => {
   const env = {
     ...testEnv(),

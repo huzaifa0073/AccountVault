@@ -65,7 +65,11 @@ function extractErrorMessage(payload, fallback) {
   return fallback;
 }
 
-export async function fivesimFetch(env, path, { auth = true, searchParams } = {}) {
+export async function fivesimFetch(
+  env,
+  path,
+  { auth = true, searchParams, fresh = false } = {}
+) {
   const url = new URL(`${FIVESIM_BASE}${path.startsWith('/') ? path : `/${path}`}`);
   if (searchParams && typeof searchParams === 'object') {
     for (const [key, value] of Object.entries(searchParams)) {
@@ -78,12 +82,20 @@ export async function fivesimFetch(env, path, { auth = true, searchParams } = {}
   if (auth) {
     headers.Authorization = `Bearer ${assertFivesimConfigured(env)}`;
   }
+  if (fresh) {
+    // Order status is time-sensitive. Ask every intermediary for the current
+    // provider response instead of accepting a cached RECEIVED snapshot that
+    // may still be missing the SMS payload.
+    headers['Cache-Control'] = 'no-cache, no-store';
+    headers.Pragma = 'no-cache';
+  }
 
   let response;
   try {
     response = await fetch(url.toString(), {
       method: 'GET',
-      headers
+      headers,
+      ...(fresh ? { cache: 'no-store' } : {})
     });
   } catch (err) {
     const error = new Error(err?.message || 'Could not reach 5sim.');
@@ -129,9 +141,9 @@ function smsCandidates(order) {
     else if (value != null && value !== '') candidates.push(value);
   };
 
-  append(order.sms);
-  append(order.messages);
-  append(order.message);
+  append(order.sms ?? order.SMS);
+  append(order.messages ?? order.Messages);
+  append(order.message ?? order.Message);
 
   // Some provider responses expose the received payload directly on the
   // activation instead of in sms[]. Do not discard that payload.
@@ -177,20 +189,20 @@ export function publicOrderView(payload) {
 
   const latestSms = sms[0] || null;
   return {
-    id: order.id != null ? String(order.id) : '',
-    phone: order.phone || '',
-    operator: order.operator || '',
-    product: order.product || '',
-    price: order.price ?? null,
-    status: order.status || '',
-    expires: order.expires || '',
-    country: order.country || '',
-    createdAt: order.created_at || '',
+    id: order.id != null || order.ID != null ? String(order.id ?? order.ID) : '',
+    phone: order.phone || order.Phone || '',
+    operator: order.operator || order.Operator || '',
+    product: order.product || order.Product || '',
+    price: order.price ?? order.Price ?? null,
+    status: order.status || order.Status || '',
+    expires: order.expires || order.Expires || '',
+    country: order.country || order.Country || '',
+    createdAt: order.created_at || order.createdAt || order.CreatedAt || '',
     sms,
     latestCode: latestSms?.code || extractCodeFromText(latestSms?.text || '') || '',
     latestSms,
     messagePending:
-      String(order.status || '').trim().toUpperCase() === 'RECEIVED' && sms.length === 0
+      String(order.status || order.Status || '').trim().toUpperCase() === 'RECEIVED' && sms.length === 0
   };
 }
 
