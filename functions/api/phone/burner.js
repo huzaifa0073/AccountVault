@@ -4,6 +4,7 @@ import {
   consumeBurnerPurchase,
   currentBurnerOrderId,
   getBurnerAccess,
+  getOwnedBurnerOrder,
   publicQuotaView,
   reconcileBurnerOrder
 } from '../../_shared/burner-quota.js';
@@ -45,6 +46,34 @@ function quotaExceeded(access) {
     },
     403
   );
+}
+
+async function requireOwnedOrder(env, userId, orderId) {
+  const stored = await getOwnedBurnerOrder(env, userId, orderId);
+  if (stored) return stored;
+  const error = new Error('Burner number not found.');
+  error.status = 404;
+  throw error;
+}
+
+function assertProviderOrder(publicOrder, expectedId) {
+  if (publicOrder?.id === expectedId) return publicOrder;
+  const error = new Error('The provider returned an invalid burner order.');
+  error.status = 502;
+  throw error;
+}
+
+function mergeStoredSms(publicOrder, storedOrder) {
+  if (!publicOrder || publicOrder.sms?.length || !storedOrder?.sms?.length) return publicOrder;
+  const sms = storedOrder.sms;
+  const latestSms = sms[0] || null;
+  return {
+    ...publicOrder,
+    sms,
+    latestSms,
+    latestCode: latestSms?.code || '',
+    messagePending: false
+  };
 }
 
 async function loadCountries(env) {
@@ -108,7 +137,11 @@ async function refreshedBurnerAccess(env, userId) {
 
   try {
     const providerOrder = await fivesimFetch(env, `/user/check/${orderId}`);
-    const publicOrder = publicOrderView(providerOrder);
+    const storedOrder = await getOwnedBurnerOrder(env, userId, orderId);
+    const publicOrder = mergeStoredSms(
+      assertProviderOrder(publicOrderView(providerOrder), orderId),
+      storedOrder
+    );
     await reconcileBurnerOrder(env, userId, publicOrder);
     access = await getBurnerAccess(env, userId);
     return { access, verifiedOrderId: publicOrder?.id || '' };
@@ -214,8 +247,9 @@ export async function onRequestPost({ request, env }) {
 
     if (action === 'check') {
       const id = sanitizeOrderId(body.id || body.orderId);
+      const storedOrder = await requireOwnedOrder(env, user.userId, id);
       const order = await fivesimFetch(env, `/user/check/${id}`);
-      const publicOrder = publicOrderView(order);
+      const publicOrder = mergeStoredSms(assertProviderOrder(publicOrderView(order), id), storedOrder);
       await reconcileBurnerOrder(env, user.userId, publicOrder);
       access = await getBurnerAccess(env, user.userId);
       quota = publicQuotaView(access);
@@ -224,10 +258,15 @@ export async function onRequestPost({ request, env }) {
 
     if (action === 'cancel') {
       const id = sanitizeOrderId(body.id || body.orderId);
+      await requireOwnedOrder(env, user.userId, id);
       let providerStateWasVerified = refreshed.verifiedOrderId === id;
       if (!providerStateWasVerified) {
         try {
-          const checkedOrder = publicOrderView(await fivesimFetch(env, `/user/check/${id}`));
+          const storedOrder = await requireOwnedOrder(env, user.userId, id);
+          const checkedOrder = mergeStoredSms(
+            assertProviderOrder(publicOrderView(await fivesimFetch(env, `/user/check/${id}`)), id),
+            storedOrder
+          );
           await reconcileBurnerOrder(env, user.userId, checkedOrder);
           providerStateWasVerified = Boolean(checkedOrder?.id === id);
         } catch {
@@ -236,7 +275,8 @@ export async function onRequestPost({ request, env }) {
         }
       }
       const order = await fivesimFetch(env, `/user/cancel/${id}`);
-      const publicOrder = publicOrderView(order);
+      const storedOrder = await requireOwnedOrder(env, user.userId, id);
+      const publicOrder = mergeStoredSms(assertProviderOrder(publicOrderView(order), id), storedOrder);
       await reconcileBurnerOrder(env, user.userId, publicOrder, {
         allowRefund: providerStateWasVerified
       });
@@ -247,8 +287,9 @@ export async function onRequestPost({ request, env }) {
 
     if (action === 'finish') {
       const id = sanitizeOrderId(body.id || body.orderId);
+      const storedOrder = await requireOwnedOrder(env, user.userId, id);
       const order = await fivesimFetch(env, `/user/finish/${id}`);
-      const publicOrder = publicOrderView(order);
+      const publicOrder = mergeStoredSms(assertProviderOrder(publicOrderView(order), id), storedOrder);
       await reconcileBurnerOrder(env, user.userId, publicOrder);
       access = await getBurnerAccess(env, user.userId);
       quota = publicQuotaView(access);

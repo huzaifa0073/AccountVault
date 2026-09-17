@@ -122,16 +122,58 @@ export async function fivesimFetch(env, path, { auth = true, searchParams } = {}
   return data;
 }
 
-export function publicOrderView(order) {
-  if (!order || typeof order !== 'object') return null;
-  const sms = Array.isArray(order.sms)
-    ? order.sms.map((item) => ({
-        createdAt: item?.created_at || item?.date || '',
-        sender: item?.sender || item?.phone_from || '',
-        text: item?.text || item?.code || '',
-        code: item?.code || extractCodeFromText(item?.text || '') || ''
-      }))
-    : [];
+function smsCandidates(order) {
+  const candidates = [];
+  const append = (value) => {
+    if (Array.isArray(value)) candidates.push(...value);
+    else if (value != null && value !== '') candidates.push(value);
+  };
+
+  append(order.sms);
+  append(order.messages);
+  append(order.message);
+
+  // Some provider responses expose the received payload directly on the
+  // activation instead of in sms[]. Do not discard that payload.
+  if (!candidates.length && (order.text || order.code || order.smsCode || order.sms_code)) {
+    append({
+      created_at: order.sms_created_at || order.updated_at || '',
+      sender: order.sender || order.phone_from || '',
+      text: order.text || order.message || '',
+      code: order.code || order.smsCode || order.sms_code || ''
+    });
+  }
+
+  return candidates;
+}
+
+function publicSmsView(item) {
+  const value = typeof item === 'string' || typeof item === 'number' ? { text: String(item) } : item;
+  if (!value || typeof value !== 'object') return null;
+  const text = String(value.text || value.message || value.body || value.sms || value.code || '').trim();
+  const code = String(value.code || value.smsCode || value.sms_code || '').trim() || extractCodeFromText(text);
+  if (!text && !code) return null;
+  return {
+    createdAt: value.created_at || value.createdAt || value.date || value.received_at || '',
+    sender: value.sender || value.phone_from || value.from || '',
+    text: text || code,
+    code
+  };
+}
+
+export function publicOrderView(payload) {
+  if (!payload || typeof payload !== 'object') return null;
+  const order = payload.order && typeof payload.order === 'object' ? payload.order : payload;
+  const seen = new Set();
+  const sms = smsCandidates(order)
+    .map(publicSmsView)
+    .filter(Boolean)
+    .filter((item) => {
+      const key = `${item.createdAt}\u0000${item.sender}\u0000${item.text}\u0000${item.code}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
 
   const latestSms = sms[0] || null;
   return {
@@ -146,16 +188,19 @@ export function publicOrderView(order) {
     createdAt: order.created_at || '',
     sms,
     latestCode: latestSms?.code || extractCodeFromText(latestSms?.text || '') || '',
-    latestSms
+    latestSms,
+    messagePending:
+      String(order.status || '').trim().toUpperCase() === 'RECEIVED' && sms.length === 0
   };
 }
 
 export function extractCodeFromText(text) {
-  const value = String(text || '');
+  const value = String(text || '').trim();
   const match =
     value.match(/\b(\d{4,8})\b/) ||
-    value.match(/code[:\s]+(\d{4,8})/i) ||
-    value.match(/(\d{3}-\d{3})/);
+    value.match(/\b(\d{3}-\d{3})\b/) ||
+    value.match(/(?:verification\s+code|code|otp|pin)(?:\s+(?:is|number))?[\s:#-]+([a-z0-9]{4,8})\b/i) ||
+    value.match(/\b((?=[a-z0-9]{4,8}\b)(?=[a-z0-9]*[a-z])(?=[a-z0-9]*\d)[a-z0-9]+)\b/i);
   return match?.[1] || '';
 }
 

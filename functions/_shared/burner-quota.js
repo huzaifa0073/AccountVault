@@ -59,6 +59,7 @@ export async function ensureBurnerTables(env) {
       period TEXT NOT NULL,
       status TEXT NOT NULL DEFAULT '',
       sms_received INTEGER NOT NULL DEFAULT 0,
+      sms_json TEXT NOT NULL DEFAULT '[]',
       spend_source TEXT NOT NULL DEFAULT 'quota',
       quota_refund_token TEXT NOT NULL DEFAULT '',
       quota_refunded_at TEXT,
@@ -80,6 +81,13 @@ export async function ensureBurnerTables(env) {
   try {
     await env.DB.prepare(
       `ALTER TABLE burner_orders ADD COLUMN spend_source TEXT NOT NULL DEFAULT 'quota'`
+    ).run();
+  } catch {
+    // Column already exists on newer databases.
+  }
+  try {
+    await env.DB.prepare(
+      `ALTER TABLE burner_orders ADD COLUMN sms_json TEXT NOT NULL DEFAULT '[]'`
     ).run();
   } catch {
     // Column already exists on newer databases.
@@ -109,6 +117,62 @@ function refundToken(orderId, now) {
 
 function normalizeSpendSource(value) {
   return String(value || '').trim().toLowerCase() === 'credit' ? 'credit' : 'quota';
+}
+
+function safeStoredSms(order) {
+  if (!Array.isArray(order?.sms)) return [];
+  return order.sms
+    .filter((item) => item && typeof item === 'object' && (item.text || item.code))
+    .slice(0, 20)
+    .map((item) => ({
+      createdAt: String(item.createdAt || ''),
+      sender: String(item.sender || ''),
+      text: String(item.text || ''),
+      code: String(item.code || '')
+    }));
+}
+
+/** Returns a stored order only when it belongs to the authenticated user. */
+export async function getOwnedBurnerOrder(env, userId, orderId) {
+  const id = String(orderId || '').trim();
+  if (!id || !userId) return null;
+  await ensureBurnerTables(env);
+
+  const row = await env.DB.prepare(
+    `SELECT order_id, status, sms_received, sms_json
+     FROM burner_orders WHERE order_id = ? AND user_id = ?`
+  )
+    .bind(id, userId)
+    .first();
+
+  if (row) {
+    let sms = [];
+    try {
+      const parsed = JSON.parse(String(row.sms_json || '[]'));
+      if (Array.isArray(parsed)) sms = parsed;
+    } catch {
+      sms = [];
+    }
+    const latestSms = sms[0] || null;
+    return {
+      id: String(row.order_id),
+      status: String(row.status || ''),
+      sms,
+      latestSms,
+      latestCode: String(latestSms?.code || ''),
+      smsReceived: Number(row.sms_received || 0) === 1
+    };
+  }
+
+  // Orders bought before burner_orders was introduced can be adopted only
+  // when the current user's own usage row identifies the same activation.
+  const legacy = await env.DB.prepare(
+    `SELECT last_order_id FROM burner_usage
+     WHERE user_id = ? AND period = ? AND buy_count > 0 AND last_order_id = ?`
+  )
+    .bind(userId, burnerPeriodKey(), id)
+    .first();
+  return legacy ? { id, status: '', sms: [], latestSms: null, latestCode: '', smsReceived: false } : null;
 }
 
 export async function getExtraNumberCredits(env, userId) {
@@ -172,16 +236,21 @@ export async function syncBurnerOrder(
   }
 
   const smsReceived = burnerOrderHasSms(order) ? 1 : 0;
+  const smsJson = JSON.stringify(safeStoredSms(order));
   const source = normalizeSpendSource(spendSource);
   await env.DB.prepare(
     `INSERT INTO burner_orders (
-       order_id, user_id, period, status, sms_received, spend_source, created_at, updated_at
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       order_id, user_id, period, status, sms_received, sms_json, spend_source, created_at, updated_at
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(order_id, user_id) DO UPDATE SET
        status = excluded.status,
        sms_received = CASE
          WHEN burner_orders.sms_received = 1 OR excluded.sms_received = 1 THEN 1
          ELSE 0
+       END,
+       sms_json = CASE
+         WHEN excluded.sms_received = 1 THEN excluded.sms_json
+         ELSE burner_orders.sms_json
        END,
        spend_source = CASE
          WHEN burner_orders.spend_source IN ('quota', 'credit') THEN burner_orders.spend_source
@@ -193,7 +262,17 @@ export async function syncBurnerOrder(
        END,
        updated_at = excluded.updated_at`
   )
-    .bind(orderId, userId, period, String(order?.status || ''), smsReceived, source, now, now)
+    .bind(
+      orderId,
+      userId,
+      period,
+      String(order?.status || ''),
+      smsReceived,
+      smsJson,
+      source,
+      now,
+      now
+    )
     .run();
 
   return true;

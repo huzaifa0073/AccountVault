@@ -29,6 +29,7 @@
   const DEFAULT_COUNTRY = 'usa';
   const DEFAULT_OPERATOR = 'any';
   const DEFAULT_PRODUCT = 'telegram';
+  const MAX_RECEIVED_EMPTY_POLLS = 8;
 
   const vault = getVaultContext();
   const { state } = vault;
@@ -56,6 +57,10 @@
   let productsTimer;
   let lastProductQuery = '';
   let bootstrapped = false;
+  let receivedEmptyAttempts = {};
+  let checkingOrderIds = new Set();
+  let successOrderId = '';
+  let successTimer;
 
   $: snap = $state ?? {};
   $: vaultAccounts = snap.accounts ?? [];
@@ -93,10 +98,21 @@
           : ''
   }));
   $: selectedProduct = products.find((row) => row.slug === product) || null;
+  $: hasSelectedSms = Boolean(selected?.sms?.length);
+  $: receivedWithoutSms =
+    String(selected?.status || '').toUpperCase() === 'RECEIVED' && !hasSelectedSms;
+  $: selectedRetrievalAttempts = Number(receivedEmptyAttempts[String(selected?.id)] || 0);
+  $: retrievalFailed =
+    receivedWithoutSms && selectedRetrievalAttempts >= MAX_RECEIVED_EMPTY_POLLS;
   $: waitingForSms =
     Boolean(selected?.id) &&
-    !selected?.latestCode &&
-    !isTerminalStatus(selected?.status);
+    !hasSelectedSms &&
+    (!isTerminalStatus(selected?.status) || receivedWithoutSms) &&
+    !retrievalFailed;
+  $: canCancelSelected =
+    Boolean(selected?.id) &&
+    !isTerminalStatus(selected?.status) &&
+    String(selected?.status || '').toUpperCase() !== 'RECEIVED';
   $: productQuery = `${country}::${operator}`;
   $: if (bootstrapped && productQuery && productQuery !== lastProductQuery) {
     lastProductQuery = productQuery;
@@ -119,6 +135,7 @@
   onDestroy(() => {
     stopPolling();
     if (productsTimer) window.clearTimeout(productsTimer);
+    if (successTimer) window.clearTimeout(successTimer);
   });
 
   function stopPolling() {
@@ -181,8 +198,23 @@
   function upsertOrder(nextOrder) {
     if (!nextOrder?.id) return;
     const id = String(nextOrder.id);
+    const previous = orders.find((row) => String(row.id) === id) || null;
+    const incomingSms = Array.isArray(nextOrder.sms) ? nextOrder.sms : [];
+    const previousSms = Array.isArray(previous?.sms) ? previous.sms : [];
+    const sms = incomingSms.length ? incomingSms : previousSms;
+    const latestSms = sms[0] || nextOrder.latestSms || previous?.latestSms || null;
+    const mergedOrder = {
+      ...previous,
+      ...nextOrder,
+      sms,
+      latestSms,
+      latestCode: latestSms?.code || nextOrder.latestCode || previous?.latestCode || '',
+      messagePending:
+        String(nextOrder.status || previous?.status || '').toUpperCase() === 'RECEIVED' &&
+        sms.length === 0
+    };
     const others = orders.filter((row) => String(row.id) !== id);
-    orders = [nextOrder, ...others].slice(0, 20);
+    orders = [mergedOrder, ...others].slice(0, 20);
     selectedId = id;
     persist();
   }
@@ -327,6 +359,9 @@
 
   async function checkOrder(orderId, { silent = false } = {}) {
     if (!orderId) return;
+    const id = String(orderId);
+    if (checkingOrderIds.has(id)) return;
+    checkingOrderIds.add(id);
     if (!silent) {
       busy = true;
       error = '';
@@ -334,18 +369,43 @@
     try {
       const data = await burnerApi('check', { id: orderId });
       if (data.order) {
-        const hadCode = Boolean(
-          orders.find((row) => String(row.id) === String(orderId))?.latestCode
-        );
+        const previous = orders.find((row) => String(row.id) === id);
+        const hadSms = Boolean(previous?.sms?.length);
+        const receivedEmpty =
+          String(data.order.status || '').toUpperCase() === 'RECEIVED' &&
+          !data.order.sms?.length;
+        if (receivedEmpty) {
+          receivedEmptyAttempts = {
+            ...receivedEmptyAttempts,
+            [id]: Number(receivedEmptyAttempts[id] || 0) + 1
+          };
+        } else if (receivedEmptyAttempts[id]) {
+          const nextAttempts = { ...receivedEmptyAttempts };
+          delete nextAttempts[id];
+          receivedEmptyAttempts = nextAttempts;
+        }
         upsertOrder(data.order);
         if (!silent) flash('Checked for SMS');
-        else if (!hadCode && data.order.latestCode) flash('New SMS received');
+        if (!hadSms && data.order.sms?.length) {
+          successOrderId = id;
+          if (successTimer) window.clearTimeout(successTimer);
+          successTimer = window.setTimeout(() => (successOrderId = ''), 1800);
+          flash('New SMS received');
+        }
       }
     } catch (err) {
       if (!silent) error = err.message || 'Could not check order status.';
     } finally {
+      checkingOrderIds.delete(id);
       if (!silent) busy = false;
     }
+  }
+
+  function retryMessage(orderId) {
+    const id = String(orderId || '');
+    if (!id) return;
+    receivedEmptyAttempts = { ...receivedEmptyAttempts, [id]: 0 };
+    void checkOrder(id);
   }
 
   async function cancelOrder(orderId) {
@@ -634,7 +694,7 @@
                   <IconRefresh size={15} stroke={1.7} />
                   Check SMS
                 </Button>
-                {#if waitingForSms}
+                {#if canCancelSelected}
                   <Button
                     variant="danger"
                     size="sm"
@@ -658,20 +718,27 @@
               </div>
             </div>
 
-            {#if selected.latestCode}
+            {#if selected.sms?.length}
               <div
-                class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-paper-2)] px-4 py-3"
+                class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[color-mix(in_oklab,var(--color-ok)_35%,var(--color-line))] bg-[color-mix(in_oklab,var(--color-ok)_9%,var(--color-paper-2))] px-4 py-3 {successOrderId === String(selected.id) ? 'sms-arrived' : ''}"
+                aria-live="polite"
               >
                 <div>
                   <p class="text-[11px] font-medium uppercase tracking-[0.08em] text-mute-2">
-                    Latest code
+                    SMS received
                   </p>
-                  <p class="mt-1 font-mono text-[22px] tracking-[0.18em] text-ink">
-                    {selected.latestCode}
-                  </p>
+                  {#if selected.latestCode}
+                    <p class="mt-1 font-mono text-[22px] tracking-[0.18em] text-ink">
+                      {selected.latestCode}
+                    </p>
+                  {:else}
+                    <p class="mt-1 text-[13px] text-ink-2">The message is ready in your inbox.</p>
+                  {/if}
                 </div>
                 <div class="flex flex-wrap gap-2">
-                  <CopyButton value={selected.latestCode} label="Copy code" />
+                  {#if selected.latestCode}
+                    <CopyButton value={selected.latestCode} label="Copy code" />
+                  {/if}
                   {#if String(selected.status || '').toUpperCase() !== 'FINISHED'}
                     <Button
                       variant="secondary"
@@ -684,15 +751,30 @@
                   {/if}
                 </div>
               </div>
+            {:else if receivedWithoutSms}
+              <div
+                class="mt-4 rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[color-mix(in_oklab,var(--color-warn)_10%,transparent)] px-4 py-3"
+                aria-live="polite"
+              >
+                {#if retrievalFailed}
+                  <p class="text-[13px] font-medium text-ink">
+                    SMS was reported as received, but the message could not be retrieved.
+                  </p>
+                  <Button class="mt-3" variant="secondary" size="sm" on:click={() => retryMessage(selected.id)}>
+                    <IconRefresh size={15} stroke={1.7} />
+                    Try again
+                  </Button>
+                {:else}
+                  <p class="text-[13px] font-medium text-ink">SMS received — retrieving message…</p>
+                  <p class="mt-1 text-[12px] text-mute">Keeping this page open will retry automatically.</p>
+                {/if}
+              </div>
             {:else if waitingForSms}
               <div
                 class="mt-4 rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[color-mix(in_oklab,var(--color-warn)_10%,transparent)] px-4 py-3"
               >
-                <p class="text-[13px] font-medium text-ink">Waiting for SMS…</p>
-                <p class="mt-1 text-[12px] text-mute">
-                  Use this number on the service, then keep this page open. Codes usually arrive within
-                  a minute.
-                </p>
+                <p class="text-[13px] font-medium text-ink">Waiting for SMS</p>
+                <p class="mt-1 text-[12px] text-mute">Polling automatically…</p>
               </div>
             {/if}
           </div>
@@ -735,11 +817,26 @@
                   </li>
                 {/each}
               </ul>
+            {:else if receivedWithoutSms}
+              <EmptyState
+                title={retrievalFailed ? 'Message retrieval needs another try' : 'SMS received'}
+                body={retrievalFailed
+                  ? 'The provider reported the SMS, but did not return its message yet.'
+                  : 'Retrieving the message now…'}
+              >
+                <svelte:fragment slot="icon"><IconMessage size={20} stroke={1.6} /></svelte:fragment>
+                {#if retrievalFailed}
+                  <Button variant="secondary" size="sm" on:click={() => retryMessage(selected.id)}>
+                    <IconRefresh size={15} stroke={1.7} />
+                    Try again
+                  </Button>
+                {/if}
+              </EmptyState>
             {:else}
               <EmptyState
                 title="Waiting for SMS"
                 body={waitingForSms
-                  ? 'Polling every few seconds. Tap Pull SMS anytime.'
+                  ? 'Polling automatically… Tap Pull SMS anytime.'
                   : 'No SMS on this order.'}
               >
                 <svelte:fragment slot="icon"><IconMessage size={20} stroke={1.6} /></svelte:fragment>
@@ -783,3 +880,29 @@
 />
 <ImportVaultDialog bind:open={importOpen} />
 <Toast message={toast} />
+
+<style>
+  .sms-arrived {
+    animation: sms-arrived 520ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @keyframes sms-arrived {
+    0% {
+      transform: scale(0.985);
+      box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-ok) 34%, transparent);
+    }
+    55% {
+      transform: scale(1);
+      box-shadow: 0 0 0 5px color-mix(in oklab, var(--color-ok) 12%, transparent);
+    }
+    100% {
+      box-shadow: 0 0 0 0 transparent;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sms-arrived {
+      animation: none;
+    }
+  }
+</style>

@@ -5,9 +5,11 @@ import { grantNumberCredits } from '../functions/_shared/admin-ops.js';
 import {
   consumeBurnerBuy,
   consumeBurnerPurchase,
+  getOwnedBurnerOrder,
   getBurnerAccess,
   reconcileBurnerOrder
 } from '../functions/_shared/burner-quota.js';
+import { extractCodeFromText, publicOrderView } from '../functions/_shared/fivesim.js';
 import { onRequestPost } from '../functions/api/phone/burner.js';
 
 class D1TestDatabase {
@@ -411,4 +413,182 @@ test('the cancellation API refunds extra credits after the provider confirms can
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test('5sim responses preserve message text and normalize current and alternate SMS fields', () => {
+  const standard = publicOrderView({
+    id: 3001,
+    status: 'RECEIVED',
+    sms: [{ sender: 'Instagram', text: 'Your Instagram code is 482913' }]
+  });
+  assert.equal(standard.sms[0].text, 'Your Instagram code is 482913');
+  assert.equal(standard.latestCode, '482913');
+  assert.equal(standard.messagePending, false);
+
+  const alternate = publicOrderView({
+    order: {
+      id: 3002,
+      status: 'RECEIVED',
+      messages: [{ from: 'Steam', body: 'Use AB12CD to verify your Steam account.' }]
+    }
+  });
+  assert.equal(alternate.sms[0].sender, 'Steam');
+  assert.equal(alternate.sms[0].text, 'Use AB12CD to verify your Steam account.');
+  assert.equal(alternate.latestCode, 'AB12CD');
+
+  const direct = publicOrderView({ id: 3003, status: 'RECEIVED', smsCode: '829134' });
+  assert.equal(direct.sms[0].text, '829134');
+  assert.equal(direct.latestCode, '829134');
+  assert.equal(extractCodeFromText('Verification code: 1234'), '1234');
+});
+
+test('received status without an SMS payload is explicitly marked pending', () => {
+  const order = publicOrderView({ id: 3101, status: 'RECEIVED', sms: [] });
+  assert.deepEqual(order.sms, []);
+  assert.equal(order.latestCode, '');
+  assert.equal(order.messagePending, true);
+});
+
+test('received SMS content persists and survives a later empty provider snapshot', async () => {
+  const env = testEnv();
+  await consumeBurnerBuy(env, 'burner-test', {
+    orderId: '3201',
+    product: 'instagram',
+    country: 'usa',
+    limit: 1
+  });
+  await reconcileBurnerOrder(env, 'burner-test', {
+    id: '3201',
+    status: 'RECEIVED',
+    sms: [{ sender: 'Instagram', text: 'Code 456789', code: '456789' }],
+    latestCode: '456789'
+  });
+  await reconcileBurnerOrder(env, 'burner-test', {
+    id: '3201',
+    status: 'RECEIVED',
+    sms: []
+  });
+
+  const stored = await getOwnedBurnerOrder(env, 'burner-test', '3201');
+  assert.equal(stored.smsReceived, true);
+  assert.equal(stored.sms[0].text, 'Code 456789');
+  assert.equal(stored.latestCode, '456789');
+});
+
+test('check API returns persisted SMS when a later 5sim response is received-but-empty', async () => {
+  const env = { ...testEnv(), FIVESIM_API_KEY: 'test-key' };
+  const username = 'burner-test';
+  const authHash = 'b'.repeat(64);
+  env.DB.database.exec(
+    `CREATE TABLE vault_users (username TEXT PRIMARY KEY, auth_hash TEXT NOT NULL);
+     INSERT INTO vault_users (username, auth_hash) VALUES ('${username}', '${authHash}');`
+  );
+  await consumeBurnerBuy(env, username, {
+    orderId: '3301',
+    product: 'instagram',
+    country: 'usa',
+    limit: 1
+  });
+  await reconcileBurnerOrder(env, username, {
+    id: '3301',
+    status: 'RECEIVED',
+    sms: [{ text: 'Instagram verification code 778899', code: '778899' }],
+    latestCode: '778899'
+  });
+
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const path = new URL(url).pathname;
+    if (path.endsWith('/check/3301')) {
+      return Response.json({ id: 3301, status: 'RECEIVED', sms: [] });
+    }
+    throw new Error(`Unexpected provider request: ${path}`);
+  };
+
+  try {
+    const response = await onRequestPost({
+      request: new Request('https://vault.example/api/phone/burner', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'check', id: '3301', username, authHash })
+      }),
+      env
+    });
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(body.order.sms[0].text, 'Instagram verification code 778899');
+    assert.equal(body.order.latestCode, '778899');
+    assert.equal(body.order.messagePending, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('check API rejects another user order before contacting 5sim', async () => {
+  const env = {
+    ...testEnv(),
+    FIVESIM_API_KEY: 'test-key',
+    FREE_PREMIUM_ALLOWLIST: 'burner-owner,burner-other'
+  };
+  const authHash = 'c'.repeat(64);
+  env.DB.database.exec(
+    `CREATE TABLE vault_users (username TEXT PRIMARY KEY, auth_hash TEXT NOT NULL);
+     INSERT INTO vault_users (username, auth_hash) VALUES
+       ('burner-owner', '${authHash}'),
+       ('burner-other', '${authHash}');`
+  );
+  await consumeBurnerBuy(env, 'burner-owner', {
+    orderId: '3401',
+    product: 'steam',
+    country: 'usa',
+    limit: 1
+  });
+  await reconcileBurnerOrder(
+    env,
+    'burner-owner',
+    { id: '3401', status: 'PENDING', sms: [] },
+    { trustedPurchase: true }
+  );
+
+  const originalFetch = globalThis.fetch;
+  let providerCalled = false;
+  globalThis.fetch = async () => {
+    providerCalled = true;
+    throw new Error('Provider must not be called');
+  };
+
+  try {
+    const response = await onRequestPost({
+      request: new Request('https://vault.example/api/phone/burner', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          action: 'check',
+          id: '3401',
+          username: 'burner-other',
+          authHash
+        })
+      }),
+      env
+    });
+    const body = await response.json();
+    assert.equal(response.status, 404);
+    assert.equal(body.error, 'Burner number not found.');
+    assert.equal(providerCalled, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('burner check requires authentication', async () => {
+  const env = { ...testEnv(), FIVESIM_API_KEY: 'test-key' };
+  const response = await onRequestPost({
+    request: new Request('https://vault.example/api/phone/burner', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'check', id: '3501' })
+    }),
+    env
+  });
+  assert.equal(response.status, 401);
 });
