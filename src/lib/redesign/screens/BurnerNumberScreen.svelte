@@ -113,7 +113,7 @@
   $: selectedProduct = products.find((row) => row.slug === product) || null;
   $: hasSelectedSms = Boolean(selected?.sms?.length);
   $: selectedStatus = displayStatus(selected?.status, selected?.sms);
-  $: expiresInSeconds = secondsUntilExpiration(selected?.expires);
+  $: expiresInSeconds = secondsUntilExpiration(selected?.expires, countdownNow);
   $: selectedExpired = expiresInSeconds === 0 || ['TIMEOUT', 'EXPIRED'].includes(selectedStatus);
   $: displaySelectedStatus =
     selectedExpired && !hasSelectedSms && !isTerminalStatus(selectedStatus)
@@ -248,11 +248,11 @@
     return status;
   }
 
-  function secondsUntilExpiration(value) {
+  function secondsUntilExpiration(value, now = countdownNow) {
     if (!value) return null;
     const expiresAt = new Date(value).getTime();
     if (!Number.isFinite(expiresAt)) return null;
-    return Math.max(0, Math.ceil((expiresAt - countdownNow) / 1000));
+    return Math.max(0, Math.ceil((expiresAt - now) / 1000));
   }
 
   function formatCountdown(totalSeconds) {
