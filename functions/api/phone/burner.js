@@ -107,7 +107,10 @@ async function loadProviderOrder(env, orderId) {
     publicOrderView(await fivesimFetch(env, `/user/check/${orderId}`, { fresh: true })),
     orderId
   );
-  if (!current.messagePending) return current;
+  // A provider order can move from RECEIVED-without-payload to TIMEOUT before
+  // the next poll. History may still hold the SMS, so recover for every empty
+  // activation snapshot rather than only while status remains RECEIVED.
+  if (current.sms?.length) return current;
 
   try {
     const history = await fivesimFetch(env, '/user/orders', {

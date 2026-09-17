@@ -645,6 +645,64 @@ test('check API never substitutes SMS from a different activation history order'
   }
 });
 
+test('check API recovers SMS after a received activation later becomes timeout', async () => {
+  const env = { ...testEnv(), FIVESIM_API_KEY: 'test-key' };
+  const username = 'burner-test';
+  const authHash = 'f'.repeat(64);
+  env.DB.database.exec(
+    `CREATE TABLE vault_users (username TEXT PRIMARY KEY, auth_hash TEXT NOT NULL);
+     INSERT INTO vault_users (username, auth_hash) VALUES ('${username}', '${authHash}');`
+  );
+  await consumeBurnerBuy(env, username, {
+    orderId: '3701',
+    product: 'telegram',
+    country: 'usa',
+    limit: 1
+  });
+
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const path = new URL(url).pathname;
+    if (path.endsWith('/check/3701')) {
+      return Response.json({ id: 3701, status: 'TIMEOUT', sms: [] });
+    }
+    if (path.endsWith('/user/orders')) {
+      return Response.json({
+        Data: [
+          {
+            id: 3701,
+            status: 'TIMEOUT',
+            sms: [{ sender: 'Telegram', text: 'Your login code is 903177' }]
+          }
+        ]
+      });
+    }
+    throw new Error(`Unexpected provider request: ${path}`);
+  };
+
+  try {
+    const response = await onRequestPost({
+      request: new Request('https://vault.example/api/phone/burner', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'check', id: '3701', username, authHash })
+      }),
+      env
+    });
+    const body = await response.json();
+    const stored = await getOwnedBurnerOrder(env, username, '3701');
+
+    assert.equal(response.status, 200);
+    assert.equal(body.order.status, 'TIMEOUT');
+    assert.equal(body.order.latestCode, '903177');
+    assert.equal(body.order.sms[0].text, 'Your login code is 903177');
+    assert.equal(stored.smsReceived, true);
+    assert.equal(stored.latestCode, '903177');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test('check API rejects another user order before contacting 5sim', async () => {
   const env = {
     ...testEnv(),
