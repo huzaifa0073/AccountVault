@@ -442,11 +442,16 @@ test('5sim responses preserve message text and normalize current and alternate S
   assert.equal(extractCodeFromText('Verification code: 1234'), '1234');
 });
 
-test('received status without an SMS payload is explicitly marked pending', () => {
+test('a payload-free provider status stays waiting until an SMS exists', () => {
   const order = publicOrderView({ id: 3101, status: 'RECEIVED', sms: [] });
   assert.deepEqual(order.sms, []);
   assert.equal(order.latestCode, '');
-  assert.equal(order.messagePending, true);
+  assert.equal(order.providerStatus, 'RECEIVED');
+  assert.equal(order.status, 'WAITING');
+  assert.equal(order.messagePending, false);
+
+  const pending = publicOrderView({ id: 3102, status: 'PENDING', sms: [] });
+  assert.equal(pending.status, 'WAITING');
 });
 
 test('received SMS content persists and survives a later empty provider snapshot', async () => {
@@ -639,7 +644,123 @@ test('check API never substitutes SMS from a different activation history order'
     assert.equal(response.status, 200);
     assert.deepEqual(body.order.sms, []);
     assert.equal(body.order.latestCode, '');
-    assert.equal(body.order.messagePending, true);
+    assert.equal(body.order.status, 'WAITING');
+    assert.equal(body.order.messagePending, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('buy API maps a payload-free provider RECEIVED response to waiting', async () => {
+  const env = { ...testEnv(), FIVESIM_API_KEY: 'test-key' };
+  const username = 'burner-test';
+  const authHash = 'd'.repeat(64);
+  env.DB.database.exec(
+    `CREATE TABLE vault_users (username TEXT PRIMARY KEY, auth_hash TEXT NOT NULL);
+     INSERT INTO vault_users (username, auth_hash) VALUES ('${username}', '${authHash}');`
+  );
+
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const path = new URL(url).pathname;
+    if (path.endsWith('/buy/activation/canada/any/discord')) {
+      return Response.json({
+        id: 3801,
+        phone: '+15485809381',
+        product: 'discord',
+        country: 'canada',
+        price: 0.07,
+        status: 'RECEIVED',
+        expires: '2099-01-01T00:00:00.000Z',
+        sms: []
+      });
+    }
+    throw new Error(`Unexpected provider request: ${path}`);
+  };
+
+  try {
+    const response = await onRequestPost({
+      request: new Request('https://vault.example/api/phone/burner', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          action: 'buy',
+          country: 'canada',
+          operator: 'any',
+          product: 'discord',
+          username,
+          authHash
+        })
+      }),
+      env
+    });
+    const body = await response.json();
+    const stored = await getOwnedBurnerOrder(env, username, '3801');
+
+    assert.equal(response.status, 200);
+    assert.equal(body.order.status, 'WAITING');
+    assert.equal(body.order.providerStatus, 'RECEIVED');
+    assert.equal(body.order.sms.length, 0);
+    assert.equal(stored.status, 'WAITING');
+    assert.equal((await quota(env, username)).remaining, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('concurrent buys make only one provider purchase request', async () => {
+  const env = { ...testEnv(), FIVESIM_API_KEY: 'test-key' };
+  const username = 'burner-test';
+  const authHash = 'e'.repeat(64);
+  env.DB.database.exec(
+    `CREATE TABLE vault_users (username TEXT PRIMARY KEY, auth_hash TEXT NOT NULL);
+     INSERT INTO vault_users (username, auth_hash) VALUES ('${username}', '${authHash}');`
+  );
+
+  const originalFetch = globalThis.fetch;
+  let buyCalls = 0;
+  let resolveBuy;
+  globalThis.fetch = async (url) => {
+    const path = new URL(url).pathname;
+    if (!path.endsWith('/buy/activation/usa/any/telegram')) {
+      throw new Error(`Unexpected provider request: ${path}`);
+    }
+    buyCalls += 1;
+    return new Promise((resolve) => {
+      resolveBuy = () =>
+        resolve(
+          Response.json({
+            id: 3901,
+            phone: '+15015550100',
+            product: 'telegram',
+            country: 'usa',
+            status: 'PENDING',
+            sms: []
+          })
+        );
+    });
+  };
+
+  const request = () =>
+    new Request('https://vault.example/api/phone/burner', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'buy', country: 'usa', operator: 'any', product: 'telegram', username, authHash })
+    });
+
+  try {
+    const first = onRequestPost({ request: request(), env });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const second = await onRequestPost({ request: request(), env });
+    const secondBody = await second.json();
+    resolveBuy();
+    const firstResponse = await first;
+
+    assert.equal(firstResponse.status, 200);
+    assert.equal(second.status, 409);
+    assert.equal(secondBody.code, 'purchase_in_progress');
+    assert.equal(buyCalls, 1);
+    assert.equal((await quota(env, username)).remaining, 0);
   } finally {
     globalThis.fetch = originalFetch;
   }

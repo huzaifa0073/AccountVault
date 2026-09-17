@@ -1,12 +1,14 @@
 import { json } from '../../_shared/auth.js';
 import { resolveBillingUser } from '../../_shared/billing.js';
 import {
+  claimBurnerPurchaseLock,
   consumeBurnerPurchase,
   currentBurnerOrderId,
   getBurnerAccess,
   getOwnedBurnerOrder,
   publicQuotaView,
-  reconcileBurnerOrder
+  reconcileBurnerOrder,
+  releaseBurnerPurchaseLock
 } from '../../_shared/burner-quota.js';
 import {
   fivesimFetch,
@@ -45,6 +47,17 @@ function quotaExceeded(access) {
       quota: publicQuotaView(access)
     },
     403
+  );
+}
+
+function purchaseInProgress(access) {
+  return json(
+    {
+      error: 'A burner number purchase is already in progress. Please wait a moment.',
+      code: 'purchase_in_progress',
+      quota: publicQuotaView(access)
+    },
+    409
   );
 }
 
@@ -259,47 +272,54 @@ export async function onRequestPost({ request, env }) {
     if (action === 'buy') {
       if (!access.canBuy) return quotaExceeded(access);
 
+      const purchaseLocked = await claimBurnerPurchaseLock(env, user.userId);
+      if (!purchaseLocked) return purchaseInProgress(access);
+
       const country = sanitizeCountry(body.country || 'usa');
       const operator = sanitizeOperator(body.operator || 'any');
       const product = sanitizeProduct(body.product || body.service);
-      const order = await fivesimFetch(
-        env,
-        `/user/buy/activation/${country}/${operator}/${product}`
-      );
-      const publicOrder = publicOrderView(order);
+      try {
+        const order = await fivesimFetch(
+          env,
+          `/user/buy/activation/${country}/${operator}/${product}`
+        );
+        const publicOrder = publicOrderView(order);
 
-      const purchase = await consumeBurnerPurchase(env, user.userId, {
-        orderId: publicOrder?.id || '',
-        product: publicOrder?.product || product,
-        country: publicOrder?.country || country,
-        price: publicOrder?.price,
-        limit: access.limit
-      });
-
-      if (purchase.consumed) {
-        await reconcileBurnerOrder(env, user.userId, publicOrder, {
-          trustedPurchase: true,
-          spendSource: purchase.source
+        const purchase = await consumeBurnerPurchase(env, user.userId, {
+          orderId: publicOrder?.id || '',
+          product: publicOrder?.product || product,
+          country: publicOrder?.country || country,
+          price: publicOrder?.price,
+          limit: access.limit
         });
-      }
 
-      const nextAccess = await getBurnerAccess(env, user.userId);
-      if (!purchase.consumed) {
-        // Extremely rare race: 5sim succeeded but quota and extra credits were
-        // already used. Still return the number so the user is not charged twice.
+        if (purchase.consumed) {
+          await reconcileBurnerOrder(env, user.userId, publicOrder, {
+            trustedPurchase: true,
+            spendSource: purchase.source
+          });
+        }
+
+        const nextAccess = await getBurnerAccess(env, user.userId);
+        if (!purchase.consumed) {
+          // Extremely rare race: 5sim succeeded but quota and extra credits were
+          // already used. Still return the number so the user is not charged twice.
+          return json({
+            ready: true,
+            order: publicOrder,
+            quota: publicQuotaView(nextAccess),
+            warning: 'Monthly quota and extra credits were already used; this purchase still succeeded.'
+          });
+        }
+
         return json({
           ready: true,
           order: publicOrder,
-          quota: publicQuotaView(nextAccess),
-          warning: 'Monthly quota and extra credits were already used; this purchase still succeeded.'
+          quota: publicQuotaView(nextAccess)
         });
+      } finally {
+        await releaseBurnerPurchaseLock(env, user.userId);
       }
-
-      return json({
-        ready: true,
-        order: publicOrder,
-        quota: publicQuotaView(nextAccess)
-      });
     }
 
     if (action === 'check') {

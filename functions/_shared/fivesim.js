@@ -173,6 +173,17 @@ function publicSmsView(item) {
   };
 }
 
+function publicActivationStatus(providerStatus, sms) {
+  const status = String(providerStatus || '').trim().toUpperCase();
+  const terminal = new Set(['CANCELED', 'CANCELLED', 'TIMEOUT', 'BANNED', 'FINISHED']);
+  if (terminal.has(status)) return status;
+  // 5sim's documented RECEIVED response includes an sms array. A provider
+  // status alone is not sufficient evidence that a verification message
+  // arrived, so every non-terminal empty activation stays cancellable and
+  // pollable. Conversely, an actual SMS is definitive receipt evidence.
+  return sms.length > 0 ? 'RECEIVED' : 'WAITING';
+}
+
 export function publicOrderView(payload) {
   if (!payload || typeof payload !== 'object') return null;
   const order = payload.order && typeof payload.order === 'object' ? payload.order : payload;
@@ -188,21 +199,23 @@ export function publicOrderView(payload) {
     });
 
   const latestSms = sms[0] || null;
+  const providerStatus = String(order.status || order.Status || '').trim().toUpperCase();
+  const status = publicActivationStatus(providerStatus, sms);
   return {
     id: order.id != null || order.ID != null ? String(order.id ?? order.ID) : '',
     phone: order.phone || order.Phone || '',
     operator: order.operator || order.Operator || '',
     product: order.product || order.Product || '',
     price: order.price ?? order.Price ?? null,
-    status: order.status || order.Status || '',
+    status,
+    providerStatus,
     expires: order.expires || order.Expires || '',
     country: order.country || order.Country || '',
     createdAt: order.created_at || order.createdAt || order.CreatedAt || '',
     sms,
     latestCode: latestSms?.code || extractCodeFromText(latestSms?.text || '') || '',
     latestSms,
-    messagePending:
-      String(order.status || order.Status || '').trim().toUpperCase() === 'RECEIVED' && sms.length === 0
+    messagePending: false
   };
 }
 

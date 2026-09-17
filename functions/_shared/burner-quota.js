@@ -75,6 +75,12 @@ export async function ensureBurnerTables(env) {
       user_id TEXT PRIMARY KEY,
       balance INTEGER NOT NULL DEFAULT 0,
       updated_at TEXT NOT NULL
+    )`),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS burner_purchase_locks (
+      user_id TEXT NOT NULL,
+      period TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (user_id, period)
     )`)
   ]);
 
@@ -92,6 +98,49 @@ export async function ensureBurnerTables(env) {
   } catch {
     // Column already exists on newer databases.
   }
+}
+
+/**
+ * Claims one short-lived purchase slot before contacting the provider. This
+ * makes a double-click or concurrent request fail before it can buy a second
+ * activation or consume another LoginScout quota credit.
+ */
+export async function claimBurnerPurchaseLock(env, userId) {
+  const id = normalizeUsername(userId);
+  if (!id) return false;
+  await ensureBurnerTables(env);
+  const now = new Date();
+  const createdAt = now.toISOString();
+  const expiredBefore = new Date(now.getTime() - 60_000).toISOString();
+  const period = burnerPeriodKey(now);
+  await env.DB.prepare(
+    `DELETE FROM burner_purchase_locks
+     WHERE user_id = ? AND period = ? AND created_at < ?`
+  )
+    .bind(id, period, expiredBefore)
+    .run();
+  try {
+    await env.DB.prepare(
+      `INSERT INTO burner_purchase_locks (user_id, period, created_at)
+       VALUES (?, ?, ?)`
+    )
+      .bind(id, period, createdAt)
+      .run();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function releaseBurnerPurchaseLock(env, userId) {
+  const id = normalizeUsername(userId);
+  if (!id) return;
+  await ensureBurnerTables(env);
+  await env.DB.prepare(
+    `DELETE FROM burner_purchase_locks WHERE user_id = ? AND period = ?`
+  )
+    .bind(id, burnerPeriodKey())
+    .run();
 }
 
 function burnerOrderId(order) {

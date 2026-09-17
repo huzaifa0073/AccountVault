@@ -29,7 +29,6 @@
   const DEFAULT_COUNTRY = 'usa';
   const DEFAULT_OPERATOR = 'any';
   const DEFAULT_PRODUCT = 'telegram';
-  const MAX_RECEIVED_EMPTY_POLLS = 8;
 
   const vault = getVaultContext();
   const { state } = vault;
@@ -54,10 +53,11 @@
   let orders = [];
   let selectedId = '';
   let pollTimer;
+  let countdownTimer;
+  let countdownNow = Date.now();
   let productsTimer;
   let lastProductQuery = '';
   let bootstrapped = false;
-  let receivedEmptyAttempts = {};
   let checkingOrderIds = new Set();
   let successOrderId = '';
   let successTimer;
@@ -99,20 +99,18 @@
   }));
   $: selectedProduct = products.find((row) => row.slug === product) || null;
   $: hasSelectedSms = Boolean(selected?.sms?.length);
-  $: receivedWithoutSms =
-    String(selected?.status || '').toUpperCase() === 'RECEIVED' && !hasSelectedSms;
-  $: selectedRetrievalAttempts = Number(receivedEmptyAttempts[String(selected?.id)] || 0);
-  $: retrievalFailed =
-    receivedWithoutSms && selectedRetrievalAttempts >= MAX_RECEIVED_EMPTY_POLLS;
+  $: selectedStatus = displayStatus(selected?.status, selected?.sms);
+  $: expiresInSeconds = secondsUntilExpiration(selected?.expires);
+  $: selectedExpired = expiresInSeconds === 0;
   $: waitingForSms =
     Boolean(selected?.id) &&
     !hasSelectedSms &&
-    (!isTerminalStatus(selected?.status) || receivedWithoutSms) &&
-    !retrievalFailed;
+    !isTerminalStatus(selectedStatus) &&
+    !selectedExpired;
   $: canCancelSelected =
     Boolean(selected?.id) &&
-    !isTerminalStatus(selected?.status) &&
-    String(selected?.status || '').toUpperCase() !== 'RECEIVED';
+    !isTerminalStatus(selectedStatus) &&
+    !selectedExpired;
   $: productQuery = `${country}::${operator}`;
   $: if (bootstrapped && productQuery && productQuery !== lastProductQuery) {
     lastProductQuery = productQuery;
@@ -129,11 +127,15 @@
         void checkOrder(selected.id, { silent: true });
       }
     }, 3500);
+    countdownTimer = window.setInterval(() => {
+      countdownNow = Date.now();
+    }, 1000);
     return () => stopPolling();
   });
 
   onDestroy(() => {
     stopPolling();
+    if (countdownTimer) window.clearInterval(countdownTimer);
     if (productsTimer) window.clearTimeout(productsTimer);
     if (successTimer) window.clearTimeout(successTimer);
   });
@@ -173,6 +175,7 @@
   }
 
   function formatStatus(status) {
+    if (String(status || '').toUpperCase() === 'WAITING') return 'Waiting';
     return String(status || 'PENDING')
       .replace(/_/g, ' ')
       .toLowerCase()
@@ -186,6 +189,25 @@
       return 'danger';
     }
     return 'neutral';
+  }
+
+  function displayStatus(status, sms) {
+    const value = String(status || '').toUpperCase();
+    if (['CANCELED', 'CANCELLED', 'TIMEOUT', 'BANNED', 'FINISHED'].includes(value)) return value;
+    return sms?.length ? 'RECEIVED' : 'WAITING';
+  }
+
+  function secondsUntilExpiration(value) {
+    if (!value) return null;
+    const expiresAt = new Date(value).getTime();
+    if (!Number.isFinite(expiresAt)) return null;
+    return Math.max(0, Math.ceil((expiresAt - countdownNow) / 1000));
+  }
+
+  function formatCountdown(totalSeconds) {
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = totalSeconds % 60;
+    return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
   }
 
   function formatTime(value) {
@@ -209,9 +231,8 @@
       sms,
       latestSms,
       latestCode: latestSms?.code || nextOrder.latestCode || previous?.latestCode || '',
-      messagePending:
-        String(nextOrder.status || previous?.status || '').toUpperCase() === 'RECEIVED' &&
-        sms.length === 0
+      status: displayStatus(nextOrder.status || previous?.status, sms),
+      messagePending: false
     };
     const others = orders.filter((row) => String(row.id) !== id);
     orders = [mergedOrder, ...others].slice(0, 20);
@@ -371,19 +392,6 @@
       if (data.order) {
         const previous = orders.find((row) => String(row.id) === id);
         const hadSms = Boolean(previous?.sms?.length);
-        const receivedEmpty =
-          String(data.order.status || '').toUpperCase() === 'RECEIVED' &&
-          !data.order.sms?.length;
-        if (receivedEmpty) {
-          receivedEmptyAttempts = {
-            ...receivedEmptyAttempts,
-            [id]: Number(receivedEmptyAttempts[id] || 0) + 1
-          };
-        } else if (receivedEmptyAttempts[id]) {
-          const nextAttempts = { ...receivedEmptyAttempts };
-          delete nextAttempts[id];
-          receivedEmptyAttempts = nextAttempts;
-        }
         upsertOrder(data.order);
         if (!silent) flash('Checked for SMS');
         if (!hadSms && data.order.sms?.length) {
@@ -399,13 +407,6 @@
       checkingOrderIds.delete(id);
       if (!silent) busy = false;
     }
-  }
-
-  function retryMessage(orderId) {
-    const id = String(orderId || '');
-    if (!id) return;
-    receivedEmptyAttempts = { ...receivedEmptyAttempts, [id]: 0 };
-    void checkOrder(id);
   }
 
   async function cancelOrder(orderId) {
@@ -636,7 +637,9 @@
                     </span>
                   </span>
                   <span class="mt-1 flex flex-wrap items-center gap-1.5">
-                    <Badge tone={statusTone(item.status)}>{formatStatus(item.status)}</Badge>
+                    <Badge tone={statusTone(displayStatus(item.status, item.sms))}>
+                      {formatStatus(displayStatus(item.status, item.sms))}
+                    </Badge>
                     <span class="text-[11px] text-mute">{productLabel(item.product)}</span>
                     {#if item.latestCode}
                       <span class="text-[11px] text-mute">Code {item.latestCode}</span>
@@ -677,8 +680,12 @@
                   {/if}
                 </p>
                 <div class="mt-2 flex flex-wrap items-center gap-2">
-                  <Badge tone={statusTone(selected.status)}>{formatStatus(selected.status)}</Badge>
-                  {#if selected.expires}
+                  <Badge tone={statusTone(selectedStatus)}>{formatStatus(selectedStatus)}</Badge>
+                  {#if expiresInSeconds != null}
+                    <span class="text-[12px] {expiresInSeconds <= 300 ? 'text-warn' : 'text-mute'}">
+                      {selectedExpired ? 'Expired' : `Expires in ${formatCountdown(expiresInSeconds)}`}
+                    </span>
+                  {:else if selected.expires}
                     <span class="text-[12px] text-mute">Expires {selected.expires}</span>
                   {/if}
                 </div>
@@ -739,7 +746,7 @@
                   {#if selected.latestCode}
                     <CopyButton value={selected.latestCode} label="Copy code" />
                   {/if}
-                  {#if String(selected.status || '').toUpperCase() !== 'FINISHED'}
+                  {#if selectedStatus !== 'FINISHED'}
                     <Button
                       variant="secondary"
                       size="sm"
@@ -751,30 +758,12 @@
                   {/if}
                 </div>
               </div>
-            {:else if receivedWithoutSms}
-              <div
-                class="mt-4 rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[color-mix(in_oklab,var(--color-warn)_10%,transparent)] px-4 py-3"
-                aria-live="polite"
-              >
-                {#if retrievalFailed}
-                  <p class="text-[13px] font-medium text-ink">
-                    SMS was reported as received, but the message could not be retrieved.
-                  </p>
-                  <Button class="mt-3" variant="secondary" size="sm" on:click={() => retryMessage(selected.id)}>
-                    <IconRefresh size={15} stroke={1.7} />
-                    Try again
-                  </Button>
-                {:else}
-                  <p class="text-[13px] font-medium text-ink">SMS received — retrieving message…</p>
-                  <p class="mt-1 text-[12px] text-mute">Keeping this page open will retry automatically.</p>
-                {/if}
-              </div>
             {:else if waitingForSms}
               <div
                 class="mt-4 rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[color-mix(in_oklab,var(--color-warn)_10%,transparent)] px-4 py-3"
               >
                 <p class="text-[13px] font-medium text-ink">Waiting for SMS</p>
-                <p class="mt-1 text-[12px] text-mute">Polling automatically…</p>
+                <p class="mt-1 text-[12px] text-mute">We’ll check automatically. You can also check now.</p>
               </div>
             {/if}
           </div>
@@ -817,27 +806,14 @@
                   </li>
                 {/each}
               </ul>
-            {:else if receivedWithoutSms}
-              <EmptyState
-                title={retrievalFailed ? 'Message retrieval needs another try' : 'SMS received'}
-                body={retrievalFailed
-                  ? 'The provider reported the SMS, but did not return its message yet.'
-                  : 'Retrieving the message now…'}
-              >
-                <svelte:fragment slot="icon"><IconMessage size={20} stroke={1.6} /></svelte:fragment>
-                {#if retrievalFailed}
-                  <Button variant="secondary" size="sm" on:click={() => retryMessage(selected.id)}>
-                    <IconRefresh size={15} stroke={1.7} />
-                    Try again
-                  </Button>
-                {/if}
-              </EmptyState>
             {:else}
               <EmptyState
-                title="Waiting for SMS"
+                title={selectedExpired ? 'Expired' : 'Waiting for SMS'}
                 body={waitingForSms
-                  ? 'Polling automatically… Tap Pull SMS anytime.'
-                  : 'No SMS on this order.'}
+                  ? 'We’ll check automatically. Tap Pull SMS anytime.'
+                  : selectedExpired
+                    ? 'This activation expired before an SMS arrived.'
+                    : 'No SMS on this order.'}
               >
                 <svelte:fragment slot="icon"><IconMessage size={20} stroke={1.6} /></svelte:fragment>
               </EmptyState>
