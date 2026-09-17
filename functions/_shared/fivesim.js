@@ -95,7 +95,9 @@ export async function fivesimFetch(
     response = await fetch(url.toString(), {
       method: 'GET',
       headers,
-      ...(fresh ? { cache: 'no-store' } : {})
+      // This app's Workers compatibility date predates Request.cache support.
+      // Use the supported Cloudflare override plus the no-cache headers above.
+      ...(fresh ? { cf: { cacheTtl: 0, cacheEverything: false } } : {})
     });
   } catch (err) {
     const error = new Error(err?.message || 'Could not reach 5sim.');

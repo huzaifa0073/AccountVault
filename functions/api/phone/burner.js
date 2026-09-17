@@ -23,9 +23,16 @@ import {
   sanitizeProduct
 } from '../../_shared/fivesim.js';
 
-function errorResponse(err) {
+function errorResponse(err, action) {
   const status = Number(err?.status) || 500;
-  return json({ error: err?.message || 'Burner numbers are temporarily unavailable.' }, status);
+  const messages = {
+    check: 'Couldn’t check for SMS right now. Try again.',
+    cancel: 'Couldn’t cancel this number. Try again.',
+    finish: 'Couldn’t finish this number. Try again.',
+    quota: 'Couldn’t refresh your balance. Try again.'
+  };
+  return json({ error: status >= 500 ? (messages[action] || 'New numbers are temporarily unavailable. Try again.') : err?.message,
+    code: `${action}_failed` }, status, { 'cache-control': 'no-store' });
 }
 
 function premiumRequired(access) {
@@ -235,11 +242,14 @@ export async function onRequestPost({ request, env }) {
   }
 
   const action = String(body.action || 'profile').toLowerCase();
-  const refreshed = await refreshedBurnerAccess(env, user.userId);
-  let access = refreshed.access;
-  let quota = publicQuotaView(access);
-
   try {
+    // Checking an activation must not trigger quota repair or another order's
+    // provider lookup. Only purchasing and explicit quota refresh reconcile it.
+    const refreshed = ['buy', 'quota', 'profile'].includes(action)
+      ? await refreshedBurnerAccess(env, user.userId)
+      : { access: await getBurnerAccess(env, user.userId), verifiedOrderId: '' };
+    let access = refreshed.access;
+    let quota = publicQuotaView(access);
     if (action === 'quota' || action === 'profile') {
       // Never expose the shared 5sim wallet balance to end users.
       return json({ ready: true, quota });
@@ -326,7 +336,7 @@ export async function onRequestPost({ request, env }) {
       const id = sanitizeOrderId(body.id || body.orderId);
       const storedOrder = await requireOwnedOrder(env, user.userId, id);
       const publicOrder = mergeStoredSms(await loadProviderOrder(env, id), storedOrder);
-      await reconcileBurnerOrder(env, user.userId, publicOrder);
+      await reconcileBurnerOrder(env, user.userId, publicOrder, { allowRefund: false });
       access = await getBurnerAccess(env, user.userId);
       quota = publicQuotaView(access);
       return json({ ready: true, order: publicOrder, quota });
@@ -420,6 +430,6 @@ export async function onRequestPost({ request, env }) {
 
     return json({ error: `Unknown action: ${action}` }, 400);
   } catch (err) {
-    return errorResponse(err);
+    return errorResponse(err, action);
   }
 }

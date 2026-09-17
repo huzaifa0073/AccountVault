@@ -45,6 +45,9 @@
   let busy = false;
   let buying = false;
   let error = '';
+  let purchaseError = '';
+  let smsFetchError = '';
+  let activationError = '';
   /** @type {null | { plan?: string, period?: string, limit?: number, used?: number, remaining?: number, extraCredits?: number, canBuy?: boolean, canBrowse?: boolean, reason?: string }} */
   let quota = null;
   /** @type {{ slug: string, name: string, operators?: string[] }[]} */
@@ -87,7 +90,7 @@
   $: monthlyLimit = Number(quota?.limit || 0);
   $: canBuy = Boolean(quota?.canBuy) && Boolean(product) && !buying && !busy;
   $: buyLabel = buying ? 'Buying…' : quota?.canBuy ? 'Buy number' : 'Quota used';
-  $: selected = orders.find((n) => String(n.id) === String(selectedId)) || orders[0] || null;
+  $: selected = orders.find((n) => String(n.id) === String(selectedId)) || null;
   $: selectedCountry = countries.find((row) => row.slug === country) || null;
   $: operatorOptions = [
     { value: 'any', label: 'Any (recommended)' },
@@ -293,16 +296,20 @@
   }
 
   async function burnerApi(action, payload = {}) {
+    const fallback = action === 'check' ? 'Couldn’t check for SMS right now. Try again.'
+      : action === 'cancel' ? 'Couldn’t cancel this number. Try again.'
+      : ['buy', 'products', 'bootstrap'].includes(action) ? 'New numbers are temporarily unavailable. Try again.'
+      : 'Couldn’t refresh this information. Try again.';
     const response = await fetch('/api/phone/burner', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ action, ...credentials, ...payload })
-    });
+    }).catch(() => { throw new Error(fallback); });
     const data = await response.json().catch(() => ({}));
     applyQuota(data);
     if (!response.ok) {
       if (data.code === 'premium_required') paywallOpen = true;
-      const nextError = new Error(data.error || 'Burner numbers are unavailable.');
+      const nextError = new Error(data.error || fallback);
       nextError.code = data.code || '';
       throw nextError;
     }
@@ -325,7 +332,7 @@
 
   async function startSession() {
     busy = true;
-    error = '';
+    purchaseError = '';
     try {
       const data = await burnerApi('bootstrap', { country, operator });
       countries = Array.isArray(data.countries) ? data.countries : [];
@@ -344,15 +351,15 @@
       }
       lastProductQuery = `${country}::${operator}`;
       bootstrapped = true;
-      if (selected?.id) await checkOrder(selected.id, { silent: true });
     } catch (err) {
       if (err.code === 'premium_required') {
         error = '';
         return;
       }
-      error = err.message || 'Could not load burner numbers.';
+      purchaseError = err.message || 'New numbers are temporarily unavailable.';
     } finally {
       busy = false;
+      if (selected?.id) void checkOrder(selected.id, { silent: true });
     }
   }
 
@@ -367,6 +374,7 @@
 
   async function reloadProducts() {
     if (!quota?.canBrowse) return;
+    purchaseError = '';
     const requestedCountry = country;
     const requestedOperator = operator;
     try {
@@ -381,7 +389,7 @@
       }
     } catch (err) {
       if (err.code === 'premium_required') return;
-      error = err.message || 'Could not load services for that country.';
+      purchaseError = err.message || 'Could not load services for that country.';
     }
   }
 
@@ -390,7 +398,6 @@
     error = '';
     try {
       await burnerApi('quota');
-      if (selected?.id && quota?.canBrowse) await checkOrder(selected.id, { silent: true });
       flash('Quota refreshed');
     } catch (err) {
       if (err.code === 'premium_required') {
@@ -400,6 +407,7 @@
       error = err.message || 'Could not refresh quota.';
     } finally {
       busy = false;
+      if (selected?.id) void checkOrder(selected.id, { silent: true });
     }
   }
 
@@ -409,18 +417,18 @@
       return;
     }
     if (!canBuy) {
-      error = quota?.reason || 'Monthly burner quota reached.';
+      purchaseError = quota?.reason || 'Monthly burner quota reached.';
       return;
     }
     if (!country || !operator || !product || buying) return;
     buying = true;
-    error = '';
+    purchaseError = '';
     try {
       const data = await burnerApi('buy', { country, operator, product });
       upsertOrder(data.order);
       flash(data.warning || 'Number purchased');
     } catch (err) {
-      error = err.message || 'Could not buy a number.';
+      purchaseError = err.message || 'Could not buy a number.';
     } finally {
       buying = false;
     }
@@ -431,6 +439,7 @@
     const id = String(orderId);
     if (checkingOrderIds.has(id)) return;
     checkingOrderIds.add(id);
+    smsFetchError = '';
     if (!silent) {
       busy = true;
       error = '';
@@ -450,7 +459,7 @@
         }
       }
     } catch (err) {
-      if (!silent) error = err.message || 'Could not check order status.';
+      if (String(selectedId) === id) smsFetchError = err.message || 'Couldn’t check for SMS. Try again.';
     } finally {
       checkingOrderIds.delete(id);
       if (!silent) busy = false;
@@ -460,13 +469,17 @@
   async function cancelOrder(orderId) {
     if (!orderId) return;
     busy = true;
-    error = '';
+    activationError = '';
     try {
       const data = await burnerApi('cancel', { id: orderId });
-      if (data.order) upsertOrder(data.order);
+      if (data.order) {
+        upsertOrder(data.order);
+        if (['CANCELED', 'CANCELLED'].includes(data.order.status)) selectedId = '';
+      }
+      smsFetchError = '';
       flash('Order canceled');
     } catch (err) {
-      error = err.message || 'Could not cancel this number.';
+      activationError = err.message || 'Could not cancel this number.';
     } finally {
       busy = false;
     }
@@ -475,13 +488,13 @@
   async function finishOrder(orderId) {
     if (!orderId) return;
     busy = true;
-    error = '';
+    activationError = '';
     try {
       const data = await burnerApi('finish', { id: orderId });
       if (data.order) upsertOrder(data.order);
       flash('Order finished');
     } catch (err) {
-      error = err.message || 'Could not finish this order.';
+      activationError = err.message || 'Could not finish this order.';
     } finally {
       busy = false;
     }
@@ -617,6 +630,15 @@
       role="alert"
     >
       {error}
+    </div>
+  {/if}
+
+  {#if selected && (smsFetchError || activationError)}
+    <div role="alert" class="px-3 py-2 text-[12px] text-danger lg:px-5">
+      {activationError || smsFetchError}
+      {#if smsFetchError && !activationError}
+        <button type="button" class="ml-2 underline" disabled={busy} on:click={() => checkOrder(selected.id)}>Try again</button>
+      {/if}
     </div>
   {/if}
 
@@ -837,6 +859,7 @@
     <section class="rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper-2)] p-3.5">
       <div class="flex items-center justify-between pb-2">
         <p class="text-[11px] font-bold uppercase tracking-[0.08em] text-mute-2">Buy a number</p>
+        {#if purchaseError}<p role="alert" class="text-[12px] text-danger">{purchaseError}</p>{/if}
         {#if selectedProduct}
           <span class="text-[11px] font-medium text-mute">
             Approx. {formatMoney(selectedProduct.price)}
@@ -975,6 +998,7 @@
     >
       <section class="grid gap-3 rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-paper-2)] p-3">
         <p class="text-[11px] font-medium uppercase tracking-[0.08em] text-mute-2">Buy a number</p>
+        {#if purchaseError}<p role="alert" class="mt-2 text-[12px] text-danger">{purchaseError}</p>{/if}
 
         <div>
           <Label>Country</Label>

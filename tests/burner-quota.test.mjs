@@ -591,7 +591,7 @@ test('check API recovers an exact received SMS from 5sim activation history', as
     assert.equal(stored.smsReceived, true);
     assert.equal(stored.latestCode, '628194');
     assert.equal(requests.some(({ parsed }) => parsed.pathname.endsWith('/user/orders')), true);
-    assert.equal(requests.every(({ init }) => init.cache === 'no-store'), true);
+    assert.equal(requests.every(({ init }) => init.cf?.cacheTtl === 0 && !('cache' in init)), true);
     assert.equal(
       requests.every(({ init }) => init.headers['Cache-Control'] === 'no-cache, no-store'),
       true
@@ -891,4 +891,46 @@ test('burner check requires authentication', async () => {
     env
   });
   assert.equal(response.status, 401);
+});
+
+test('SMS checks ignore failed inventory and preserve balances on provider failure', async () => {
+  const env = { ...testEnv(), FIVESIM_API_KEY: 'test-key' };
+  const authHash = 'c'.repeat(64);
+  env.DB.database.exec(`CREATE TABLE vault_users (username TEXT PRIMARY KEY, auth_hash TEXT NOT NULL);
+    INSERT INTO vault_users VALUES ('burner-test', '${authHash}');`);
+  await consumeBurnerBuy(env, 'burner-test', {orderId:'98765', limit:1});
+  await reconcileBurnerOrder(env, 'burner-test', {id:'98765',status:'WAITING',sms:[]});
+  await grantCredits(env, 1);
+  const before = await quota(env);
+  const originalFetch = globalThis.fetch;
+  const paths = [];
+  let failSms = false;
+  globalThis.fetch = async (url) => {
+    const path = new URL(url).pathname;
+    paths.push(path);
+    if (path.includes('/guest/')) return new Response('unavailable', {status:503});
+    if (failSms) throw new Error('Provider timeout');
+    if (path.endsWith('/user/orders')) return Response.json({Data:[]});
+    assert.equal(path, '/v1/user/check/98765');
+    return Response.json({id:98765,status:'PENDING',sms:[]});
+  };
+  const call = async (action) => onRequestPost({env,request:new Request('https://local.test/api/phone/burner',{
+    method:'POST', body:JSON.stringify({action,id:'98765',country:'usa',username:'burner-test',authHash})
+  })});
+  try {
+    assert.equal((await call('products')).status,503);
+    paths.length = 0;
+    const checked = await call('check');
+    assert.equal(checked.status,200);
+    assert.equal((await checked.json()).order.status,'WAITING');
+    assert.deepEqual(paths, ['/v1/user/check/98765','/v1/user/orders']);
+    failSms = true;
+    const failed = await call('check');
+    assert.equal(failed.status,502);
+    assert.match((await failed.json()).error,/check for SMS/);
+    const after = await quota(env);
+    assert.equal(after.extraCredits,before.extraCredits);
+    assert.equal(after.used,before.used);
+    assert.equal((await getOwnedBurnerOrder(env,'burner-test','98765')).status,'WAITING');
+  } finally { globalThis.fetch = originalFetch; }
 });
