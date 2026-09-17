@@ -725,7 +725,7 @@ if (INDEXNOW_KEY_PATH !== `/${DEFAULT_INDEXNOW_KEY}.txt`) {
 }
 
 const headersFile = readFileSync(join(root, 'static/_headers'), 'utf8');
-const sitemapHeaderBlock = (headersFile.match(/\/sitemap\.xml\n(?:[ \t]+[^\n]+\n)*/)?.[0] || '').trim();
+const sitemapHeaderBlock = (headersFile.match(/\/sitemap\.xml\r?\n(?:[ \t]+[^\r\n]+\r?\n)*/)?.[0] || '').trim();
 if (!sitemapHeaderBlock.startsWith('/sitemap.xml')) {
   errors.push('static/_headers missing /sitemap.xml block');
 } else {
