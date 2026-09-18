@@ -1,9 +1,9 @@
 export const SITE_URL = 'https://loginscout.com';
 export const SITE_NAME = 'LoginScout';
 export const DEFAULT_TITLE =
-  'LoginScout — private vault for gaming logins, temporary email, and burner numbers';
+  'LoginScout — private vault for gaming logins';
 export const DEFAULT_DESCRIPTION =
-  'LoginScout is a private account library with temporary email, burner numbers, authenticator codes, and on-device encryption. Create a free vault for gaming and service logins.';
+  'Private vault for Steam, Epic, Roblox, and other logins you own — passwords, recovery notes, and authenticator codes. Free for 5 accounts. Premium adds cloud sync, a private temp mailbox, and burner SMS.';
 export const OG_IMAGE = '/og-image.jpg';
 export const OG_IMAGE_WIDTH = 1200;
 export const OG_IMAGE_HEIGHT = 630;
