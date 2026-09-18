@@ -616,7 +616,7 @@
 
 <svelte:window on:keydown={handleWindowKeydown} />
 
-<div class:sales-widget-open={open} class="sales-widget" data-marcel-root="true" hidden={suppressed && !open}>
+<div class:sales-widget-open={open} class:burner-widget={pagePath === '/app/burner'} class="sales-widget" data-marcel-root="true" hidden={suppressed && !open}>
   {#if teaserVisible && !open && !suppressed && context.zone !== 'auth'}
     <div class="chat-teaser" role="status" transition:fly={{ y: 8, duration: reducedMotion ? 0 : 180 }}>
       <button type="button" class="teaser-message" aria-label={CHAT_AGENT.openLabel} on:click={openChat}>
@@ -941,6 +941,12 @@
     :global(.chat-header) { padding-top: calc(12px + env(safe-area-inset-top)); }
   }
 
+  @media (max-width: 1023px) {
+    .burner-widget .chat-teaser { display: none; }
+    .burner-widget:not(.sales-widget-open) { bottom: calc(12px + env(safe-area-inset-bottom)); right: 12px; }
+    .burner-widget .sales-trigger { width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; justify-content: center; }
+    .burner-widget .sales-trigger-label { display: none; }
+  }
   @media (prefers-reduced-motion: reduce) {
     .sales-trigger { transition: none; }
     .sales-attention-badge { animation: none; }

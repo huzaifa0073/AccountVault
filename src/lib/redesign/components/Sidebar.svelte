@@ -53,6 +53,29 @@
 
   let userMenuOpen = false;
 
+  function drawerFocus(node, active) {
+    let previous;
+    const keydown = (event) => {
+      if (!active) return;
+      if (event.key === 'Escape') { mobileOpen = false; return; }
+      if (event.key !== 'Tab') return;
+      const items = [...node.querySelectorAll('a[href], button:not([disabled]), [tabindex="0"]')].filter((el) => el.getClientRects().length);
+      const first = items[0], last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+    };
+    function update(next) {
+      active = next;
+      if (active) {
+        previous = document.activeElement;
+        requestAnimationFrame(() => node.querySelector('[aria-label="Close menu"]')?.focus());
+      } else if (previous?.isConnected) { previous.focus(); previous = null; }
+    }
+    node.addEventListener('keydown', keydown);
+    update(active);
+    return { update, destroy() { node.removeEventListener('keydown', keydown); } };
+  }
+
   // Track active nav in local state. Query-only library navigations
   // (/app ↔ /app?view=favorites) keep this page mounted, so we update
   // the highlight from afterNavigate + optimistic clicks instead of
@@ -124,6 +147,9 @@
 {/if}
 
 <aside
+  use:drawerFocus={mobileOpen}
+  role={mobileOpen ? 'dialog' : undefined}
+  aria-modal={mobileOpen ? 'true' : undefined}
   class="flex h-full shrink-0 flex-col transition-[width,box-shadow,transform] duration-200 lg:static lg:z-auto {collapsed
     ? 'lg:w-[72px]'
     : 'lg:w-[260px]'} {mobileOpen

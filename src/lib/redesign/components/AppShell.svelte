@@ -35,7 +35,7 @@
     on:upgrade
     on:signout
   />
-  <div class="rd-shell-main flex min-w-0 flex-1 flex-col max-lg:rounded-none max-lg:border-0 max-lg:shadow-none">
+  <div inert={sidebarOpen} class="rd-shell-main flex min-w-0 flex-1 flex-col max-lg:rounded-none max-lg:border-0 max-lg:shadow-none">
     <slot />
   </div>
 </div>

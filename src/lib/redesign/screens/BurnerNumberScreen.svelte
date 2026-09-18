@@ -5,7 +5,6 @@
   import Badge from '../components/Badge.svelte';
   import Button from '../components/Button.svelte';
   import CopyButton from '../components/CopyButton.svelte';
-  import EmptyState from '../components/EmptyState.svelte';
   import IconButton from '../components/IconButton.svelte';
   import Label from '../components/Label.svelte';
   import Select from '../components/Select.svelte';
@@ -20,7 +19,6 @@
     IconChevronRight,
     IconClock,
     IconCopy,
-    IconFlame,
     IconMenu2,
     IconMessage,
     IconPhone,
@@ -137,7 +135,8 @@
   onMount(() => {
     const saved = readToolStore(STORE_KEY, { orders: [] });
     orders = Array.isArray(saved.orders) ? saved.orders.filter((row) => row?.id) : [];
-    if (orders[0]) selectedId = String(orders[0].id);
+    const activeOrder = orders.find((order) => !isTerminalStatus(orderStatus(order)) && secondsUntilExpiration(order.expires, Date.now()) !== 0);
+    if (activeOrder) selectedId = String(activeOrder.id);
     startSession();
     pollTimer = window.setInterval(() => {
       if (waitingForSms && selected?.id && quota?.canBrowse) {
@@ -178,9 +177,11 @@
   async function copyToClipboard(text, type, id) {
     if (!text) return;
     try {
-      await navigator.clipboard?.writeText(text);
+      if (!navigator.clipboard) throw new Error('Clipboard unavailable');
+      await navigator.clipboard.writeText(text);
     } catch {
-      /* ignore */
+      flash('Couldn’t copy. Please select and copy the text.');
+      return;
     }
     if (type === 'phone') {
       copiedPhoneId = String(id);
@@ -227,7 +228,7 @@
   function statusTone(status) {
     const value = String(status || '').toUpperCase();
     if (value === 'RECEIVED' || value === 'FINISHED') return 'ok';
-    if (value === 'CANCELED' || value === 'CANCELLED' || value === 'TIMEOUT' || value === 'BANNED' || value === 'EXPIRED') {
+    if (value === 'CANCELED' || value === 'CANCELLED' || value === 'BANNED') {
       return 'danger';
     }
     if (value === 'WAITING') return 'warn';
@@ -527,765 +528,136 @@
   on:import={() => (importOpen = true)}
   on:signout={() => vault.signOutAccount()}
 >
-  <header
-    class="flex items-center justify-between gap-2 border-b border-[var(--color-line)] bg-[var(--color-paper)] px-3 py-2.5 lg:px-5 lg:py-4"
-  >
-    <div class="flex min-w-0 items-center gap-2">
-      <IconButton label="Open menu" class="lg:hidden shrink-0" on:click={() => (sidebarOpen = true)}>
-        <IconMenu2 size={20} stroke={1.8} />
-      </IconButton>
-      <div class="min-w-0">
-        <div class="flex items-center gap-1.5">
-          <IconFlame size={18} stroke={1.8} class="text-[var(--color-accent)] shrink-0 lg:hidden" />
-          <h1 class="truncate text-[17px] font-semibold tracking-[-0.02em] text-ink lg:text-[20px]">Burner number</h1>
-        </div>
-        <p class="hidden lg:block truncate text-[13px] text-mute">
-          Premium includes 1 disposable number per month for SMS verification.
-        </p>
-      </div>
-    </div>
-
-    <!-- Mobile compact quota controls -->
-    <div class="flex items-center gap-1.5 lg:hidden">
-      <div
-        class="flex items-center gap-1 rounded-full border border-[var(--color-line)] bg-[var(--color-paper-2)] px-2.5 py-1 text-[11px] font-medium text-ink"
-        title="Monthly burner quota"
-      >
-        <span class="text-mute-2">Monthly</span>
-        <span class="font-semibold">{quota == null ? '—' : !quota.canBrowse ? 'Free' : `${monthlyRemaining}/${monthlyLimit}`}</span>
-        {#if quota?.canBrowse && extraCredits > 0}
-          <span class="text-mute-2">·</span>
-          <span class="font-semibold text-ink">+{extraCredits} cr</span>
-        {/if}
-      </div>
-      <IconButton label="Refresh quota" size="sm" disabled={busy || buying} on:click={refreshQuota}>
-        <IconRefresh size={15} stroke={1.8} class={busy ? 'animate-spin' : ''} />
-      </IconButton>
-    </div>
-
-    <!-- Desktop full quota controls -->
-    <div class="hidden lg:flex flex-wrap items-center gap-2">
-      <div
-        class="rounded-full border border-[var(--color-line)] bg-[var(--color-paper-2)] px-3.5 py-2 text-right"
-        title="Premium monthly burner quota"
-      >
-        <p class="text-[10px] font-medium uppercase tracking-[0.08em] text-mute-2">Monthly</p>
-        <p class="text-[13px] font-semibold text-ink">
-          {quota == null ? '—' : !quota.canBrowse ? 'Premium' : `${monthlyRemaining}/${monthlyLimit}`}
-        </p>
-      </div>
-      {#if quota?.canBrowse}
-        <div
-          class="rounded-full border border-[var(--color-line)] bg-[var(--color-paper-2)] px-3.5 py-2 text-right"
-          title="Extra burner credits granted or purchased"
-        >
-          <p class="text-[10px] font-medium uppercase tracking-[0.08em] text-mute-2">Credits</p>
-          <p class="text-[13px] font-semibold text-ink">{extraCredits}</p>
-        </div>
-      {/if}
-      <Button variant="secondary" disabled={busy || buying} on:click={refreshQuota}>
-        <IconRefresh size={16} stroke={1.7} class={busy ? 'animate-spin' : ''} />
-        Refresh
-      </Button>
-      {#if !quota?.canBrowse}
-        <Button on:click={openUpgrade}>
-          <IconPlus size={16} stroke={1.9} />
-          Upgrade to Premium
-        </Button>
-      {:else}
-        <Button disabled={!canBuy} on:click={buyNumber}>
-          <IconPlus size={16} stroke={1.9} />
-          {buyLabel}
-        </Button>
-      {/if}
-    </div>
+  <header class="burner-header">
+    <IconButton label="Open menu" class="lg:hidden" on:click={() => (sidebarOpen = true)}>
+      <IconMenu2 size={20} stroke={1.8} />
+    </IconButton>
+    <div><h1>Burner number</h1><p>Disposable numbers for SMS verification</p></div>
   </header>
 
-  {#if !quota?.canBrowse}
-    <div
-      class="border-b border-[var(--color-line)] bg-[color-mix(in_oklab,var(--color-warn)_10%,transparent)] px-3 py-2 text-[12px] text-ink-2 lg:px-5"
-    >
-      Burner numbers are a Premium perk — 1 number each calendar month.
-      <button type="button" class="ml-1 font-medium text-ink underline" on:click={openUpgrade}>
-        Upgrade
-      </button>
-    </div>
-  {:else if quota && monthlyRemaining <= 0 && extraCredits <= 0}
-    <div
-      class="border-b border-[var(--color-line)] bg-[color-mix(in_oklab,var(--color-warn)_10%,transparent)] px-3 py-2 text-[12px] text-ink-2 lg:px-5"
-    >
-      You’ve used your monthly quota and extra credits. Quota resets next month.
-    </div>
-  {:else if quota && monthlyRemaining <= 0 && extraCredits > 0}
-    <div
-      class="border-b border-[var(--color-line)] bg-[color-mix(in_oklab,var(--color-ok)_10%,transparent)] px-3 py-2 text-[12px] text-ink-2 lg:px-5"
-    >
-      Monthly quota used. Extra credits will be spent for the next number.
-    </div>
-  {/if}
-
-  {#if error}
-    <div
-      class="border-b border-[color-mix(in_oklab,var(--color-danger)_35%,var(--color-line))] bg-[color-mix(in_oklab,var(--color-danger)_10%,transparent)] px-3 py-2 text-[12px] text-danger lg:px-5"
-      role="alert"
-    >
-      {error}
-    </div>
-  {/if}
-
-  {#if selected && (smsFetchError || activationError)}
-    <div role="alert" class="px-3 py-2 text-[12px] text-danger lg:px-5">
-      {activationError || smsFetchError}
-      {#if smsFetchError && !activationError}
-        <button type="button" class="ml-2 underline" disabled={busy} on:click={() => checkOrder(selected.id)}>Try again</button>
-      {/if}
-    </div>
-  {/if}
-
-  <!-- MOBILE VIEW (max-lg: single scrollable column) -->
-  <div class="block min-h-0 flex-1 overflow-y-auto px-3 py-3 space-y-3 pb-28 lg:hidden">
-    {#if selected}
-      <!-- 1. ACTIVE NUMBER (Primary Section) -->
-      <section class="rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)] p-3.5 shadow-sm">
-        <div class="flex items-center justify-between gap-2 border-b border-[var(--color-line)] pb-2.5">
-          <div class="flex items-center gap-1.5 text-mute">
-            <IconFlame size={15} stroke={1.8} class="text-[var(--color-accent)]" />
-            <span class="text-[11px] font-semibold uppercase tracking-[0.08em] text-mute">
-              {waitingForSms ? 'Active number' : hasSelectedSms ? 'Verified number' : 'Selected number'}
-            </span>
-          </div>
-          <Badge tone={statusTone(displaySelectedStatus)}>
-            {formatStatus(displaySelectedStatus)}
-          </Badge>
+  <div class="burner-scroll" inert={sidebarOpen}>
+    <div class="burner-content">
+      <div class="quota-bar" aria-label="Burner balance">
+        <div class="balances">
+          <span>Monthly <strong>{quota == null ? '—' : `${monthlyRemaining}/${monthlyLimit}`}</strong></span>
+          <span>Credits <strong>{quota == null ? '—' : extraCredits}</strong></span>
         </div>
-
-        <div class="mt-3 flex items-center justify-between gap-2">
-          <div class="min-w-0 flex-1">
-            <p class="font-mono text-[22px] font-bold tracking-tight text-ink">
-              {selected.phone || 'Waiting for assignment…'}
-            </p>
-            <p class="mt-0.5 text-[12px] text-mute">
-              {productLabel(selected.product)}
-              {#if selected.country}
-                · {productLabel(selected.country)}
-              {/if}
-              {#if selected.price != null}
-                · {formatMoney(selected.price)}
-              {/if}
-            </p>
-          </div>
-          {#if selected.phone}
-            <button
-              type="button"
-              class="flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--color-line)] bg-[var(--color-paper-2)] px-3 py-1.5 text-[12px] font-semibold text-ink transition-all active:scale-95 hover:bg-[var(--color-paper-3)]"
-              aria-label="Copy phone number"
-              on:click={() => copyToClipboard(selected.phone, 'phone', selected.id)}
-            >
-              {#if copiedPhoneId === String(selected.id)}
-                <IconCheck size={14} stroke={2} class="text-ok" />
-                <span class="text-ok">Copied!</span>
-              {:else}
-                <IconCopy size={14} stroke={1.8} class="text-mute" />
-                <span>Copy</span>
-              {/if}
-            </button>
-          {/if}
-        </div>
-
-        <div class="mt-2.5 flex items-center justify-between gap-2 rounded-[var(--radius-md)] bg-[var(--color-paper-2)] px-3 py-2 text-[12px]">
-          <span class="text-mute flex items-center gap-1.5">
-            <IconClock size={14} stroke={1.7} />
-            Time remaining:
-          </span>
-          <span class="font-medium {selectedExpired ? 'text-danger font-semibold' : expiresInSeconds != null && expiresInSeconds <= 300 ? 'text-warn font-semibold' : 'text-ink'}">
-            {#if selectedExpired}
-              Expired
-            {:else if isTerminalStatus(selectedStatus)}
-              {formatStatus(selectedStatus)}
-            {:else if expiresInSeconds != null}
-              Expires in {formatCountdown(expiresInSeconds)}
-            {:else if selected.expires}
-              Expires {selected.expires}
-            {:else}
-              Active
-            {/if}
-          </span>
-        </div>
-
-        <div class="mt-3 grid grid-cols-2 gap-2">
-          <Button
-            variant="secondary"
-            size="md"
-            block
-            disabled={busy || checkingOrderIds.has(String(selected.id))}
-            on:click={() => checkOrder(selected.id)}
-          >
-            <IconRefresh size={15} stroke={1.8} class={checkingOrderIds.has(String(selected.id)) || busy ? 'animate-spin' : ''} />
-            {checkingOrderIds.has(String(selected.id)) ? 'Checking…' : 'Check SMS'}
-          </Button>
-
-          {#if canCancelSelected}
-            <Button
-              variant="danger"
-              size="md"
-              block
-              disabled={busy || buying}
-              on:click={() => cancelOrder(selected.id)}
-            >
-              <IconX size={15} stroke={1.8} />
-              Cancel
-            </Button>
-          {:else if hasSelectedSms && selectedStatus !== 'FINISHED'}
-            <Button
-              variant="secondary"
-              size="md"
-              block
-              disabled={busy || buying}
-              on:click={() => finishOrder(selected.id)}
-            >
-              <IconCheck size={15} stroke={1.8} />
-              Mark finished
-            </Button>
-          {:else}
-            <Button
-              variant="ghost"
-              size="md"
-              block
-              disabled={busy || buying}
-              on:click={() => forgetOrder(selected.id)}
-            >
-              <IconTrash size={15} stroke={1.8} />
-              Remove
-            </Button>
-          {/if}
-        </div>
-
-        <!-- SMS INBOX IN ACTIVE NUMBER CARD -->
-        {#if hasSelectedSms}
-          <div
-            class="mt-3 rounded-[var(--radius-md)] border border-[color-mix(in_oklab,var(--color-ok)_35%,var(--color-line))] bg-[color-mix(in_oklab,var(--color-ok)_9%,var(--color-paper-2))] p-3.5 {successOrderId === String(selected.id) ? 'sms-arrived' : ''}"
-            aria-live="polite"
-          >
-            <div class="flex items-center justify-between gap-2 border-b border-[color-mix(in_oklab,var(--color-ok)_25%,transparent)] pb-2">
-              <div class="flex items-center gap-1.5 text-ok">
-                <IconCheck size={16} stroke={2} />
-                <span class="text-[12px] font-semibold uppercase tracking-[0.06em]">SMS received</span>
-              </div>
-              {#if selected.sms?.[0]?.createdAt}
-                <span class="text-[11px] text-mute">{formatTime(selected.sms[0].createdAt)}</span>
-              {/if}
-            </div>
-
-            {#if selected.latestCode}
-              <div class="mt-3 flex items-center justify-between gap-2 rounded-[var(--radius-sm)] bg-[var(--color-paper)] p-3 border border-[var(--color-line)]">
-                <div>
-                  <p class="text-[10px] font-semibold uppercase tracking-[0.08em] text-mute-2">Verification code</p>
-                  <p class="mt-0.5 font-mono text-[26px] font-bold tracking-[0.18em] text-ink">
-                    {selected.latestCode}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  class="flex items-center gap-1.5 rounded-full border border-[var(--color-line)] bg-[var(--color-paper-2)] px-3.5 py-2 text-[12px] font-semibold text-ink transition-all active:scale-95 hover:bg-[var(--color-paper-3)]"
-                  aria-label="Copy verification code"
-                  on:click={() => copyToClipboard(selected.latestCode, 'code', selected.id)}
-                >
-                  {#if copiedCodeId === String(selected.id)}
-                    <IconCheck size={14} stroke={2} class="text-ok" />
-                    <span class="text-ok">Copied!</span>
-                  {:else}
-                    <IconCopy size={14} stroke={1.8} class="text-mute" />
-                    <span>Copy</span>
-                  {/if}
-                </button>
-              </div>
-            {/if}
-
-            {#if selected.sms?.[0]?.text}
-              <div class="mt-2.5">
-                <p class="text-[11px] font-medium uppercase tracking-[0.06em] text-mute">Message</p>
-                <p class="mt-1 rounded-[var(--radius-sm)] bg-[var(--color-paper)]/60 p-2.5 text-[13px] leading-relaxed text-ink-2 border border-[var(--color-line)]/60">
-                  "{selected.sms[0].text}"
-                </p>
-              </div>
-            {/if}
-
-            {#if selected.sms && selected.sms.length > 1}
-              <div class="mt-3 space-y-2 border-t border-[var(--color-line)]/50 pt-2">
-                <p class="text-[11px] font-semibold text-mute">Older messages ({selected.sms.length - 1})</p>
-                {#each selected.sms.slice(1) as olderMsg}
-                  <div class="rounded bg-[var(--color-paper)]/40 p-2 text-[12px] border border-[var(--color-line)]/40">
-                    <div class="flex justify-between text-[11px] text-mute">
-                      <span>{olderMsg.sender || 'SMS'}</span>
-                      <span>{formatTime(olderMsg.createdAt)}</span>
-                    </div>
-                    <p class="mt-1 text-ink-2">{olderMsg.text}</p>
-                    {#if olderMsg.code}
-                      <div class="mt-1.5 flex items-center gap-2">
-                        <span class="font-mono font-bold text-ink">{olderMsg.code}</span>
-                        <button
-                          type="button"
-                          class="text-[11px] font-medium text-[var(--color-accent)] underline"
-                          on:click={() => copyToClipboard(olderMsg.code, 'code', selected.id)}
-                        >
-                          Copy
-                        </button>
-                      </div>
-                    {/if}
-                  </div>
-                {/each}
-              </div>
-            {/if}
-          </div>
-        {:else if waitingForSms}
-          <div class="mt-3 rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[color-mix(in_oklab,var(--color-warn)_8%,transparent)] p-3">
-            <div class="flex items-center gap-2">
-              <span class="relative flex h-2 w-2">
-                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-warn opacity-75"></span>
-                <span class="relative inline-flex rounded-full h-2 w-2 bg-warn"></span>
-              </span>
-              <p class="text-[13px] font-medium text-ink">Waiting for SMS</p>
-            </div>
-            <p class="mt-1 text-[12px] text-mute">Checking automatically... You can also tap Check SMS anytime.</p>
-          </div>
-        {:else if selectedExpired}
-          <div class="mt-3 rounded-[var(--radius-md)] border border-[color-mix(in_oklab,var(--color-danger)_30%,var(--color-line))] bg-[color-mix(in_oklab,var(--color-danger)_6%,transparent)] p-3">
-            <p class="text-[13px] font-medium text-danger">Activation expired</p>
-            <p class="mt-0.5 text-[12px] text-mute">This number expired before an SMS arrived.</p>
-          </div>
-        {/if}
-      </section>
-    {/if}
-
-    <!-- 2. BUY A NUMBER (Compact mobile form) -->
-    <section class="rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper-2)] p-3.5">
-      <div class="flex items-center justify-between pb-2">
-        <p class="text-[11px] font-bold uppercase tracking-[0.08em] text-mute-2">Buy a number</p>
-        {#if purchaseError}<p role="alert" class="text-[12px] text-danger">{purchaseError}</p>{/if}
-        {#if selectedProduct}
-          <span class="text-[11px] font-medium text-mute">
-            Approx. {formatMoney(selectedProduct.price)}
-          </span>
-        {/if}
+        <Button variant="ghost" size="sm" disabled={busy || buying} on:click={refreshQuota}>
+          <IconRefresh size={16} stroke={1.7} /> Refresh
+        </Button>
       </div>
+      {#if error}<p class="inline-error" role="alert">{error}</p>{/if}
 
-      <div class="space-y-2.5">
-        <div>
-          <Label>Country</Label>
-          <Select
-            bind:value={country}
-            options={countryOptions}
-            searchable
-            placeholder="Choose country"
-            ariaLabel="Country"
-          />
-        </div>
-
-        <div>
-          <Label>Service</Label>
-          <Select
-            bind:value={product}
-            options={productOptions}
-            searchable
-            placeholder="Choose service"
-            ariaLabel="Service"
-          />
-        </div>
-
-        <!-- Collapsible Operator option -->
-        <div class="pt-0.5">
-          <button
-            type="button"
-            class="flex items-center gap-1.5 text-[12px] font-medium text-mute hover:text-ink transition-colors"
-            on:click={() => (advancedOpen = !advancedOpen)}
-          >
-            <IconChevronDown size={14} class="transition-transform duration-150 {advancedOpen ? 'rotate-180' : ''}" />
-            <span>Advanced options {operator !== 'any' ? `(${operator})` : ''}</span>
-          </button>
-
-          {#if advancedOpen}
-            <div class="mt-2 pl-2 border-l-2 border-[var(--color-line)]">
-              <Label>Operator</Label>
-              <Select
-                bind:value={operator}
-                options={operatorOptions}
-                placeholder="Any"
-                ariaLabel="Operator"
-              />
+      <div class="burner-grid" class:has-selection={Boolean(selected)}>
+        {#if selected}
+          <section class="number-panel" aria-label="Selected burner number">
+            <div class="panel-eyebrow">
+              <span><IconPhone size={16} stroke={1.7} />{canCancelSelected ? 'Active number' : 'Number details'}</span>
+              <Badge tone={statusTone(displaySelectedStatus)}>{formatStatus(displaySelectedStatus)}</Badge>
             </div>
-          {/if}
-        </div>
-
-        <div class="pt-1">
-          {#if !quota?.canBrowse}
-            <Button block size="md" on:click={openUpgrade}>Upgrade to Premium</Button>
-          {:else}
-            <Button block size="md" disabled={!canBuy || buying} on:click={buyNumber}>
-              {#if !buying}
-                <IconPlus size={16} stroke={1.9} />
-              {/if}
-              {buying ? 'Buying…' : quota?.canBuy ? 'Get Number' : 'Quota used'}
-            </Button>
-          {/if}
-        </div>
-
-        <p class="text-[11px] text-mute text-center">
-          Premium includes 1 number / month. Extra credits are used after monthly quota.
-        </p>
-      </div>
-    </section>
-
-    <!-- 3. RECENT NUMBERS (Compact mobile list) -->
-    <section class="rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)] p-3.5">
-      <div class="flex items-center justify-between pb-2">
-        <p class="text-[11px] font-bold uppercase tracking-[0.08em] text-mute-2">Recent numbers</p>
-        {#if orders.length}
-          <span class="text-[11px] text-mute tabular-nums">{orders.length}</span>
-        {/if}
-      </div>
-
-      {#if orders.length}
-        <ul class="divide-y divide-[var(--color-line)]">
-          {#each orders as item (item.id)}
-            {@const status = orderStatus(item)}
-            {@const isSelected = String(item.id) === String(selected?.id)}
-            <li>
-              <button
-                type="button"
-                class="flex w-full items-center justify-between gap-2.5 py-2.5 text-left transition-colors duration-150 {isSelected ? 'font-medium' : 'opacity-90 hover:opacity-100'} active:bg-[var(--color-paper-2)]"
-                on:click={() => {
-                  selectedId = String(item.id);
-                  void checkOrder(item.id, { silent: true });
-                }}
-              >
-                <div class="min-w-0 flex-1">
-                  <div class="flex items-center gap-1.5">
-                    <IconPhone size={13} stroke={1.7} class="shrink-0 text-mute" />
-                    <span class="truncate font-mono text-[13px] text-ink font-medium">
-                      {item.phone || `Order ${item.id}`}
-                    </span>
-                    {#if isSelected}
-                      <span class="inline-block h-1.5 w-1.5 rounded-full bg-[var(--color-accent)]" title="Selected"></span>
-                    {/if}
-                  </div>
-                  <div class="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
-                    <span class="text-mute font-medium">{productLabel(item.product)}</span>
-                    <span class="text-mute-2">·</span>
-                    <Badge tone={statusTone(status)} class="!text-[10px] !px-1.5 !py-0">
-                      {formatStatus(status)}
-                    </Badge>
-                    {#if item.latestCode}
-                      <span class="font-mono font-bold text-ink rounded bg-[var(--color-paper-3)] px-1.5 py-0.2 text-[11px]">
-                        {item.latestCode}
-                      </span>
-                    {/if}
-                  </div>
-                </div>
-
-                <IconChevronRight size={16} stroke={1.7} class="shrink-0 text-mute-2" />
+            <div class="phone-row">
+              <h2>{selected.phone || 'Assigning number…'}</h2>
+              <button class="copy-action" type="button" aria-label="Copy number" on:click={() => copyToClipboard(selected.phone, 'phone', selected.id)}>
+                {#if copiedPhoneId === String(selected.id)}<IconCheck size={18} />{:else}<IconCopy size={18} />{/if}
+                <span>{copiedPhoneId === String(selected.id) ? 'Copied' : 'Copy'}</span>
               </button>
-            </li>
-          {/each}
-        </ul>
-      {:else}
-        <p class="py-4 text-center text-[13px] text-mute">No burner numbers yet.</p>
-      {/if}
-    </section>
-  </div>
+            </div>
+            <div class="number-meta">
+              <p>{productLabel(selected.product)}{#if selected.country} · {productLabel(selected.country)}{/if}</p>
+              {#if expiresInSeconds != null && !isTerminalStatus(selectedStatus)}
+                <span class="countdown" class:soon={expiresInSeconds <= 300} class:urgent={expiresInSeconds <= 60}>
+                  <IconClock size={15} /> <strong>{formatCountdown(expiresInSeconds)}</strong> remaining
+                </span>
+              {/if}
+            </div>
 
-  <!-- DESKTOP VIEW (lg+ unchanged 2-column layout) -->
-  <div class="hidden min-h-0 flex-1 grid-cols-[300px_minmax(0,1fr)] overflow-hidden lg:grid">
-    <aside
-      class="flex min-h-0 flex-col gap-4 overflow-y-auto border-r border-[var(--color-line)] bg-[var(--color-paper)] p-3"
-    >
-      <section class="grid gap-3 rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-paper-2)] p-3">
-        <p class="text-[11px] font-medium uppercase tracking-[0.08em] text-mute-2">Buy a number</p>
-        {#if purchaseError}<p role="alert" class="mt-2 text-[12px] text-danger">{purchaseError}</p>{/if}
-
-        <div>
-          <Label>Country</Label>
-          <Select
-            bind:value={country}
-            options={countryOptions}
-            searchable
-            placeholder="Choose country"
-            ariaLabel="Country"
-          />
-        </div>
-
-        <div>
-          <Label>Operator</Label>
-          <Select
-            bind:value={operator}
-            options={operatorOptions}
-            placeholder="Any"
-            ariaLabel="Operator"
-          />
-        </div>
-
-        <div>
-          <Label>Service</Label>
-          <Select
-            bind:value={product}
-            options={productOptions}
-            searchable
-            placeholder="Choose service"
-            ariaLabel="Service"
-          />
-        </div>
-
-        {#if selectedProduct}
-          <p class="text-[12px] text-mute">
-            Approx. {formatMoney(selectedProduct.price)}
-            {#if selectedProduct.qty > 0}
-              · {selectedProduct.qty} available
-            {/if}
-          </p>
-        {/if}
-
-        {#if !quota?.canBrowse}
-          <Button block on:click={openUpgrade}>Upgrade to Premium</Button>
-        {:else}
-          <Button block disabled={!canBuy} on:click={buyNumber}>
-            <IconPlus size={16} stroke={1.9} />
-            {buyLabel}
-          </Button>
-        {/if}
-        <p class="text-[11px] text-mute">
-          Premium includes 1 number / month. Extra credits are used after monthly quota.
-        </p>
-      </section>
-
-      <div>
-        <p class="px-2 pb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-mute-2">
-          Recent
-        </p>
-        {#if orders.length}
-          <ul class="grid gap-1">
-            {#each orders as item (item.id)}
-              <li>
-                <button
-                  type="button"
-                  class="w-full rounded-[var(--radius-md)] px-3 py-2.5 text-left transition-colors duration-150 {String(
-                    item.id
-                  ) === String(selected?.id)
-                    ? 'bg-[var(--color-paper-3)]'
-                    : 'hover:bg-[var(--color-paper-2)]'}"
-                  on:click={() => {
-                    selectedId = String(item.id);
-                    void checkOrder(item.id, { silent: true });
-                  }}
-                >
-                  <span class="flex items-center gap-1.5">
-                    <IconPhone size={14} stroke={1.7} class="shrink-0 text-mute" />
-                    <span class="min-w-0 flex-1 truncate text-[13px] font-medium text-ink">
-                      {item.phone || `Order ${item.id}`}
-                    </span>
-                  </span>
-                  <span class="mt-1 flex flex-wrap items-center gap-1.5">
-                    <Badge tone={statusTone(orderStatus(item))}>
-                      {formatStatus(orderStatus(item))}
-                    </Badge>
-                    <span class="text-[11px] text-mute">{productLabel(item.product)}</span>
-                    {#if item.latestCode}
-                      <span class="text-[11px] text-mute">Code {item.latestCode}</span>
-                    {/if}
-                  </span>
-                </button>
-              </li>
-            {/each}
-          </ul>
-        {:else}
-          <p class="px-2 py-6 text-[13px] text-mute">No burner numbers yet.</p>
-        {/if}
-      </div>
-    </aside>
-
-    <div class="min-h-0 flex-1 overflow-y-auto px-5 py-5">
-      {#if selected}
-        <div class="mx-auto grid max-w-3xl gap-4">
-          <div
-            class="rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)] p-5"
-          >
-            <div class="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <div class="flex items-center gap-2 text-mute">
-                  <IconFlame size={16} stroke={1.7} />
-                  <span class="text-[12px] uppercase tracking-[0.08em]">Active line</span>
-                </div>
-                <p class="mt-2 text-[28px] font-semibold tracking-[-0.04em] text-ink">
-                  {selected.phone || 'Waiting for assignment…'}
-                </p>
-                <p class="mt-1 text-[13px] text-mute">
-                  {productLabel(selected.product)}
-                  {#if selected.country}
-                    · {productLabel(selected.country)}
-                  {/if}
-                  {#if selected.price != null}
-                    · {formatMoney(selected.price)}
-                  {/if}
-                </p>
-                <div class="mt-2 flex flex-wrap items-center gap-2">
-                  <Badge tone={statusTone(displaySelectedStatus)}>{formatStatus(displaySelectedStatus)}</Badge>
-                  {#if expiresInSeconds != null && !isTerminalStatus(selectedStatus)}
-                    <span class="text-[12px] {expiresInSeconds <= 300 ? 'text-warn' : 'text-mute'}">
-                      {selectedExpired ? 'Expired' : `Expires in ${formatCountdown(expiresInSeconds)}`}
-                    </span>
-                  {:else if selected.expires && !isTerminalStatus(selectedStatus)}
-                    <span class="text-[12px] text-mute">Expires {selected.expires}</span>
-                  {/if}
-                </div>
-              </div>
-              <div class="flex flex-wrap gap-2">
-                <CopyButton value={selected.phone || ''} label="Copy number" />
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={busy || buying}
-                  on:click={() => checkOrder(selected.id)}
-                >
-                  <IconRefresh size={15} stroke={1.7} />
-                  Check SMS
-                </Button>
-                {#if canCancelSelected}
-                  <Button
-                    variant="danger"
-                    size="sm"
-                    disabled={busy || buying}
-                    on:click={() => cancelOrder(selected.id)}
-                  >
-                    <IconX size={15} stroke={1.7} />
-                    Cancel
-                  </Button>
-                {:else}
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={busy || buying}
-                    on:click={() => forgetOrder(selected.id)}
-                  >
-                    <IconTrash size={15} stroke={1.7} />
-                    Remove
-                  </Button>
+            <div class="sms-panel" class:sms-arrived={successOrderId === String(selected.id)} class:received={hasSelectedSms}>
+              {#if hasSelectedSms}
+                <div class="sms-title"><IconCheck size={18} /><h3>SMS received</h3></div>
+                {#if selected.latestCode}
+                  <p class="code-label">Verification code</p>
+                  <button class="verification-code" type="button" aria-label="Copy verification code" on:click={() => copyToClipboard(selected.latestCode, 'code', selected.id)}>
+                    <strong>{selected.latestCode}</strong>
+                    <span>{#if copiedCodeId === String(selected.id)}<IconCheck size={18} /> Copied{:else}<IconCopy size={18} /> Copy{/if}</span>
+                  </button>
                 {/if}
-              </div>
+                <ul class="sms-messages">
+                  {#each selected.sms as msg, index (`${selected.id}-${index}-${msg.createdAt || ''}`)}
+                    <li>
+                      <div class="message-meta"><strong>{msg.sender || 'Message'}</strong><time>{formatTime(msg.createdAt)}</time></div>
+                      <p>{msg.text || msg.code || 'No message text.'}</p>
+                      {#if msg.code && msg.code !== selected.latestCode}<CopyButton value={msg.code} label={`Copy code ${msg.code}`} />{/if}
+                    </li>
+                  {/each}
+                </ul>
+              {:else if smsFetchError}
+                <div class="sms-title error-tone"><IconMessage size={20} /><h3>Couldn’t check SMS right now.</h3></div>
+                <p>Your number is still selected. Try checking again.</p>
+              {:else if waitingForSms}
+                <div class="sms-title"><span class="waiting-dot"></span><h3>Waiting for SMS</h3></div>
+                <p>We’re checking automatically. Your code will appear here.</p>
+              {:else}
+                <div class="sms-title"><IconMessage size={20} /><h3>{selectedExpired ? 'Number expired' : formatStatus(selectedStatus)}</h3></div>
+                <p>No SMS was received on this number.</p>
+              {/if}
             </div>
-
-            {#if selected.sms?.length}
-              <div
-                class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[color-mix(in_oklab,var(--color-ok)_35%,var(--color-line))] bg-[color-mix(in_oklab,var(--color-ok)_9%,var(--color-paper-2))] px-4 py-3 {successOrderId === String(selected.id) ? 'sms-arrived' : ''}"
-                aria-live="polite"
-              >
-                <div>
-                  <p class="text-[11px] font-medium uppercase tracking-[0.08em] text-mute-2">
-                    SMS received
-                  </p>
-                  {#if selected.latestCode}
-                    <p class="mt-1 font-mono text-[22px] tracking-[0.18em] text-ink">
-                      {selected.latestCode}
-                    </p>
-                  {:else}
-                    <p class="mt-1 text-[13px] text-ink-2">The message is ready in your inbox.</p>
-                  {/if}
-                </div>
-                <div class="flex flex-wrap gap-2">
-                  {#if selected.latestCode}
-                    <CopyButton value={selected.latestCode} label="Copy code" />
-                  {/if}
-                  {#if selectedStatus !== 'FINISHED'}
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      disabled={busy || buying}
-                      on:click={() => finishOrder(selected.id)}
-                    >
-                      Mark finished
-                    </Button>
-                  {/if}
-                </div>
-              </div>
-            {:else if waitingForSms}
-              <div
-                class="mt-4 rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[color-mix(in_oklab,var(--color-warn)_10%,transparent)] px-4 py-3"
-              >
-                <p class="text-[13px] font-medium text-ink">Waiting for SMS</p>
-                <p class="mt-1 text-[12px] text-mute">We’ll check automatically. You can also check now.</p>
-              </div>
-            {/if}
-          </div>
-
-          <div>
-            <div class="mb-2 flex items-center justify-between gap-2">
-              <h2 class="text-[14px] font-medium text-ink">Inbox</h2>
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={busy || buying}
-                on:click={() => checkOrder(selected.id)}
-              >
-                <IconMessage size={15} stroke={1.7} />
-                Pull SMS
+            {#if hasSelectedSms && smsFetchError}<p class="inline-error" role="alert">Couldn’t check for new SMS. Your saved message is still available.</p>{/if}
+            {#if activationError}<p class="inline-error" role="alert">{activationError}</p>{/if}
+            <div class="number-actions">
+              <Button variant={hasSelectedSms ? 'secondary' : 'primary'} disabled={busy || buying} on:click={() => checkOrder(selected.id)}>
+                <IconRefresh size={16} />{busy ? 'Checking…' : smsFetchError ? 'Try again' : hasSelectedSms ? 'Pull SMS' : 'Check SMS'}
               </Button>
+              {#if canCancelSelected}
+                <Button variant="secondary" disabled={busy || buying} on:click={() => cancelOrder(selected.id)}><IconX size={16} />Cancel</Button>
+              {:else}
+                <Button variant="ghost" disabled={busy || buying} on:click={() => forgetOrder(selected.id)}><IconTrash size={16} />Remove</Button>
+              {/if}
+              {#if hasSelectedSms && !isTerminalStatus(selectedStatus)}
+                <Button variant="ghost" disabled={busy || buying} on:click={() => finishOrder(selected.id)}>Mark finished</Button>
+              {/if}
             </div>
-            {#if selected.sms?.length}
-              <ul class="grid gap-2">
-                {#each selected.sms as msg, index (`${selected.id}-${index}-${msg.code || ''}-${msg.createdAt || ''}`)}
-                  <li
-                    class="rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-paper)] px-4 py-3"
-                  >
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                      <span class="text-[13px] font-medium text-ink">{msg.sender || 'SMS'}</span>
-                      <span class="text-[11px] text-mute">{formatTime(msg.createdAt)}</span>
-                    </div>
-                    <p class="mt-1.5 text-[13px] leading-relaxed text-ink-2">
-                      {msg.text || 'No message text.'}
-                    </p>
-                    {#if msg.code}
-                      <div class="mt-2 flex items-center gap-2">
-                        <span
-                          class="rounded-[var(--radius-sm)] bg-[var(--color-paper-3)] px-2.5 py-1 font-mono text-[15px] tracking-[0.18em] text-ink"
-                          >{msg.code}</span
-                        >
-                        <CopyButton value={msg.code} label="Copy code" />
-                      </div>
-                    {/if}
-                  </li>
-                {/each}
-              </ul>
+          </section>
+        {/if}
+
+        <section class="recent-panel" aria-label="Recent numbers">
+          <div class="section-heading"><h2>Recent numbers</h2><span>{orders.length}</span></div>
+          {#if orders.length}
+            <ul class="recent-list">
+              {#each orders as item (item.id)}
+                {@const status = orderStatus(item)}
+                {@const remaining = secondsUntilExpiration(item.expires, countdownNow)}
+                <li>
+                  <button type="button" class:selected={String(item.id) === String(selectedId)} aria-pressed={String(item.id) === String(selectedId)} on:click={() => { selectedId = String(item.id); smsFetchError = ''; activationError = ''; void checkOrder(item.id, { silent: true }); }}>
+                    <span class="recent-identity"><strong>{item.phone || `Order ${item.id}`}</strong><span>{productLabel(item.product)} · {formatStatus(status)}</span></span>
+                    <span class="recent-state">{#if item.latestCode}<strong>{item.latestCode}</strong>{:else if remaining > 0 && !isTerminalStatus(status)}{formatCountdown(remaining)}{:else}—{/if}<IconChevronRight size={16} /></span>
+                  </button>
+                </li>
+              {/each}
+            </ul>
+          {:else}<p class="quiet-empty">Your numbers and messages will appear here.</p>{/if}
+        </section>
+
+        <section class="buy-panel" aria-label="Buy a number">
+          <div class="section-heading"><h2>{selected ? 'Buy another number' : 'Get a burner number'}</h2><IconPlus size={18} /></div>
+          <p class="buy-intro">Choose where and what you need to verify.</p>
+          {#if purchaseError}<p class="inline-error" role="alert">{purchaseError}</p>{/if}
+          <div class="buy-fields">
+            <div><Label>Country</Label><Select bind:value={country} options={countryOptions} searchable placeholder="Choose country" ariaLabel="Country" /></div>
+            <div><Label>Service</Label><Select bind:value={product} options={productOptions} searchable placeholder="Choose service" ariaLabel="Service" /></div>
+            <button type="button" class="advanced-toggle" aria-expanded={advancedOpen} aria-controls="burner-operator" on:click={() => (advancedOpen = !advancedOpen)}>
+              <IconChevronDown size={15} class={advancedOpen ? 'rotate-180' : ''} />Advanced options
+            </button>
+            {#if advancedOpen}<div id="burner-operator"><Label>Operator</Label><Select bind:value={operator} options={operatorOptions} ariaLabel="Operator" /></div>{/if}
+            {#if selectedProduct}<div class="availability"><span>Approx. {formatMoney(selectedProduct.price)}</span><span>{selectedProduct.qty > 0 ? `${selectedProduct.qty.toLocaleString()} available` : 'Availability may vary'}</span></div>{/if}
+            {#if quota && !quota.canBrowse}
+              <Button block on:click={openUpgrade}>Upgrade to Premium</Button>
             {:else}
-              <EmptyState
-                title={selectedExpired ? 'Expired' : isTerminalStatus(selectedStatus) ? formatStatus(selectedStatus) : 'Waiting for SMS'}
-                body={waitingForSms
-                  ? 'We’ll check automatically. Tap Pull SMS anytime.'
-                  : selectedExpired
-                    ? 'This activation expired before an SMS arrived.'
-                    : 'No SMS on this order.'}
-              >
-                <svelte:fragment slot="icon"><IconMessage size={20} stroke={1.6} /></svelte:fragment>
-              </EmptyState>
+              <Button block disabled={!canBuy} on:click={buyNumber}><IconPlus size={16} />{buyLabel}</Button>
             {/if}
           </div>
-        </div>
-      {:else}
-        <EmptyState
-          title={!quota?.canBrowse ? 'Premium feature' : 'Get a burner number'}
-          body={!quota?.canBrowse
-            ? 'Upgrade to Premium to unlock 1 disposable SMS number each month.'
-            : quota?.canBuy
-              ? 'Choose a country and service, then buy a disposable number to receive verification texts.'
-              : 'You’ve used this month’s burner number and extra credits. Come back next month for another.'}
-        >
-          <svelte:fragment slot="icon"><IconPhone size={20} stroke={1.6} /></svelte:fragment>
-          {#if !quota?.canBrowse}
-            <Button on:click={openUpgrade}>Upgrade to Premium</Button>
-          {:else if quota?.canBuy}
-            <Button disabled={!canBuy} on:click={buyNumber}>
-              <IconPlus size={16} stroke={1.9} />
-              Buy number
-            </Button>
-          {/if}
-        </EmptyState>
-      {/if}
+          <p class="quota-note">{quota == null ? 'Loading your allowance…' : !quota.canBrowse ? 'Premium includes 1 number each month.' : monthlyRemaining > 0 ? 'Your monthly allowance is used first, then extra credits.' : extraCredits > 0 ? 'Your next number uses 1 extra credit.' : 'No credits left. Your monthly allowance resets next month.'}</p>
+        </section>
+      </div>
     </div>
   </div>
 </AppShell>
@@ -1303,28 +675,84 @@
 <ImportVaultDialog bind:open={importOpen} />
 <Toast message={toast} />
 
+
 <style>
-  .sms-arrived {
-    animation: sms-arrived 520ms cubic-bezier(0.22, 1, 0.36, 1);
+  .burner-header { display:flex; align-items:center; gap:12px; padding:20px 24px 12px; flex-shrink:0; }
+  h1 { font-size:22px; font-weight:650; letter-spacing:-.035em; color:var(--color-ink); }
+  .burner-header p, .buy-intro { font-size:13px; color:var(--color-mute); margin-top:3px; }
+  .burner-scroll { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; }
+  .burner-content { max-width:1200px; margin:auto; padding:0 24px calc(88px + env(safe-area-inset-bottom)); }
+  .quota-bar { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 0 14px; border-bottom:1px solid var(--color-line); margin-bottom:20px; }
+  .balances { display:flex; flex-wrap:wrap; gap:20px; color:var(--color-mute); font-size:13px; }
+  .balances strong { color:var(--color-ink); margin-left:6px; font-size:15px; font-variant-numeric:tabular-nums; }
+  .burner-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(260px,.65fr); gap:20px; align-items:start; }
+  .number-panel, .buy-panel, .recent-panel { min-width:0; border:1px solid var(--color-line); border-radius:var(--radius-lg); background:var(--color-paper); padding:20px; }
+  .number-panel { grid-column:1; grid-row:1; }
+  .buy-panel { grid-column:2; grid-row:1 / span 2; }
+  .recent-panel { grid-column:1; grid-row:2; }
+  .burner-grid:not(.has-selection) .buy-panel { grid-column:1; grid-row:1; }
+  .burner-grid:not(.has-selection) .recent-panel { grid-column:2; grid-row:1; }
+  .panel-eyebrow { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; }
+  .panel-eyebrow > span { display:flex; align-items:center; gap:7px; color:var(--color-mute); font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.08em; }
+  .phone-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; margin-top:18px; }
+  .phone-row h2 { font-size:clamp(22px,2.6vw,34px); font-weight:650; line-height:1.25; letter-spacing:-.04em; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; color:var(--color-ink); }
+  .copy-action { display:flex; align-items:center; justify-content:center; gap:6px; min-height:44px; padding:8px 10px; border-radius:var(--radius-sm); color:var(--color-mute); font-size:12px; }
+  .copy-action:hover { background:var(--color-paper-2); color:var(--color-ink); }
+  .number-meta { display:flex; flex-wrap:wrap; justify-content:space-between; gap:10px; color:var(--color-mute); font-size:13px; margin:8px 0 20px; }
+  .countdown { display:flex; align-items:center; gap:5px; font-size:12px; font-variant-numeric:tabular-nums; }
+  .countdown strong { font-size:14px; }
+  .countdown.soon { color:var(--color-warn); }
+  .countdown.urgent { color:var(--color-danger); }
+  .sms-panel { background:var(--color-paper-2); border:1px solid var(--color-line); border-radius:var(--radius-md); padding:20px; }
+  .sms-title { display:flex; align-items:center; gap:9px; color:var(--color-ink); }
+  .sms-title h3 { font-size:14px; font-weight:600; }
+  .sms-panel > p { font-size:13px; color:var(--color-mute); margin-top:8px; line-height:1.6; }
+  .waiting-dot { width:8px; height:8px; border-radius:50%; background:var(--color-warn); flex-shrink:0; }
+  .received { border-color:color-mix(in oklab,var(--color-ok) 30%,var(--color-line)); }
+  .received .sms-title { color:var(--color-ok); }
+  .sms-panel > .code-label { margin-top:18px; font-size:11px; }
+  .verification-code { display:flex; width:100%; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; text-align:left; padding:8px 0 16px; color:var(--color-ink); }
+  .verification-code > strong { font-family:var(--font-mono,monospace); font-size:clamp(26px,3vw,38px); letter-spacing:.1em; overflow-wrap:anywhere; }
+  .verification-code > span { display:flex; gap:6px; align-items:center; font-size:12px; min-height:44px; }
+  .sms-messages { padding:0; list-style:none; }
+  .sms-messages li { border-top:1px solid var(--color-line); padding-top:12px; margin-top:8px; }
+  .message-meta { display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px; color:var(--color-mute); font-size:11px; }
+  .sms-messages p { font-size:13px; line-height:1.65; overflow-wrap:anywhere; color:var(--color-ink); margin-top:6px; }
+  .number-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:16px; }
+  .section-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; color:var(--color-mute); font-size:12px; }
+  .section-heading h2 { font-size:14px; font-weight:600; color:var(--color-ink); }
+  .buy-fields { display:grid; gap:14px; margin-top:20px; }
+  .advanced-toggle { display:flex; align-items:center; gap:7px; min-height:44px; text-align:left; color:var(--color-mute); font-size:12px; }
+  .availability { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 12px; font-size:11px; color:var(--color-mute); }
+  .quota-note { font-size:12px; line-height:1.6; color:var(--color-mute); margin-top:12px; }
+  .recent-list { list-style:none; padding:0; margin:10px -8px -8px; }
+  .recent-list li + li { border-top:1px solid var(--color-line); }
+  .recent-list button { display:flex; align-items:center; justify-content:space-between; width:100%; min-height:64px; gap:10px; text-align:left; padding:10px 8px; border-radius:var(--radius-sm); }
+  .recent-list button:hover, .recent-list button.selected { background:var(--color-paper-2); }
+  .recent-identity { display:grid; gap:3px; min-width:0; font-size:12px; color:var(--color-mute); }
+  .recent-identity strong { font-size:13px; font-weight:550; color:var(--color-ink); overflow-wrap:anywhere; }
+  .recent-state { display:flex; align-items:center; gap:6px; font-size:12px; font-variant-numeric:tabular-nums; color:var(--color-mute); flex-shrink:0; }
+  .quiet-empty { padding:24px 0 8px; font-size:13px; color:var(--color-mute); }
+  .inline-error, .error-tone { color:var(--color-danger); }
+  .inline-error { font-size:13px; margin:12px 0; }
+  button { transition:background-color 160ms ease,color 160ms ease,transform 160ms ease; }
+  button:active { transform:translateY(1px); }
+  button:focus-visible { outline:2px solid var(--color-focus); outline-offset:3px; }
+  .sms-arrived { animation:sms-arrived 300ms ease-out; }
+  @keyframes sms-arrived { from { opacity:.6; transform:translateY(3px); } to { opacity:1; transform:translateY(0); } }
+  @media(max-width:1100px) { .burner-grid { grid-template-columns:minmax(0,1fr); } .number-panel,.buy-panel,.recent-panel,.burner-grid:not(.has-selection) .buy-panel,.burner-grid:not(.has-selection) .recent-panel { grid-column:1; grid-row:auto; } .number-panel { order:0; } .recent-panel { order:1; } .buy-panel { order:2; } .burner-grid:not(.has-selection) .buy-panel { order:0; } }
+  @media(max-width:1023px) { .burner-scroll { margin-bottom:calc(68px + env(safe-area-inset-bottom)); } }
+  @media(max-width:639px) {
+    .burner-header { padding:14px 12px 8px; gap:8px; } h1 { font-size:19px; } .burner-header p { font-size:11px; }
+    .burner-content { padding:0 12px calc(22px + env(safe-area-inset-bottom)); }
+    .burner-scroll { margin-bottom:calc(68px + env(safe-area-inset-bottom)); }
+    .quota-bar { margin-bottom:12px; padding-bottom:8px; gap:6px; } .balances { gap:12px; font-size:12px; }
+    .burner-grid { gap:12px; } .number-panel,.buy-panel,.recent-panel { padding:16px; } .sms-panel { padding:14px; }
+    .phone-row { margin-top:14px; gap:4px; justify-content:space-between; } .phone-row h2 { font-size:25px; }
+    .copy-action { padding:6px; } .copy-action span { display:none; }
+    .number-actions { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+    .number-actions :global(button) { width:100%; min-height:44px; padding-inline:8px; gap:6px; font-size:13px; white-space:nowrap; }
+    .recent-state { font-size:11px; }
   }
-
-  @keyframes sms-arrived {
-    0% {
-      transform: scale(0.985);
-      box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-ok) 34%, transparent);
-    }
-    55% {
-      transform: scale(1);
-      box-shadow: 0 0 0 5px color-mix(in oklab, var(--color-ok) 12%, transparent);
-    }
-    100% {
-      box-shadow: 0 0 0 0 transparent;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .sms-arrived {
-      animation: none;
-    }
-  }
+  @media(prefers-reduced-motion:reduce) { .sms-arrived { animation:none; } button { transition:none; } }
 </style>
