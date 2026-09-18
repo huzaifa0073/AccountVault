@@ -1,5 +1,5 @@
 <script>
-  import { createEventDispatcher } from 'svelte';
+  import { createEventDispatcher, onDestroy } from 'svelte';
   import Field from './Field.svelte';
   import IconButton from './IconButton.svelte';
   import TempMailHtmlBody from '$components/TempMailHtmlBody.svelte';
@@ -44,7 +44,11 @@
 
   let readMap = loadReadMap();
   let copiedKey = '';
+  let copyStatus = '';
+  let copyStatusKey = '';
   let copyTimer;
+
+  onDestroy(() => clearTimeout(copyTimer));
 
   $: messages = inbox?.messages || [];
   $: visibleMessages = sortMailboxMessages(messages, readMap, selectedAddress);
@@ -148,6 +152,26 @@
       if (copiedKey === key) copiedKey = '';
     }, 1400);
     dispatch('copy', { value, label });
+  }
+
+  async function copyCode(key, value) {
+    clearTimeout(copyTimer);
+    copyStatus = '';
+    copyStatusKey = key;
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
+      await navigator.clipboard.writeText(String(value ?? ''));
+      copiedKey = key;
+      copyStatus = 'Copied';
+    } catch {
+      copiedKey = '';
+      copyStatus = 'Couldn’t copy code.';
+    }
+    copyTimer = setTimeout(() => {
+      if (copiedKey === key) copiedKey = '';
+      copyStatus = '';
+      copyStatusKey = '';
+    }, 1600);
   }
 </script>
 
@@ -268,6 +292,9 @@
             Mark all as read
           </button>
         </div>
+        {#if copyStatus && copyStatusKey.startsWith('preview-')}
+          <p class:error={copyStatus !== 'Copied'} class="mail-copy-status mail-list-copy-status" role="status" aria-live="polite">{copyStatus}</p>
+        {/if}
         <div class="mail-scroll">
           {#if inboxLoading}
             <p class="mail-empty">Loading messages…</p>
@@ -287,6 +314,16 @@
                   {/if}
                 </button>
                 <div class="mail-row-actions">
+                  {#if message.code}
+                    <IconButton
+                      label={copiedKey === `preview-${message.id}` ? 'Verification code copied' : 'Copy verification code'}
+                      size="sm"
+                      disabled={busy}
+                      on:click={() => copyCode(`preview-${message.id}`, message.code)}
+                    >
+                      {#if copiedKey === `preview-${message.id}`}<IconCheck size={14} stroke={1.8} />{:else}<IconCopy size={14} stroke={1.7} />{/if}
+                    </IconButton>
+                  {/if}
                   <IconButton
                     label="Delete message"
                     size="sm"
@@ -341,11 +378,20 @@
             <button
               type="button"
               class="mail-code-lg"
-              on:click={() => copyValue('code', selectedMessage.code, `Copied code ${selectedMessage.code}`)}
+              aria-label="Copy verification code"
+              on:click={() => copyCode(`reader-${selectedMessage.id}`, selectedMessage.code)}
             >
-              <span>Verification code</span>
-              <strong>{selectedMessage.code}</strong>
+              <span class="mail-code-label">Verification code</span>
+              <span class="mail-code-value">
+                <strong>{selectedMessage.code}</strong>
+                <span class="mail-code-copy">
+                  {#if copiedKey === `reader-${selectedMessage.id}`}<IconCheck size={16} stroke={1.8} /> Copied{:else}<IconCopy size={16} stroke={1.7} /> Copy{/if}
+                </span>
+              </span>
             </button>
+            {#if copyStatus && copyStatusKey === `reader-${selectedMessage.id}`}
+              <p class:error={copyStatus !== 'Copied'} class="mail-copy-status" role="status" aria-live="polite">{copyStatus}</p>
+            {/if}
           {/if}
         </div>
         <div class="mail-reader-body">
@@ -554,7 +600,7 @@
   }
 
   .mail-row {
-    grid-template-columns: minmax(0, 1fr) 40px;
+    grid-template-columns: minmax(0, 1fr) 48px;
     align-items: stretch;
   }
 
@@ -655,6 +701,11 @@
     gap: 2px;
     padding: 6px 4px;
     border-left: 1px solid transparent;
+  }
+
+  .mail-row-actions :global(button) {
+    min-height: 40px;
+    min-width: 40px;
   }
 
   .mail-box-actions {
@@ -827,14 +878,14 @@
 
   .mail-code-lg {
     display: grid;
-    justify-items: start;
-    gap: 2px;
-    max-width: max-content;
-    padding: 8px 12px;
+    width: min(100%, 22rem);
+    justify-items: stretch;
+    gap: 6px;
+    padding: 9px 12px;
     text-align: left;
   }
 
-  .mail-code-lg span {
+  .mail-code-label {
     font-family: inherit;
     font-size: 10px;
     font-weight: 700;
@@ -842,10 +893,49 @@
     text-transform: uppercase;
   }
 
-  .mail-code-lg strong {
+  .mail-code-value {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+  }
+
+  .mail-code-value strong {
+    min-width: 0;
+    overflow-wrap: anywhere;
     color: var(--color-ink);
     font-size: 22px;
     letter-spacing: 0.08em;
+  }
+
+  .mail-code-copy {
+    display: inline-flex;
+    min-height: 40px;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 5px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .mail-code-lg:hover { border-color: var(--color-ok); }
+  .mail-code-lg:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+  .mail-copy-status {
+    width: min(100%, 22rem);
+    color: var(--color-ok);
+    font-size: 11px;
+  }
+
+  .mail-copy-status.error { color: var(--color-danger); }
+
+  .mail-list-copy-status {
+    width: 100%;
+    padding: 6px 12px;
+    border-bottom: 1px solid var(--color-line);
+    background: var(--color-paper-2);
   }
 
   .mail-reader-body {

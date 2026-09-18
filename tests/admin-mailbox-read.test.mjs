@@ -211,6 +211,17 @@ test('mailbox sidebar header counts unread mail, not inboxes', () => {
   assert.doesNotMatch(source, /<span>\{mailboxes\.length\}<\/span>/);
 });
 
+test('admin mailbox exposes string-safe copy actions for verification codes', () => {
+  const source = readFileSync(new URL('../src/lib/redesign/components/AdminMailbox.svelte', import.meta.url), 'utf8');
+  assert.match(source, /navigator\.clipboard\?\.writeText/);
+  assert.match(source, /String\(value \?\? ''\)/);
+  assert.match(source, /aria-label="Copy verification code"/);
+  assert.match(source, /Copy verification code/);
+  assert.match(source, /Couldn’t copy code\./);
+  assert.match(source, /copyStatus = 'Copied'/);
+  assert.doesNotMatch(source, /Number\(.*code/);
+});
+
 test('admin mailbox polls for live unread updates without resetting the open message', () => {
   const source = readFileSync(new URL('../src/lib/redesign/screens/AdminScreen.svelte', import.meta.url), 'utf8');
   assert.match(source, /mailboxPollTimer/);
