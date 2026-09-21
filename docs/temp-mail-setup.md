@@ -12,7 +12,7 @@ Older inboxes on `@privatesolution.org` still receive mail, including `ls-001@pr
 
 ## privatesolution.org (existing inboxes)
 
-Keep this catch-all. Do not delete it when adding `loginscout.com`.
+This route is already live and must stay: Email Routing catch-all → Worker **`accountvault-email-inbox`**. Do not change it when adding `loginscout.com`.
 
 1. Open Cloudflare → zone **`privatesolution.org`**
 2. **Email → Email Routing → Routing rules**
@@ -32,12 +32,21 @@ npm run deploy:email-worker
 npm run db:remote
 ```
 
-## loginscout.com (new mints) — Infra follow-up
+## loginscout.com (new mints) — Infra hold
 
-Code mints `@loginscout.com` by default. Inbound mail for those addresses arrives only after Email Routing / MX catch-all on **loginscout.com** points at the same worker or ingest path as `privatesolution.org`. This is separate from the code change.
+Code mints `@loginscout.com` by default. Do not treat that as live until the remaining owner step is confirmed.
 
-- Zone on the Pages account: **Email → Email Routing → Catch-all → Send to a Worker** → `accountvault-email-inbox`.
-- Zone on the other Cloudflare account (current setup): catch-all → Worker `loginscout-email-bridge`, which POSTs to `https://loginscout.com/api/mail/ingest`. See `docs/loginscout-email-bridge.md`.
+Already done:
+
+- `loginscout.com` MX and SPF are on Cloudflare Email Routing.
+- `TEMP_MAIL_DOMAINS` already includes `loginscout.com`.
+
+Remaining owner step, on the Cloudflare account that owns `loginscout.com`:
+
+1. Email Routing catch-all → Worker **`loginscout-email-bridge`**
+2. That worker POSTs to `https://loginscout.com/api/mail/ingest` with the same `MAIL_INGEST_SECRET` as Pages
+
+See `docs/loginscout-email-bridge.md`. Hold the production flip until Infra confirms that catch-all and bridge are live.
 
 Also confirm the Pages project does not pin `TEMP_MAIL_DOMAIN=privatesolution.org`. When that var is unset, the code default is `loginscout.com`.
 
@@ -55,10 +64,10 @@ Email Routing inbound is free. The Worker uses the normal Workers free tier. No 
 
 `main@loginscout.com` and `huz@loginscout.com` are permanent inboxes. They are listed on `/admin`. New disposable addresses use the same domain, so the catch-all above covers both.
 
-`loginscout.com` DNS is on a different Cloudflare account than Pages/D1, so that zone cannot write to this database directly. Restore inbound mail with the bridge:
+`loginscout.com` DNS is on a different Cloudflare account than Pages/D1, so that zone cannot write to this database directly. MX and SPF are already on Cloudflare Email Routing. The remaining step is the catch-all:
 
 1. Keep `MAIL_INGEST_SECRET` on Pages (`accountvault`)
 2. On the **loginscout.com** Cloudflare account, deploy `workers/email-bridge` and set the same secret
-3. Point Email Routing catch-all → Worker `loginscout-email-bridge`
+3. Point Email Routing catch-all → Worker `loginscout-email-bridge` (POST `/api/mail/ingest`)
 
 See `docs/loginscout-email-bridge.md`.
