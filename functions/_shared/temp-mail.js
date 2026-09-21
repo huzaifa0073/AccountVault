@@ -1,7 +1,9 @@
 export const TEMP_MAIL_TTL_MS = 1000 * 60 * 60 * 24; // 24h default
 export const TEMP_MAIL_KEEP_TTL_MS = 1000 * 60 * 60 * 24 * 90; // 90d for kept/account inboxes
-export const DEFAULT_TEMP_MAIL_DOMAIN = 'privatesolution.org';
+export const DEFAULT_TEMP_MAIL_DOMAIN = 'loginscout.com';
 export const DEFAULT_BRANDED_MAIL_DOMAIN = 'loginscout.com';
+/** Inboxes minted before the branded default. Always accepted for ingest. */
+export const LEGACY_TEMP_MAIL_DOMAIN = 'privatesolution.org';
 
 export function tempMailDomain(env) {
   return String(env.TEMP_MAIL_DOMAIN || DEFAULT_TEMP_MAIL_DOMAIN)
@@ -19,13 +21,17 @@ export function brandedMailDomain(env) {
   );
 }
 
-/** Disposable + branded receive domains. */
+/** Disposable + branded receive domains, plus legacy minted inboxes. */
 export function tempMailDomains(env) {
   const configured = String(env.TEMP_MAIL_DOMAINS || '')
     .split(',')
     .map((entry) => entry.trim().toLowerCase().replace(/^@/, ''))
     .filter(Boolean);
-  return [...new Set([...configured, tempMailDomain(env), brandedMailDomain(env)].filter(Boolean))];
+  return [
+    ...new Set(
+      [...configured, tempMailDomain(env), brandedMailDomain(env), LEGACY_TEMP_MAIL_DOMAIN].filter(Boolean)
+    )
+  ];
 }
 
 export async function ensureTempMailTables(env) {

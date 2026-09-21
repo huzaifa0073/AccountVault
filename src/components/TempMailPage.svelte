@@ -351,7 +351,7 @@
       <div class="temp-mail-page-claim">
         <label>
           Reopen address
-          <input bind:value={claimAddress} placeholder="namexxxxxx@privatesolution.org" autocomplete="off" />
+          <input bind:value={claimAddress} placeholder="hm-1@loginscout.com" autocomplete="off" />
         </label>
         <button class="ghost" type="button" disabled={busy || !claimAddress.trim()} on:click={reopenAddress}>
           Reopen

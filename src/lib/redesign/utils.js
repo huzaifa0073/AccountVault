@@ -12,7 +12,7 @@ export function generatePassword(length = 20) {
 export function generateEmail(username = 'vault') {
   const slug = username.toLowerCase().replace(/[^a-z0-9]/g, '') || 'vault';
   const suffix = Math.floor(1000 + Math.random() * 9000);
-  return `${slug}${suffix}@privatesolution.org`;
+  return `${slug}${suffix}@loginscout.com`;
 }
 
 export function statusTone(status) {

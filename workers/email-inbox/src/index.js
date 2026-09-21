@@ -1,7 +1,7 @@
 /**
  * Cloudflare Email Worker for LoginScout temp + branded mail.
  * Bind this Worker as the Email Routing catch-all destination for
- * privatesolution.org (and loginscout.com when that zone is on this account).
+ * loginscout.com (new mints) and privatesolution.org (existing inboxes).
  */
 import {
   ensureTempMailTables,

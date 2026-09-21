@@ -33,7 +33,7 @@
   const dispatch = createEventDispatcher();
   const vault = getVaultContext();
 
-  $: usesTempMail = /@privatesolution\.org$/i.test(String(account?.email || ''));
+  $: usesTempMail = /@(loginscout\.com|privatesolution\.org)$/i.test(String(account?.email || ''));
   $: usernameOrId = account?.username || account?.displayName || '';
 </script>
 

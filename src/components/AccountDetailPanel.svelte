@@ -53,7 +53,9 @@
   export let vaultUsername = '';
   export let onOpenTempMail = (_address = '') => {};
 
-  $: accountUsesTempMail = /@privatesolution\.org$/i.test(String(selectedAccount?.loginEmail || ''));
+  $: accountUsesTempMail = /@(loginscout\.com|privatesolution\.org)$/i.test(
+    String(selectedAccount?.loginEmail || '')
+  );
   $: selectedUsernameOrId = selectedAccount?.username || selectedAccount?.displayName || '';
 
   export let hideBrokenCardIcon = () => {};
