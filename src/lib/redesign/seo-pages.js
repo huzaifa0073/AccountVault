@@ -20,7 +20,7 @@ export function howToRelated(path) {
     { href: '/', label: 'LoginScout home' },
     { href: '/gaming-password-manager', label: 'Gaming password manager' },
     ...editorialGuideLinks,
-    { href: '/temporary-email', label: 'Temporary email' },
+    { href: '/temporary-email', label: 'Permanent temp mail' },
     { href: '/account-storage', label: 'Account storage' },
     ...gameAccountHowTos.filter((item) => item.href !== path)
   ];
@@ -29,65 +29,111 @@ export function howToRelated(path) {
 export const keywordPages = {
   'temporary-email': {
     path: '/temporary-email',
-    kicker: 'Temporary email',
-    title: 'Temporary email for signups — disposable inbox in your vault',
-    metaTitle: 'Temporary email & disposable inbox for signups | LoginScout',
+    kicker: 'Permanent temp mail',
+    title: 'Permanent temp mail that stays in your vault',
+    metaTitle: 'Permanent temp mail — reusable inbox | LoginScout',
     description:
-      'Get a temporary email address for game and service signups, catch verification codes in LoginScout, and save the login beside the inbox. Private disposable mail, not a public dump.',
+      'Premium issues a private temp mail address you can keep and reuse. Public dumps vanish. Free stores a recovery email — they do not issue a LoginScout mailbox.',
     lede:
-      'Most temporary email sites are public inboxes anyone can guess. Premium LoginScout vaults can issue a disposable address next to the password, MFA code, and recovery notes for that account. Free vaults still store a recovery email you already have — they do not issue a LoginScout mailbox.',
-    primaryCta: 'Create a free vault',
-    primaryHref: '/signup',
-    secondaryCta: 'See burner numbers',
-    secondaryHref: '/burner-numbers',
+      'Public temp mail — Guerrilla Mail, Temp-Mail.org, and other 10-minute inboxes — is a shared dump that disappears. LoginScout Premium issues a disposable email bound to your vault. Keep the address, reuse it for a signup you own, and store it next to the password. A brand-new address is short-lived until you keep it. Free vaults still store a recovery email you already have — they do not issue a LoginScout mailbox.',
+    primaryCta: 'See Premium',
+    primaryHref: '/pricing',
+    secondaryCta: 'Compare public temp mail',
+    secondaryHref: '/compare/loginscout-vs-temp-mail',
     image: '/blog/temp-mail-for-signups.jpg',
+    /** Stay a weekly product URL in the sitemap even with HowTo schema. */
+    changefreq: 'weekly',
+    priority: 0.9,
+    howTo: {
+      name: 'How to get a reusable temp mail address in LoginScout',
+      description:
+        'Upgrade to Premium, create a disposable address, keep it in the vault, and save the login you created yourself beside that inbox.'
+    },
+    stepsHeading: 'How to get a reusable temp mail address',
+    benefitsHeading: 'A private inbox, not a public dump',
+    closingTitle: 'Issued temp mail is Premium.',
+    closingBody:
+      'Create a free vault to store logins you already have. Upgrade when you want LoginScout to issue a reusable disposable address. Free does not mint a mailbox.',
+    closingPrimaryCta: 'See Premium',
+    closingPrimaryHref: '/pricing',
+    closingSecondaryCta: 'Create a free vault',
+    closingSecondaryHref: '/signup',
+    contrastsHeading: 'Vault temp mail vs a public dump',
+    contrastsOther: 'Public temp mail',
+    contrasts: [
+      {
+        label: 'Who can read it',
+        ours: 'Issued for your vault. Not listed on a public homepage.',
+        theirs: 'Often anyone who knows or guesses the address.'
+      },
+      {
+        label: 'How long it lasts',
+        ours: 'A new address lasts about a day until you keep it. A kept address stays with the vault and can be reused. It is not an unlimited personal inbox.',
+        theirs: 'Built to vanish — many sites are 10-minute or similarly short public dumps.'
+      },
+      {
+        label: 'The login',
+        ours: 'The address sits on the same library card as the password.',
+        theirs: 'Another tab. Easy to lose which game used it.'
+      },
+      {
+        label: 'Who gets an issued inbox',
+        ours: 'Premium only. Free stores a recovery email you type.',
+        theirs: 'Usually a free shared site, not a private vault mailbox.'
+      }
+    ],
     benefits: [
       {
-        title: 'Made for verification codes',
-        body: 'On Premium, create an address, wait for the signup email, copy the code, and store the new login in the same library card. Free still stores the address you type without issuing a mailbox.'
+        title: 'Private temp mail',
+        body: 'The address is issued for your LoginScout vault. It is not a shared mailbox on a Guerrilla Mail or Temp-Mail.org style homepage.'
       },
       {
-        title: 'Tied to your vault, not a public dump',
-        body: 'Inboxes live behind your LoginScout account. They are not a shared mailbox listed on a random temp-mail homepage.'
+        title: 'Reusable after you keep it',
+        body: 'Save the address in the vault and open the same inbox later for another code. Delete it when you are done. It is not an unlimited forever email account.'
       },
       {
-        title: 'Keep spam off your real email',
-        body: 'Use a throwaway inbox for launches, betas, and sites you do not trust yet. Promote it only when the account is worth keeping.'
+        title: 'For a gaming signup you own',
+        body: 'Use it as a gaming signup email when a launcher wants an address off your real inbox. Some games block disposable domains — if the account matters, use a real one.'
       },
       {
-        title: 'Sits next to the password',
-        body: 'The disposable address, the password, and the authenticator secret stay together so you can sign back in months later.'
+        title: 'Next to the password',
+        body: 'The disposable address, the password, and the authenticator secret stay on one library card so you can find them next season.'
       }
     ],
     steps: [
       {
-        title: 'Open temp mail in your vault',
-        body: 'Premium vaults can create a disposable inbox from the Temp mail surface. Copy the address into the signup form.'
+        title: 'Upgrade to Premium',
+        body: 'A LoginScout-issued inbox is Premium. A free vault still stores a recovery email you type on the library card. It does not create the address.'
       },
       {
-        title: 'Catch the message',
-        body: 'Refresh the inbox for the verification email or code. You do not need to hunt through a personal Gmail tab farm.'
+        title: 'Create the address and keep it',
+        body: 'Open Temp mail, copy the disposable address, and keep it in the vault. A new address is short-lived (about a day) until you keep it. A kept address stays bound to your vault and can receive mail again.'
       },
       {
-        title: 'Save the account',
-        body: 'Store the platform, password, and inbox on one library card so the throwaway signup is still findable next season.'
+        title: 'Save the signup you created',
+        body: 'Paste the address into a game or service you are signing up for yourself. Store the platform and password on the same card. LoginScout does not generate or sell that account.'
       }
     ],
     sections: [
       {
-        heading: 'What “temporary email” means here',
+        heading: 'What permanent temp mail means here',
         paragraphs: [
-          'A temporary email (also called disposable email, temp mail, or a throwaway inbox) is an address you use once — or for a short stretch — so a new site never learns your real inbox. People search for it when a game, launcher, or forum demands an email they do not want on their primary account.',
-          'LoginScout’s temp mail is a disposable inbox issued for your vault. You generate an address, receive the signup message, and keep that address next to the login you just created. It is not an anonymous public mailbox, and it is not a tool for attacking other people’s accounts.',
-          'Use it for curiosity launches, alt signups you own, and sites that will spam you. Use your real email for banks, stores, recovery of accounts you cannot afford to lose, and anything tied to your identity.'
+          'People search for temporary email, disposable email, and temp mail when a site demands an address they do not want on their real inbox. A public dump solves that for one message, then forgets you.',
+          'Permanent temp mail, in this product, means a disposable address that stays tied to your vault after you keep it. You can reuse that inbox for the signup it belongs to. It is still disposable: it is not your identity, and it is not a second Gmail that lasts no matter what.',
+          'LoginScout does not create Steam, Epic, Roblox, or any other account for you. You sign up on the official site. The vault only issues the inbox (on Premium) and stores the login you save.'
         ]
       },
       {
-        heading: 'Temporary email vs a normal inbox',
+        heading: 'Limits, in plain language',
         paragraphs: [
-          'A normal inbox is built for long-term identity: password resets, receipts, and conversations. That is the wrong tool for twenty game launches a year. The usual workaround — a second Gmail, plus a notes app, plus Discord DMs — is how people lose alts.',
-          'Disposable mail solves the spam problem. The vault solves the memory problem. Together they mean the address that received the Steam Guard or Epic code is the same record as the password.',
-          'If you already use Guerrilla Mail, Temp Mail, or a 10-minute inbox, the missing piece is usually persistence: those sites forget the address, and you forget which game it belonged to. LoginScout is built so that pairing is the default.'
+          'A fresh address expires in about a day if you do not keep it. Keeping it binds that inbox to your Premium vault so it can keep receiving mail. That is the difference from a 10-minute public inbox. It is not a promise of unlimited mail, forever, or on every website.',
+          'Roblox and some stores block disposable domains. Use a real inbox for purchases, identity, and any login you cannot replace. Third-party mail delivery is not guaranteed — that is already in the Terms.',
+          'This page is the product. The side-by-side with Guerrilla Mail and Temp-Mail.org lives on the compare page. The game-signup workflow lives in the guide. They are not extra copies of this URL.'
+        ],
+        links: [
+          { href: '/compare/loginscout-vs-temp-mail', label: 'LoginScout vs public temp-mail' },
+          { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' },
+          { href: '/pricing', label: 'Premium pricing' }
         ]
       }
     ],
@@ -95,26 +141,37 @@ export const keywordPages = {
       {
         question: 'Is LoginScout a free temporary email service?',
         answer:
-          'You can create a free vault and store logins. Disposable inboxes are a Premium tool with usage limits. The free vault still keeps passwords, notes, and library search.'
+          'You can create a free vault and store logins, including a recovery email you already have. Issued disposable inboxes are Premium. They do not issue a LoginScout mailbox on the free plan.'
+      },
+      {
+        question: 'Is this permanent temp mail, or a disposable email that doesn’t expire?',
+        answer:
+          'A kept LoginScout address is vault-tied and reusable, which is what people mean by temp mail that doesn’t expire in ten minutes. A brand-new address is short-lived until you keep it. It is not an unlimited forever personal inbox, and it is not a public dump.'
       },
       {
         question: 'Can other people read my temp mail?',
         answer:
-          'Addresses are issued for your vault, not published on a public temp-mail homepage. Do not share the address if you need it to stay private, and do not use it for anything you must keep forever.'
+          'Addresses are issued for your vault, not published on a public temp-mail homepage. Do not share the address if you need it to stay private. This is private temp mail relative to a shared dump, not an anonymous inbox LoginScout cannot see.'
       },
       {
-        question: 'Should I use temporary email for every account?',
+        question: 'Is LoginScout an account generator?',
         answer:
-          'No. Keep a real inbox for money, identity, and recovery of accounts you cannot replace. Temp mail is for signups you do not trust yet and for keeping launch spam off your primary email.'
+          'No. It does not mint, sell, or unlock Steam, Fortnite, or other accounts. You create the account on the official site. Premium can issue the inbox; the vault stores the login you save.'
       },
       {
-        question: 'Does a disposable inbox replace my password manager?',
+        question: 'Can I use this for a gaming signup email?',
         answer:
-          'No. The inbox receives the code; the vault stores the login. LoginScout is the library that holds both, plus optional MFA and burner numbers.'
+          'Yes, for a launcher account you own, when that site accepts the domain. Catch the code in the vault and save the address with the password. If the game blocks disposable mail, or the account holds purchases, use a real inbox.'
+      },
+      {
+        question: 'How is this different from Guerrilla Mail or Temp-Mail.org?',
+        answer:
+          'Those are public disposable inboxes. LoginScout Premium issues a mailbox for your vault and keeps it next to the login. The compare page is only that difference — it is not a second product URL.'
       }
     ],
     related: [
-      { href: '/account-generator', label: 'Account generator' },
+      { href: '/pricing', label: 'Premium pricing' },
+      { href: '/account-generator', label: 'Account generator (signup kit, not a shop)' },
       { href: '/burner-numbers', label: 'Burner numbers' },
       { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' },
       { href: '/compare/loginscout-vs-temp-mail', label: 'LoginScout vs public temp-mail' },
@@ -133,7 +190,7 @@ export const keywordPages = {
       'When a site wants a phone number you do not want on your real SIM, LoginScout can buy a short-lived burner line, show the SMS in your vault, and keep that trail next to the password.',
     primaryCta: 'Create a free vault',
     primaryHref: '/signup',
-    secondaryCta: 'See temporary email',
+    secondaryCta: 'See permanent temp mail',
     secondaryHref: '/temporary-email',
     image: '/demos/burner.mp4',
     ogImage: '/og-image.jpg',
@@ -210,7 +267,7 @@ export const keywordPages = {
       }
     ],
     related: [
-      { href: '/temporary-email', label: 'Temporary email' },
+      { href: '/temporary-email', label: 'Permanent temp mail' },
       { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' },
       { href: '/account-generator', label: 'Account generator' },
       { href: '/compare/loginscout-vs-temp-mail', label: 'LoginScout vs public temp-mail' },
@@ -228,7 +285,7 @@ export const keywordPages = {
       '“Account generator” searches usually mean one thing: make a fresh signup without mixing it into your real inbox. LoginScout is the kit for that — email, password, optional SMS, then a library card so you can find it again.',
     primaryCta: 'Create a free vault',
     primaryHref: '/signup',
-    secondaryCta: 'See temporary email',
+    secondaryCta: 'See permanent temp mail',
     secondaryHref: '/temporary-email',
     image: '/blog/organize-gaming-logins.jpg',
     benefits: [
@@ -304,7 +361,7 @@ export const keywordPages = {
       }
     ],
     related: [
-      { href: '/temporary-email', label: 'Temporary email' },
+      { href: '/temporary-email', label: 'Permanent temp mail' },
       { href: '/burner-numbers', label: 'Burner numbers' },
       { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' },
       { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' },
@@ -403,7 +460,7 @@ export const keywordPages = {
     related: [
       { href: '/account-storage', label: 'Account storage' },
       { href: '/gaming-password-manager', label: 'Gaming password manager' },
-      { href: '/temporary-email', label: 'Temporary email' },
+      { href: '/temporary-email', label: 'Permanent temp mail' },
       { href: '/compare/loginscout-vs-temp-mail', label: 'LoginScout vs public temp-mail' }
     ]
   },
@@ -1455,7 +1512,9 @@ export const homeFaqs = [
   {
     question: 'Is there a temporary email address I can use for signups?',
     answer:
-      'Yes. Premium vaults include a disposable inbox so you can use a temp email for game signups without handing every launcher your real address. Verification messages land next to the saved password.'
+      'Premium can issue one. It is private temp mail bound to your vault — keep the address and reuse it, unlike a public 10-minute dump. Free stores a recovery email you type; it does not issue a LoginScout mailbox.',
+    href: '/temporary-email',
+    hrefLabel: 'Permanent temp mail'
   },
   {
     question: 'Can I get a burner number for SMS verification?',

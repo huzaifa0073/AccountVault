@@ -96,7 +96,7 @@ export const corePages = {
       { href: '/how-it-works', label: 'How it works' },
       { href: '/pricing', label: 'Pricing' },
       { href: '/authenticator', label: 'Authenticator' },
-      { href: '/temporary-email', label: 'Temporary email' },
+      { href: '/temporary-email', label: 'Permanent temp mail' },
       { href: '/burner-numbers', label: 'Burner numbers' },
       { href: '/integrations', label: 'Integrations' },
       { href: '/guides/organize-gaming-alt-accounts', label: 'Organize gaming alts' },
@@ -671,7 +671,7 @@ export const corePages = {
         ],
         links: [
           { href: '/features', label: 'Features' },
-          { href: '/temporary-email', label: 'Temporary email' },
+          { href: '/temporary-email', label: 'Permanent temp mail' },
           { href: '/burner-numbers', label: 'Burner numbers' },
           { href: '/pricing', label: 'Pricing' }
         ]
@@ -704,7 +704,7 @@ export const corePages = {
       { href: '/features', label: 'Features' },
       { href: '/security', label: 'Security' },
       { href: '/pricing', label: 'Pricing' },
-      { href: '/temporary-email', label: 'Temporary email' },
+      { href: '/temporary-email', label: 'Permanent temp mail' },
       { href: '/burner-numbers', label: 'Burner numbers' },
       { href: '/authenticator', label: 'Authenticator' },
       { href: '/resources', label: 'Resources' },

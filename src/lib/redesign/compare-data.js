@@ -41,7 +41,7 @@ export const compareHub = {
     { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' },
     { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' },
     { href: '/gaming-password-manager', label: 'Gaming password manager' },
-    { href: '/temporary-email', label: 'Temporary email product' },
+    { href: '/temporary-email', label: 'Permanent temp mail' },
     { href: '/use-cases', label: 'Who LoginScout is for' },
     { href: '/pricing', label: 'LoginScout pricing' }
   ],
@@ -248,7 +248,7 @@ export const comparePages = {
       {
         label: 'Longevity / recovery',
         loginscout:
-          'You still have to keep the vault. The point is the address is stored with the login so you can find it later.',
+          'A kept address stays with your Premium vault and can be reused. It is not a 10-minute public inbox, and it is not an unlimited forever mailbox.',
         other:
           'Short-lived public inboxes forget you. Fine for a one-time file; a poor Steam Guard reset plan months later.'
       },
@@ -296,7 +296,11 @@ export const comparePages = {
         paragraphs: [
           'Guerrilla Mail and Temp-Mail.org (and similar 10-minute inboxes) solve spam by giving anyone an address. That is the feature and the bug: the inbox is not yours in the way a vault is yours. Confirm how those sites work today on their homepages — we will not invent their retention timers.',
           'LoginScout Premium issues an address for your vault so the verify link for a game you created is next to that login. It is not anonymous to LoginScout, it is not unlimited, and Terms already says third-party mail is not guaranteed.',
-          'This page is not a second “disposable email” product URL. The product landing is /temporary-email. The how-to is /guides/temp-email-for-game-signups. This comparison is only “public dump vs vault-bound inbox.”'
+          'This page is not a second “disposable email” product URL. The product landing is /temporary-email (permanent temp mail: a vault-tied address you can keep and reuse). The how-to is /guides/temp-email-for-game-signups. This comparison is only “public dump vs vault-bound inbox.”'
+        ],
+        links: [
+          { href: '/temporary-email', label: 'Permanent temp mail' },
+          { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' }
         ]
       },
       {

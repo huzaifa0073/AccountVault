@@ -51,6 +51,9 @@
     </p>
     <p class="mt-4 text-[16px] leading-relaxed text-ink-2">
       Start with the editorial guides if you are organizing alts or using disposable mail/SMS for a signup you own. The alt-accounts guide includes a practical checklist you can run on a free vault. Use a how-to only for the official launcher flow, then save the login in the vault.
+      The product page for a vault-tied reusable inbox is
+      <a class="underline underline-offset-4 hover:text-ink" href="/temporary-email">permanent temp mail</a>.
+      That page is not a second copy of the game-signup guide.
     </p>
 
     <h2 class="mt-12 text-[20px] font-semibold">Editorial guides</h2>

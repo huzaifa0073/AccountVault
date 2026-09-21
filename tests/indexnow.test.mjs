@@ -10,6 +10,7 @@ import {
 } from '../src/lib/indexnow.js';
 
 test('IndexNow never accepts private or non-canonical hosts', () => {
+  assert.equal(isIndexNowUrl('https://loginscout.com/temporary-email'), true);
   assert.equal(isIndexNowUrl('https://loginscout.com/guides/organize-gaming-alt-accounts'), true);
   assert.equal(isIndexNowUrl('https://loginscout.com/guides/burner-sms-for-game-signups'), true);
   assert.equal(isIndexNowUrl('https://loginscout.com/'), true);

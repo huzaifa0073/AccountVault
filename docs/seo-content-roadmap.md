@@ -24,7 +24,7 @@ CTA: Create free vault / see pricing.
 
 ## P2 — Problem-aware
 
-Temp email, burner numbers, authenticator, gaming PWM, account storage — **already live**. Do not duplicate.
+Temp email, burner numbers, authenticator, gaming PWM, account storage — **already live**. `/temporary-email` is the single permanent-temp-mail product URL (aliases 301). Do not duplicate it with `/permanent-temp-mail` as an indexable page.
 
 ## P3 — Education / authority
 

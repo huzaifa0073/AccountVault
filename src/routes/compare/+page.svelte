@@ -42,6 +42,11 @@
     <p class="mt-4 text-[17px] leading-relaxed text-mute">{compareHub.intro}</p>
     <p class="mt-4 text-[16px] leading-relaxed text-ink-2">{compareHub.whoThisIsFor}</p>
     <p class="mt-4 text-[16px] leading-relaxed text-ink-2">{compareHub.howToRead}</p>
+    <p class="mt-4 text-[16px] leading-relaxed text-ink-2">
+      The reusable inbox itself is
+      <a class="underline underline-offset-4 hover:text-ink" href="/temporary-email">permanent temp mail</a>.
+      This hub compares tools. It is not a second product URL, and it does not replace the game-signup guide.
+    </p>
 
     <h2 class="mt-12 text-[20px] font-semibold tracking-[-0.04em]">Comparisons</h2>
     <ul class="mt-6 grid gap-4">

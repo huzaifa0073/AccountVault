@@ -96,7 +96,7 @@
         <p class="mt-1 text-[13px] text-mute">Create a free vault and keep logins, mail, and MFA together.</p>
         <div class="mt-4 flex flex-wrap gap-3">
           <Button href="/signup">Create free vault</Button>
-          <Button variant="secondary" href="/temporary-email">Temporary email</Button>
+          <Button variant="secondary" href="/temporary-email">Permanent temp mail</Button>
           <Button variant="secondary" href="/burner-numbers">Burner numbers</Button>
           <Button variant="secondary" href="/guides">Guides</Button>
         </div>

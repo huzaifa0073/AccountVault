@@ -149,6 +149,37 @@
     </section>
   {/if}
 
+  {#if page.contrasts?.length}
+    <section class="border-t border-[var(--color-line)] py-16 md:py-20">
+      <div class="mx-auto max-w-6xl px-5">
+        <h2 class="text-[clamp(1.6rem,3vw,2.2rem)] font-semibold tracking-[-0.04em] text-ink">
+          {page.contrastsHeading || 'How it compares'}
+        </h2>
+        <div class="mt-8 overflow-x-auto">
+          <table class="min-w-[640px] w-full border-collapse text-left text-[14px]">
+            <caption class="sr-only">{page.contrastsHeading || 'Comparison'}</caption>
+            <thead>
+              <tr class="border-b border-[var(--color-line)] text-[12px] uppercase tracking-[0.12em] text-mute">
+                <th class="py-3 pr-4 font-medium">Topic</th>
+                <th class="py-3 pr-4 font-medium">LoginScout Premium</th>
+                <th class="py-3 font-medium">{page.contrastsOther || 'The other option'}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {#each page.contrasts as row}
+                <tr class="border-b border-[var(--color-line)] align-top">
+                  <th class="py-4 pr-4 font-semibold text-ink">{row.label}</th>
+                  <td class="py-4 pr-4 text-ink-2">{row.ours}</td>
+                  <td class="py-4 text-mute">{row.theirs}</td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  {/if}
+
   {#each page.sections as section}
     <section class="border-t border-[var(--color-line)] py-16 md:py-20">
       <div class="mx-auto max-w-3xl px-5">
@@ -195,14 +226,19 @@
         class="flex flex-col items-start justify-between gap-6 rounded-[22px] border border-[var(--color-line)] bg-[var(--color-paper-2)] px-6 py-8 md:flex-row md:items-center md:px-10"
       >
         <div class="max-w-xl">
-          <h2 class="text-[22px] font-semibold tracking-[-0.04em] text-ink">Keep the identity with the login.</h2>
+          <h2 class="text-[22px] font-semibold tracking-[-0.04em] text-ink">
+            {page.closingTitle || 'Keep the identity with the login.'}
+          </h2>
           <p class="mt-2 text-[15px] text-mute">
-            Create a free vault, then upgrade for a private temp mailbox and burner numbers when the library grows.
+            {page.closingBody ||
+              'Create a free vault, then upgrade for a private temp mailbox and burner numbers when the library grows.'}
           </p>
         </div>
         <div class="flex flex-wrap gap-3">
-          <Button href="/signup">Create free vault</Button>
-          <Button variant="secondary" href="/pricing">See pricing</Button>
+          <Button href={page.closingPrimaryHref || '/signup'}>{page.closingPrimaryCta || 'Create free vault'}</Button>
+          <Button variant="secondary" href={page.closingSecondaryHref || '/pricing'}
+            >{page.closingSecondaryCta || 'See pricing'}</Button
+          >
         </div>
       </div>
       <nav class="mt-8 flex flex-wrap gap-4 text-[14px] text-mute" aria-label="Related">
