@@ -1,6 +1,9 @@
 <script>
-  import { createEventDispatcher } from 'svelte';
+  import { createEventDispatcher, onMount } from 'svelte';
+  import { get } from 'svelte/store';
   import { afterNavigate } from '$app/navigation';
+  import { getVaultContext } from '$lib/vault-context.js';
+  import { formatUnreadBadge, tempMailUnread } from '$lib/temp-mail-unread.js';
   import { page } from '$app/stores';
   import { libraryFilterHref } from '../nav.js';
   import { fade } from 'svelte/transition';
@@ -49,6 +52,7 @@
   export let mobileOpen = false;
 
   const dispatch = createEventDispatcher();
+  const vault = getVaultContext();
   const { theme, toggleTheme } = getRedesignTheme();
 
   let userMenuOpen = false;
@@ -124,6 +128,30 @@
   function filterActive(kind, id) {
     return kind === 'category' ? selectedCategory === id : selectedPlatform === id;
   }
+
+  onMount(() => {
+    let timer = 0;
+    const pollUnread = async () => {
+      if (document.hidden) return;
+      const credentials = get(vault.state)?.mailCredentials || {};
+      try {
+        const response = await fetch('/api/mail/temp', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ action: 'unread', ...credentials })
+        });
+        if (!response.ok) return;
+        const data = await response.json();
+        if (Number.isFinite(Number(data.unreadCount))) tempMailUnread.set(Number(data.unreadCount));
+      } catch {
+        /* badge stays at the last known count */
+      }
+    };
+    pollUnread();
+    timer = window.setInterval(pollUnread, 25000);
+    return () => window.clearInterval(timer);
+  });
 
   function toggleFilter(kind, id) {
     if (kind === 'category') {
@@ -214,9 +242,13 @@
               {/if}
               {#if !collapsed}
                 <span class="min-w-0 flex-1 truncate">{item.label}</span>
-                {#if item.count != null}
+                {#if item.id === 'temp-mail' && $tempMailUnread > 0}
+                  <span class="inline-flex min-w-[1.15rem] shrink-0 items-center justify-center rounded-full bg-[#e11d48] px-1 text-[10px] font-bold leading-[1.15rem] text-white" aria-label="{formatUnreadBadge($tempMailUnread)} unread">{formatUnreadBadge($tempMailUnread)}</span>
+                {:else if item.count != null}
                   <span class="shrink-0 text-[12px] text-mute">{item.count}</span>
                 {/if}
+              {:else if item.id === 'temp-mail' && $tempMailUnread > 0}
+                <span class="inline-flex min-w-[1.15rem] shrink-0 items-center justify-center rounded-full bg-[#e11d48] px-1 text-[10px] font-bold leading-[1.15rem] text-white" aria-label="{formatUnreadBadge($tempMailUnread)} unread">{formatUnreadBadge($tempMailUnread)}</span>
               {/if}
             </a>
           </li>

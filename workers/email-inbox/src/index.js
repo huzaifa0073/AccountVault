@@ -95,13 +95,14 @@ export default {
       const extracted = extractEmailContent(raw, { maxTextLength: 8000, maxHtmlLength: 180000 });
       const bodyText = extracted.text || stripHtml(subject) || '(empty message)';
       const bodyHtml = extracted.html || '';
+      const attachments = JSON.stringify(extracted.attachments || []).slice(0, 240000);
       const code = extractVerificationCode(subject, bodyText);
       const receivedAt = new Date().toISOString();
 
       await env.DB.prepare(
         `INSERT INTO temp_mail_messages
-          (id, address, user_id, from_addr, subject, body_text, body_html, code, received_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          (id, address, user_id, from_addr, subject, body_text, body_html, code, received_at, attachments_json)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
         .bind(
           crypto.randomUUID(),
@@ -112,7 +113,8 @@ export default {
           bodyText,
           bodyHtml,
           code,
-          receivedAt
+          receivedAt,
+          attachments
         )
         .run();
     } catch (err) {

@@ -8,13 +8,39 @@
   let lastHtml = '';
   let srcdoc = '';
   let resizeTimer = null;
+  let showRemoteImages = false;
+  let remoteCount = 0;
+
+  let sourceHtml = '';
 
   $: plainParagraphs = formatPlainParagraphs(text);
-  $: syncSrcdoc(html);
+  $: remoteCount = countRemoteImages(html);
+  $: if (html !== sourceHtml) {
+    sourceHtml = html;
+    showRemoteImages = false;
+  }
+  $: syncSrcdoc(showRemoteImages ? revealRemoteImages(html) : html);
 
   onDestroy(() => {
     if (resizeTimer) window.clearTimeout(resizeTimer);
   });
+
+  function countRemoteImages(value) {
+    return (String(value || '').match(/data-hidden-image=/g) || []).length;
+  }
+
+  function revealRemoteImages(value) {
+    return String(value || '').replace(
+      /<img\b([^>]*?)\/?>/gi,
+      (tag, attrs) => {
+        const remote = attrs.match(/data-remote-src\s*=\s*"([^"]*)"/i)?.[1];
+        if (!remote) return tag;
+        const src = remote.replace(/&amp;/g, '&').replace(/&quot;/g, '"');
+        if (!/^https?:\/\//i.test(src)) return tag;
+        return `<img src="${src.replace(/"/g, '')}" alt="" />`;
+      }
+    );
+  }
 
   function syncSrcdoc(value) {
     const next = String(value || '');
@@ -102,6 +128,13 @@
   }
 </script>
 
+{#if remoteCount && !showRemoteImages}
+  <div class="temp-mail-remote">
+    <p>Remote images hidden for privacy.</p>
+    <button type="button" on:click={() => (showRemoteImages = true)}>Load images</button>
+  </div>
+{/if}
+
 {#if srcdoc}
   <iframe
     class="temp-mail-html-frame"
@@ -123,6 +156,33 @@
 {/if}
 
 <style>
+  .temp-mail-remote {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0;
+    padding: 10px 14px;
+    border-bottom: 1px solid #e5e7eb;
+    background: #f8fafc;
+    color: #374151;
+    font-size: 13px;
+  }
+
+  .temp-mail-remote p {
+    margin: 0;
+  }
+
+  .temp-mail-remote button {
+    border: 1px solid #d1d5db;
+    border-radius: 999px;
+    background: #fff;
+    padding: 6px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
   .temp-mail-html-frame {
     display: block;
     width: 100%;

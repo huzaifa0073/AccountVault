@@ -66,7 +66,12 @@ async function listMailboxesForUser(env, userId) {
          SELECT subject FROM temp_mail_messages tm
          WHERE tm.address = m.address AND tm.user_id = m.user_id
          ORDER BY tm.received_at DESC LIMIT 1
-       ) AS latest_subject
+       ) AS latest_subject,
+       (
+         SELECT COUNT(*) FROM temp_mail_messages tm
+         WHERE tm.address = m.address AND tm.user_id = m.user_id
+           AND (tm.read_at IS NULL OR tm.read_at = '')
+       ) AS unread_count
      FROM temp_mailboxes m
      WHERE m.user_id = ? AND (m.expires_at > ? OR COALESCE(m.kept, 0) = 1)
      ORDER BY COALESCE(m.is_active, 0) DESC, m.created_at DESC
@@ -79,7 +84,7 @@ async function listMailboxesForUser(env, userId) {
 
 async function messagesForAddress(env, address, userId, limit = 40) {
   const { results } = await env.DB.prepare(
-    `SELECT id, address, user_id, from_addr, subject, body_text, body_html, code, received_at
+    `SELECT id, address, user_id, from_addr, subject, body_text, body_html, code, received_at, read_at, attachments_json
      FROM temp_mail_messages
      WHERE address = ? AND user_id = ?
      ORDER BY received_at DESC
@@ -88,6 +93,16 @@ async function messagesForAddress(env, address, userId, limit = 40) {
     .bind(address, userId, limit)
     .all();
   return results || [];
+}
+
+async function unreadTotal(env, userId) {
+  const row = await env.DB.prepare(
+    `SELECT COUNT(*) AS count FROM temp_mail_messages
+     WHERE user_id = ? AND (read_at IS NULL OR read_at = '')`
+  )
+    .bind(userId)
+    .first();
+  return Math.max(0, Number(row?.count || 0));
 }
 
 async function setActiveMailbox(env, userId, address) {
@@ -330,6 +345,43 @@ export async function onRequestPost({ request, env }) {
     return json(withPlan(entitlement, { ready: true, mailbox: null }));
   }
 
+  if (action === 'unread') {
+    return json(withPlan(entitlement, { ready: true, unreadCount: await unreadTotal(env, user.userId) }));
+  }
+
+  if (action === 'mark-read' || action === 'mark-all-read') {
+    const now = new Date().toISOString();
+    if (action === 'mark-read') {
+      const messageId = String(body.messageId || body.id || '').trim();
+      if (!messageId) return json({ error: 'Message id is required.' }, 400);
+      await env.DB.prepare(
+        `UPDATE temp_mail_messages
+         SET read_at = ?
+         WHERE id = ? AND user_id = ? AND (read_at IS NULL OR read_at = '')`
+      )
+        .bind(now, messageId, user.userId)
+        .run();
+    } else if (requestedAddress) {
+      const owned = await mailboxByAddress(env, requestedAddress, user.userId);
+      if (!owned) return json({ error: 'Inbox not found.' }, 404);
+      await env.DB.prepare(
+        `UPDATE temp_mail_messages
+         SET read_at = ?
+         WHERE address = ? AND user_id = ? AND (read_at IS NULL OR read_at = '')`
+      )
+        .bind(now, requestedAddress, user.userId)
+        .run();
+    } else {
+      await env.DB.prepare(
+        `UPDATE temp_mail_messages
+         SET read_at = ?
+         WHERE user_id = ? AND (read_at IS NULL OR read_at = '')`
+      )
+        .bind(now, user.userId)
+        .run();
+    }
+  }
+
   if (action === 'delete-message') {
     const messageId = String(body.messageId || body.id || '').trim();
     if (!messageId) return json({ error: 'Message id is required.' }, 400);
@@ -378,7 +430,13 @@ export async function onRequestPost({ request, env }) {
     );
   }
 
-  if (action === 'list' || action === 'inbox' || action === 'status') {
+  if (
+    action === 'list' ||
+    action === 'inbox' ||
+    action === 'status' ||
+    action === 'mark-read' ||
+    action === 'mark-all-read'
+  ) {
     const mailboxes = await listMailboxesForUser(env, user.userId);
     let mailbox = null;
     if (requestedAddress) {
@@ -391,6 +449,7 @@ export async function onRequestPost({ request, env }) {
         withPlan(entitlement, {
           ready: true,
           domain: tempMailDomain(env),
+          unreadCount: await unreadTotal(env, user.userId),
           mailbox: null,
           mailboxes: mailboxes.map((row) => mailboxPublicView(row, []))
         })
@@ -403,6 +462,7 @@ export async function onRequestPost({ request, env }) {
       withPlan(entitlement, {
         ready: true,
         domain: tempMailDomain(env),
+        unreadCount: await unreadTotal(env, user.userId),
         mailbox: mailboxPublicView(mailbox, messages),
         mailboxes: mailboxes.map((row) => mailboxPublicView(row, []))
       })

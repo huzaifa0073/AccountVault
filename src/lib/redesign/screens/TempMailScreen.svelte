@@ -14,6 +14,7 @@
   import PaywallDialog from '../panels/PaywallDialog.svelte';
   import TempMailHtmlBody from '$components/TempMailHtmlBody.svelte';
   import { appNav, categoryGroups, platformGroups } from '../nav.js';
+  import { tempMailUnread } from '$lib/temp-mail-unread.js';
   import {
     IconBookmark,
     IconMail,
@@ -37,6 +38,7 @@
   let mailboxes = [];
   let selectedMessageId = '';
   let pollTimer = null;
+  let seenMessageIds = new Set();
 
   $: snap = $state ?? {};
   $: vaultAccounts = snap.accounts ?? [];
@@ -56,7 +58,7 @@
 
   onMount(() => {
     startSession();
-    pollTimer = window.setInterval(() => refreshInbox({ silent: true }), 5000);
+    pollTimer = window.setInterval(() => refreshInbox({ silent: true }), 12000);
     return () => stopPolling();
   });
 
@@ -97,9 +99,21 @@
     return data;
   }
 
-  function applyPayload(data) {
+  function applyPayload(data, { announce = false } = {}) {
+    const nextMessages = data.mailbox?.messages || [];
+    if (announce && seenMessageIds.size) {
+      const fresh = nextMessages.find((message) => message.unread && !seenMessageIds.has(message.id));
+      if (fresh) flash(`New temp mail · ${fresh.subject || 'Message'}`);
+    }
+    seenMessageIds = new Set(nextMessages.map((message) => message.id));
     mailbox = data.mailbox || null;
     if (Array.isArray(data.mailboxes)) mailboxes = data.mailboxes;
+    const fromPayload = Number(data.unreadCount);
+    tempMailUnread.set(
+      Number.isFinite(fromPayload)
+        ? fromPayload
+        : (data.mailboxes || []).reduce((sum, box) => sum + (Number(box.unreadCount) || 0), 0)
+    );
     if (selectedMessageId && !mailbox?.messages?.some((m) => m.id === selectedMessageId)) {
       selectedMessageId = '';
     }
@@ -141,7 +155,8 @@
       applyPayload(
         await tempMailApi('inbox', {
           address: mailbox?.address || preferredAddress || undefined
-        })
+        }),
+        { announce: silent }
       );
       if (!silent) flash('Inbox refreshed');
     } catch (err) {
@@ -221,7 +236,46 @@
     if (!value) return '';
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return String(value);
-    return date.toLocaleString();
+    const now = new Date();
+    const sameDay = date.toDateString() === now.toDateString();
+    if (sameDay) return date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    const yesterday = new Date(now);
+    yesterday.setDate(now.getDate() - 1);
+    if (date.toDateString() === yesterday.toDateString()) return 'Yesterday';
+    return date.toLocaleDateString([], { month: 'short', day: 'numeric' });
+  }
+
+  function formatSize(size) {
+    const bytes = Number(size) || 0;
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
+  async function openMessage(message) {
+    if (!message?.id) return;
+    selectedMessageId = message.id;
+    if (!message.unread) return;
+    try {
+      applyPayload(
+        await tempMailApi('mark-read', {
+          messageId: message.id,
+          address: mailbox?.address
+        })
+      );
+    } catch {
+      /* selection still works if the read marker fails */
+    }
+  }
+
+  async function markAllRead() {
+    if (!mailbox?.address || busy) return;
+    try {
+      applyPayload(await tempMailApi('mark-all-read', { address: mailbox.address }));
+      flash('All messages marked read');
+    } catch (err) {
+      error = err.message || 'Could not mark messages read.';
+    }
   }
 
   function splitAddress(address) {
@@ -263,7 +317,12 @@
         <IconMenu2 size={18} stroke={1.7} />
       </IconButton>
       <div class="min-w-0">
-        <h1 class="truncate text-[20px] font-semibold tracking-[-0.03em] text-ink">Temp mail</h1>
+        <h1 class="flex items-center gap-2 truncate text-[20px] font-semibold tracking-[-0.03em] text-ink">
+          Temp mail
+          {#if $tempMailUnread > 0}
+            <span class="tm-nav-badge" aria-label="{$tempMailUnread} unread">{$tempMailUnread > 99 ? '99+' : $tempMailUnread}</span>
+          {/if}
+        </h1>
         <p class="truncate text-[13px] text-mute">Disposable inboxes for sign-ups and verification codes.</p>
       </div>
     </div>
@@ -304,8 +363,8 @@
     </div>
   {/if}
 
-  <div class="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[minmax(220px,252px)_minmax(0,1fr)]">
-    <aside class="tm-address-pane flex min-h-0 flex-col border-r border-[var(--color-line)] bg-[var(--color-paper)] max-lg:max-h-[240px] max-lg:border-b max-lg:border-r-0">
+  <div class="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[minmax(200px,240px)_minmax(240px,340px)_minmax(0,1fr)]">
+    <aside class="tm-address-pane flex min-h-0 flex-col border-r border-[var(--color-line)] bg-[var(--color-paper)] max-lg:max-h-[168px] max-lg:border-b max-lg:border-r-0 {selectedMessage ? 'max-lg:hidden' : ''}">
       <div class="flex items-center justify-between gap-2 px-3 pb-1.5 pt-3">
         <p class="text-[11px] font-medium uppercase tracking-[0.08em] text-mute-2">Addresses</p>
         <span class="text-[11px] tabular-nums text-mute">{mailboxes.length}</span>
@@ -329,6 +388,9 @@
                     <Badge class="!h-4 !min-w-0 !px-1.5 !text-[10px]">Temp</Badge>
                   {/if}
                   <span class="tm-address-count">{messageCountLabel(count)}</span>
+                  {#if box.unreadCount}
+                    <span class="tm-nav-badge">{box.unreadCount > 99 ? '99+' : box.unreadCount}</span>
+                  {/if}
                   {#if box.latestCode}
                     <span class="tm-address-code">{box.latestCode}</span>
                   {/if}
@@ -343,7 +405,7 @@
       </ul>
     </aside>
 
-    <div class="min-h-0 overflow-y-auto px-5 py-5">
+    <div class="min-h-0 overflow-y-auto border-[var(--color-line)] px-3 py-3 lg:border-r {selectedMessage ? 'max-lg:hidden' : ''}">
       {#if mailbox}
         <section class="rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)] p-4">
           <div class="flex flex-wrap items-center justify-between gap-3">
@@ -375,7 +437,12 @@
         {/if}
 
         <section class="mt-4">
-          <p class="mb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-mute-2">Inbox</p>
+          <div class="mb-2 flex items-center justify-between gap-2">
+            <p class="text-[11px] font-medium uppercase tracking-[0.08em] text-mute-2">Inbox</p>
+            {#if messages.some((message) => message.unread)}
+              <button type="button" class="text-[12px] text-mute underline" on:click={markAllRead}>Mark all read</button>
+            {/if}
+          </div>
 
           {#if busy && !messages.length}
             <div class="grid gap-2">
@@ -395,14 +462,14 @@
                     message.id
                       ? 'border-[var(--color-ink)] bg-[var(--color-paper)]'
                       : 'border-[var(--color-line)] bg-[var(--color-paper)] hover:border-[var(--color-mute-2)]'}"
-                    on:click={() =>
-                      (selectedMessageId = selectedMessageId === message.id ? '' : message.id)}
+                    on:click={() => openMessage(message)}
                   >
                     <span class="min-w-0 flex-1">
                       <span class="flex items-center justify-between gap-3">
-                        <span class="truncate text-[13px] font-medium text-ink"
-                          >{message.subject || '(no subject)'}</span
-                        >
+                        <span class="flex min-w-0 items-center gap-2">
+                          {#if message.unread}<span class="tm-unread-dot" aria-label="Unread"></span>{/if}
+                          <span class="truncate text-[13px] font-medium text-ink">{message.subject || '(no subject)'}</span>
+                        </span>
                         <span class="shrink-0 text-[12px] text-mute-2">{formatTime(message.receivedAt || message.date)}</span>
                       </span>
                       <span class="mt-0.5 block truncate text-[12px] text-mute">{message.from || ''}</span>
@@ -424,44 +491,6 @@
             </EmptyState>
           {/if}
         </section>
-
-        {#if selectedMessage}
-          <article
-            class="mt-4 rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)] p-5"
-            transition:fly={{ y: 8, duration: 200, easing: cubicOut }}
-          >
-            <header class="flex items-start justify-between gap-3 border-b border-[var(--color-line)] pb-3">
-              <div class="min-w-0">
-                <h2 class="truncate text-[15px] font-semibold tracking-[-0.02em] text-ink">
-                  {selectedMessage.subject || '(no subject)'}
-                </h2>
-                <p class="truncate text-[12px] text-mute">
-                  From {selectedMessage.from || 'unknown'} · {formatTime(
-                    selectedMessage.receivedAt || selectedMessage.date
-                  )}
-                </p>
-              </div>
-              <div class="flex shrink-0 items-center gap-1">
-                {#if selectedMessage.code}
-                  <CopyButton value={selectedMessage.code} label="Copy code" />
-                {/if}
-                <IconButton
-                  label="Delete message"
-                  size="sm"
-                  on:click={() => deleteMessage(selectedMessage.id)}
-                >
-                  <IconTrash size={15} stroke={1.7} />
-                </IconButton>
-                <IconButton label="Close message" size="sm" on:click={() => (selectedMessageId = '')}>
-                  <IconX size={15} stroke={1.7} />
-                </IconButton>
-              </div>
-            </header>
-            <div class="mt-3 max-h-[min(70vh,720px)] overflow-auto">
-              <TempMailHtmlBody html={selectedMessage.html || ''} text={selectedMessage.body || selectedMessage.preview || ''} />
-            </div>
-          </article>
-        {/if}
       {:else}
         <EmptyState
           title={paidPlan ? 'No temp addresses yet' : 'Premium feature'}
@@ -481,6 +510,65 @@
         </EmptyState>
       {/if}
     </div>
+
+    <section class="min-h-0 overflow-y-auto bg-[var(--color-paper)] {!selectedMessage ? 'max-lg:hidden' : ''}">
+      {#if selectedMessage}
+        <article class="flex min-h-full flex-col" transition:fly={{ y: 8, duration: 180, easing: cubicOut }}>
+          <header class="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-[var(--color-line)] bg-[var(--color-paper)] px-4 py-3">
+            <div class="min-w-0">
+              <button type="button" class="mb-1 text-[13px] text-mute lg:hidden" on:click={() => (selectedMessageId = '')}>
+                ← Inbox
+              </button>
+              <h2 class="truncate text-[16px] font-semibold tracking-[-0.02em] text-ink">
+                {selectedMessage.subject || '(no subject)'}
+              </h2>
+              <p class="truncate text-[12px] text-mute">
+                {selectedMessage.from || 'unknown'} · {formatTime(selectedMessage.receivedAt || selectedMessage.date)}
+              </p>
+            </div>
+            <div class="flex shrink-0 items-center gap-1">
+              <IconButton label="Delete message" size="sm" on:click={() => deleteMessage(selectedMessage.id)}>
+                <IconTrash size={15} stroke={1.7} />
+              </IconButton>
+              <IconButton label="Close message" size="sm" on:click={() => (selectedMessageId = '')}>
+                <IconX size={15} stroke={1.7} />
+              </IconButton>
+            </div>
+          </header>
+          {#if selectedMessage.code}
+            <div class="mx-4 mt-4 flex items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-paper-2)] px-4 py-3">
+              <div>
+                <p class="text-[11px] font-medium uppercase tracking-[0.08em] text-mute">Verification code</p>
+                <p class="font-mono text-[22px] font-semibold tracking-[0.14em] text-ink">{selectedMessage.code}</p>
+              </div>
+              <CopyButton value={String(selectedMessage.code)} label="Copy code" size="md" />
+            </div>
+          {/if}
+          {#if selectedMessage.attachments?.length}
+            <ul class="mx-4 mt-4 grid gap-2">
+              {#each selectedMessage.attachments as file}
+                <li class="flex items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--color-line)] px-3 py-2 text-[13px]">
+                  <span class="min-w-0">
+                    <span class="block truncate text-ink">{file.name}</span>
+                    <span class="text-[12px] text-mute">{formatSize(file.size)}</span>
+                  </span>
+                  {#if file.dataUrl}
+                    <a class="shrink-0 text-[12px] font-medium text-ink underline" href={file.dataUrl} download={file.name}>Download</a>
+                  {/if}
+                </li>
+              {/each}
+            </ul>
+          {/if}
+          <div class="min-w-0 flex-1 overflow-x-hidden px-1 py-3">
+            <TempMailHtmlBody html={selectedMessage.html || ''} text={selectedMessage.body || selectedMessage.preview || ''} />
+          </div>
+        </article>
+      {:else}
+        <div class="hidden h-full items-center justify-center p-8 text-center text-[13px] text-mute lg:flex">
+          Select a message to read it.
+        </div>
+      {/if}
+    </section>
   </div>
 </AppShell>
 
@@ -587,5 +675,34 @@
 
   .tm-address.active .tm-address-local {
     font-weight: 750;
+  }
+
+  .tm-nav-badge {
+    display: inline-flex;
+    min-width: 1.15rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background: #e11d48;
+    padding: 0 5px;
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.15rem;
+  }
+
+  .tm-unread-dot {
+    width: 7px;
+    height: 7px;
+    flex: none;
+    border-radius: 999px;
+    background: #e11d48;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :global(.tm-address),
+    article {
+      transition: none !important;
+    }
   }
 </style>

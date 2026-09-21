@@ -80,11 +80,13 @@ export async function onRequestPost({ request, env }) {
 
   let bodyText = '';
   let bodyHtml = '';
+  let attachments = [];
   const raw = String(body.raw || '');
   if (raw) {
     const extracted = extractEmailContent(raw, { maxTextLength: 8000, maxHtmlLength: 180000 });
     bodyText = extracted.text;
     bodyHtml = extracted.html;
+    attachments = extracted.attachments || [];
   } else {
     bodyHtml = sanitizeEmailHtml(body.html || body.bodyHtml || '').slice(0, 180000);
     bodyText = String(body.text || body.bodyText || stripHtml(bodyHtml) || subject).slice(0, 8000);
@@ -98,10 +100,21 @@ export async function onRequestPost({ request, env }) {
 
   await env.DB.prepare(
     `INSERT INTO temp_mail_messages
-      (id, address, user_id, from_addr, subject, body_text, body_html, code, received_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      (id, address, user_id, from_addr, subject, body_text, body_html, code, received_at, attachments_json)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
-    .bind(id, mailbox.address, mailbox.user_id, fromAddr, subject, bodyText, bodyHtml, code, receivedAt)
+    .bind(
+      id,
+      mailbox.address,
+      mailbox.user_id,
+      fromAddr,
+      subject,
+      bodyText,
+      bodyHtml,
+      code,
+      receivedAt,
+      JSON.stringify(attachments).slice(0, 240000)
+    )
     .run();
 
   return json({

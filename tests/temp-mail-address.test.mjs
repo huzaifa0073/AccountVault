@@ -2,12 +2,16 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
+  extractEmailContent,
+  extractVerificationCode,
   formatInitialsLocalPart,
   initialsFromName,
   maxInitialsSequenceFromRows,
   nextUnusedInitialsNumber,
   parseInitialsSequence,
+  sanitizeEmailHtml,
   splitTempAddress,
+  tempMailDomain,
   tempMailPrefixFromIdentity,
   uniqueConstraintFailed
 } from '../functions/_shared/temp-mail.js';
@@ -93,4 +97,43 @@ test('create path allocates from user identity and keeps the compact temp-mail U
   assert.match(ui, /CopyButton value=\{box\.address\}/);
   assert.match(ui, /tm-address-local/);
   assert.match(ui, /messageCountLabel/);
+  assert.match(ui, /mark-all-read/);
+  assert.match(ui, /Load images|temp-mail-remote|TempMailHtmlBody/);
+});
+
+test('verification codes stay strings, including leading zeros', () => {
+  assert.equal(extractVerificationCode('Your code', 'verification code is 081631'), '081631');
+  assert.equal(typeof extractVerificationCode('code', 'code: 081631'), 'string');
+});
+
+test('email html keeps inline images and hides remote images', () => {
+  const html = sanitizeEmailHtml(
+    '<script>alert(1)</script><img src="data:image/png;base64,aaaa" alt="logo"><img src="https://cdn.example/a.png" alt="remote"><img src="javascript:alert(1)">'
+  );
+  assert.doesNotMatch(html, /script|javascript:/i);
+  assert.match(html, /data:image\/png;base64,aaaa/);
+  assert.match(html, /data-hidden-image="1"/);
+  assert.match(html, /data-remote-src="https:\/\/cdn.example\/a.png"/);
+});
+
+test('cid images are inlined and new addresses stay on the configured domain', () => {
+  const raw = [
+    'Content-Type: multipart/related; boundary=BOUND',
+    '',
+    '--BOUND',
+    'Content-Type: text/html; charset=utf-8',
+    '',
+    '<img src="cid:logo@mail">',
+    '--BOUND',
+    'Content-Type: image/png',
+    'Content-Transfer-Encoding: base64',
+    'Content-ID: <logo@mail>',
+    '',
+    'aaaa',
+    '--BOUND--'
+  ].join('\n');
+  const extracted = extractEmailContent(raw);
+  assert.match(extracted.html, /data:image\/png;base64,aaaa/);
+  assert.equal(tempMailDomain({}), 'privatesolution.org');
+  assert.equal(tempMailDomain({ TEMP_MAIL_DOMAIN: 'loginscout.com' }), 'loginscout.com');
 });

@@ -80,12 +80,52 @@ export async function ensureTempMailTables(env) {
     'ALTER TABLE temp_mailboxes ADD COLUMN label TEXT NOT NULL DEFAULT \'\'',
     'ALTER TABLE temp_mailboxes ADD COLUMN permanent INTEGER NOT NULL DEFAULT 0',
     'ALTER TABLE temp_mailboxes ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0',
-    'ALTER TABLE temp_mail_messages ADD COLUMN body_html TEXT NOT NULL DEFAULT \'\''
+    'ALTER TABLE temp_mail_messages ADD COLUMN body_html TEXT NOT NULL DEFAULT \'\'',
+    'ALTER TABLE temp_mail_messages ADD COLUMN read_at TEXT',
+    'ALTER TABLE temp_mail_messages ADD COLUMN attachments_json TEXT NOT NULL DEFAULT \'\''
   ]) {
     try {
       await env.DB.prepare(statement).run();
     } catch {
       // Column already exists.
+    }
+  }
+
+  // Existing mail stays read. New rows leave read_at empty until opened.
+  try {
+    const marker = await env.DB.prepare(
+      `SELECT value FROM temp_mail_meta WHERE key = 'read_backfill'`
+    ).first();
+    if (!marker) {
+      await env.DB.prepare(
+        `CREATE TABLE IF NOT EXISTS temp_mail_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`
+      ).run();
+      await env.DB.prepare(
+        `UPDATE temp_mail_messages SET read_at = received_at WHERE read_at IS NULL OR read_at = ''`
+      ).run();
+      await env.DB.prepare(
+        `INSERT INTO temp_mail_meta (key, value) VALUES ('read_backfill', '1')`
+      ).run();
+    }
+  } catch {
+    // Meta table may not exist on the first statement; create and retry once.
+    try {
+      await env.DB.prepare(
+        `CREATE TABLE IF NOT EXISTS temp_mail_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`
+      ).run();
+      const marker = await env.DB.prepare(
+        `SELECT value FROM temp_mail_meta WHERE key = 'read_backfill'`
+      ).first();
+      if (!marker) {
+        await env.DB.prepare(
+          `UPDATE temp_mail_messages SET read_at = received_at WHERE read_at IS NULL OR read_at = ''`
+        ).run();
+        await env.DB.prepare(
+          `INSERT INTO temp_mail_meta (key, value) VALUES ('read_backfill', '1')`
+        ).run();
+      }
+    } catch {
+      // Non-fatal: unread badges still work for newly inserted mail.
     }
   }
 }
@@ -392,8 +432,24 @@ function toDataUrl(rawBody, encoding = '', mimeType = 'application/octet-stream'
   }
 }
 
+function readHtmlAttr(attrs, name) {
+  const match = String(attrs || '').match(new RegExp(`\\b${name}\\s*=\\s*("([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i'));
+  return (match?.[2] ?? match?.[3] ?? match?.[4] ?? '').trim();
+}
+
+function escapeHtmlAttr(value) {
+  return String(value || '')
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;');
+}
+
+/**
+ * Strip active content. Inline data: images stay. Remote images are kept as
+ * data-remote-src so the client can offer "Load images" without executing HTML.
+ */
 export function sanitizeEmailHtml(html) {
-  return String(html || '')
+  const stripped = String(html || '')
     .replace(/<script[\s\S]*?<\/script>/gi, '')
     .replace(/<iframe[\s\S]*?<\/iframe>/gi, '')
     .replace(/<object[\s\S]*?<\/object>/gi, '')
@@ -401,9 +457,29 @@ export function sanitizeEmailHtml(html) {
     .replace(/<meta[\s\S]*?>/gi, '')
     .replace(/<link[\s\S]*?>/gi, '')
     .replace(/<base[\s\S]*?>/gi, '')
+    .replace(/<form[\s\S]*?<\/form>/gi, '')
     .replace(/\son\w+\s*=\s*("[\s\S]*?"|'[\s\S]*?'|[^\s>]+)/gi, '')
     .replace(/javascript:/gi, '')
     .replace(/vbscript:/gi, '')
+    .replace(/expression\s*\(/gi, '');
+
+  return stripped
+    .replace(/<img\b([^>]*?)\/?>/gi, (_tag, attrs) => {
+      const existingRemote = readHtmlAttr(attrs, 'data-remote-src');
+      const src = readHtmlAttr(attrs, 'src') || existingRemote;
+      const alt = escapeHtmlAttr(readHtmlAttr(attrs, 'alt')).slice(0, 180);
+      if (!src) return '';
+      if (/^data:image\/(png|jpe?g|gif|webp|bmp);base64,[a-z0-9+/=\s]+$/i.test(src)) {
+        return `<img src="${src.replace(/\s+/g, '')}" alt="${alt}" />`;
+      }
+      if (/^https?:\/\//i.test(src) && !/javascript:/i.test(src)) {
+        return `<img src="" alt="${alt}" data-hidden-image="1" data-remote-src="${escapeHtmlAttr(src)}" />`;
+      }
+      return '';
+    })
+    .replace(/style\s*=\s*("[\s\S]*?"|'[\s\S]*?')/gi, (match) =>
+      /url\s*\(\s*['"]?\s*https?:/i.test(match) ? '' : match
+    )
     .trim();
 }
 
@@ -420,8 +496,21 @@ function splitHeadersAndBody(part) {
 }
 
 function headerField(headers, name) {
-  const match = normalizeNewlines(headers).match(new RegExp(`^${name}:\\s*([^\\n]+)`, 'im'));
+  const unfolded = normalizeNewlines(headers).replace(/\n[ \t]+/g, ' ');
+  const match = unfolded.match(new RegExp(`^${name}:\\s*([^\\n]+)`, 'im'));
   return match?.[1]?.trim() || '';
+}
+
+function attachmentName(headers, contentType) {
+  const disposition = headerField(headers, 'Content-Disposition');
+  const named =
+    disposition.match(/filename\*?=(?:UTF-8'')?"?([^";]+)"?/i)?.[1] ||
+    headerField(headers, 'Content-Type').match(/name="?([^";]+)"?/i)?.[1] ||
+    '';
+  const cleaned = decodeMimeEncodedWords(named).replace(/[^\w.\- ()]+/g, '').slice(0, 120);
+  if (cleaned) return cleaned;
+  const ext = String(contentType || '').split('/')[1]?.split(';')[0] || 'bin';
+  return `attachment.${ext}`;
 }
 
 function collectMimeParts(raw) {
@@ -446,11 +535,14 @@ function collectMimeParts(raw) {
         continue;
       }
       const contentId = headerField(headers, 'Content-ID').replace(/^<|>$/g, '').trim();
+      const disposition = headerField(headers, 'Content-Disposition');
       parts.push({
         contentType,
         mimeType: mimeTypeFromContentType(contentType),
         encoding: headerField(headers, 'Content-Transfer-Encoding'),
         contentId,
+        filename: attachmentName(headers, contentType),
+        disposition,
         body
       });
     }
@@ -466,6 +558,8 @@ function collectMimeParts(raw) {
       mimeType: mimeTypeFromContentType(contentType),
       encoding: headerField(headers, 'Content-Transfer-Encoding'),
       contentId: headerField(headers, 'Content-ID').replace(/^<|>$/g, '').trim(),
+      filename: attachmentName(headers, contentType),
+      disposition: headerField(headers, 'Content-Disposition'),
       body
     });
   } else {
@@ -485,11 +579,38 @@ function inlineCidImages(html, parts) {
   for (const part of parts) {
     if (!part.contentId || !/^image\//i.test(part.mimeType || part.contentType || '')) continue;
     const dataUrl = toDataUrl(part.body, part.encoding, part.mimeType || 'image/png');
-    if (!dataUrl) continue;
+    if (!dataUrl || dataUrl.length > 180000) continue;
     const escapedId = part.contentId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     result = result.replace(new RegExp(`cid:${escapedId}`, 'gi'), dataUrl);
   }
   return result;
+}
+
+function collectAttachments(parts, html) {
+  const attachments = [];
+  let budget = 220000;
+  for (const part of parts) {
+    const mime = part.mimeType || 'application/octet-stream';
+    if (/^text\/(plain|html)/i.test(mime) && !/attachment/i.test(part.disposition || '')) continue;
+    const inlineImage = part.contentId && /^image\//i.test(mime) && String(html || '').includes(part.contentId);
+    if (inlineImage) continue;
+    if (!part.body || (!part.contentId && !part.disposition && !/^image\//i.test(mime) && !/attachment/i.test(part.disposition || ''))) {
+      if (!/attachment/i.test(part.disposition || '') && !/^image\//i.test(mime)) continue;
+    }
+    const dataUrl = toDataUrl(part.body, part.encoding, mime);
+    const size = dataUrl ? Math.floor((dataUrl.length - dataUrl.indexOf(',') - 1) * 0.75) : 0;
+    const entry = {
+      name: part.filename || 'attachment',
+      mime,
+      size
+    };
+    if (dataUrl && dataUrl.length <= budget && (/^image\//i.test(mime) || /attachment/i.test(part.disposition || ''))) {
+      entry.dataUrl = dataUrl;
+      budget -= dataUrl.length;
+    }
+    if (entry.dataUrl || /attachment/i.test(part.disposition || '')) attachments.push(entry);
+  }
+  return attachments.slice(0, 12);
 }
 
 function cleanupReadableText(value) {
@@ -528,8 +649,10 @@ export function extractEmailContent(raw, { code = null, maxTextLength = 8000, ma
   }
 
   let html = '';
+  const rawHtml = htmlParts.join('\n');
+  const attachments = collectAttachments(parts, rawHtml);
   if (htmlParts.length) {
-    html = sanitizeEmailHtml(inlineCidImages(htmlParts.join('\n'), parts)).slice(0, maxHtmlLength);
+    html = sanitizeEmailHtml(inlineCidImages(rawHtml, parts)).slice(0, maxHtmlLength);
   }
 
   let text = '';
@@ -549,7 +672,8 @@ export function extractEmailContent(raw, { code = null, maxTextLength = 8000, ma
 
   return {
     text: text.slice(0, maxTextLength),
-    html
+    html,
+    attachments
   };
 }
 
@@ -615,15 +739,35 @@ export function mailboxPublicView(row, messages = []) {
       : extractReadableEmailBody(stripHtml(storedHtml), { maxLength: 4000 });
     // Recompute on read so older false positives (like years in reply quotes) clear up.
     const code = extractVerificationCode(message.subject, body);
+    let attachments = [];
+    try {
+      const parsed = JSON.parse(message.attachments_json || '[]');
+      if (Array.isArray(parsed)) {
+        attachments = parsed
+          .slice(0, 12)
+          .map((item) => ({
+            name: String(item?.name || 'attachment').slice(0, 120),
+            mime: String(item?.mime || 'application/octet-stream').slice(0, 80),
+            size: Number(item?.size) || 0,
+            dataUrl: /^data:(image\/[a-z0-9.+-]+|application\/pdf);base64,/i.test(item?.dataUrl || '')
+              ? String(item.dataUrl).slice(0, 220000)
+              : ''
+          }));
+      }
+    } catch {
+      attachments = [];
+    }
     return {
       id: message.id,
       from: message.from_addr,
       subject: decodeMimeEncodedWords(message.subject),
-      code,
+      code: code == null ? null : String(code),
       receivedAt: message.received_at,
       preview: body.slice(0, 220),
       body,
-      html: storedHtml
+      html: storedHtml,
+      unread: !message.read_at,
+      attachments
     };
   }
 
@@ -639,6 +783,10 @@ export function mailboxPublicView(row, messages = []) {
       0,
       Number(row.message_count || 0) || 0,
       Array.isArray(messages) ? messages.length : 0
+    ),
+    unreadCount: Math.max(
+      0,
+      Number(row.unread_count || 0) || messages.filter((message) => !message.read_at).length
     ),
     latestMessage: latest
       ? publicMessage(latest)
