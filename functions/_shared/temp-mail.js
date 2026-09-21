@@ -592,31 +592,73 @@ function inlineCidImages(html, parts) {
   return result;
 }
 
+// D1 documents a ~2MB ceiling per row across all columns. body_html/body_text
+// stay well under 200KB combined, so attachments get the remaining headroom
+// with a safety margin. This is a real storage ceiling (no R2/object storage
+// is wired up), not an arbitrary UI limit — oversized files are listed with
+// their real size but without a stored preview.
+const ATTACHMENT_STORAGE_BUDGET = 1500000; // base64 chars, ~1.1MB raw combined
+
 function collectAttachments(parts, html) {
   const attachments = [];
-  let budget = 220000;
+  let budget = ATTACHMENT_STORAGE_BUDGET;
   for (const part of parts) {
     const mime = part.mimeType || 'application/octet-stream';
     if (/^text\/(plain|html)/i.test(mime) && !/attachment/i.test(part.disposition || '')) continue;
     const inlineImage = part.contentId && /^image\//i.test(mime) && String(html || '').includes(part.contentId);
     if (inlineImage) continue;
-    if (!part.body || (!part.contentId && !part.disposition && !/^image\//i.test(mime) && !/attachment/i.test(part.disposition || ''))) {
-      if (!/attachment/i.test(part.disposition || '') && !/^image\//i.test(mime)) continue;
-    }
+    const isImage = /^image\//i.test(mime);
+    const isAttachment = /attachment/i.test(part.disposition || '');
+    if (!isImage && !isAttachment) continue;
+    if (!part.body) continue;
+
     const dataUrl = toDataUrl(part.body, part.encoding, mime);
     const size = dataUrl ? Math.floor((dataUrl.length - dataUrl.indexOf(',') - 1) * 0.75) : 0;
-    const entry = {
-      name: part.filename || 'attachment',
-      mime,
-      size
-    };
-    if (dataUrl && dataUrl.length <= budget && (/^image\//i.test(mime) || /attachment/i.test(part.disposition || ''))) {
+    const entry = { name: part.filename || 'attachment', mime, size };
+    if (dataUrl && dataUrl.length <= budget) {
       entry.dataUrl = dataUrl;
       budget -= dataUrl.length;
+    } else if (dataUrl) {
+      // Real file, but it will not fit in the remaining storage budget.
+      entry.oversized = true;
     }
-    if (entry.dataUrl || /attachment/i.test(part.disposition || '')) attachments.push(entry);
+    attachments.push(entry);
   }
   return attachments.slice(0, 12);
+}
+
+/**
+ * Serialize attachments for storage. Drops whole attachments (dropping the
+ * largest previews first) rather than truncating the JSON string, which
+ * would otherwise corrupt the stored value and silently lose every
+ * attachment on read.
+ */
+export function serializeAttachments(attachments, maxChars = 1800000) {
+  let list = Array.isArray(attachments) ? [...attachments] : [];
+  let json = JSON.stringify(list);
+  while (json.length > maxChars && list.length) {
+    // Drop the attachment with the largest stored preview first.
+    let dropIndex = 0;
+    let dropSize = -1;
+    list.forEach((item, index) => {
+      const size = item?.dataUrl ? item.dataUrl.length : 0;
+      if (size > dropSize) {
+        dropSize = size;
+        dropIndex = index;
+      }
+    });
+    if (dropSize <= 0) {
+      list = list.slice(0, Math.max(0, list.length - 1));
+    } else {
+      list = [
+        ...list.slice(0, dropIndex),
+        { ...list[dropIndex], dataUrl: undefined, oversized: true },
+        ...list.slice(dropIndex + 1)
+      ];
+    }
+    json = JSON.stringify(list);
+  }
+  return json;
 }
 
 function cleanupReadableText(value) {
@@ -751,14 +793,20 @@ export function mailboxPublicView(row, messages = []) {
       if (Array.isArray(parsed)) {
         attachments = parsed
           .slice(0, 12)
-          .map((item) => ({
-            name: String(item?.name || 'attachment').slice(0, 120),
-            mime: String(item?.mime || 'application/octet-stream').slice(0, 80),
-            size: Number(item?.size) || 0,
-            dataUrl: /^data:(image\/[a-z0-9.+-]+|application\/pdf);base64,/i.test(item?.dataUrl || '')
-              ? String(item.dataUrl).slice(0, 220000)
-              : ''
-          }));
+          .map((item) => {
+            const validDataUrl = /^data:(image\/[a-z0-9.+-]+|application\/pdf);base64,/i.test(
+              item?.dataUrl || ''
+            )
+              ? String(item.dataUrl).slice(0, ATTACHMENT_STORAGE_BUDGET + 100)
+              : '';
+            return {
+              name: String(item?.name || 'attachment').slice(0, 120),
+              mime: String(item?.mime || 'application/octet-stream').slice(0, 80),
+              size: Number(item?.size) || 0,
+              dataUrl: validDataUrl,
+              oversized: Boolean(item?.oversized) || (!validDataUrl && Number(item?.size) > 0)
+            };
+          });
       }
     } catch {
       attachments = [];

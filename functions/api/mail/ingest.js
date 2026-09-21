@@ -5,6 +5,7 @@ import {
   extractVerificationCode,
   normalizeRecipientAddress,
   sanitizeEmailHtml,
+  serializeAttachments,
   stripHtml
 } from '../../_shared/temp-mail.js';
 
@@ -113,7 +114,7 @@ export async function onRequestPost({ request, env }) {
       bodyHtml,
       code,
       receivedAt,
-      JSON.stringify(attachments).slice(0, 240000)
+      serializeAttachments(attachments)
     )
     .run();
 

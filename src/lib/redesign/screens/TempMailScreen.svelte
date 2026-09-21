@@ -1,6 +1,6 @@
 <script>
   import { onDestroy, onMount } from 'svelte';
-  import { fly } from 'svelte/transition';
+  import { fade, fly } from 'svelte/transition';
   import { cubicOut } from 'svelte/easing';
   import { getVaultContext } from '$lib/vault-context.js';
   import AppShell from '../components/AppShell.svelte';
@@ -12,6 +12,7 @@
   import Toast from '../components/Toast.svelte';
   import ImportVaultDialog from '../panels/ImportVaultDialog.svelte';
   import PaywallDialog from '../panels/PaywallDialog.svelte';
+  import Modal from '../components/Modal.svelte';
   import TempMailHtmlBody from '$components/TempMailHtmlBody.svelte';
   import { appNav, categoryGroups, platformGroups } from '../nav.js';
   import { tempMailUnread } from '$lib/temp-mail-unread.js';
@@ -39,6 +40,10 @@
   let selectedMessageId = '';
   let pollTimer = null;
   let seenMessageIds = new Set();
+  let deleteTarget = null;
+  let deleteBusy = false;
+  let deleteFailed = false;
+  let lightboxImage = null;
 
   $: snap = $state ?? {};
   $: vaultAccounts = snap.accounts ?? [];
@@ -217,18 +222,33 @@
     }
   }
 
-  async function deleteMessage(messageId) {
-    if (!messageId || busy) return;
-    busy = true;
-    error = '';
+  function requestDelete(message) {
+    if (!message) return;
+    deleteFailed = false;
+    deleteTarget = message;
+  }
+
+  async function confirmDelete() {
+    const target = deleteTarget;
+    if (!target || deleteBusy) return;
+    deleteBusy = true;
+    deleteFailed = false;
+    const wasSelected = selectedMessageId === target.id;
+    const index = messages.findIndex((m) => m.id === target.id);
     try {
-      if (selectedMessageId === messageId) selectedMessageId = '';
-      applyPayload(await tempMailApi('delete-message', { messageId }));
-      flash('Message deleted');
+      applyPayload(await tempMailApi('delete-message', { messageId: target.id }));
+      deleteTarget = null;
+      if (wasSelected) {
+        const remaining = mailbox?.messages || [];
+        const next = remaining[Math.min(index, remaining.length - 1)] || null;
+        selectedMessageId = next?.id || '';
+      }
+      flash('Email deleted');
     } catch (err) {
-      error = err.message || 'Could not delete message.';
+      deleteFailed = true;
+      error = '';
     } finally {
-      busy = false;
+      deleteBusy = false;
     }
   }
 
@@ -462,17 +482,18 @@
                     message.id
                       ? 'border-[var(--color-ink)] bg-[var(--color-paper)]'
                       : 'border-[var(--color-line)] bg-[var(--color-paper)] hover:border-[var(--color-mute-2)]'}"
+                    class:tm-message-unread={message.unread}
                     on:click={() => openMessage(message)}
                   >
                     <span class="min-w-0 flex-1">
                       <span class="flex items-center justify-between gap-3">
                         <span class="flex min-w-0 items-center gap-2">
                           {#if message.unread}<span class="tm-unread-dot" aria-label="Unread"></span>{/if}
-                          <span class="truncate text-[13px] font-medium text-ink">{message.subject || '(no subject)'}</span>
+                          <span class="truncate text-[13px] text-ink {message.unread ? 'font-semibold' : 'font-medium'}">{message.subject || '(no subject)'}</span>
                         </span>
                         <span class="shrink-0 text-[12px] text-mute-2">{formatTime(message.receivedAt || message.date)}</span>
                       </span>
-                      <span class="mt-0.5 block truncate text-[12px] text-mute">{message.from || ''}</span>
+                      <span class="mt-0.5 block truncate text-[12px] {message.unread ? 'font-medium text-ink-2' : 'text-mute'}">{message.from || ''}</span>
                       <span class="mt-1 block truncate text-[12px] text-mute"
                         >{message.preview || message.body || ''}</span
                       >
@@ -527,7 +548,7 @@
               </p>
             </div>
             <div class="flex shrink-0 items-center gap-1">
-              <IconButton label="Delete message" size="sm" on:click={() => deleteMessage(selectedMessage.id)}>
+              <IconButton label="Delete email" size="sm" class="hover:!bg-[color-mix(in_oklab,var(--color-danger)_14%,transparent)] hover:!text-danger" on:click={() => requestDelete(selectedMessage)}>
                 <IconTrash size={15} stroke={1.7} />
               </IconButton>
               <IconButton label="Close message" size="sm" on:click={() => (selectedMessageId = '')}>
@@ -535,32 +556,65 @@
               </IconButton>
             </div>
           </header>
-          {#if selectedMessage.code}
-            <div class="mx-4 mt-4 flex items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-paper-2)] px-4 py-3">
-              <div>
-                <p class="text-[11px] font-medium uppercase tracking-[0.08em] text-mute">Verification code</p>
-                <p class="font-mono text-[22px] font-semibold tracking-[0.14em] text-ink">{selectedMessage.code}</p>
+
+          <div class="mx-auto w-full max-w-[720px] flex-1 px-4 py-4">
+            {#if selectedMessage.code}
+              <div class="flex items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-paper-2)] px-4 py-3">
+                <div>
+                  <p class="text-[11px] font-medium uppercase tracking-[0.08em] text-mute">Verification code</p>
+                  <p class="font-mono text-[22px] font-semibold tracking-[0.14em] text-ink">{selectedMessage.code}</p>
+                </div>
+                <CopyButton value={String(selectedMessage.code)} label="Copy code" size="md" />
               </div>
-              <CopyButton value={String(selectedMessage.code)} label="Copy code" size="md" />
+            {/if}
+
+            {#if selectedMessage.attachments?.length}
+              <section class="mt-4">
+                <p class="mb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-mute-2">
+                  Attachments · {selectedMessage.attachments.length}
+                </p>
+                <ul class="grid gap-2 sm:grid-cols-2">
+                  {#each selectedMessage.attachments as file}
+                    {@const isImage = file.mime?.startsWith('image/')}
+                    {@const isPdf = file.mime === 'application/pdf'}
+                    <li class="tm-attachment">
+                      {#if isImage && file.dataUrl}
+                        <button type="button" class="tm-attachment-thumb" on:click={() => (lightboxImage = file)}>
+                          <img src={file.dataUrl} alt={file.name} />
+                        </button>
+                      {:else}
+                        <span class="tm-attachment-icon" aria-hidden="true">
+                          {isPdf ? '📄' : isImage ? '🖼️' : '📎'}
+                        </span>
+                      {/if}
+                      <span class="min-w-0 flex-1">
+                        <span class="block truncate text-[13px] text-ink" title={file.name}>{file.name}</span>
+                        <span class="block text-[12px] text-mute">
+                          {(file.mime?.split('/')[1] || 'file').toUpperCase()} · {formatSize(file.size)}
+                        </span>
+                        {#if file.oversized}
+                          <span class="mt-0.5 block text-[11px] text-mute">Too large to preview here</span>
+                        {/if}
+                      </span>
+                      {#if file.dataUrl}
+                        <span class="flex shrink-0 gap-1">
+                          {#if isImage}
+                            <button type="button" class="tm-attachment-action" on:click={() => (lightboxImage = file)}>View</button>
+                          {:else if isPdf}
+                            <a class="tm-attachment-action" href={file.dataUrl} target="_blank" rel="noreferrer">Open</a>
+                          {/if}
+                          <a class="tm-attachment-action" href={file.dataUrl} download={file.name}>Download</a>
+                        </span>
+                      {/if}
+                    </li>
+                  {/each}
+                </ul>
+              </section>
+            {/if}
+
+            <div class="min-w-0 overflow-x-hidden pt-4">
+              <TempMailHtmlBody html={selectedMessage.html || ''} text={selectedMessage.body || selectedMessage.preview || ''} />
             </div>
-          {/if}
-          {#if selectedMessage.attachments?.length}
-            <ul class="mx-4 mt-4 grid gap-2">
-              {#each selectedMessage.attachments as file}
-                <li class="flex items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--color-line)] px-3 py-2 text-[13px]">
-                  <span class="min-w-0">
-                    <span class="block truncate text-ink">{file.name}</span>
-                    <span class="text-[12px] text-mute">{formatSize(file.size)}</span>
-                  </span>
-                  {#if file.dataUrl}
-                    <a class="shrink-0 text-[12px] font-medium text-ink underline" href={file.dataUrl} download={file.name}>Download</a>
-                  {/if}
-                </li>
-              {/each}
-            </ul>
-          {/if}
-          <div class="min-w-0 flex-1 overflow-x-hidden px-1 py-3">
-            <TempMailHtmlBody html={selectedMessage.html || ''} text={selectedMessage.body || selectedMessage.preview || ''} />
           </div>
         </article>
       {:else}
@@ -589,6 +643,48 @@
     paywallOpen = true;
   }}
 />
+
+<Modal
+  open={Boolean(deleteTarget)}
+  title="Delete this email?"
+  width="max-w-sm"
+  onclose={() => (deleteTarget = null)}
+>
+  {#if deleteTarget}
+    <p class="text-[14px] font-medium text-ink">“{deleteTarget.subject || '(no subject)'}”</p>
+    <p class="mt-1 truncate text-[13px] text-mute">From: {deleteTarget.from || 'unknown'}</p>
+  {/if}
+  <p class="mt-3 text-[13px] text-mute">This action cannot be undone.</p>
+  {#if deleteFailed}
+    <p class="mt-3 rounded-[var(--radius-md)] bg-[color-mix(in_oklab,var(--color-danger)_10%,transparent)] px-3 py-2 text-[12px] text-danger">
+      Couldn't delete this email. Try again.
+    </p>
+  {/if}
+  <svelte:fragment slot="footer">
+    <div class="flex justify-end gap-2">
+      <Button variant="secondary" onclick={() => (deleteTarget = null)}>Cancel</Button>
+      <Button variant="danger" disabled={deleteBusy} onclick={confirmDelete}>
+        {deleteBusy ? 'Deleting…' : 'Delete email'}
+      </Button>
+    </div>
+  </svelte:fragment>
+</Modal>
+
+{#if lightboxImage}
+  <div
+    class="tm-lightbox"
+    role="presentation"
+    on:click={() => (lightboxImage = null)}
+    transition:fade={{ duration: 150 }}
+  >
+    <div role="presentation" on:click|stopPropagation>
+      <img src={lightboxImage.dataUrl} alt={lightboxImage.name} />
+    </div>
+    <IconButton label="Close preview" class="tm-lightbox-close" on:click={() => (lightboxImage = null)}>
+      <IconX size={16} stroke={1.8} />
+    </IconButton>
+  </div>
+{/if}
 
 <Toast message={toast} />
 
@@ -697,6 +793,93 @@
     flex: none;
     border-radius: 999px;
     background: #e11d48;
+  }
+
+  .tm-message-unread {
+    background: color-mix(in oklab, var(--color-accent) 6%, var(--color-paper));
+  }
+
+  .tm-attachment {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+    padding: 8px 10px;
+    background: var(--color-paper);
+  }
+
+  .tm-attachment-thumb {
+    display: block;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    overflow: hidden;
+    border-radius: 8px;
+    border: 1px solid var(--color-line);
+    padding: 0;
+    cursor: zoom-in;
+  }
+
+  .tm-attachment-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .tm-attachment-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border-radius: 8px;
+    background: var(--color-paper-2);
+    font-size: 18px;
+  }
+
+  .tm-attachment-action {
+    border: 1px solid var(--color-line);
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--color-ink);
+    white-space: nowrap;
+    background: transparent;
+  }
+
+  .tm-attachment-action:hover {
+    background: var(--color-paper-3);
+  }
+
+  .tm-lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: color-mix(in oklab, black 78%, transparent);
+    padding: 24px;
+  }
+
+  .tm-lightbox img {
+    max-width: min(92vw, 900px);
+    max-height: 86vh;
+    border-radius: 8px;
+    object-fit: contain;
+  }
+
+  :global(.tm-lightbox-close) {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
   }
 
   @media (prefers-reduced-motion: reduce) {

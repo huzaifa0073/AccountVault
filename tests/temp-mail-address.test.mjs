@@ -15,6 +15,7 @@ import {
   nextUnusedInitialsNumber,
   parseInitialsSequence,
   sanitizeEmailHtml,
+  serializeAttachments,
   splitTempAddress,
   tempMailDomain,
   tempMailDomains,
@@ -219,4 +220,45 @@ test('new addresses mint on loginscout.com and legacy inboxes stay accepted', as
     { name: 'Huzaifa Mansoor', userId: 'other-user' }
   );
   assert.equal(custom.address, 'hm-1@mint.example');
+});
+
+test('serializeAttachments never truncates JSON mid-string (drops oversized previews instead)', () => {
+  const big = 'a'.repeat(900000);
+  const attachments = [
+    { name: 'one.png', mime: 'image/png', size: 675000, dataUrl: `data:image/png;base64,${big}` },
+    { name: 'two.png', mime: 'image/png', size: 675000, dataUrl: `data:image/png;base64,${big}` },
+    { name: 'three.png', mime: 'image/png', size: 675000, dataUrl: `data:image/png;base64,${big}` }
+  ];
+  const json = serializeAttachments(attachments, 1800000);
+  assert.doesNotThrow(() => JSON.parse(json));
+  const parsed = JSON.parse(json);
+  assert.equal(parsed.length, 3);
+  // At least one preview was dropped to fit the budget; metadata (name/size) survives.
+  assert.ok(parsed.some((item) => !item.dataUrl));
+  assert.ok(parsed.every((item) => item.name && item.size));
+});
+
+test('a real 2.3MB attachment is listed with its true size even when the preview will not fit', () => {
+  const raw = [
+    'Content-Type: multipart/mixed; boundary=B',
+    '',
+    '--B',
+    'Content-Type: text/html; charset=utf-8',
+    '',
+    '<div>This is the image i uploaded:</div>',
+    '--B',
+    'Content-Type: image/png; name="login-scout-logo.png"',
+    'Content-Disposition: attachment; filename="login-scout-logo.png"',
+    'Content-Transfer-Encoding: base64',
+    '',
+    'a'.repeat(3278496), // ~2.3MB decoded
+    '--B--'
+  ].join('\n');
+  const extracted = extractEmailContent(raw);
+  assert.equal(extracted.attachments.length, 1);
+  const [file] = extracted.attachments;
+  assert.equal(file.name, 'login-scout-logo.png');
+  assert.ok(file.size > 2000000);
+  assert.equal(file.dataUrl, undefined);
+  assert.equal(file.oversized, true);
 });

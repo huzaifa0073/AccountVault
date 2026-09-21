@@ -9,6 +9,7 @@ import {
   extractVerificationCode,
   normalizeRecipientAddress,
   purgeExpiredTempMail,
+  serializeAttachments,
   stripHtml
 } from '../../../functions/_shared/temp-mail.js';
 
@@ -95,7 +96,7 @@ export default {
       const extracted = extractEmailContent(raw, { maxTextLength: 8000, maxHtmlLength: 180000 });
       const bodyText = extracted.text || stripHtml(subject) || '(empty message)';
       const bodyHtml = extracted.html || '';
-      const attachments = JSON.stringify(extracted.attachments || []).slice(0, 240000);
+      const attachments = serializeAttachments(extracted.attachments || []);
       const code = extractVerificationCode(subject, bodyText);
       const receivedAt = new Date().toISOString();
 
