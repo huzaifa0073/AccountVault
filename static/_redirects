@@ -10,6 +10,8 @@
 /temp-email /temporary-email 301
 /disposable-email /temporary-email 301
 /temp-mail /temporary-email 301
+/permanent-temp-mail /temporary-email 301
+/permanent-temporary-email /temporary-email 301
 /burner-phone /burner-numbers 301
 /burner-number /burner-numbers 301
 /account-gen /account-generator 301

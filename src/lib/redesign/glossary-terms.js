@@ -35,9 +35,9 @@ export const glossaryTerms = [
     id: 'temporary-email',
     term: 'Temporary email',
     definition:
-      'A disposable inbox for verification messages so a new site does not have to learn your real address. In LoginScout this is a Premium vault inbox, not a public dump.',
+      'A disposable inbox for verification messages so a new site does not have to learn your real address. LoginScout Premium can issue a vault-tied address you keep and reuse — permanent temp mail versus a public 10-minute dump. Free stores a recovery email you type; it does not issue the mailbox.',
     href: '/temporary-email',
-    linkLabel: 'Temporary email guide'
+    linkLabel: 'Permanent temp mail'
   },
   {
     id: 'hide-my-email',

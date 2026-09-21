@@ -215,7 +215,7 @@ export const guidePages = {
       'A lot of people use throwaway emails for game launchers and free trials. That part is easy. The part that bites later is forgetting which inbox got the verify link, or losing access when you need a password reset.',
     primaryCta: 'Create a free vault',
     primaryHref: '/signup',
-    secondaryCta: 'Temporary email product',
+    secondaryCta: 'Permanent temp mail',
     secondaryHref: '/temporary-email',
     image: '/blog/temp-mail-for-signups.jpg',
     ogImage: '/og-image.jpg',
@@ -271,7 +271,7 @@ export const guidePages = {
           'If you are going to use temp mail for a signup you care about, treat the inbox like part of the account record from minute one.'
         ],
         links: [
-          { href: '/temporary-email', label: 'LoginScout temporary email' },
+          { href: '/temporary-email', label: 'Permanent temp mail' },
           { href: '/compare/loginscout-vs-temp-mail', label: 'LoginScout vs public temp-mail' },
           { href: '/blog/temp-mail-for-signups', label: 'Why disposable inboxes belong in a vault' }
         ]
@@ -325,7 +325,7 @@ export const guidePages = {
       }
     ],
     related: [
-      { href: '/temporary-email', label: 'Temporary email product' },
+      { href: '/temporary-email', label: 'Permanent temp mail' },
       { href: '/compare/loginscout-vs-temp-mail', label: 'LoginScout vs public temp-mail' },
       { href: '/guides/organize-gaming-alt-accounts', label: 'Organize gaming alt accounts' },
       { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' },

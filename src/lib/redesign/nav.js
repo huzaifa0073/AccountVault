@@ -37,7 +37,7 @@ export const footerGroups = [
       { href: '/resources', label: 'All resources' },
       { href: '/guides', label: 'Guides' },
       { href: '/blog', label: 'Blog' },
-      { href: '/temporary-email', label: 'Temporary email' },
+      { href: '/temporary-email', label: 'Permanent temp mail' },
       { href: '/burner-numbers', label: 'Burner numbers' },
       { href: '/glossary', label: 'Glossary' },
       { href: '/faq', label: 'FAQ' },

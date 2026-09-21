@@ -57,8 +57,8 @@ export const publicCatalog = [
   ...Object.values(keywordPages).map((page) => ({
     path: page.path,
     lastmod: TODAY,
-    changefreq: page.howTo ? 'monthly' : 'weekly',
-    priority: page.howTo ? 0.8 : 0.9
+    changefreq: page.changefreq || (page.howTo ? 'monthly' : 'weekly'),
+    priority: page.priority ?? (page.howTo ? 0.8 : 0.9)
   })),
   ...blogPosts.map((post) => ({
     path: `/blog/${post.slug}`,
@@ -102,7 +102,7 @@ export function isPrivatePath(path) {
 export const guideLinks = [
   ...editorialGuideLinks,
   ...gameAccountHowTos,
-  { href: '/temporary-email', label: 'Temporary email for signups' },
+  { href: '/temporary-email', label: 'Permanent temp mail' },
   { href: '/burner-numbers', label: 'Burner numbers for SMS' },
   { href: '/account-generator', label: 'Account generator (signup kit)' },
   { href: '/authenticator', label: 'Authenticator codes in the vault' },

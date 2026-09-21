@@ -98,6 +98,15 @@
           {#each section.paragraphs as paragraph}
             <p class="mt-4 text-[16px] leading-relaxed text-ink-2">{paragraph}</p>
           {/each}
+          {#if section.links?.length}
+            <nav class="mt-4 flex flex-wrap gap-4 text-[14px] text-mute" aria-label="Related reading">
+              {#each section.links as link}
+                <a class="underline decoration-[var(--color-line)] underline-offset-4 hover:text-ink" href={link.href}
+                  >{link.label}</a
+                >
+              {/each}
+            </nav>
+          {/if}
         </section>
       {/each}
     {/if}

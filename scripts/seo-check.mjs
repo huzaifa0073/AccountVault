@@ -17,7 +17,7 @@ import {
   uniquePublicCatalog
 } from '../src/lib/seo-catalog.js';
 import { SITE_URL, canonicalUrl, isApexHttpsUrl, isStructuredDataImage } from '../src/lib/seo.js';
-import { DEFAULT_INDEXNOW_KEY } from '../src/lib/indexnow.js';
+import { DEFAULT_INDEXNOW_KEY, isIndexNowUrl } from '../src/lib/indexnow.js';
 import {
   INDEXNOW_KEY_PATH,
   SITEMAP_CACHE_CONTROL,
@@ -537,12 +537,70 @@ if (organizeHtml && !organizeHtml.includes(`href="${gta6Path}"`)) {
 const tempEmailHtml = existsSync(htmlPathFor('/temporary-email'))
   ? readFileSync(htmlPathFor('/temporary-email'), 'utf8')
   : '';
-if (tempEmailHtml) {
+if (!tempEmailHtml) {
+  errors.push('missing HTML for /temporary-email');
+} else {
+  const tempEmailJson = parseJsonLd(tempEmailHtml);
+  if (!tempEmailJson.some((block) => hasType(block, 'HowTo'))) {
+    errors.push('temporary-email missing HowTo JSON-LD');
+  }
+  if (!tempEmailJson.some((block) => hasType(block, 'FAQPage'))) {
+    errors.push('temporary-email missing FAQPage JSON-LD');
+  }
+  const tempEmailH1 = tempEmailHtml.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
+  const tempEmailH1Text = tempEmailH1
+    ? decodeEntities(tempEmailH1[1].replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim()
+    : '';
+  if (!/permanent temp mail/i.test(tempEmailH1Text)) {
+    errors.push('temporary-email H1 should lead with permanent temp mail');
+  }
   if (!/they do not issue a LoginScout mailbox/i.test(tempEmailHtml)) {
     errors.push('temporary-email should say Free does not issue a LoginScout mailbox');
   }
   if (!tempEmailHtml.includes('href="/compare/loginscout-vs-temp-mail"')) {
     errors.push('temporary-email missing internal link to /compare/loginscout-vs-temp-mail');
+  }
+  if (!tempEmailHtml.includes('href="/pricing"')) {
+    errors.push('temporary-email missing Premium CTA to /pricing');
+  }
+  if (!/Guerrilla Mail/i.test(tempEmailHtml) || !/Temp-Mail\.org/i.test(tempEmailHtml)) {
+    errors.push('temporary-email should compare Guerrilla Mail and Temp-Mail.org');
+  }
+  if (!/not an unlimited forever/i.test(tempEmailHtml)) {
+    errors.push('temporary-email should say the inbox is not an unlimited forever mailbox');
+  }
+  if (/never expires|ranks #1|guaranteed to rank|we rank/i.test(tempEmailHtml)) {
+    errors.push('temporary-email must not claim the inbox never expires or promise rankings');
+  }
+  if (!/account generator/i.test(tempEmailHtml)) {
+    errors.push('temporary-email should say it is not an account generator');
+  }
+  const tempEmailCanon = attr(tempEmailHtml, /<link[^>]+rel="canonical"[^>]+href="([^"]+)"/i);
+  if (tempEmailCanon !== 'https://loginscout.com/temporary-email') {
+    errors.push(`temporary-email canonical should stay the product URL (found ${tempEmailCanon || 'none'})`);
+  }
+}
+
+const tempEmailCatalog = uniquePublicCatalog.find((entry) => entry.path === '/temporary-email');
+if (!tempEmailCatalog) {
+  errors.push('temporary-email missing from public catalog (sitemap + IndexNow)');
+} else if (!isIndexNowUrl(canonicalUrl('/temporary-email'))) {
+  errors.push('temporary-email is not IndexNow-eligible');
+}
+if (!readFileSync(join(root, 'static/_redirects'), 'utf8').includes('/permanent-temp-mail /temporary-email 301')) {
+  errors.push('permanent-temp-mail alias must 301 to /temporary-email');
+}
+
+const tempMailLinkTargets = ['/', '/resources', '/guides', '/compare'];
+for (const path of tempMailLinkTargets) {
+  const file = htmlPathFor(path);
+  if (!existsSync(file)) {
+    errors.push(`missing HTML for permanent temp mail link check: ${path}`);
+    continue;
+  }
+  const html = readFileSync(file, 'utf8');
+  if (!html.includes('href="/temporary-email"') || !/Permanent temp mail/i.test(html)) {
+    errors.push(`${path} should link to /temporary-email with “Permanent temp mail” anchor text`);
   }
 }
 

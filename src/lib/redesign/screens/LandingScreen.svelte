@@ -314,6 +314,7 @@
           <div class="mt-6 flex flex-col gap-2">
             <a href="/help" class="lp-text-link">Visit the help center</a>
             <a href="/guides/organize-gaming-alt-accounts" class="lp-text-link">Organize gaming alt accounts</a>
+            <a href="/temporary-email" class="lp-text-link">Permanent temp mail</a>
             <a href="/guides/temp-email-for-game-signups" class="lp-text-link">Temp email for game signups</a>
             <a href="/guides/burner-sms-for-game-signups" class="lp-text-link">Burner SMS for game signups</a>
             <a href="/compare/loginscout-vs-bitwarden" class="lp-text-link">LoginScout vs Bitwarden</a>

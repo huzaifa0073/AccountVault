@@ -84,7 +84,7 @@
     Product facts:
     <a class="font-medium text-ink underline underline-offset-4" href="/pricing">pricing</a>,
     <a class="font-medium text-ink underline underline-offset-4" href="/integrations">integrations</a>,
-    <a class="font-medium text-ink underline underline-offset-4" href="/temporary-email">temporary email</a>,
+    <a class="font-medium text-ink underline underline-offset-4" href="/temporary-email">permanent temp mail</a>,
     <a class="font-medium text-ink underline underline-offset-4" href="/guides/temp-email-for-game-signups">temp email for game signups</a>,
     <a class="font-medium text-ink underline underline-offset-4" href="/burner-numbers">burner numbers</a>,
     and

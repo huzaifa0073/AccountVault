@@ -40,7 +40,7 @@ Do not target “login scout” (two words) as a winnable #1 query. Treat it as 
 
 | URL | Intent |
 | --- | --- |
-| `/temporary-email` | Temp mail for signups |
+| `/temporary-email` | Permanent / reusable vault temp mail (product). Aliases such as `/temp-mail` and `/permanent-temp-mail` 301 here. |
 | `/burner-numbers` | SMS verification numbers |
 | `/authenticator` | TOTP next to the login |
 | `/security` | Encryption model |
@@ -56,15 +56,16 @@ Game how-tos (`/how-to-make-a-*-account`), FAQ entries, blog checklists.
 
 ## Cannibalization rules
 
-- Do **not** add a second temp-email URL for “disposable email” — aliases 301 to `/temporary-email`.
+- Do **not** add a second indexable temp-email URL for “disposable email”, “permanent temp mail”, or “temp mail that doesn’t expire” — those aliases 301 to `/temporary-email`.
 - `/compare/loginscout-vs-temp-mail` is commercial investigation (public dump vs vault-bound inbox), not a clone of `/temporary-email` or `/guides/temp-email-for-game-signups`.
+- `/temporary-email` may say “permanent temp mail” for a kept, vault-tied address. Do not claim it never expires, is unlimited, or outranks public dumps.
 - `/help` is getting-started; `/faq` is the Q&A cluster. Cross-link, do not clone.
 - `/glossary` is one page, not a thin term per slug.
 - Do not clone `/what-is-loginscout`.
 
 ## What we will not rank for soon
 
-Broad “temporary email”, “account generator AI”, two-word “login scout”. Ads and exact-match branded queries are the honest short path.
+Broad head terms are competitive. `/temporary-email` is the single page for temp-mail queries; this doc does not promise a ranking. Two-word “login scout” stays a disambiguation problem. Ads and exact-match branded queries are the honest short path.
 
 ## Trending topics
 

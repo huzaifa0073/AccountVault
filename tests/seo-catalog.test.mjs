@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { blogPosts } from '../src/lib/redesign/landing-content.js';
 import { glossaryTerms } from '../src/lib/redesign/glossary-terms.js';
-import { howToRelated } from '../src/lib/redesign/seo-pages.js';
+import { howToRelated, keywordPages } from '../src/lib/redesign/seo-pages.js';
 import { editorialGuideLinks, guidePages } from '../src/lib/redesign/guide-pages.js';
 import { compareHub, comparePagePaths, comparePages } from '../src/lib/redesign/compare-data.js';
 import { organizationNode, canonicalUrl, isApexHttpsUrl, absoluteUrl } from '../src/lib/seo.js';
@@ -165,4 +165,25 @@ test('canonicalUrl always emits apex https without www, http, or trailing slash'
 
 test('GTA 6 how-to is in the public catalog', () => {
   assert.ok(byPath.has('/how-to-make-a-gta-6-account'));
+});
+
+test('temporary-email is the permanent temp mail product URL', () => {
+  const page = keywordPages['temporary-email'];
+  const entry = byPath.get('/temporary-email');
+  assert.equal(page.path, '/temporary-email');
+  assert.match(page.title, /Permanent temp mail/i);
+  assert.match(page.metaTitle, /Permanent temp mail/i);
+  assert.match(page.description, /they do not issue a LoginScout mailbox/i);
+  assert.equal(page.primaryHref, '/pricing');
+  assert.ok(page.howTo?.name);
+  assert.ok(page.faqs.length >= 5);
+  assert.ok(page.contrasts?.length >= 3);
+  assert.match(JSON.stringify(page), /not an unlimited forever/i);
+  assert.doesNotMatch(JSON.stringify(page), /never expires|guaranteed to rank/i);
+  assert.equal(entry?.changefreq, 'weekly');
+  assert.equal(entry?.priority, 0.9);
+  assert.equal(canonicalUrl('/temporary-email'), 'https://loginscout.com/temporary-email');
+  const redirects = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../static/_redirects'), 'utf8');
+  assert.match(redirects, /\/permanent-temp-mail \/temporary-email 301/);
+  assert.equal(byPath.has('/permanent-temp-mail'), false);
 });

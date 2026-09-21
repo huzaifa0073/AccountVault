@@ -1,6 +1,6 @@
 # LoginScout
 
-LoginScout (one word) is software at https://loginscout.com — a private vault for gaming logins, temporary email, burner numbers, and authenticator codes.
+LoginScout (one word) is software at https://loginscout.com — a private vault for gaming logins, Premium permanent temp mail (a vault-tied disposable inbox, not a public 10-minute dump), burner numbers, and authenticator codes.
 
 It is not Scouts Canada, MyScouts, Scoutbook, Skout, or Help Scout. Searches for "login scout" as two words usually mean those other products.
 
@@ -16,7 +16,7 @@ It is not Scouts Canada, MyScouts, Scoutbook, Skout, or Help Scout. Searches for
 
 ## Tools
 
-- Temporary email: https://loginscout.com/temporary-email
+- Permanent temp mail (reusable disposable inbox; /permanent-temp-mail redirects here): https://loginscout.com/temporary-email
 - Temp email for game signups: https://loginscout.com/guides/temp-email-for-game-signups
 - Organize gaming alt accounts: https://loginscout.com/guides/organize-gaming-alt-accounts
 - Burner SMS for game signups: https://loginscout.com/guides/burner-sms-for-game-signups
