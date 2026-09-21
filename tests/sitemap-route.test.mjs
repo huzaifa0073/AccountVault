@@ -19,7 +19,7 @@ import {
   sitemapResponse
 } from '../src/lib/sitemap-xml.js';
 import { crawlerCriticalFallback, serveSitemap } from '../functions/_shared/sitemap.js';
-import { onRequest as middlewareOnRequest } from '../functions/_middleware.js';
+import { onRequest as middlewareOnRequest, marketingApexRedirect } from '../functions/_middleware.js';
 import { onRequest as sitemapOnRequest } from '../functions/sitemap.xml.js';
 
 const catalogByPath = new Map(uniquePublicCatalog.map((entry) => [entry.path, entry]));
@@ -113,7 +113,7 @@ test('empty or throwing catalogs fall back to the static public list', () => {
   assert.ok(fallbackXml.includes('https://loginscout.com/pricing'));
   assert.ok(fallbackXml.includes('https://loginscout.com/guides/burner-sms-for-game-signups'));
   assert.equal(normalizeCatalogEntries(undefined).length, 0);
-  assert.equal(sanitizeLastmod('totally-invalid'), '2026-09-15');
+  assert.equal(sanitizeLastmod('totally-invalid'), '2026-09-21');
   assert.equal(sanitizePriority({}), '0.5');
   assert.equal(isValidSitemapXml(MINIMAL_SITEMAP_XML), true);
   assert.equal(isValidSitemapXml('<html>not a sitemap</html>'), false);
@@ -253,4 +253,49 @@ test('middleware still 301s www vault URLs to the apex homepage', async () => {
   );
   assert.equal(response.status, 301);
   assert.equal(response.headers.get('location'), 'https://loginscout.com/');
+});
+
+test('www and trailing-slash marketing URLs 301 to apex without a slash in one hop', () => {
+  const wwwSlash = marketingApexRedirect(new URL('https://www.loginscout.com/blog/'));
+  assert.equal(wwwSlash?.href, 'https://loginscout.com/blog');
+  const apexSlash = marketingApexRedirect(new URL('https://loginscout.com/blog/'));
+  assert.equal(apexSlash?.href, 'https://loginscout.com/blog');
+  const wwwPlain = marketingApexRedirect(new URL('https://www.loginscout.com/blog'));
+  assert.equal(wwwPlain?.href, 'https://loginscout.com/blog');
+  const alreadyApex = marketingApexRedirect(new URL('https://loginscout.com/blog'));
+  assert.equal(alreadyApex, null);
+  const preview = marketingApexRedirect(new URL('https://preview.pages.dev/blog/'), { previewHost: true });
+  assert.equal(preview?.href, 'https://preview.pages.dev/blog');
+});
+
+test('marketing HTML gets a Link rel=canonical header on the apex URL', async () => {
+  const response = await middlewareOnRequest(
+    mockContext({
+      pathname: '/blog',
+      next: async () =>
+        new Response('<html><head></head><body>blog</body></html>', {
+          status: 200,
+          headers: { 'content-type': 'text/html; charset=utf-8' }
+        })
+    })
+  );
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('link'), '<https://loginscout.com/blog>; rel="canonical"');
+  assert.equal(response.headers.get('x-robots-tag'), null);
+});
+
+test('vault HTML stays noindex and does not get a marketing canonical Link header', async () => {
+  const response = await middlewareOnRequest(
+    mockContext({
+      pathname: '/login',
+      next: async () =>
+        new Response('<html><head><meta name="robots" content="noindex, nofollow"></head></html>', {
+          status: 200,
+          headers: { 'content-type': 'text/html; charset=utf-8' }
+        })
+    })
+  );
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('x-robots-tag'), 'noindex, nofollow');
+  assert.equal(response.headers.get('link'), null);
 });

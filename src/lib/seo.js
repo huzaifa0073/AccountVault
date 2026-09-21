@@ -1,4 +1,5 @@
-export const SITE_URL = 'https://loginscout.com';
+export const APEX_HOST = 'loginscout.com';
+export const SITE_URL = `https://${APEX_HOST}`;
 export const SITE_NAME = 'LoginScout';
 export const DEFAULT_TITLE =
   'LoginScout — private vault for gaming logins';
@@ -41,18 +42,70 @@ export function isVaultPath(pathname) {
   );
 }
 
+/**
+ * Pathname only: drop query/hash, force a leading slash, strip trailing slashes
+ * except `/`. Accepts a path or a full URL (www/http included).
+ * @param {string} path
+ */
+export function canonicalizePathname(path = '/') {
+  const raw = String(path || '').trim() || '/';
+  let pathname = '/';
+  try {
+    if (/^https?:\/\//i.test(raw)) {
+      pathname = new URL(raw).pathname || '/';
+    } else {
+      pathname = raw.startsWith('/') ? raw : `/${raw}`;
+    }
+  } catch {
+    pathname = raw.startsWith('/') ? raw : `/${raw}`;
+  }
+  pathname = pathname.split('?')[0].split('#')[0] || '/';
+  if (pathname !== '/') pathname = pathname.replace(/\/+$/, '') || '/';
+  return pathname;
+}
+
 /** @param {string} path */
 export function canonicalUrl(path = '/') {
-  const trimmed = String(path || '/').trim() || '/';
-  const withSlash = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
-  if (withSlash === '/') return `${SITE_URL}/`;
-  return `${SITE_URL}${withSlash.replace(/\/+$/, '')}`;
+  const pathname = canonicalizePathname(path);
+  return pathname === '/' ? `${SITE_URL}/` : `${SITE_URL}${pathname}`;
+}
+
+/**
+ * True when `url` is already the marketing canonical: https apex, no www,
+ * no query/hash, no trailing slash except the homepage.
+ * @param {string} url
+ */
+export function isApexHttpsUrl(url) {
+  try {
+    const parsed = new URL(String(url || ''));
+    if (parsed.protocol !== 'https:') return false;
+    if (parsed.hostname !== APEX_HOST) return false;
+    if (parsed.username || parsed.password) return false;
+    if (parsed.search || parsed.hash) return false;
+    const pathname = parsed.pathname || '/';
+    if (pathname !== canonicalizePathname(pathname)) return false;
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** @param {string} path */
 export function absoluteUrl(path = '/') {
-  if (/^https?:\/\//i.test(path)) return path;
-  const withSlash = path.startsWith('/') ? path : `/${path}`;
+  const raw = String(path || '');
+  if (/^https?:\/\//i.test(raw)) {
+    try {
+      const parsed = new URL(raw);
+      if (parsed.hostname === APEX_HOST || parsed.hostname === `www.${APEX_HOST}`) {
+        const apex = canonicalUrl(parsed.pathname || '/');
+        return parsed.search ? `${apex}${parsed.search}` : apex;
+      }
+      return raw;
+    } catch {
+      return raw;
+    }
+  }
+  const withSlash = raw.startsWith('/') ? raw : `/${raw}`;
   return `${SITE_URL}${withSlash}`;
 }
 

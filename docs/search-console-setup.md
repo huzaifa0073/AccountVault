@@ -4,7 +4,19 @@ Production domain: `https://loginscout.com` (apex). `www` 301s to apex.
 
 This repo cannot see Search Console. There is **no query, impression, or coverage data** in git. Do not invent rankings.
 
-## Still needs a human (as of 2026-09-15, SEO pass 4)
+## Coverage snapshot (domain property, last update ~2026-09-17)
+
+Indexed 45 / Not indexed 12. Code can fix technical duplicates and discoverability; Google still has to recrawl.
+
+| GSC reason | URL / cluster | What this pass changed | What remains |
+| --- | --- | --- | --- |
+| Duplicate without user-selected canonical | `https://www.loginscout.com/blog` | Apex `/blog` self-canonical is `https://loginscout.com/blog`. `canonicalUrl()` strips www/http/trailing slash. Middleware 301s `www` **and** `/blog/` to that URL in one hop (previously www `/blog/` kept the slash, then Cloudflare 308d). Marketing HTML also sends `Link: rel=canonical`. | Google must recrawl the www URL. After recrawl it should move to **Page with redirect**, not stay as a duplicate. |
+| Discovered – currently not indexed | `https://loginscout.com/compare/loginscout-vs-temp-mail` | Already in sitemap. Strengthened homepage FAQ + footer + resources links. Unique title/description kept distinct from `/temporary-email`. | Wait for crawl. Request indexing once after deploy if the URL is still “Discovered.” |
+| Crawled – currently not indexed | `https://loginscout.com/how-to-make-a-gta-6-account` | Deeper launch-day vault checklist, GTA 5 vs GTA 6 section, clearer H1/meta, HowTo/FAQ, internal links from home, organize guide, resources, account-storage. White-hat only; not a shop. | Recrawl. Quality pages can still sit in this bucket for days/weeks on a young domain. |
+| Page with redirect | 8 URLs, mostly `www` / `http` → apex | Internal links and sitemap stay **https://loginscout.com** only. www→apex redirects remain. Trailing slashes collapse in the same 301. | Those 8 URLs should stay “Page with redirect.” Do not remove the 301s. |
+| Excluded by noindex | `/login` (and other auth/vault) | **Unchanged.** `/login` `/signup` `/app` stay noindex. | Intentional. |
+
+## Still needs a human (as of 2026-09-21)
 
 These steps are dashboard-only. Code cannot complete them, and this repository still has **no Search Console query, impression, or coverage numbers**. Do not invent rankings.
 
@@ -12,11 +24,12 @@ These steps are dashboard-only. Code cannot complete them, and this repository s
 2. Confirm ownership is green. Do **not** paste a fake `google-site-verification` meta tag into this repo.
 3. Sitemaps → submit `https://loginscout.com/sitemap.xml` if it is not already listed as Success. `robots.txt` already points at it.
 4. URL Inspection → request indexing **once** after a content deploy for new or substantially rewritten canonicals, currently including:
+   - `https://loginscout.com/blog` (apex canonical for the www duplicate)
+   - `/compare/loginscout-vs-temp-mail`
+   - `/how-to-make-a-gta-6-account`
    - `/guides/organize-gaming-alt-accounts`
    - `/guides/temp-email-for-game-signups`
    - `/guides/burner-sms-for-game-signups`
-   - `/about` (duplicate location heading removed in pass 4)
-   - rewritten compare URLs if they were thin before
 5. Pages → check indexed vs not indexed. Vault URLs (`/app`, `/login`, `/signup`, `/onboarding`, `/admin`) should stay out. If `/login` or `/signup` appear, they should be **Excluded / noindex** (HTML robots + `X-Robots-Tag`), not indexed.
 6. Ignore `*.pages.dev` preview URLs. Middleware sends `X-Robots-Tag: noindex` on preview hosts.
 

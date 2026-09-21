@@ -231,7 +231,7 @@ export const comparePages = {
     title: 'LoginScout vs public temp-mail (Guerrilla Mail, Temp-Mail.org)',
     metaTitle: 'LoginScout vs Guerrilla Mail & Temp-Mail.org | LoginScout',
     description:
-      'Guerrilla Mail and Temp-Mail.org are public dumps. LoginScout Premium issues a private vault-tied inbox; Free does not. Check their sites for current behavior.',
+      'Guerrilla Mail and Temp-Mail.org are public dumps. LoginScout Premium issues a private vault inbox; Free does not. Distinct from the temporary-email product page.',
     lede:
       'Guerrilla Mail and Temp-Mail.org are useful when you need a throwaway address for one download you will never see again. They are a weak recovery plan for a Steam, Epic, or Discord user you might reopen next season. LoginScout Premium keeps a private inbox on the same library card as the password.',
     rows: [

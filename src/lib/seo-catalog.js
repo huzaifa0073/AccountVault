@@ -3,7 +3,7 @@ import { blogPosts } from './redesign/landing-content.js';
 import { gameAccountHowTos, keywordPages } from './redesign/seo-pages.js';
 
 /** Fallback lastmod for evergreen marketing URLs. Bump when those pages change. */
-const TODAY = '2026-09-15';
+const TODAY = '2026-09-21';
 
 /**
  * Indexable public URLs. Vault, app, admin, redesign, and auth are excluded.

@@ -320,6 +320,7 @@
             <a href="/compare/loginscout-vs-1password" class="lp-text-link">LoginScout vs 1Password</a>
             <a href="/compare/loginscout-vs-proton-pass" class="lp-text-link">LoginScout vs Proton Pass</a>
             <a href="/compare/loginscout-vs-temp-mail" class="lp-text-link">LoginScout vs public temp-mail</a>
+            <a href="/how-to-make-a-gta-6-account" class="lp-text-link">How to make a GTA 6 account</a>
           </div>
         </div>
 
@@ -337,6 +338,9 @@
                 hidden={openFaq !== index}
               >
                 {faq.answer}
+                {#if faq.href}
+                  <a href={faq.href} class="lp-text-link mt-2 inline-block">{faq.hrefLabel || 'Read more'}</a>
+                {/if}
               </div>
             </div>
           {/each}

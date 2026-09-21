@@ -497,6 +497,7 @@ export const keywordPages = {
       { href: '/gaming-password-manager', label: 'Gaming password manager' },
       { href: '/account-generator', label: 'Account generator' },
       { href: '/what-is-loginscout', label: 'What is LoginScout?' },
+      { href: '/how-to-make-a-gta-6-account', label: 'How to make a GTA 6 account' },
       { href: '/compare/loginscout-vs-proton-pass', label: 'LoginScout vs Proton Pass' },
       { href: '/compare/loginscout-vs-temp-mail', label: 'LoginScout vs public temp-mail' }
     ]
@@ -993,99 +994,153 @@ export const keywordPages = {
   'how-to-make-a-gta-6-account': {
     path: '/how-to-make-a-gta-6-account',
     kicker: 'GTA 6 / GTA VI',
-    title: 'How to make a GTA 6 account (GTA VI / Grand Theft Auto VI)',
-    metaTitle: 'How to make a GTA 6 account | GTA VI | LoginScout',
+    title: 'How to make a GTA 6 account — Rockstar login, then store it',
+    metaTitle: 'How to make a GTA 6 account and store the Rockstar login | LoginScout',
     description:
-      'How to make a GTA 6 account: create a Rockstar Games login, link PlayStation or Xbox, and store it in LoginScout. GTA VI launches November 19, 2026 on consoles — not a sold or generated account.',
+      'Make a GTA 6 / GTA VI account on Rockstar’s site, link PlayStation or Xbox, then save email, 2FA, and console notes in LoginScout. Not a sold or generated character.',
     lede:
-      'GTA 6, GTA VI, and Grand Theft Auto VI are the same game. There is no separate “GTA 6 username” shop. You need a Rockstar Games account (the old Social Club login) plus a PlayStation or Xbox profile. LoginScout stores that login. It does not create Rockstar accounts or sell GTA 6 characters.',
-    primaryCta: 'Save the login in a vault',
+      'There is no separate “GTA 6 username” shop. GTA 6, GTA VI, and Grand Theft Auto VI are the same game. The account you can create today is a Rockstar Games login (the Social Club family from GTA 5) plus the PlayStation or Xbox profile you will play on. LoginScout stores that login. It does not create Rockstar accounts, pre-load VI characters, or sell listings.',
+    primaryCta: 'Save the Rockstar login in a vault',
     primaryHref: '/signup',
     secondaryCta: 'Gaming password manager',
     secondaryHref: '/gaming-password-manager',
     image: '/blog/organize-gaming-logins.jpg',
     ogImage: '/og-image.jpg',
-    benefitsHeading: 'Keep the Rockstar login before launch day',
+    benefitsHeading: 'Why store the Rockstar login before launch',
     howTo: {
-      name: 'How to make a GTA 6 account',
+      name: 'How to make a GTA 6 account and save it in LoginScout',
       description:
-        'Create a Rockstar Games account, verify email, link PlayStation or Xbox, then save the login in a private vault ahead of Grand Theft Auto VI launch.'
+        'Create or reuse a Rockstar Games account, verify email, enable 2-step verification, link PlayStation or Xbox, then store the login, console, and backup codes in a private vault before Grand Theft Auto VI launches.'
     },
     benefits: [
       {
-        title: 'Rockstar is the account that matters',
-        body: 'PlayStation and Xbox are how you buy and launch the game. Online features still sit on a Rockstar Games ID — the same family of login GTA 5 called Social Club.'
+        title: 'Rockstar is the identity GTA 6 will ask for',
+        body: 'The storefront account (PlayStation or Xbox) is how you buy and launch the game. Online features still sit on a Rockstar Games ID — the same family of login GTA 5 called Social Club. Two identities, one vault card that names both.'
       },
       {
-        title: 'If you already played GTA 5, you may already have it',
-        body: 'An existing Rockstar / Social Club login is the one to keep. A second Rockstar ID is how progress and purchases get stranded.'
+        title: 'Launch day is a bad time to reset email',
+        body: 'Between now and November 19, 2026 people lose the Rockstar nickname, the inbox that got the verify code, and the authenticator on a retired phone. The vault’s job is that card, not a new character creator.'
       },
       {
-        title: 'No PC at launch',
-        body: 'Grand Theft Auto VI launches November 19, 2026 on PlayStation 5 and Xbox Series X|S. There is no PC version at launch. Do not buy a “GTA 6 Steam account.”'
+        title: 'Reuse GTA 5 Social Club if you already have it',
+        body: 'An existing Rockstar login is the one to keep. A second Rockstar ID is how GTA Online progress, purchases, and (later) VI links get stranded.'
       },
       {
         title: 'Not a GTA 6 account shop',
-        body: 'LoginScout does not pre-sell, generate, or share GTA VI characters. You create the Rockstar account on Rockstar’s site. We store the password and 2FA.'
+        body: 'LoginScout does not pre-sell, generate, or share GTA VI characters. You create the Rockstar account on Rockstar’s site. We store the password and 2FA on a library card you own.'
       }
     ],
     steps: [
       {
         title: 'Use rockstargames.com — not a listing site',
-        body: 'Open the official Rockstar Games site and sign in or join. Ignore Discord DMs, “GTA 6 generator” pages, and pre-made character shops.'
+        body: 'Open the official Rockstar Games site and sign in or join. Ignore Discord DMs, “GTA 6 generator” pages, and pre-made character shops. Those listings are GTA 5 logins, stolen Social Club accounts, or fiction.'
       },
       {
         title: 'Create a Rockstar Games account (or use the one you have)',
-        body: 'Enter your real date of birth, email, password, and nickname, then verify the email code. This is the GTA 6 / GTA VI account people mean. If you already have Social Club from GTA 5 or Red Dead, sign into that instead of making a new one.'
+        body: 'Enter your real date of birth, an email you will still have in 2027, a password, and a nickname, then verify the email code. This is the GTA 6 / GTA VI account people mean. If you already have Social Club from GTA 5 or Red Dead, sign into that instead of making a new one.'
       },
       {
         title: 'Link PlayStation or Xbox',
-        body: 'In Rockstar account settings, connect the console ID you will actually play on. GTA VI is console-only at launch. Linking now beats scrambling on November 19, 2026.'
+        body: 'In Rockstar account settings, connect the console ID you will actually play on. GTA VI is console-only at launch. Linking now beats scrambling on November 19, 2026 while the store and Rockstar both want a code.'
       },
       {
-        title: 'Turn on 2-step verification',
-        body: 'Use Rockstar’s authenticator / 2-step options and save backup codes. A stolen Rockstar login is how GTA Online characters disappear — the same risk will apply to VI.'
+        title: 'Turn on 2-step verification and save backup codes',
+        body: 'Use Rockstar’s authenticator / 2-step options. Copy backup codes into LoginScout notes. A stolen Rockstar login is how GTA Online characters disappear — the same recovery mess will apply to VI.'
       },
       {
         title: 'Pre-order only from official stores if you want the game',
-        body: 'PlayStation Store, Microsoft Store, and the Rockstar Games Store are the official channels Rockstar announced. A vault cannot replace a real purchase.'
+        body: 'PlayStation Store, Microsoft Store, and the Rockstar Games Store are the official channels Rockstar announced. A vault cannot replace a real purchase, and it will not unlock a PC copy that does not exist at launch.'
       },
       {
         title: 'Store the login in LoginScout',
-        body: 'Save Rockstar email, nickname, password, which console is linked, and 2FA notes. Optional temp mail is a poor recovery story for a game you will play for years — use a real inbox for this one.'
+        body: 'Save Rockstar email, nickname, password, which console is linked, and 2FA notes on one card. Skip a LoginScout-issued temp mailbox for this identity — Free still stores the recovery email you type. Use a real inbox for the account you will play for years.'
+      }
+    ],
+    checklistHeading: 'Launch-day vault checklist (you can do this on Free)',
+    checklistIntro:
+      'GTA 6 is not playable yet. This checklist is only for the Rockstar login and console link you can set up now, then find again on November 19, 2026. It does not create an in-game character.',
+    checklist: [
+      {
+        title: 'Confirm the Rockstar Games login you will actually use',
+        body: 'Sign in at rockstargames.com. If GTA 5 / GTA Online already works on this ID, stop — do not open a second Rockstar account “for VI.”'
+      },
+      {
+        title: 'Use an email you will still control in 2027',
+        body: 'School inboxes, shared family Gmail, and 10-minute mail are how people lose Social Club. Type that address onto the LoginScout card even on Free. A LoginScout-issued disposable inbox is Premium and is the wrong tool for this title.'
+      },
+      {
+        title: 'Turn on Rockstar 2-step and file the backup codes',
+        body: 'Paste backup codes into notes on the same card as the password. If you import a TOTP secret into LoginScout MFA, verify a code against Rockstar before you delete the old authenticator app.'
+      },
+      {
+        title: 'Name the PlayStation or Xbox profile on the card',
+        body: 'Write which console user is linked. Households with two Xbox profiles are how the “wrong” GTA 6 install lands on launch night.'
+      },
+      {
+        title: 'Record the storefront you will buy from',
+        body: 'PlayStation Store, Microsoft Store, or Rockstar Games Store — not a Discord listing. A note today is cheaper than arguing with a receipt in November.'
+      },
+      {
+        title: 'Do not buy a “GTA 6 account” or Steam listing',
+        body: 'There is no PC edition at launch. Shared, boosted, or generated Rockstar logins get recovered. LoginScout will not help you farm or resell them.'
+      }
+    ],
+    planSplitHeading: 'Free vs Premium for this Rockstar card',
+    planSplit: [
+      {
+        title: 'Free',
+        body: 'Five library cards with notes, authenticator codes, and the recovery email you type. Enough to hold one Rockstar identity plus the console it is tied to. No LoginScout-issued temp inbox on Free — and you should not want one for GTA 6 anyway.'
+      },
+      {
+        title: 'Premium',
+        body: 'More cards, optional encrypted sync, a private temp mailbox, and burner SMS. Use those tools for low-stakes launchers you own. Keep the GTA 6 Rockstar ID on a real inbox even after you upgrade.'
       }
     ],
     sections: [
       {
-        heading: 'GTA 6 is not out yet — the account still is',
+        heading: 'GTA 6 is not out yet — the Rockstar account still is',
         paragraphs: [
-          'Grand Theft Auto VI launches November 19, 2026 on PS5 and Xbox Series X|S. You cannot “make a GTA 6 character” in-game until then. You can make the Rockstar Games account today, link a console, and stop losing that password between now and launch.',
-          'GTA 5 (GTA V / GTA five) uses the same Rockstar identity. If you already play GTA Online, do not start a second Rockstar account “for VI.”',
-          'When the game ships, in-game prompts may still ask you to sign into Rockstar. That is linking, not a new website signup.'
+          'Grand Theft Auto VI launches November 19, 2026 on PS5 and Xbox Series X|S. You cannot make a GTA 6 character in-game until then. You can make (or reuse) the Rockstar Games account today, link a console, and stop losing that password between now and launch.',
+          'When the game ships, in-game prompts may still ask you to sign into Rockstar. That is linking, not a second website signup. If the email on that Rockstar ID is gone, launch night becomes a recovery ticket instead of a download.',
+          'This page exists because people search “how to make a GTA 6 account” the same way they search GTA 5: they want the official Rockstar flow, then a place to keep the login. LoginScout is only the second half.'
         ],
         links: [
           { href: '/how-to-make-a-gta-5-account', label: 'How to make a GTA 5 account' },
-          { href: '/gaming-password-manager', label: 'Gaming password manager' }
+          { href: '/gaming-password-manager', label: 'Gaming password manager' },
+          { href: '/guides/organize-gaming-alt-accounts', label: 'Organize gaming alt accounts' }
+        ]
+      },
+      {
+        heading: 'GTA 5 Social Club vs GTA 6 — same family, different game',
+        paragraphs: [
+          'GTA 5 (GTA V / GTA five) already requires a Rockstar Social Club login for GTA Online. GTA 6 is a different game with its own store pages and a later launch. It is still the same Rockstar identity family. Do not create a second Rockstar account because a listing titled “GTA 6 ready” told you to.',
+          'Story-mode discs and console profiles are not a replacement for Rockstar if online features need that ID. Keep one Rockstar login, one console link, and one vault card that says which is which.',
+          'If you only needed GTA 5, use the GTA 5 how-to. If you are preparing for VI, stay on this page and treat the vault card as launch insurance, not as a way to play early.'
+        ],
+        links: [
+          { href: '/how-to-make-a-gta-5-account', label: 'GTA 5 / Social Club signup' },
+          { href: '/account-storage', label: 'Account storage' }
+        ]
+      },
+      {
+        heading: 'What belongs on the LoginScout card',
+        paragraphs: [
+          'Put the Rockstar email, nickname, password, linked PlayStation or Xbox profile, 2-step backup codes, and a one-line note for which storefront holds the purchase. That is the context a notes app scatters across screenshots.',
+          'Leave banks and the Microsoft/PlayStation billing login in the password manager you already trust for money if you have one. LoginScout is the gaming library: launcher identity plus recovery, not a replacement for console storefront billing.',
+          'Temporary email and burner SMS stay useful for throwaway launchers you own. They are a weak recovery story for the Rockstar ID you will use on launch night. Premium can still issue those tools for other cards in the same vault.'
+        ],
+        links: [
+          { href: '/authenticator', label: 'Authenticator codes in the vault' },
+          { href: '/guides/temp-email-for-game-signups', label: 'When temp email is (and is not) a fit' },
+          { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' }
         ]
       },
       {
         heading: 'Age, platforms, and what not to buy',
         paragraphs: [
           'GTA VI will be Mature / 18+ in line with the series. Follow Rockstar’s age gate. This page is not a workaround for a younger player.',
-          'There is no PC edition at launch. “GTA 6 Steam account” listings are scams or GTA 5 logins with a new label.',
-          'Do not buy boosted, modded, or shared Rockstar accounts. Those get recovered or banned. LoginScout will not help you farm or resell them.'
-        ]
-      },
-      {
-        heading: 'Where the vault helps',
-        paragraphs: [
-          'The login you will forget by November is the Rockstar email plus the console it is tied to plus the authenticator on an old phone. That is what a gaming password manager is for.',
-          'LoginScout can hold that card with optional MFA notes. Temporary email and burner SMS are for low-stakes signups you own — not for the Rockstar ID you will use on launch night.'
-        ],
-        links: [
-          { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' },
-          { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' },
-          { href: '/account-storage', label: 'Account storage' }
+          'There is no PC edition at launch. “GTA 6 Steam account” listings are scams or GTA 5 logins with a new label. A vault will not turn a fake Steam user into a PS5 install.',
+          'Do not buy boosted, modded, or shared Rockstar accounts. Those get recovered or banned. LoginScout will not help you farm or resell them — only store credentials for accounts you created.'
         ]
       }
     ],
@@ -1098,7 +1153,7 @@ export const keywordPages = {
       {
         question: 'Is GTA 6 out yet?',
         answer:
-          'Grand Theft Auto VI launches November 19, 2026 on PlayStation 5 and Xbox Series X|S. You can create the Rockstar account now. You cannot play the full game until that date.'
+          'Grand Theft Auto VI launches November 19, 2026 on PlayStation 5 and Xbox Series X|S. You can create the Rockstar account now. You cannot play the full game or make an in-game character until that date.'
       },
       {
         question: 'Can I play GTA 6 on PC at launch?',
@@ -1108,7 +1163,17 @@ export const keywordPages = {
       {
         question: 'Do I need a new account if I already have GTA 5?',
         answer:
-          'Usually no. Use the same Rockstar Games / Social Club login and link the console you will play VI on.'
+          'Usually no. Use the same Rockstar Games / Social Club login and link the console you will play VI on. A second Rockstar ID is how progress gets stranded.'
+      },
+      {
+        question: 'Should I use temporary email for a GTA 6 Rockstar login?',
+        answer:
+          'No. Use a real inbox you will still have after launch. Free LoginScout still stores whichever recovery email you type on the card. A LoginScout-issued disposable inbox is Premium and is meant for low-stakes signups, not the identity you will play VI on.'
+      },
+      {
+        question: 'What should I save in LoginScout for GTA 6?',
+        answer:
+          'Rockstar email, nickname, password, which PlayStation or Xbox profile is linked, 2-step backup codes, and the storefront you will buy from. That is a library card, not a generated character.'
       },
       {
         question: 'Does LoginScout sell GTA 6 accounts?',
@@ -1406,6 +1471,13 @@ export const homeFaqs = [
     question: 'I searched “login scout” — is this Scouts Canada?',
     answer:
       'No. LoginScout is account-storage software at loginscout.com. Scouts Canada, Scoutbook, and Skout are unrelated. Google often splits the name into two words; bookmark the one-word domain.'
+  },
+  {
+    question: 'Is LoginScout the same as Guerrilla Mail or Temp-Mail.org?',
+    answer:
+      'No. Those sites are public disposable inboxes. LoginScout is a private vault for logins you own. Premium can issue a mailbox next to the password; Free stores the recovery email you type.',
+    href: '/compare/loginscout-vs-temp-mail',
+    hrefLabel: 'Compare LoginScout vs public temp-mail'
   },
   {
     question: 'Is my vault encrypted?',
