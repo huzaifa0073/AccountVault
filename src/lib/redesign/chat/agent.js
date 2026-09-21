@@ -5,7 +5,7 @@ export const CHAT_AGENT = Object.freeze({
   name: 'Lilly',
   title: 'LoginScout Agent',
   initials: 'L',
-  avatar: '/lilly-guide.webp',
+  avatar: '/lilly-avatar.jpg',
   fallbackSrc: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(fallbackSvg)}`,
   openLabel: 'Open Lilly, the automated LoginScout guide',
   launcherLabel: 'Ask Lilly',
