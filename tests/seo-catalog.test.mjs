@@ -8,7 +8,7 @@ import { glossaryTerms } from '../src/lib/redesign/glossary-terms.js';
 import { howToRelated } from '../src/lib/redesign/seo-pages.js';
 import { editorialGuideLinks, guidePages } from '../src/lib/redesign/guide-pages.js';
 import { compareHub, comparePagePaths, comparePages } from '../src/lib/redesign/compare-data.js';
-import { organizationNode } from '../src/lib/seo.js';
+import { organizationNode, canonicalUrl, isApexHttpsUrl, absoluteUrl } from '../src/lib/seo.js';
 import { corePages } from '../src/lib/redesign/core-pages.js';
 import {
   contentLastmod,
@@ -114,6 +114,7 @@ test('footer exposes the previously orphaned integrations URL and signup tools',
   assert.match(navSource, /href: '\/authenticator'/);
   assert.match(navSource, /href: '\/temporary-email'/);
   assert.match(navSource, /href: '\/burner-numbers'/);
+  assert.match(navSource, /href: '\/compare\/loginscout-vs-temp-mail'/);
 });
 
 test('integrations title names the real providers', () => {
@@ -145,4 +146,23 @@ test('public catalog never includes private vault routes', () => {
       entry.path
     );
   }
+});
+
+test('canonicalUrl always emits apex https without www, http, or trailing slash', () => {
+  assert.equal(canonicalUrl('/blog'), 'https://loginscout.com/blog');
+  assert.equal(canonicalUrl('/blog/'), 'https://loginscout.com/blog');
+  assert.equal(canonicalUrl('https://www.loginscout.com/blog'), 'https://loginscout.com/blog');
+  assert.equal(canonicalUrl('http://www.loginscout.com/blog/'), 'https://loginscout.com/blog');
+  assert.equal(canonicalUrl('https://loginscout.com/blog?utm=1'), 'https://loginscout.com/blog');
+  assert.equal(canonicalUrl('/'), 'https://loginscout.com/');
+  assert.equal(isApexHttpsUrl('https://loginscout.com/blog'), true);
+  assert.equal(isApexHttpsUrl('https://www.loginscout.com/blog'), false);
+  assert.equal(isApexHttpsUrl('http://loginscout.com/blog'), false);
+  assert.equal(isApexHttpsUrl('https://loginscout.com/blog/'), false);
+  assert.equal(absoluteUrl('https://www.loginscout.com/og-image.jpg'), 'https://loginscout.com/og-image.jpg');
+  assert.equal(absoluteUrl('https://www.instagram.com/login_scout'), 'https://www.instagram.com/login_scout');
+});
+
+test('GTA 6 how-to is in the public catalog', () => {
+  assert.ok(byPath.has('/how-to-make-a-gta-6-account'));
 });

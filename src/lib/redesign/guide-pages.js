@@ -144,6 +144,7 @@ export const guidePages = {
         links: [
           { href: '/how-to-make-a-roblox-account', label: 'How to make a Roblox account' },
           { href: '/how-to-make-a-fortnite-account', label: 'How to make a Fortnite account' },
+          { href: '/how-to-make-a-gta-6-account', label: 'How to make a GTA 6 account' },
           { href: '/glossary', label: 'Glossary: gaming alt, Steam Guard, recovery email' }
         ]
       },

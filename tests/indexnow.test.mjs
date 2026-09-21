@@ -19,6 +19,8 @@ test('IndexNow never accepts private or non-canonical hosts', () => {
   assert.equal(isIndexNowUrl('https://loginscout.com/app/settings'), false);
   assert.equal(isIndexNowUrl('https://preview.pages.dev/pricing'), false);
   assert.equal(isIndexNowUrl('http://loginscout.com/pricing'), false);
+  assert.equal(isIndexNowUrl('https://www.loginscout.com/blog'), false);
+  assert.equal(isIndexNowUrl('https://www.loginscout.com/pricing'), false);
 });
 
 test('IndexNow delta includes new, changed, and deleted public URLs only', () => {

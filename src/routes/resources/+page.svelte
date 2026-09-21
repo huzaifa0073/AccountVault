@@ -31,6 +31,7 @@
         { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' },
         { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' },
         { href: '/temporary-email', label: 'Temporary email' },
+        { href: '/how-to-make-a-gta-6-account', label: 'How to make a GTA 6 account' },
         { href: '/burner-numbers', label: 'Burner numbers' },
         { href: '/account-generator', label: 'Account generator' },
         { href: '/authenticator', label: 'Authenticator' },

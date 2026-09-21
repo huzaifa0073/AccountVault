@@ -16,7 +16,7 @@ import {
   isPrivatePath,
   uniquePublicCatalog
 } from '../src/lib/seo-catalog.js';
-import { SITE_URL, canonicalUrl, isStructuredDataImage } from '../src/lib/seo.js';
+import { SITE_URL, canonicalUrl, isApexHttpsUrl, isStructuredDataImage } from '../src/lib/seo.js';
 import { DEFAULT_INDEXNOW_KEY } from '../src/lib/indexnow.js';
 import {
   INDEXNOW_KEY_PATH,
@@ -104,6 +104,12 @@ for (const loc of sitemapLocs) {
   if (isPrivatePath(path)) {
     errors.push(`sitemap includes private URL ${loc}`);
   }
+  if (!isApexHttpsUrl(loc)) {
+    errors.push(`sitemap loc is not apex https: ${loc}`);
+  }
+  if (/www\.loginscout\.com/i.test(loc) || /^http:\/\//i.test(loc)) {
+    errors.push(`sitemap must not list www or http URLs: ${loc}`);
+  }
 }
 
 const expected = new Set(uniquePublicCatalog.map((e) => canonicalUrl(e.path)));
@@ -151,6 +157,12 @@ for (const entry of uniquePublicCatalog) {
   if (!description) errors.push(`${entry.path} missing description`);
   if (canonical !== expectedCanonical) {
     errors.push(`${entry.path} missing canonical ${expectedCanonical}`);
+  }
+  if (canonical && !isApexHttpsUrl(canonical)) {
+    errors.push(`${entry.path} canonical is not apex https: ${canonical}`);
+  }
+  if (canonical && (/www\.loginscout\.com/i.test(canonical) || /^http:\/\//i.test(canonical))) {
+    errors.push(`${entry.path} canonical must not use www or http: ${canonical}`);
   }
 
   if (title) {
@@ -301,6 +313,12 @@ if (homeHtml) {
   }
   if (!homeHtml.includes('href="/compare/loginscout-vs-temp-mail"')) {
     errors.push('homepage missing internal link to /compare/loginscout-vs-temp-mail');
+  }
+  if (!homeHtml.includes('href="/how-to-make-a-gta-6-account"')) {
+    errors.push('homepage missing internal link to /how-to-make-a-gta-6-account');
+  }
+  if (!/Is LoginScout the same as Guerrilla Mail or Temp-Mail.org/i.test(homeHtml)) {
+    errors.push('homepage missing FAQ vs public temp-mail');
   }
 
   const homeFreeList = homeHtml.match(/aria-label="Free plan includes"[\s\S]*?<\/ul>/i)?.[0] || '';
@@ -482,6 +500,40 @@ for (const path of ['/compare/loginscout-vs-proton-pass', '/compare/loginscout-v
   }
 }
 
+const gta6Path = '/how-to-make-a-gta-6-account';
+const gta6Html = existsSync(htmlPathFor(gta6Path)) ? readFileSync(htmlPathFor(gta6Path), 'utf8') : '';
+if (!gta6Html) {
+  errors.push('missing HTML for GTA 6 how-to');
+} else {
+  const gta6Json = parseJsonLd(gta6Html);
+  if (!gta6Json.some((block) => hasType(block, 'HowTo'))) {
+    errors.push(`${gta6Path} missing HowTo JSON-LD`);
+  }
+  if (!gta6Json.some((block) => hasType(block, 'FAQPage'))) {
+    errors.push(`${gta6Path} missing FAQPage JSON-LD`);
+  }
+  const gta6H1 = gta6Html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
+  const gta6H1Text = gta6H1
+    ? decodeEntities(gta6H1[1].replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim()
+    : '';
+  if (!/GTA 6/i.test(gta6H1Text) || !/Rockstar/i.test(gta6H1Text)) {
+    errors.push(`${gta6Path} H1 should name GTA 6 and Rockstar`);
+  }
+  if (!/Launch-day vault checklist/i.test(gta6Html)) {
+    errors.push(`${gta6Path} missing launch-day vault checklist`);
+  }
+  if (!/Should I use temporary email for a GTA 6 Rockstar login/i.test(gta6Html)) {
+    errors.push(`${gta6Path} missing FAQ that temp mail is a poor fit for this Rockstar login`);
+  }
+  if (!gta6Html.includes('href="/how-to-make-a-gta-5-account"')) {
+    errors.push(`${gta6Path} missing internal link to GTA 5 how-to`);
+  }
+}
+
+if (organizeHtml && !organizeHtml.includes(`href="${gta6Path}"`)) {
+  errors.push('organize guide missing internal link to /how-to-make-a-gta-6-account');
+}
+
 const tempEmailHtml = existsSync(htmlPathFor('/temporary-email'))
   ? readFileSync(htmlPathFor('/temporary-email'), 'utf8')
   : '';
@@ -634,7 +686,7 @@ for (const entry of uniquePublicCatalog) {
   const file = htmlPathFor(entry.path);
   if (!existsSync(file)) continue;
   const html = readFileSync(file, 'utf8');
-  for (const target of ['/integrations', '/authenticator', '/temporary-email', '/burner-numbers']) {
+  for (const target of ['/integrations', '/authenticator', '/temporary-email', '/burner-numbers', '/compare/loginscout-vs-temp-mail']) {
     if (!html.includes(`href="${target}"`)) {
       errors.push(`${entry.path} missing footer/tool link to ${target}`);
     }
@@ -819,12 +871,15 @@ for (const file of walkHtml(dist)) {
   const rel = file.slice(dist.length).replace(/\\/g, '/');
   if (rel === '/404.html' || rel === '/200.html') continue;
   const path = rel === '/index.html' ? '/' : rel.replace(/\.html$/, '');
+  const html = readFileSync(file, 'utf8');
+  if (/href=["']https?:\/\/www\.loginscout\.com/i.test(html) || /href=["']http:\/\/(?:www\.)?loginscout\.com/i.test(html)) {
+    errors.push(`${rel} contains www or http loginscout.com href (use apex https or a root-relative path)`);
+  }
   if (!isPrivatePath(path)) continue;
   const loc = canonicalUrl(path);
   if (sitemapLocs.includes(loc)) {
     errors.push(`private HTML ${rel} listed in sitemap`);
   }
-  const html = readFileSync(file, 'utf8');
   if (!/noindex/i.test(html)) {
     errors.push(`private HTML ${rel} missing noindex`);
   }

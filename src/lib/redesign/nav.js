@@ -42,7 +42,8 @@ export const footerGroups = [
       { href: '/glossary', label: 'Glossary' },
       { href: '/faq', label: 'FAQ' },
       { href: '/help', label: 'Help center' },
-      { href: '/compare', label: 'Compare' }
+      { href: '/compare', label: 'Compare' },
+      { href: '/compare/loginscout-vs-temp-mail', label: 'vs public temp-mail' }
     ]
   },
   {

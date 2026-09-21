@@ -9,6 +9,10 @@
  *
  * `/sitemap.xml` (and robots / IndexNow key) must never 500: crawlers treat
  * that as "couldn't fetch". Fail soft to a valid urlset instead.
+ *
+ * Host/slash canonicalization: www and trailing slashes 301 to
+ * https://loginscout.com/<path> in one hop. Keep those redirects — do not
+ * serve www or slash variants as 200.
  */
 import { htmlCacheControl, htmlRobotsTag, isVaultPath, VAULT_HTML_CACHE } from './_shared/html-cache.js';
 import {
@@ -16,6 +20,7 @@ import {
   isCrawlerCriticalPath,
   serveSitemap
 } from './_shared/sitemap.js';
+import { canonicalUrl } from '../src/lib/seo.js';
 
 function requestPathname(request) {
   try {
@@ -23,6 +28,43 @@ function requestPathname(request) {
   } catch {
     return '/';
   }
+}
+
+/**
+ * www → apex, http → https (if the worker sees it), trailing slash → no slash.
+ * Preview hosts are not rewritten to the production apex.
+ * @param {URL} incoming
+ * @param {{ previewHost?: boolean }} [opts]
+ * @returns {URL | null}
+ */
+export function marketingApexRedirect(incoming, opts = {}) {
+  const dest = new URL(incoming.toString());
+  let changed = false;
+
+  if (dest.protocol === 'http:') {
+    dest.protocol = 'https:';
+    changed = true;
+  }
+
+  if (!opts.previewHost && dest.hostname === 'www.loginscout.com') {
+    dest.hostname = 'loginscout.com';
+    changed = true;
+    // Never send Google from www onto a noindex/robots-blocked vault URL.
+    // That shows up in Search Console as "Redirect error".
+    if (isVaultPath(dest.pathname)) {
+      dest.pathname = '/';
+      dest.search = '';
+      dest.hash = '';
+    }
+  }
+
+  if (dest.pathname.length > 1 && dest.pathname.endsWith('/')) {
+    dest.pathname = dest.pathname.replace(/\/+$/, '') || '/';
+    changed = true;
+  }
+
+  if (!changed || dest.href === incoming.href) return null;
+  return dest;
 }
 
 export async function onRequest(context) {
@@ -33,17 +75,9 @@ export async function onRequest(context) {
     const previewHost =
       incoming.hostname.endsWith('.pages.dev') || incoming.hostname.endsWith('.workers.dev');
 
-    if (incoming.hostname === 'www.loginscout.com') {
-      const dest = new URL(incoming.toString());
-      dest.hostname = 'loginscout.com';
-      // Never send Google from www onto a noindex/robots-blocked vault URL.
-      // That shows up in Search Console as "Redirect error".
-      if (isVaultPath(dest.pathname)) {
-        dest.pathname = '/';
-        dest.search = '';
-        dest.hash = '';
-      }
-      return Response.redirect(dest.toString(), 301);
+    const apexDest = marketingApexRedirect(incoming, { previewHost });
+    if (apexDest) {
+      return Response.redirect(apexDest.toString(), 301);
     }
 
     // Dedicated handler also lives at functions/sitemap.xml.js. Short-circuit
@@ -86,6 +120,8 @@ export async function onRequest(context) {
       const robotsTag = htmlRobotsTag(pathname, { previewHost });
       if (robotsTag) {
         headers.set('x-robots-tag', robotsTag);
+      } else if (!previewHost) {
+        headers.set('Link', `<${canonicalUrl(pathname)}>; rel="canonical"`);
       }
       return new Response(response.body, {
         status: response.status,

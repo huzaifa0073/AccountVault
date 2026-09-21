@@ -1,11 +1,14 @@
 /**
  * Sitemap XML builder used at build time and by the Pages Function.
  * Keep this module Workers-safe: no Node APIs, no seo-catalog / IndexNow imports.
+ * Canonical host helpers come from seo.js (also Workers-safe).
  * Catalog lastmod enrichment stays in seo-catalog.js; this file must still
  * produce a valid urlset if that enrichment throws or returns junk.
  */
 
-export const SITE_URL = 'https://loginscout.com';
+import { SITE_URL, canonicalUrl } from './seo.js';
+
+export { SITE_URL };
 export const SITEMAP_PATH = '/sitemap.xml';
 export const ROBOTS_PATH = '/robots.txt';
 export const INDEXNOW_KEY = 'b19ceec9e553ed0b257ac6e5a0289c1a';
@@ -15,7 +18,7 @@ export const SITEMAP_CONTENT_TYPE = 'application/xml; charset=utf-8';
 export const SITEMAP_CACHE_CONTROL =
   'public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400, stale-if-error=86400';
 export const CRAWLER_TEXT_CACHE_CONTROL = 'public, max-age=3600, s-maxage=14400, stale-if-error=86400';
-export const FALLBACK_LASTMOD = '2026-09-15';
+export const FALLBACK_LASTMOD = '2026-09-21';
 
 /**
  * Last-resort public path list when the catalog cannot be loaded or a runtime
@@ -110,10 +113,7 @@ export function isCrawlerCriticalPath(pathname) {
 
 /** @param {string} path */
 export function sitemapLoc(path) {
-  const trimmed = String(path || '/').trim() || '/';
-  const withSlash = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
-  const loc = withSlash === '/' ? `${SITE_URL}/` : `${SITE_URL}${withSlash.replace(/\/+$/, '')}`;
-  return loc.replace(/&/g, '&amp;');
+  return canonicalUrl(path).replace(/&/g, '&amp;');
 }
 
 /** @param {unknown} value */

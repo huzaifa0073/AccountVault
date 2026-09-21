@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { isPrivatePath, uniquePublicCatalog } from './seo-catalog.js';
 import { SITE_URL, canonicalUrl } from './seo.js';
 
-const PUBLIC_HOSTS = new Set(['loginscout.com', 'www.loginscout.com']);
+const PUBLIC_HOSTS = new Set(['loginscout.com']);
 
 /** @param {string} url */
 export function isIndexNowUrl(url) {
