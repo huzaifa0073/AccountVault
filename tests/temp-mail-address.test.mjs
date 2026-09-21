@@ -11,6 +11,7 @@ import {
   formatInitialsLocalPart,
   initialsFromName,
   isTempMailAddress,
+  mailboxPublicView,
   maxInitialsSequenceFromRows,
   nextUnusedInitialsNumber,
   parseInitialsSequence,
@@ -261,4 +262,46 @@ test('a real 2.3MB attachment is listed with its true size even when the preview
   assert.ok(file.size > 2000000);
   assert.equal(file.dataUrl, undefined);
   assert.equal(file.oversized, true);
+});
+
+test('a small non-image attachment (e.g. notes.txt) is downloadable, not mislabeled oversized', () => {
+  const message = {
+    id: 'm1',
+    address: 'huz@loginscout.com',
+    subject: 'notes',
+    body_text: 'see attached',
+    body_html: '',
+    code: null,
+    received_at: new Date().toISOString(),
+    read_at: null,
+    attachments_json: JSON.stringify([
+      { name: 'notes.txt', mime: 'text/plain', size: 75, dataUrl: 'data:text/plain;base64,aGVsbG8=' }
+    ])
+  };
+  const view = mailboxPublicView({ address: 'huz@loginscout.com' }, [message]);
+  const [file] = view.messages[0].attachments;
+  assert.equal(file.name, 'notes.txt');
+  assert.ok(file.dataUrl.startsWith('data:text/plain;base64,'));
+  assert.equal(file.oversized, false);
+});
+
+test('dangerous attachment mime types (svg, html) never get a stored preview URL', () => {
+  const message = {
+    id: 'm2',
+    address: 'huz@loginscout.com',
+    subject: 'svg',
+    body_text: 'x',
+    body_html: '',
+    code: null,
+    received_at: new Date().toISOString(),
+    read_at: null,
+    attachments_json: JSON.stringify([
+      { name: 'evil.svg', mime: 'image/svg+xml', size: 40, dataUrl: 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=' },
+      { name: 'evil.html', mime: 'text/html', size: 40, dataUrl: 'data:text/html;base64,PGgxPng8L2gxPg==' }
+    ])
+  };
+  const view = mailboxPublicView({ address: 'huz@loginscout.com' }, [message]);
+  for (const file of view.messages[0].attachments) {
+    assert.equal(file.dataUrl, '');
+  }
 });

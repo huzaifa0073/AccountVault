@@ -794,11 +794,15 @@ export function mailboxPublicView(row, messages = []) {
         attachments = parsed
           .slice(0, 12)
           .map((item) => {
-            const validDataUrl = /^data:(image\/[a-z0-9.+-]+|application\/pdf);base64,/i.test(
-              item?.dataUrl || ''
-            )
-              ? String(item.dataUrl).slice(0, ATTACHMENT_STORAGE_BUDGET + 100)
-              : '';
+            // Downloadable via a data: URL with the `download` attribute (never opened as a
+            // navigable document). SVG and HTML are excluded because they can execute script
+            // if a data: URL is ever opened directly instead of saved.
+            const validDataUrl =
+              /^data:(image\/(png|jpe?g|gif|webp|bmp)|application\/(pdf|zip|msword|vnd\.[\w.\-]+|octet-stream)|text\/(plain|csv));base64,/i.test(
+                item?.dataUrl || ''
+              )
+                ? String(item.dataUrl).slice(0, ATTACHMENT_STORAGE_BUDGET + 100)
+                : '';
             return {
               name: String(item?.name || 'attachment').slice(0, 120),
               mime: String(item?.mime || 'application/octet-stream').slice(0, 80),
