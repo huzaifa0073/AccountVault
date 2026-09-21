@@ -1,17 +1,23 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import {
+  allocateTempAddress,
+  brandedMailDomain,
+  ensureTempMailTables,
   extractEmailContent,
   extractVerificationCode,
   formatInitialsLocalPart,
   initialsFromName,
+  isTempMailAddress,
   maxInitialsSequenceFromRows,
   nextUnusedInitialsNumber,
   parseInitialsSequence,
   sanitizeEmailHtml,
   splitTempAddress,
   tempMailDomain,
+  tempMailDomains,
   tempMailPrefixFromIdentity,
   uniqueConstraintFailed
 } from '../functions/_shared/temp-mail.js';
@@ -134,6 +140,83 @@ test('cid images are inlined and new addresses stay on the configured domain', (
   ].join('\n');
   const extracted = extractEmailContent(raw);
   assert.match(extracted.html, /data:image\/png;base64,aaaa/);
-  assert.equal(tempMailDomain({}), 'privatesolution.org');
-  assert.equal(tempMailDomain({ TEMP_MAIL_DOMAIN: 'loginscout.com' }), 'loginscout.com');
+});
+
+class D1TestDatabase {
+  constructor() {
+    this.database = new DatabaseSync(':memory:');
+  }
+
+  prepare(sql) {
+    const database = this.database;
+    let values = [];
+    return {
+      bind(...nextValues) {
+        values = nextValues;
+        return this;
+      },
+      async first() {
+        return database.prepare(sql).get(...values) || null;
+      },
+      async all() {
+        return { results: database.prepare(sql).all(...values) };
+      },
+      async run() {
+        const result = database.prepare(sql).run(...values);
+        return { meta: { changes: Number(result.changes || 0) } };
+      }
+    };
+  }
+
+  async batch(statements) {
+    this.database.exec('BEGIN');
+    try {
+      const results = [];
+      for (const statement of statements) results.push(await statement.run());
+      this.database.exec('COMMIT');
+      return results;
+    } catch (error) {
+      this.database.exec('ROLLBACK');
+      throw error;
+    }
+  }
+}
+
+test('new addresses mint on loginscout.com and legacy inboxes stay accepted', async () => {
+  assert.equal(tempMailDomain({}), 'loginscout.com');
+  assert.equal(tempMailDomain({ TEMP_MAIL_DOMAIN: '@Mint.Example' }), 'mint.example');
+  assert.equal(brandedMailDomain({}), 'loginscout.com');
+  assert.equal(brandedMailDomain({ BRANDED_MAIL_DOMAIN: 'brand.example' }), 'brand.example');
+  assert.equal(
+    brandedMailDomain({ PERMANENT_MAIL_DOMAIN: 'permanent.example', BRANDED_MAIL_DOMAIN: 'brand.example' }),
+    'permanent.example'
+  );
+
+  const defaults = tempMailDomains({});
+  assert.ok(defaults.includes('loginscout.com'));
+  assert.ok(defaults.includes('privatesolution.org'));
+  assert.equal(isTempMailAddress('hm-1@loginscout.com', {}), true);
+  assert.equal(isTempMailAddress('Hm-1@PrivateSolution.org', {}), true);
+  assert.equal(isTempMailAddress('person@gmail.com', {}), false);
+
+  const overridden = tempMailDomains({
+    TEMP_MAIL_DOMAIN: 'mint.example',
+    TEMP_MAIL_DOMAINS: 'extra.example, loginscout.com',
+    BRANDED_MAIL_DOMAIN: 'brand.example'
+  });
+  for (const domain of ['mint.example', 'extra.example', 'loginscout.com', 'brand.example', 'privatesolution.org']) {
+    assert.ok(overridden.includes(domain), domain);
+  }
+
+  const env = { DB: new D1TestDatabase() };
+  await ensureTempMailTables(env);
+  const minted = await allocateTempAddress(env, { name: 'Huzaifa Mansoor', userId: 'huzaifa' });
+  assert.equal(minted.domain, 'loginscout.com');
+  assert.equal(minted.address, 'hm-1@loginscout.com');
+
+  const custom = await allocateTempAddress(
+    { ...env, TEMP_MAIL_DOMAIN: 'mint.example' },
+    { name: 'Huzaifa Mansoor', userId: 'other-user' }
+  );
+  assert.equal(custom.address, 'hm-1@mint.example');
 });

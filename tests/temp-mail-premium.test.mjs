@@ -129,7 +129,7 @@ test('Premium users can create a LoginScout-issued disposable inbox', async () =
   assert.equal(body.ready, true);
   assert.equal(body.premiumRequired, false);
   assert.equal(body.plan, 'premium');
-  assert.match(String(body.mailbox?.address || ''), /@privatesolution\.org$/);
+  assert.match(String(body.mailbox?.address || ''), /@loginscout\.com$/);
   assert.equal(mailboxCount(env, username), 1);
 });
 
