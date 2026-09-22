@@ -5,6 +5,7 @@
   import Field from '../components/Field.svelte';
   import IconButton from '../components/IconButton.svelte';
   import Label from '../components/Label.svelte';
+  import Modal from '../components/Modal.svelte';
   import LogoMark from '../components/LogoMark.svelte';
   import PasswordField from '../components/PasswordField.svelte';
   import Select from '../components/Select.svelte';
@@ -48,6 +49,11 @@
   /** @type {any[]} */
   let permanentMailboxes = [];
   let mailboxOwner = '';
+  let createMailboxOpen = false;
+  let newMailboxLocal = '';
+  let newMailboxName = '';
+  let newMailboxOwner = '';
+  let deleteMailboxAddress = '';
   /** @type {null | { address?: string, messages?: any[], latestCode?: string }} */
   let inbox = null;
   let selectedAddress = '';
@@ -302,10 +308,10 @@
     notice = '';
     try {
       const data = await loadPermanent(true);
-      notice = `Seeded ${data.seeded || 0} LoginScout address(es).`;
+      notice = `Mailboxes refreshed${data.seeded ? `; restored ${data.seeded} default address(es)` : ''}.`;
       if (selectedAddress) await refreshSelectedInbox({ silent: true });
     } catch (err) {
-      error = err?.message || 'Could not seed permanent mailboxes.';
+      error = err?.message || 'Could not refresh permanent mailboxes.';
     } finally {
       busy = false;
     }
@@ -335,7 +341,7 @@
     const address = selectedAddress;
     try {
       const data = await adminApi('listPermanentMailboxes');
-      if (phase !== 'ready') return;
+      if (phase !== 'ready' || busy) return;
       permanentMailboxes = data.mailboxes || [];
       if (address && sameAddress(selectedAddress, address) && requestId === inboxRequest && !inboxLoading) {
         await refreshSelectedInbox({ silent: true });
@@ -431,6 +437,47 @@
       await loadPermanent(false);
     } catch (err) {
       error = err?.message || 'Assign failed.';
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function createMailbox() {
+    busy = true;
+    error = '';
+    notice = '';
+    try {
+      const data = await adminApi('createPermanentMailbox', {
+        localPart: newMailboxLocal,
+        displayName: newMailboxName,
+        userId: newMailboxOwner
+      });
+      permanentMailboxes = data.mailboxes || [];
+      createMailboxOpen = false;
+      newMailboxLocal = '';
+      newMailboxName = '';
+      await openInbox(data.mailbox.address);
+      notice = `Created ${data.mailbox.address}.`;
+    } catch (err) {
+      error = err?.message || 'Could not create mailbox.';
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function deleteMailbox() {
+    if (!deleteMailboxAddress) return;
+    busy = true;
+    error = '';
+    notice = '';
+    try {
+      const data = await adminApi('deletePermanentMailbox', { address: deleteMailboxAddress });
+      permanentMailboxes = data.mailboxes || [];
+      if (sameAddress(selectedAddress, deleteMailboxAddress)) closeInbox();
+      notice = `Deleted ${deleteMailboxAddress}.`;
+      deleteMailboxAddress = '';
+    } catch (err) {
+      error = err?.message || 'Could not delete mailbox.';
     } finally {
       busy = false;
     }
@@ -941,6 +988,11 @@
         {busy}
         {formatDateTime}
         on:seed={seedMailboxes}
+        on:createRequest={() => {
+          newMailboxOwner = mailboxOwner || adminEmail;
+          createMailboxOpen = true;
+        }}
+        on:deleteRequest={(event) => (deleteMailboxAddress = event.detail)}
         on:close={closeInbox}
         on:open={(event) => openInbox(event.detail)}
         on:assign={(event) => assignMailbox(event.detail)}
@@ -948,6 +1000,36 @@
         on:select={(event) => (selectedMessageId = String(event.detail || ''))}
         on:copy={(event) => copyText(event.detail?.value, event.detail?.label)}
       />
+
+      <Modal open={createMailboxOpen} title="New permanent mailbox" subtitle="Create a @loginscout.com inbox for an existing user." on:close={() => (createMailboxOpen = false)}>
+        <form class="grid gap-4" on:submit|preventDefault={createMailbox}>
+          <div>
+            <label for="new-mailbox-local" class="mb-1.5 block text-[12px] font-medium text-mute">Address</label>
+            <div class="flex min-w-0 items-center rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-2)] focus-within:border-[var(--color-accent)]">
+              <input id="new-mailbox-local" class="min-w-0 flex-1 bg-transparent px-3 py-2.5 text-[13px] text-ink outline-none" bind:value={newMailboxLocal} required pattern="[A-Za-z0-9][A-Za-z0-9._-]*" maxlength="64" placeholder="billing" autocomplete="off" />
+              <span class="shrink-0 pr-3 text-[13px] text-mute">@loginscout.com</span>
+            </div>
+          </div>
+          <Field label="Display name (optional)" bind:value={newMailboxName} placeholder="Customer support" />
+          <div>
+            <label for="new-mailbox-owner" class="mb-1.5 block text-[12px] font-medium text-mute">Owner username or email</label>
+            <input id="new-mailbox-owner" class="w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-2)] px-3 py-2.5 text-[13px] text-ink outline-none focus:border-[var(--color-accent)]" bind:value={newMailboxOwner} list="mailbox-owner-options" required placeholder="Choose an existing user" autocomplete="off" />
+            <datalist id="mailbox-owner-options">{#each users as user (user.userId)}<option value={user.userId}></option>{/each}</datalist>
+          </div>
+          <div class="flex justify-end gap-2 pt-1">
+            <Button type="button" variant="secondary" on:click={() => (createMailboxOpen = false)}>Cancel</Button>
+            <Button type="submit" disabled={busy}>Create mailbox</Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal open={Boolean(deleteMailboxAddress)} title="Delete permanent mailbox?" subtitle="This also deletes the messages in this inbox. This cannot be undone." on:close={() => (deleteMailboxAddress = '')}>
+        <p class="break-all text-[13px] font-semibold text-ink">{deleteMailboxAddress}</p>
+        <div class="mt-5 flex justify-end gap-2">
+          <Button variant="secondary" on:click={() => (deleteMailboxAddress = '')}>Cancel</Button>
+          <Button variant="danger" disabled={busy} on:click={deleteMailbox}>Delete mailbox</Button>
+        </div>
+      </Modal>
 
       <section class="rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)] p-4 sm:p-5">
         <div class="mb-4 flex flex-wrap items-start justify-between gap-3">

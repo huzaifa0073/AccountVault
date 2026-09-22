@@ -155,21 +155,7 @@ function farFutureIso() {
 export async function listPermanentMailboxes(env) {
   const domain = permanentMailDomain(env);
   const locals = permanentMailboxLocals(env);
-  const configured = locals.map((local) => `${local}@${domain}`);
-
-  const { results: stored } = await env.DB.prepare(
-    `SELECT address FROM temp_mailboxes
-     WHERE COALESCE(permanent, 0) = 1 OR address LIKE ?
-     ORDER BY local_part ASC`
-  )
-    .bind(`%@${domain}`)
-    .all()
-    .catch(() => ({ results: [] }));
-
-  const addresses = [...new Set([...configured, ...((stored || []).map((row) => row.address).filter(Boolean))])];
-  if (!addresses.length) return [];
-
-  const placeholders = addresses.map(() => '?').join(', ');
+  const protectedAddresses = new Set(locals.map((local) => `${local}@${domain}`));
   const { results } = await env.DB.prepare(
     `SELECT
        m.address, m.user_id, m.local_part, m.created_at, m.expires_at, m.is_active, m.kept, m.label,
@@ -192,23 +178,23 @@ export async function listPermanentMailboxes(env) {
          ORDER BY tm.received_at DESC LIMIT 1
        ) AS latest_code
      FROM temp_mailboxes m
-     WHERE m.address IN (${placeholders})
+     WHERE COALESCE(m.permanent, 0) = 1 AND m.address LIKE ?
      ORDER BY m.local_part ASC`
   )
-    .bind(...addresses)
+    .bind(`%@${domain}`)
     .all();
 
-  const byAddress = new Map((results || []).map((row) => [row.address, row]));
-  return addresses.map((address) => {
-    const row = byAddress.get(address);
+  return (results || []).map((row) => {
+    const address = row.address;
     return {
       address,
-      userId: row?.user_id || '',
-      label: row?.label || address.split('@')[0],
-      messageCount: Number(row?.message_count || 0),
-      latestSubject: decodeMimeEncodedWords(row?.latest_subject || '') || 'No messages yet',
-      latestReceivedAt: row?.latest_received_at || null,
-      latestCode: row?.latest_code || null
+      userId: row.user_id || '',
+      label: row.label || address.split('@')[0],
+      protected: protectedAddresses.has(address),
+      messageCount: Number(row.message_count || 0),
+      latestSubject: decodeMimeEncodedWords(row.latest_subject || '') || 'No messages yet',
+      latestReceivedAt: row.latest_received_at || null,
+      latestCode: row.latest_code || null
     };
   });
 }
@@ -223,10 +209,12 @@ export async function ensurePermanentMailboxes(env, ownerId) {
 
   for (const local of locals) {
     const address = `${local}@${domain}`;
-    const existing = await env.DB.prepare('SELECT address FROM temp_mailboxes WHERE address = ?')
+    const existing = await env.DB.prepare('SELECT address, COALESCE(permanent, 0) AS permanent FROM temp_mailboxes WHERE address = ?')
       .bind(address)
       .first();
     if (existing) {
+      // A configured name must not silently convert a user's temporary inbox.
+      if (!Number(existing.permanent)) continue;
       await env.DB.prepare(
         `UPDATE temp_mailboxes
          SET permanent = 1, kept = 1, expires_at = ?, label = CASE WHEN label = '' THEN ? ELSE label END
@@ -257,7 +245,7 @@ export async function loadPermanentInbox(env, address, limit = 100) {
 
   const row = await env.DB.prepare(
     `SELECT address, user_id, local_part, created_at, expires_at, is_active, kept, label
-     FROM temp_mailboxes WHERE address = ?`
+     FROM temp_mailboxes WHERE address = ? AND COALESCE(permanent, 0) = 1`
   )
     .bind(normalized)
     .first();
@@ -282,6 +270,11 @@ export async function deletePermanentMessage(env, { messageId, address }) {
   if (!id) fail('Message id is required.');
   if (!normalized) fail('Inbox address is required.');
 
+  const mailbox = await env.DB.prepare(
+    'SELECT address FROM temp_mailboxes WHERE address = ? AND COALESCE(permanent, 0) = 1'
+  ).bind(normalized).first();
+  if (!mailbox) fail('Inbox not found.', 404);
+
   const existing = await env.DB.prepare(
     'SELECT id FROM temp_mail_messages WHERE id = ? AND address = ?'
   )
@@ -301,25 +294,80 @@ export async function assignPermanentMailbox(env, { address, userId }) {
   if (!normalized) fail('Inbox address is required.');
   if (!owner) fail('Enter an owner username or email.');
 
-  const existing = await env.DB.prepare('SELECT address FROM temp_mailboxes WHERE address = ?')
+  const existing = await env.DB.prepare('SELECT address FROM temp_mailboxes WHERE address = ? AND COALESCE(permanent, 0) = 1')
     .bind(normalized)
     .first();
   if (!existing) fail('Inbox not found.', 404);
 
+  const existingOwner = await requireExistingMailboxOwner(env, owner);
+
   await env.DB.prepare(
     `UPDATE temp_mailboxes
      SET user_id = ?, kept = 1, expires_at = ?, label = COALESCE(NULLIF(label, ''), local_part)
-     WHERE address = ?`
+     WHERE address = ? AND COALESCE(permanent, 0) = 1`
   )
-    .bind(owner, farFutureIso(), normalized)
+    .bind(existingOwner, farFutureIso(), normalized)
     .run();
 
   return {
     mailbox: {
       address: normalized,
-      userId: owner
+      userId: existingOwner
     }
   };
+}
+
+async function requireExistingMailboxOwner(env, userId) {
+  const owner = normalizeUsername(userId);
+  if (!owner) fail('Choose an existing LoginScout user.');
+  const user = await env.DB.prepare('SELECT username FROM vault_users WHERE username = ? COLLATE NOCASE')
+    .bind(owner)
+    .first();
+  if (!user) fail('Choose an existing LoginScout user.', 404);
+  return user.username;
+}
+
+export async function createPermanentMailbox(env, { localPart, displayName, userId }) {
+  const local = String(localPart || '').trim().toLowerCase();
+  if (!/^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$/.test(local) || local.includes('..')) {
+    fail('Use 1-64 letters, numbers, dots, hyphens, or underscores for the address.');
+  }
+  const address = `${local}@loginscout.com`;
+  const owner = await requireExistingMailboxOwner(env, userId);
+  const label = String(displayName || '').trim().slice(0, 80) || local;
+  const created = nowIso();
+
+  const inserted = await env.DB.prepare(
+    `INSERT INTO temp_mailboxes
+      (address, user_id, local_part, created_at, expires_at, is_active, kept, label, permanent)
+     SELECT ?, ?, ?, ?, ?, 0, 1, ?, 1
+     WHERE NOT EXISTS (SELECT 1 FROM temp_mailboxes WHERE lower(address) = ?)`
+  )
+    .bind(address, owner, local, created, farFutureIso(), label, address)
+    .run();
+  if (!Number(inserted?.meta?.changes)) fail('This mailbox already exists.', 409);
+  return { address, userId: owner, label, protected: false };
+}
+
+export async function deletePermanentMailbox(env, address) {
+  const normalized = normalizeRecipientAddress(address);
+  if (!normalized) fail('Inbox address is required.');
+  const row = await env.DB.prepare(
+    'SELECT address FROM temp_mailboxes WHERE address = ? AND COALESCE(permanent, 0) = 1'
+  ).bind(normalized).first();
+  if (!row) fail('Permanent mailbox not found.', 404);
+
+  const protectedAddresses = new Set(
+    permanentMailboxLocals(env).map((local) => `${local}@${permanentMailDomain(env)}`)
+  );
+  if (protectedAddresses.has(normalized)) fail('This is a required system mailbox and cannot be deleted.', 403);
+
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM temp_mail_messages WHERE address = ?').bind(normalized),
+    env.DB.prepare('DELETE FROM temp_mailboxes WHERE address = ? AND COALESCE(permanent, 0) = 1')
+      .bind(normalized)
+  ]);
+  return { address: normalized };
 }
 
 function publicSharedAccount(row) {

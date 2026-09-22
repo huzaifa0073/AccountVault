@@ -18,7 +18,7 @@ async function mailboxByAddress(env, address, userId) {
   return env.DB.prepare(
     `SELECT address, user_id, local_part, created_at, expires_at, is_active, kept, label
      FROM temp_mailboxes
-     WHERE address = ? AND user_id = ?`
+     WHERE address = ? AND user_id = ? AND COALESCE(permanent, 0) = 0`
   )
     .bind(address, userId)
     .first();
@@ -29,7 +29,7 @@ async function activeMailboxForUser(env, userId) {
   const active = await env.DB.prepare(
     `SELECT address, user_id, local_part, created_at, expires_at, is_active, kept, label
      FROM temp_mailboxes
-     WHERE user_id = ? AND COALESCE(is_active, 0) = 1 AND expires_at > ?
+     WHERE user_id = ? AND COALESCE(permanent, 0) = 0 AND COALESCE(is_active, 0) = 1 AND expires_at > ?
      ORDER BY created_at DESC
      LIMIT 1`
   )
@@ -40,7 +40,7 @@ async function activeMailboxForUser(env, userId) {
   return env.DB.prepare(
     `SELECT address, user_id, local_part, created_at, expires_at, is_active, kept, label
      FROM temp_mailboxes
-     WHERE user_id = ? AND expires_at > ?
+     WHERE user_id = ? AND COALESCE(permanent, 0) = 0 AND expires_at > ?
      ORDER BY created_at DESC
      LIMIT 1`
   )
@@ -73,7 +73,7 @@ async function listMailboxesForUser(env, userId) {
            AND (tm.read_at IS NULL OR tm.read_at = '')
        ) AS unread_count
      FROM temp_mailboxes m
-     WHERE m.user_id = ? AND (m.expires_at > ? OR COALESCE(m.kept, 0) = 1)
+     WHERE m.user_id = ? AND COALESCE(m.permanent, 0) = 0 AND (m.expires_at > ? OR COALESCE(m.kept, 0) = 1)
      ORDER BY COALESCE(m.is_active, 0) DESC, m.created_at DESC
      LIMIT 40`
   )
@@ -97,8 +97,9 @@ async function messagesForAddress(env, address, userId, limit = 40) {
 
 async function unreadTotal(env, userId) {
   const row = await env.DB.prepare(
-    `SELECT COUNT(*) AS count FROM temp_mail_messages
-     WHERE user_id = ? AND (read_at IS NULL OR read_at = '')`
+    `SELECT COUNT(*) AS count FROM temp_mail_messages tm
+     JOIN temp_mailboxes m ON m.address = tm.address
+     WHERE tm.user_id = ? AND COALESCE(m.permanent, 0) = 0 AND (tm.read_at IS NULL OR tm.read_at = '')`
   )
     .bind(userId)
     .first();
@@ -106,11 +107,11 @@ async function unreadTotal(env, userId) {
 }
 
 async function setActiveMailbox(env, userId, address) {
-  await env.DB.prepare('UPDATE temp_mailboxes SET is_active = 0 WHERE user_id = ?')
+  await env.DB.prepare('UPDATE temp_mailboxes SET is_active = 0 WHERE user_id = ? AND COALESCE(permanent, 0) = 0')
     .bind(userId)
     .run();
   await env.DB.prepare(
-    'UPDATE temp_mailboxes SET is_active = 1 WHERE user_id = ? AND address = ?'
+    'UPDATE temp_mailboxes SET is_active = 1 WHERE user_id = ? AND address = ? AND COALESCE(permanent, 0) = 0'
   )
     .bind(userId, address)
     .run();
@@ -122,7 +123,7 @@ async function createMailbox(env, userId, { kept = false, label = '', name = '',
   const ttl = kept ? TEMP_MAIL_KEEP_TTL_MS : TEMP_MAIL_TTL_MS;
   const expiresAt = new Date(now + ttl).toISOString();
 
-  await env.DB.prepare('UPDATE temp_mailboxes SET is_active = 0 WHERE user_id = ?')
+  await env.DB.prepare('UPDATE temp_mailboxes SET is_active = 0 WHERE user_id = ? AND COALESCE(permanent, 0) = 0')
     .bind(userId)
     .run();
 
@@ -165,7 +166,7 @@ async function keepMailbox(env, userId, address, label = '') {
   await env.DB.prepare(
     `UPDATE temp_mailboxes
      SET kept = 1, expires_at = ?, label = CASE WHEN ? != '' THEN ? ELSE label END
-     WHERE user_id = ? AND address = ?`
+     WHERE user_id = ? AND address = ? AND COALESCE(permanent, 0) = 0`
   )
     .bind(expiresAt, label, label, userId, address)
     .run();
@@ -219,7 +220,7 @@ async function claimMailbox(env, userId, address, { paid = false } = {}) {
 
   const now = new Date().toISOString();
   const expiresAt = new Date(Date.now() + TEMP_MAIL_KEEP_TTL_MS).toISOString();
-  await env.DB.prepare('UPDATE temp_mailboxes SET is_active = 0 WHERE user_id = ?')
+  await env.DB.prepare('UPDATE temp_mailboxes SET is_active = 0 WHERE user_id = ? AND COALESCE(permanent, 0) = 0')
     .bind(userId)
     .run();
   await env.DB.prepare(
@@ -333,12 +334,12 @@ export async function onRequestPost({ request, env }) {
     // Soft close only: clear active flag, keep inbox + messages.
     if (requestedAddress) {
       await env.DB.prepare(
-        'UPDATE temp_mailboxes SET is_active = 0 WHERE user_id = ? AND address = ?'
+        'UPDATE temp_mailboxes SET is_active = 0 WHERE user_id = ? AND address = ? AND COALESCE(permanent, 0) = 0'
       )
         .bind(user.userId, requestedAddress)
         .run();
     } else {
-      await env.DB.prepare('UPDATE temp_mailboxes SET is_active = 0 WHERE user_id = ?')
+      await env.DB.prepare('UPDATE temp_mailboxes SET is_active = 0 WHERE user_id = ? AND COALESCE(permanent, 0) = 0')
         .bind(user.userId)
         .run();
     }
@@ -357,7 +358,8 @@ export async function onRequestPost({ request, env }) {
       await env.DB.prepare(
         `UPDATE temp_mail_messages
          SET read_at = ?
-         WHERE id = ? AND user_id = ? AND (read_at IS NULL OR read_at = '')`
+         WHERE id = ? AND user_id = ? AND (read_at IS NULL OR read_at = '')
+           AND address IN (SELECT address FROM temp_mailboxes WHERE COALESCE(permanent, 0) = 0)`
       )
         .bind(now, messageId, user.userId)
         .run();
@@ -375,7 +377,8 @@ export async function onRequestPost({ request, env }) {
       await env.DB.prepare(
         `UPDATE temp_mail_messages
          SET read_at = ?
-         WHERE user_id = ? AND (read_at IS NULL OR read_at = '')`
+         WHERE user_id = ? AND (read_at IS NULL OR read_at = '')
+           AND address IN (SELECT address FROM temp_mailboxes WHERE COALESCE(permanent, 0) = 0)`
       )
         .bind(now, user.userId)
         .run();
@@ -387,7 +390,9 @@ export async function onRequestPost({ request, env }) {
     if (!messageId) return json({ error: 'Message id is required.' }, 400);
 
     const existing = await env.DB.prepare(
-      `SELECT id, address FROM temp_mail_messages WHERE id = ? AND user_id = ?`
+      `SELECT tm.id, tm.address FROM temp_mail_messages tm
+       JOIN temp_mailboxes m ON m.address = tm.address
+       WHERE tm.id = ? AND tm.user_id = ? AND COALESCE(m.permanent, 0) = 0`
     )
       .bind(messageId, user.userId)
       .first();
@@ -418,7 +423,7 @@ export async function onRequestPost({ request, env }) {
     await env.DB.batch([
       env.DB.prepare('DELETE FROM temp_mail_messages WHERE address = ? AND user_id = ?')
         .bind(target.address, user.userId),
-      env.DB.prepare('DELETE FROM temp_mailboxes WHERE address = ? AND user_id = ?')
+      env.DB.prepare('DELETE FROM temp_mailboxes WHERE address = ? AND user_id = ? AND COALESCE(permanent, 0) = 0')
         .bind(target.address, user.userId)
     ]);
     const mailboxes = await listMailboxesForUser(env, user.userId);

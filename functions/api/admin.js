@@ -11,6 +11,8 @@ import {
   cancelAdminNumber,
   checkAdminNumber,
   checkoutNumberCredits,
+  createPermanentMailbox,
+  deletePermanentMailbox,
   deletePermanentMessage,
   deleteSharedAccount,
   ensureAdminOpsTables,
@@ -317,6 +319,16 @@ export async function onRequestPost({ request, env }) {
     if (action === 'ensurePermanentMailboxes') {
       const seeded = await ensurePermanentMailboxes(env, admin.email);
       return json({ ok: true, ...seeded });
+    }
+
+    if (action === 'createPermanentMailbox') {
+      const mailbox = await createPermanentMailbox(env, body);
+      return json({ ok: true, mailbox, mailboxes: await listPermanentMailboxes(env) });
+    }
+
+    if (action === 'deletePermanentMailbox') {
+      const deleted = await deletePermanentMailbox(env, body.address);
+      return json({ ok: true, ...deleted, mailboxes: await listPermanentMailboxes(env) });
     }
 
     if (action === 'permanentInbox') {

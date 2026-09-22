@@ -21,6 +21,7 @@
     IconCopy,
     IconKey,
     IconMail,
+    IconPlus,
     IconRefresh,
     IconTrash,
     IconX
@@ -129,11 +130,6 @@
     return String(address || '').split('@')[0] || address;
   }
 
-  function domainPart(address) {
-    const parts = String(address || '').split('@');
-    return parts.length > 1 ? `@${parts.slice(1).join('@')}` : '';
-  }
-
   function previewText(message) {
     return String(message?.preview || message?.body || '').replace(/\s+/g, ' ').trim();
   }
@@ -187,13 +183,17 @@
       </div>
     </div>
     <div class="mail-toolbar-actions">
+      <button type="button" class="mail-btn mail-btn-primary" disabled={busy} on:click={() => dispatch('createRequest')}>
+        <IconPlus size={15} stroke={1.7} />
+        New permanent mailbox
+      </button>
       <button type="button" class="mail-btn" disabled={busy || !totalUnread} on:click={markEverythingRead}>
         <IconCheck size={15} stroke={1.7} />
         Mark all as read
       </button>
       <button type="button" class="mail-btn" disabled={busy} on:click={() => dispatch('seed')}>
         <IconRefresh size={15} stroke={1.7} />
-        Seed / refresh
+        Refresh
       </button>
       {#if selectedAddress}
         <button type="button" class="mail-btn mail-btn-ghost" on:click={() => dispatch('close')}>
@@ -226,12 +226,12 @@
               <span class="mail-avatar">{localPart(box.address).slice(0, 1).toUpperCase()}</span>
               <span class="mail-box-copy">
                 <span class="mail-box-name">
-                  <span class="mail-local">{localPart(box.address)}</span>
+                  <span class="mail-local">{box.label || localPart(box.address)}</span>
                   {#if unread > 0}
                     <span class="mail-unread">{unread}</span>
                   {/if}
                 </span>
-                <span class="mail-box-domain">{domainPart(box.address)}</span>
+                <span class="mail-box-domain">{box.address}</span>
                 <span class="mail-box-preview">{box.latestSubject || 'No messages yet'}</span>
               </span>
             </button>
@@ -260,10 +260,25 @@
               >
                 <IconKey size={14} stroke={1.7} />
               </IconButton>
+              {#if !box.protected}
+                <IconButton
+                  label={`Delete ${box.address}`}
+                  size="sm"
+                  disabled={busy}
+                  on:click={() => dispatch('deleteRequest', box.address)}
+                >
+                  <IconTrash size={14} stroke={1.7} />
+                </IconButton>
+              {:else}
+                <span class="mail-system-lock" title="Required system mailbox — cannot be deleted" aria-label="Required system mailbox"><IconKey size={13} stroke={1.7} /></span>
+              {/if}
             </div>
           </div>
         {:else}
-          <p class="mail-empty">No permanent addresses yet. Click Seed / refresh.</p>
+          <div class="mail-empty">
+            <p>No permanent addresses yet. Create addresses using your @loginscout.com domain.</p>
+            <button type="button" class="mail-btn" on:click={() => dispatch('createRequest')}>Create permanent mailbox</button>
+          </div>
         {/each}
       </div>
     </aside>
@@ -502,6 +517,8 @@
   .mail-btn:disabled,
   .mail-text-btn:disabled { opacity: 0.45; pointer-events: none; }
   .mail-btn-ghost { background: transparent; }
+  .mail-btn-primary { background: var(--color-accent); color: var(--color-paper); border-color: var(--color-accent); }
+  .mail-btn-primary:hover { background: color-mix(in oklab, var(--color-accent) 85%, var(--color-ink)); }
 
   .mail-owner {
     max-width: 28rem;
@@ -624,7 +641,7 @@
     grid-template-columns: auto minmax(0, 1fr);
     gap: 10px;
     align-items: center;
-    padding: 10px 86px 10px 12px;
+    padding: 10px 116px 10px 12px;
   }
 
   .mail-avatar {
@@ -722,6 +739,8 @@
     height: 26px;
     width: 26px;
   }
+
+  .mail-system-lock { display: inline-flex; width: 26px; height: 26px; align-items: center; justify-content: center; color: var(--color-mute); }
 
   .mail-row-actions {
     border-left: 1px solid var(--color-line);
