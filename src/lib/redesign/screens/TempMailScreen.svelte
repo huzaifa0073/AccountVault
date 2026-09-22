@@ -418,7 +418,7 @@
     </div>
   {/if}
 
-  <div class="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[180px_minmax(0,1fr)] 2xl:grid-cols-[190px_minmax(280px,330px)_minmax(0,1fr)]">
+  <div class="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-rows-1 lg:grid-cols-[180px_minmax(0,1fr)] 2xl:grid-cols-[190px_minmax(280px,330px)_minmax(0,1fr)] {selectedMessage ? 'max-lg:grid-rows-[minmax(0,1fr)]' : 'max-lg:grid-rows-[max-content_minmax(0,1fr)]'}">
     <aside class="tm-address-pane flex min-h-0 flex-col border-r border-[var(--color-line)] bg-[var(--color-paper)] max-lg:max-h-[128px] max-lg:border-b max-lg:border-r-0 {selectedMessage ? 'max-lg:hidden' : ''}">
       <div class="flex items-center justify-between gap-2 px-3 pb-1 pt-2.5">
         <p class="text-[11px] font-medium uppercase tracking-[0.08em] text-mute-2">Addresses</p>
