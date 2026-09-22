@@ -34,6 +34,8 @@
   let adminName = '';
   let error = '';
   let notice = '';
+  let numbersError = '';
+  let numbersNotice = '';
   let busy = false;
   let numbersBusy = false;
   let query = '';
@@ -683,8 +685,8 @@
 
   async function checkoutPack(pack) {
     numbersBusy = true;
-    error = '';
-    notice = '';
+    numbersError = '';
+    numbersNotice = '';
     try {
       const data = await adminApi('checkoutNumberCredits', { pack });
       if (data.url) {
@@ -693,7 +695,7 @@
       }
       throw new Error('Stripe checkout did not return a URL.');
     } catch (err) {
-      error = err?.message || 'Could not start credit checkout.';
+      numbersError = err?.message || 'Could not start credit checkout.';
     } finally {
       numbersBusy = false;
     }
@@ -703,21 +705,22 @@
     const userId = String(grantCreditsTo || '').trim();
     const credits = Number(grantCreditsAmount);
     if (!userId) {
-      error = 'Enter an admin email to grant credits.';
+      numbersError = 'Enter an admin email to grant credits.';
+      numbersNotice = '';
       return;
     }
     numbersBusy = true;
-    error = '';
-    notice = '';
+    numbersError = '';
+    numbersNotice = '';
     try {
       const data = await adminApi('grantNumberCredits', { userId, credits });
-      notice = `Granted ${data.grant?.delta || credits} credit(s) to ${data.grant?.userId || userId}. Balance: ${data.grant?.balance ?? '—'}.`;
+      numbersNotice = `Granted ${data.grant?.delta || credits} credit(s) to ${data.grant?.userId || userId}. Balance: ${data.grant?.balance ?? '—'}.`;
       grantCreditsTo = '';
       grantCreditsAmount = '1';
       viewAdminId = String(data.grant?.userId || userId).toLowerCase();
       await Promise.all([loadCredits(), loadOrders()]);
     } catch (err) {
-      error = err?.message || 'Grant credits failed.';
+      numbersError = err?.message || 'Grant credits failed.';
     } finally {
       numbersBusy = false;
     }
@@ -725,12 +728,15 @@
 
   async function buyNumber() {
     if (!canBuyNumber) {
-      error = ownerBypass ? 'Choose a service first.' : 'Buy or request number credits before purchasing.';
+      numbersNotice = '';
+      numbersError = ownerBypass
+        ? 'Choose a service first.'
+        : 'You have 0 credits. Buy a credit pack or grant credits before purchasing a number.';
       return;
     }
     numbersBusy = true;
-    error = '';
-    notice = '';
+    numbersError = '';
+    numbersNotice = '';
     try {
       const data = await adminApi('buyNumber', {
         country: selectedCountry,
@@ -742,11 +748,11 @@
         selectedOrderId = String(data.order.id);
       }
       creditBalance = Number(data.credit?.balance ?? creditBalance);
-      notice = data.credit?.bypass
+      numbersNotice = data.credit?.bypass
         ? `Bought ${data.order?.phone || 'number'} (owner bypass — no credit spent).`
         : `Bought ${data.order?.phone || 'number'} (−1 credit).`;
     } catch (err) {
-      error = err?.message || 'Could not buy number.';
+      numbersError = err?.message || 'Could not buy number.';
       await loadCredits().catch(() => {});
     } finally {
       numbersBusy = false;
@@ -758,7 +764,7 @@
     if (!orderId) return;
     if (!silent) {
       numbersBusy = true;
-      error = '';
+      numbersError = '';
     }
     try {
       const previous = orders.find((order) => String(order.id) === orderId);
@@ -767,11 +773,11 @@
         const arrived = !previous?.sms?.length && Boolean(data.order.sms?.length || data.order.latestCode);
         rememberOrder(data.order);
         if (arrived) {
-          notice = `SMS received · ${data.order.phone || 'number'}${data.order.latestCode ? ` · Code: ${data.order.latestCode}` : ''}`;
+          numbersNotice = `SMS received · ${data.order.phone || 'number'}${data.order.latestCode ? ` · Code: ${data.order.latestCode}` : ''}`;
         }
       }
     } catch (err) {
-      if (!silent) error = err?.message || 'Could not refresh number.';
+      if (!silent) numbersError = err?.message || 'Could not refresh number.';
     } finally {
       if (!silent) numbersBusy = false;
     }
@@ -781,18 +787,18 @@
     const orderId = String(id || '').trim();
     if (!orderId) return;
     numbersBusy = true;
-    error = '';
-    notice = '';
+    numbersError = '';
+    numbersNotice = '';
     try {
       const data = await adminApi('cancelNumber', { id: orderId });
       if (data.order) rememberOrder(data.order);
       if (data.credit?.balance != null) creditBalance = Number(data.credit.balance);
-      notice = data.credit?.refunded
+      numbersNotice = data.credit?.refunded
         ? `Number cancelled — 1 credit refunded (balance ${data.credit.balance}).`
         : 'Number cancelled.';
       await loadCredits();
     } catch (err) {
-      error = err?.message || 'Cancel failed.';
+      numbersError = err?.message || 'Cancel failed.';
     } finally {
       numbersBusy = false;
     }
@@ -802,15 +808,15 @@
     const orderId = String(id || '').trim();
     if (!orderId) return;
     numbersBusy = true;
-    error = '';
-    notice = '';
+    numbersError = '';
+    numbersNotice = '';
     try {
       await adminApi('removeNumber', { id: orderId });
       orders = orders.filter((order) => String(order.id) !== orderId);
       if (String(selectedOrderId) === orderId) selectedOrderId = '';
-      notice = 'Removed from history.';
+      numbersNotice = 'Removed from history.';
     } catch (err) {
-      error = err?.message || 'Could not remove that number.';
+      numbersError = err?.message || 'Could not remove that number.';
     } finally {
       numbersBusy = false;
     }
@@ -1219,6 +1225,21 @@
             </Button>
           </div>
         </div>
+        {#if numbersError}
+          <p
+            class="mb-4 rounded-[var(--radius-md)] border border-[color-mix(in_oklab,var(--color-danger)_30%,transparent)] bg-[color-mix(in_oklab,var(--color-danger)_10%,transparent)] px-3 py-2 text-[13px] text-danger"
+            role="alert"
+          >
+            {numbersError}
+          </p>
+        {/if}
+        {#if numbersNotice}
+          <p
+            class="mb-4 rounded-[var(--radius-md)] border border-[color-mix(in_oklab,var(--color-ok)_30%,transparent)] bg-[color-mix(in_oklab,var(--color-ok)_10%,transparent)] px-3 py-2 text-[13px] text-ok"
+          >
+            {numbersNotice}
+          </p>
+        {/if}
         <AdminNumbers
           orders={visibleOrders}
           busy={numbersBusy}
