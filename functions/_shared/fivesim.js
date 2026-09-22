@@ -136,21 +136,57 @@ export async function fivesimFetch(
   return data;
 }
 
+function flattenSmsValue(value, into) {
+  if (value == null || value === '') return;
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (!trimmed || trimmed === 'null') return;
+    if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+      try {
+        flattenSmsValue(JSON.parse(trimmed), into);
+        return;
+      } catch {
+        // Plain message text, not a JSON payload.
+      }
+    }
+    into.push(value);
+    return;
+  }
+  if (typeof value === 'number') {
+    into.push(String(value));
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) flattenSmsValue(item, into);
+    return;
+  }
+  if (typeof value !== 'object') return;
+
+  const nested = value.Data ?? value.data ?? value.sms ?? value.SMS ?? value.messages;
+  if (Array.isArray(nested)) {
+    flattenSmsValue(nested, into);
+    return;
+  }
+
+  const numericKeys = Object.keys(value).filter((key) => /^\d+$/.test(key));
+  const hasMessage = value.text || value.message || value.body || value.code || value.smsCode || value.sms_code;
+  if (numericKeys.length && !hasMessage) {
+    for (const key of numericKeys) flattenSmsValue(value[key], into);
+    return;
+  }
+  into.push(value);
+}
+
 function smsCandidates(order) {
   const candidates = [];
-  const append = (value) => {
-    if (Array.isArray(value)) candidates.push(...value);
-    else if (value != null && value !== '') candidates.push(value);
-  };
-
-  append(order.sms ?? order.SMS);
-  append(order.messages ?? order.Messages);
-  append(order.message ?? order.Message);
+  flattenSmsValue(order.sms ?? order.SMS, candidates);
+  flattenSmsValue(order.messages ?? order.Messages, candidates);
+  flattenSmsValue(order.message ?? order.Message, candidates);
 
   // Some provider responses expose the received payload directly on the
   // activation instead of in sms[]. Do not discard that payload.
   if (!candidates.length && (order.text || order.code || order.smsCode || order.sms_code)) {
-    append({
+    candidates.push({
       created_at: order.sms_created_at || order.updated_at || '',
       sender: order.sender || order.phone_from || '',
       text: order.text || order.message || '',
@@ -164,8 +200,8 @@ function smsCandidates(order) {
 function publicSmsView(item) {
   const value = typeof item === 'string' || typeof item === 'number' ? { text: String(item) } : item;
   if (!value || typeof value !== 'object') return null;
-  const text = String(value.text || value.message || value.body || value.sms || value.code || '').trim();
-  const code = String(value.code || value.smsCode || value.sms_code || '').trim() || extractCodeFromText(text);
+  const text = String(value.text || value.message || value.body || value.sms || '').trim();
+  const code = preferCode(value.code ?? value.smsCode ?? value.sms_code, text);
   if (!text && !code) return null;
   return {
     createdAt: value.created_at || value.createdAt || value.date || value.received_at || '',
@@ -229,6 +265,102 @@ export function extractCodeFromText(text) {
     value.match(/(?:verification\s+code|code|otp|pin)(?:\s+(?:is|number))?[\s:#-]+([a-z0-9]{4,8})\b/i) ||
     value.match(/\b((?=[a-z0-9]{4,8}\b)(?=[a-z0-9]*[a-z])(?=[a-z0-9]*\d)[a-z0-9]+)\b/i);
   return match?.[1] || '';
+}
+
+/** Keep OTP digits as text. A JSON number 81631 must not replace "081631" from the message. */
+export function preferCode(rawCode, text) {
+  const fromText = extractCodeFromText(text);
+  const fromField = rawCode == null || rawCode === '' ? '' : String(rawCode).trim();
+  if (!fromField) return fromText;
+  if (!fromText) return fromField;
+  const fieldDigits = fromField.replace(/^0+/, '');
+  const textDigits = fromText.replace(/^0+/, '');
+  if (fieldDigits && fieldDigits === textDigits && fromText.length >= fromField.length) return fromText;
+  return fromField;
+}
+
+function activationHistoryRows(payload) {
+  if (Array.isArray(payload)) return payload;
+  if (!payload || typeof payload !== 'object') return [];
+  const rows = payload.Data ?? payload.data ?? payload.orders ?? payload.items ?? payload.sms;
+  return Array.isArray(rows) ? rows : [];
+}
+
+function mergeActivationSms(current, recovered) {
+  if (!current) return recovered || null;
+  if (!recovered?.sms?.length || current.sms?.length) return current;
+  const sms = recovered.sms;
+  const latestSms = sms[0] || null;
+  const providerStatus = String(current.providerStatus || current.status || '').toUpperCase();
+  const terminal = ['CANCELED', 'CANCELLED', 'TIMEOUT', 'BANNED', 'FINISHED'].includes(providerStatus);
+  return {
+    ...current,
+    sms,
+    latestSms,
+    latestCode: recovered.latestCode || latestSms?.code || '',
+    status: terminal ? providerStatus : 'RECEIVED',
+    messagePending: false
+  };
+}
+
+/**
+ * Load one activation from 5sim. Check is uncached. If that snapshot has no
+ * SMS yet, order history (and the rental inbox, when it applies) is consulted.
+ * An empty check is not treated as "no message".
+ */
+export async function loadActivationOrder(env, orderId) {
+  const id = sanitizeOrderId(orderId);
+  const current = publicOrderView(await fivesimFetch(env, `/user/check/${id}`, { fresh: true }));
+  if (!current?.id || current.id !== id) {
+    const error = new Error('Provider returned an invalid activation.');
+    error.status = 502;
+    throw error;
+  }
+  if (current.sms?.length) return current;
+
+  let merged = current;
+  try {
+    const history = await fivesimFetch(env, '/user/orders', {
+      fresh: true,
+      searchParams: {
+        category: 'activation',
+        limit: 100,
+        offset: 0,
+        order: 'id',
+        reverse: true
+      }
+    });
+    const recovered = activationHistoryRows(history)
+      .map((item) => publicOrderView(item))
+      .find((item) => item?.id === id);
+    merged = mergeActivationSms(merged, recovered);
+  } catch {
+    // The check response is still valid. The next poll can retry history.
+  }
+  if (merged.sms?.length) return merged;
+
+  try {
+    const inbox = await fivesimFetch(env, `/user/sms/inbox/${id}`, { fresh: true });
+    const rows = activationHistoryRows(inbox);
+    if (rows.length) {
+      merged = mergeActivationSms(
+        merged,
+        publicOrderView({
+          id,
+          phone: current.phone,
+          operator: current.operator,
+          product: current.product,
+          country: current.country,
+          expires: current.expires,
+          status: current.providerStatus,
+          sms: rows
+        })
+      );
+    }
+  } catch {
+    // Inbox is only implemented for rentals. Activations return 400.
+  }
+  return merged;
 }
 
 export function publicProfileView(profile) {

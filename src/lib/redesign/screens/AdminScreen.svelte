@@ -10,11 +10,11 @@
   import PasswordField from '../components/PasswordField.svelte';
   import Select from '../components/Select.svelte';
   import Textarea from '../components/Textarea.svelte';
+  import AdminNumbers from '../components/AdminNumbers.svelte';
   import AdminSharedAccountCard from '../components/AdminSharedAccountCard.svelte';
   import AdminMailbox from '../components/AdminMailbox.svelte';
   import {
     IconBrandGoogle,
-    IconCopy,
     IconCreditCard,
     IconKey,
     IconLogout,
@@ -25,8 +25,7 @@
     IconShieldLock,
     IconSparkles,
     IconTrash,
-    IconUsers,
-    IconX
+    IconUsers
   } from '../icons.js';
 
   /** @type {'loading' | 'need_auth' | 'forbidden' | 'ready' | 'error'} */
@@ -133,7 +132,6 @@
   ];
 
   $: selectedMessage = (inbox?.messages || []).find((message) => String(message.id) === String(selectedMessageId)) || null;
-  $: selectedOrder = orders.find((order) => String(order.id) === String(selectedOrderId)) || orders[0] || null;
   $: countryOptions = countries.map((country) => ({ value: country.slug, label: country.name }));
   $: currentCountry = countries.find((country) => country.slug === selectedCountry) || null;
   $: operatorOptions = [
@@ -763,8 +761,15 @@
       error = '';
     }
     try {
+      const previous = orders.find((order) => String(order.id) === orderId);
       const data = await adminApi('checkNumber', { id: orderId });
-      if (data.order) rememberOrder(data.order);
+      if (data.order) {
+        const arrived = !previous?.sms?.length && Boolean(data.order.sms?.length || data.order.latestCode);
+        rememberOrder(data.order);
+        if (arrived) {
+          notice = `SMS received · ${data.order.phone || 'number'}${data.order.latestCode ? ` · Code: ${data.order.latestCode}` : ''}`;
+        }
+      }
     } catch (err) {
       if (!silent) error = err?.message || 'Could not refresh number.';
     } finally {
@@ -788,6 +793,24 @@
       await loadCredits();
     } catch (err) {
       error = err?.message || 'Cancel failed.';
+    } finally {
+      numbersBusy = false;
+    }
+  }
+
+  async function removeNumber(id) {
+    const orderId = String(id || '').trim();
+    if (!orderId) return;
+    numbersBusy = true;
+    error = '';
+    notice = '';
+    try {
+      await adminApi('removeNumber', { id: orderId });
+      orders = orders.filter((order) => String(order.id) !== orderId);
+      if (String(selectedOrderId) === orderId) selectedOrderId = '';
+      notice = 'Removed from history.';
+    } catch (err) {
+      error = err?.message || 'Could not remove that number.';
     } finally {
       numbersBusy = false;
     }
@@ -837,9 +860,13 @@
 
   onMount(() => {
     pollTimer = window.setInterval(() => {
-      if (selectedOrder?.id) refreshNumber(selectedOrder.id, { silent: true });
-      else if (numbersReady && ownerBypass && !numbersBusy) loadOrders().catch(() => {});
-    }, 3500);
+      if (!numbersReady || numbersBusy) return;
+      const open = orders
+        .filter((order) => !isClosedStatus(order.status) && String(order.status || '').toUpperCase() !== 'RECEIVED')
+        .slice(0, 6);
+      if (!open.length) return;
+      for (const order of open) refreshNumber(order.id, { silent: true });
+    }, 4000);
     mailboxPollTimer = window.setInterval(() => {
       refreshMailboxesSilent().catch(() => {});
     }, 4000);
@@ -1192,55 +1219,14 @@
             </Button>
           </div>
         </div>
-        <div class="overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-line)]">
-          <div
-            class="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--color-line)] bg-[var(--color-paper-2)] px-3 py-2 text-[10px] uppercase tracking-[0.06em] text-mute"
-          >
-            <span>Recent numbers</span>
-            <span>SMS / code</span>
-          </div>
-          {#each visibleOrders as order (order.id)}
-            <div class="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--color-line)] px-3 py-3 last:border-b-0 {String(selectedOrderId) === String(order.id) ? 'bg-[var(--color-paper-2)]' : ''}">
-              <button type="button" class="min-w-0 flex-1 text-left" on:click={() => (selectedOrderId = String(order.id))}>
-                <p class="font-mono text-[13px] font-medium text-ink">{order.phone || order.id}</p>
-                <p class="mt-1 text-[11px] text-mute">
-                  {prettySlug(order.product)} · {order.country || '—'} · {order.status || 'unknown'}
-                  {#if order.userId}· {order.userId}{/if}
-                </p>
-                {#if order.latestCode}
-                  <p class="mt-1 font-mono text-[16px] font-semibold tracking-[0.08em]">{order.latestCode}</p>
-                {/if}
-              </button>
-              <div class="flex flex-wrap items-center gap-1">
-                {#if order.phone}
-                  <IconButton label="Copy number" size="sm" on:click={() => copyText(order.phone, `Copied ${order.phone}`)}>
-                    <IconCopy size={14} stroke={1.7} />
-                  </IconButton>
-                {/if}
-                {#if order.latestCode}
-                  <Button size="sm" variant="ghost" on:click={() => copyText(order.latestCode, `Copied code ${order.latestCode}`)}>
-                    {order.latestCode}
-                  </Button>
-                {/if}
-                <IconButton label="Refresh" size="sm" disabled={numbersBusy} on:click={() => refreshNumber(order.id)}>
-                  <IconRefresh size={14} stroke={1.7} />
-                </IconButton>
-                {#if !isClosedStatus(order.status)}
-                  <IconButton label="Cancel number" size="sm" disabled={numbersBusy} on:click={() => cancelNumber(order.id)}>
-                    <IconX size={14} stroke={1.7} />
-                  </IconButton>
-                  <IconButton label="Finish number" size="sm" disabled={numbersBusy} on:click={() => finishNumber(order.id)}>
-                    <IconSparkles size={14} stroke={1.7} />
-                  </IconButton>
-                {/if}
-              </div>
-            </div>
-          {:else}
-            <p class="px-3 py-8 text-center text-[13px] text-mute">
-              {viewAdminId ? `No numbers for ${viewAdminId}.` : 'No numbers yet.'}
-            </p>
-          {/each}
-        </div>
+        <AdminNumbers
+          orders={visibleOrders}
+          busy={numbersBusy}
+          oncheck={refreshNumber}
+          oncancel={cancelNumber}
+          onremove={removeNumber}
+          oncopy={copyText}
+        />
       </section>
 
       <section class="rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)] p-4">

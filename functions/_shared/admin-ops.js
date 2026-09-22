@@ -11,6 +11,7 @@ function parseAllowlist(value) {
 import { stripeRequest } from './billing.js';
 import {
   fivesimFetch,
+  loadActivationOrder,
   normalizeCountries,
   normalizeProducts,
   POPULAR_COUNTRIES,
@@ -116,6 +117,7 @@ export async function ensureAdminOpsTables(env) {
 
   for (const statement of [
     `ALTER TABLE admin_number_orders ADD COLUMN payload TEXT NOT NULL DEFAULT '{}'`,
+    `ALTER TABLE admin_number_orders ADD COLUMN credit_refunded INTEGER NOT NULL DEFAULT 0`,
     `ALTER TABLE admin_shared_accounts ADD COLUMN created_at TEXT NOT NULL DEFAULT ''`
   ]) {
     try {
@@ -516,13 +518,63 @@ function serializeOrder(order, userId) {
   };
 }
 
-async function upsertNumberOrder(env, userId, order) {
-  const view = serializeOrder(order, userId);
+const CLOSED_NUMBER_STATUSES = new Set(['CANCELED', 'CANCELLED', 'TIMEOUT', 'BANNED', 'FINISHED', 'EXPIRED']);
+
+function isClosedNumberStatus(status) {
+  return CLOSED_NUMBER_STATUSES.has(String(status || '').trim().toUpperCase());
+}
+
+function parseStoredNumber(row) {
+  if (!row) return null;
+  let payload = {};
+  try {
+    payload = JSON.parse(row.payload || '{}');
+  } catch {
+    payload = {};
+  }
+  return {
+    ...payload,
+    id: String(row.id || payload.id || ''),
+    userId: row.user_id || payload.userId || '',
+    phone: row.phone || payload.phone || '',
+    country: row.country || payload.country || '',
+    operator: row.operator || payload.operator || '',
+    product: row.product || payload.product || '',
+    status: row.status || payload.status || '',
+    sms: Array.isArray(payload.sms) ? payload.sms : [],
+    latestCode: payload.latestCode || '',
+    latestSms: payload.latestSms || null,
+    creditSpent: payload.creditSpent,
+    creditRefunded: Number(row.credit_refunded || 0) === 1,
+    createdAt: row.created_at
+  };
+}
+
+async function readNumberOrder(env, id) {
+  const row = await env.DB.prepare('SELECT * FROM admin_number_orders WHERE id = ?').bind(id).first();
+  return parseStoredNumber(row);
+}
+
+function preserveStoredSms(view, previous, creditSpent) {
+  const next = { ...view };
+  if (creditSpent != null) next.creditSpent = Boolean(creditSpent);
+  else if (previous && previous.creditSpent != null) next.creditSpent = Boolean(previous.creditSpent);
+  if (next.sms?.length || !previous?.sms?.length) return next;
+  const sms = previous.sms;
+  return {
+    ...next,
+    sms,
+    latestSms: previous.latestSms || sms[0] || null,
+    latestCode: previous.latestCode || sms[0]?.code || '',
+    status: isClosedNumberStatus(next.status) ? next.status : 'RECEIVED'
+  };
+}
+
+async function upsertNumberOrder(env, userId, order, { creditSpent } = {}) {
+  const previous = order?.id ? await readNumberOrder(env, String(order.id)) : null;
+  const view = preserveStoredSms(serializeOrder(order, previous?.userId || userId), previous, creditSpent);
   if (!view.id) return view;
-  const existing = await env.DB.prepare('SELECT created_at FROM admin_number_orders WHERE id = ?')
-    .bind(view.id)
-    .first();
-  const created = existing?.created_at || nowIso();
+  const created = previous?.createdAt || nowIso();
   await env.DB.prepare(
     `INSERT INTO admin_number_orders
       (id, user_id, phone, country, operator, product, status, payload, created_at, updated_at)
@@ -539,7 +591,7 @@ async function upsertNumberOrder(env, userId, order) {
   )
     .bind(
       view.id,
-      normalizeUsername(userId) || '',
+      normalizeUsername(view.userId || userId) || '',
       view.phone || '',
       view.country || '',
       view.operator || '',
@@ -671,9 +723,10 @@ export async function buyAdminNumber(env, { userId, country, operator, product, 
   try {
     const order = await fivesimFetch(
       env,
-      `/user/buy/activation/${sanitizeCountry(country || 'usa')}/${sanitizeOperator(operator || 'any')}/${sanitizeProduct(product)}`
+      `/user/buy/activation/${sanitizeCountry(country || 'usa')}/${sanitizeOperator(operator || 'any')}/${sanitizeProduct(product)}`,
+      { fresh: true }
     );
-    const stored = await upsertNumberOrder(env, userId, order);
+    const stored = await upsertNumberOrder(env, userId, order, { creditSpent: credit.spent });
     return { order: stored, credit };
   } catch (error) {
     if (credit.spent) await refundNumberCredit(env, userId);
@@ -681,28 +734,90 @@ export async function buyAdminNumber(env, { userId, country, operator, product, 
   }
 }
 
+function smsCheckError(error) {
+  const status = Number(error?.status) || 502;
+  if (status >= 500 || status === 429) {
+    const wrapped = new Error('Couldn’t check SMS right now. Try again.');
+    wrapped.status = status === 429 ? 429 : 502;
+    return wrapped;
+  }
+  if (/invalid activation/i.test(String(error?.message || ''))) return error;
+  return error;
+}
+
 export async function checkAdminNumber(env, { id, userId }) {
   const orderId = sanitizeOrderId(id);
-  const order = await fivesimFetch(env, `/user/check/${orderId}`);
-  const stored = await upsertNumberOrder(env, userId, order);
+  const existing = await readNumberOrder(env, orderId);
+  let live;
+  try {
+    live = await loadActivationOrder(env, orderId);
+  } catch (error) {
+    throw smsCheckError(error);
+  }
+  const stored = await upsertNumberOrder(env, existing?.userId || userId, live, {
+    creditSpent: existing?.creditSpent
+  });
   return { order: stored };
+}
+
+async function claimNumberRefund(env, orderId) {
+  const result = await env.DB.prepare(
+    `UPDATE admin_number_orders
+     SET credit_refunded = 1, updated_at = ?
+     WHERE id = ? AND COALESCE(credit_refunded, 0) = 0`
+  )
+    .bind(nowIso(), orderId)
+    .run();
+  return Number(result?.meta?.changes || 0) === 1;
 }
 
 export async function cancelAdminNumber(env, { id, userId, refund = true }) {
   const orderId = sanitizeOrderId(id);
-  const existing = await env.DB.prepare('SELECT status FROM admin_number_orders WHERE id = ?')
-    .bind(orderId)
-    .first();
-  const order = await fivesimFetch(env, `/user/cancel/${orderId}`);
-  const stored = await upsertNumberOrder(env, userId, order);
+  const existing = await readNumberOrder(env, orderId);
+  const alreadyClosed = isClosedNumberStatus(existing?.status);
+  let order;
+  try {
+    order = await fivesimFetch(env, `/user/cancel/${orderId}`, { fresh: true });
+  } catch (error) {
+    const message = String(error?.message || '');
+    const alreadyGone = /cancel|expired|timeout|not found/i.test(message);
+    if (!alreadyGone) throw error;
+    order = {
+      ...(existing || {}),
+      id: orderId,
+      status: 'CANCELED'
+    };
+  }
+  const stored = await upsertNumberOrder(env, existing?.userId || userId, order, {
+    creditSpent: existing?.creditSpent
+  });
   let credit = null;
-  const alreadyClosed = ['CANCELED', 'CANCELLED', 'TIMEOUT', 'BANNED', 'FINISHED'].includes(
-    String(existing?.status || '').toUpperCase()
-  );
-  if (refund && !alreadyClosed) {
-    credit = await refundNumberCredit(env, userId);
+  const spentCredit = existing?.creditSpent !== false;
+  if (refund && !alreadyClosed && spentCredit && existing) {
+    const claimed = await claimNumberRefund(env, orderId);
+    if (claimed) {
+      try {
+        credit = await refundNumberCredit(env, existing.userId || userId);
+      } catch (error) {
+        await env.DB.prepare('UPDATE admin_number_orders SET credit_refunded = 0 WHERE id = ?')
+          .bind(orderId)
+          .run();
+        throw error;
+      }
+    }
   }
   return { order: stored, credit };
+}
+
+export async function removeAdminNumber(env, { id }) {
+  const orderId = sanitizeOrderId(id);
+  const existing = await readNumberOrder(env, orderId);
+  if (!existing) return { removed: true, id: orderId };
+  if (!isClosedNumberStatus(existing.status)) {
+    fail('Cancel the active number before removing it from history.', 409);
+  }
+  await env.DB.prepare('DELETE FROM admin_number_orders WHERE id = ?').bind(orderId).run();
+  return { removed: true, id: orderId };
 }
 
 export async function finishAdminNumber(env, { id, userId }) {

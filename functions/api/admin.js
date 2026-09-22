@@ -24,6 +24,7 @@ import {
   listNumberCreditBalances,
   listNumberOrders,
   listPermanentMailboxes,
+  removeAdminNumber,
   listSharedAccounts,
   loadPermanentInbox,
   numberCatalog,
@@ -444,6 +445,11 @@ export async function onRequestPost({ request, env }) {
         userId: admin.email
       });
       return json({ ok: true, ...finished });
+    }
+
+    if (action === 'removeNumber') {
+      const removed = await removeAdminNumber(env, { id: body.id || body.orderId });
+      return json({ ok: true, ...removed });
     }
 
     return json({ error: 'Unknown admin action.' }, 400);

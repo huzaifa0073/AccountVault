@@ -911,6 +911,7 @@ test('SMS checks ignore failed inventory and preserve balances on provider failu
     if (path.includes('/guest/')) return new Response('unavailable', {status:503});
     if (failSms) throw new Error('Provider timeout');
     if (path.endsWith('/user/orders')) return Response.json({Data:[]});
+    if (path.includes('/user/sms/inbox/')) return new Response('not an activation inbox', { status: 400 });
     assert.equal(path, '/v1/user/check/98765');
     return Response.json({id:98765,status:'PENDING',sms:[]});
   };
@@ -923,7 +924,7 @@ test('SMS checks ignore failed inventory and preserve balances on provider failu
     const checked = await call('check');
     assert.equal(checked.status,200);
     assert.equal((await checked.json()).order.status,'WAITING');
-    assert.deepEqual(paths, ['/v1/user/check/98765','/v1/user/orders']);
+    assert.deepEqual(paths, ['/v1/user/check/98765','/v1/user/orders','/v1/user/sms/inbox/98765']);
     failSms = true;
     const failed = await call('check');
     assert.equal(failed.status,502);

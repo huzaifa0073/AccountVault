@@ -16,6 +16,7 @@ import {
   normalizeProducts,
   POPULAR_COUNTRIES,
   POPULAR_PRODUCTS,
+  loadActivationOrder,
   publicOrderView,
   sanitizeCountry,
   sanitizeOperator,
@@ -96,62 +97,8 @@ function mergeStoredSms(publicOrder, storedOrder) {
   };
 }
 
-function activationHistoryRows(payload) {
-  if (Array.isArray(payload)) return payload;
-  if (!payload || typeof payload !== 'object') return [];
-  const rows = payload.Data ?? payload.data ?? payload.orders ?? payload.items;
-  return Array.isArray(rows) ? rows : [];
-}
-
-function mergeProviderSms(publicOrder, recoveredOrder) {
-  if (!publicOrder || publicOrder.sms?.length || !recoveredOrder?.sms?.length) return publicOrder;
-  const sms = recoveredOrder.sms;
-  const latestSms = sms[0] || null;
-  return {
-    ...publicOrder,
-    sms,
-    latestSms,
-    latestCode: recoveredOrder.latestCode || latestSms?.code || '',
-    messagePending: false
-  };
-}
-
-/**
- * 5sim can briefly report an activation as RECEIVED before its check response
- * includes the message. Its activation history is a second authoritative view
- * of the same order and often already contains that payload. Match by the
- * exact provider order id so an SMS from another activation can never leak.
- */
 async function loadProviderOrder(env, orderId) {
-  const current = assertProviderOrder(
-    publicOrderView(await fivesimFetch(env, `/user/check/${orderId}`, { fresh: true })),
-    orderId
-  );
-  // A provider order can move from RECEIVED-without-payload to TIMEOUT before
-  // the next poll. History may still hold the SMS, so recover for every empty
-  // activation snapshot rather than only while status remains RECEIVED.
-  if (current.sms?.length) return current;
-
-  try {
-    const history = await fivesimFetch(env, '/user/orders', {
-      fresh: true,
-      searchParams: {
-        category: 'activation',
-        limit: 100,
-        offset: 0,
-        order: 'id',
-        reverse: true
-      }
-    });
-    const recovered = activationHistoryRows(history)
-      .map((item) => publicOrderView(item))
-      .find((item) => item?.id === orderId);
-    return mergeProviderSms(current, recovered);
-  } catch {
-    // Keep the valid check response. The next poll can retry recovery without
-    // turning a temporary history failure into a failed burner-number check.
-    return current;
-  }
+  return assertProviderOrder(await loadActivationOrder(env, orderId), orderId);
 }
 
 async function loadCountries(env) {
