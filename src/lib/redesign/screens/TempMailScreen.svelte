@@ -418,13 +418,13 @@
     </div>
   {/if}
 
-  <div class="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[minmax(200px,240px)_minmax(240px,340px)_minmax(0,1fr)]">
-    <aside class="tm-address-pane flex min-h-0 flex-col border-r border-[var(--color-line)] bg-[var(--color-paper)] max-lg:max-h-[168px] max-lg:border-b max-lg:border-r-0 {selectedMessage ? 'max-lg:hidden' : ''}">
-      <div class="flex items-center justify-between gap-2 px-3 pb-1.5 pt-3">
+  <div class="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[180px_minmax(0,1fr)] 2xl:grid-cols-[190px_minmax(280px,330px)_minmax(0,1fr)]">
+    <aside class="tm-address-pane flex min-h-0 flex-col border-r border-[var(--color-line)] bg-[var(--color-paper)] max-lg:max-h-[128px] max-lg:border-b max-lg:border-r-0 {selectedMessage ? 'max-lg:hidden' : ''}">
+      <div class="flex items-center justify-between gap-2 px-3 pb-1 pt-2.5">
         <p class="text-[11px] font-medium uppercase tracking-[0.08em] text-mute-2">Addresses</p>
         <span class="text-[11px] tabular-nums text-mute">{mailboxes.length}</span>
       </div>
-      <ul class="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+      <ul class="min-h-0 flex-1 overflow-y-auto px-1.5 pb-1.5">
         {#each mailboxes as box (box.address)}
           {@const parts = splitAddress(box.address)}
           {@const active = box.address === mailbox?.address}
@@ -460,27 +460,14 @@
       </ul>
     </aside>
 
-    <div class="min-h-0 overflow-y-auto border-[var(--color-line)] px-3 py-3 lg:border-r {selectedMessage ? 'max-lg:hidden' : ''}">
+    <div class="min-h-0 overflow-y-auto border-[var(--color-line)] px-3 py-3 2xl:border-r {selectedMessage ? 'max-2xl:hidden' : ''}">
       {#if mailbox}
-        <section class="rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)] px-3 py-3">
-          <div class="flex items-center justify-between gap-2">
-            <p class="min-w-0 text-[12px] text-mute">
-              Active address
-              {#if mailbox.kept}<span class="font-medium text-ink-2">· Saved</span>{/if}
-            </p>
-            <button
-              type="button"
-              class="inline-flex h-9 shrink-0 items-center gap-1 rounded-full px-2.5 text-[13px] font-medium text-danger transition-colors hover:bg-[color-mix(in_oklab,var(--color-danger)_10%,transparent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)] disabled:opacity-40"
-              aria-label={`Remove mailbox ${mailbox.address}`}
-              disabled={busy}
-              on:click={requestMailboxRemoval}
-            >
-              <IconTrash size={15} stroke={1.7} />
-              Remove
-            </button>
+        <section class="flex flex-wrap items-center gap-x-2 gap-y-1.5 border-b border-[var(--color-line)] pb-2.5">
+          <div class="flex min-w-0 flex-1 items-center gap-2">
+            <p class="min-w-0 truncate font-mono text-[13px] font-medium tracking-tight text-ink" title={mailbox.address}>{mailbox.address}</p>
+            {#if mailbox.kept}<span class="shrink-0 text-[11px] text-mute">Saved</span>{/if}
           </div>
-          <div class="flex flex-wrap items-center gap-1.5">
-            <p class="min-w-0 flex-1 break-all font-mono text-[14px] tracking-tight text-ink">{mailbox.address}</p>
+          <div class="flex shrink-0 items-center gap-1">
             <CopyButton value={mailbox.address} label="Copy address" />
             {#if !mailbox.kept}
               <Button variant="secondary" size="sm" disabled={busy} on:click={keepCurrent}>
@@ -488,6 +475,16 @@
                 Save
               </Button>
             {/if}
+            <button
+              type="button"
+              class="inline-flex h-9 shrink-0 items-center gap-1 rounded-full px-2 text-[12px] font-medium text-danger transition-colors hover:bg-[color-mix(in_oklab,var(--color-danger)_10%,transparent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)] disabled:opacity-40"
+              aria-label={`Remove mailbox ${mailbox.address}`}
+              disabled={busy}
+              on:click={requestMailboxRemoval}
+            >
+              <IconTrash size={15} stroke={1.7} />
+              Remove
+            </button>
           </div>
         </section>
 
@@ -579,12 +576,12 @@
       {/if}
     </div>
 
-    <section class="min-h-0 overflow-y-auto bg-[var(--color-paper)] {!selectedMessage ? 'max-lg:hidden' : ''}">
+    <section class="min-h-0 overflow-y-auto bg-[var(--color-paper)] {!selectedMessage ? 'max-2xl:hidden' : ''}">
       {#if selectedMessage}
         <article class="flex min-h-full flex-col" transition:fly={{ y: 8, duration: 180, easing: cubicOut }}>
           <header class="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-[var(--color-line)] bg-[var(--color-paper)] px-4 py-3">
             <div class="min-w-0">
-              <button type="button" class="mb-1 text-[13px] text-mute lg:hidden" on:click={() => (selectedMessageId = '')}>
+              <button type="button" class="mb-1 text-[13px] text-mute 2xl:hidden" on:click={() => (selectedMessageId = '')}>
                 ← Inbox
               </button>
               <h2 class="truncate text-[16px] font-semibold tracking-[-0.02em] text-ink">
@@ -775,7 +772,7 @@
 
   .tm-address-main {
     min-width: 0;
-    padding: 7px 6px 7px 10px;
+    padding: 6px 4px 6px 8px;
     text-align: left;
   }
 
