@@ -412,19 +412,21 @@ export async function onRequestPost({ request, env }) {
   }
 
   if (action === 'delete') {
-    const target = requestedAddress || (await activeMailboxForUser(env, user.userId))?.address;
-    if (!target) return json(withPlan(entitlement, { ready: true, mailbox: null, mailboxes: [] }));
-    await env.DB.prepare('DELETE FROM temp_mail_messages WHERE address = ? AND user_id = ?')
-      .bind(target, user.userId)
-      .run();
-    await env.DB.prepare('DELETE FROM temp_mailboxes WHERE address = ? AND user_id = ?')
-      .bind(target, user.userId)
-      .run();
+    if (!requestedAddress) return json({ error: 'Address is required.' }, 400);
+    const target = await mailboxByAddress(env, requestedAddress, user.userId);
+    if (!target) return json({ error: 'Inbox not found.' }, 404);
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM temp_mail_messages WHERE address = ? AND user_id = ?')
+        .bind(target.address, user.userId),
+      env.DB.prepare('DELETE FROM temp_mailboxes WHERE address = ? AND user_id = ?')
+        .bind(target.address, user.userId)
+    ]);
     const mailboxes = await listMailboxesForUser(env, user.userId);
     return json(
       withPlan(entitlement, {
         ready: true,
         mailbox: null,
+        unreadCount: await unreadTotal(env, user.userId),
         mailboxes: mailboxes.map((row) => mailboxPublicView(row, []))
       })
     );

@@ -37,6 +37,7 @@
   let error = '';
   let mailbox = null;
   let mailboxes = [];
+  let deleteMailboxTarget = null;
   let selectedMessageId = '';
   let pollTimer = null;
   let seenMessageIds = new Set();
@@ -152,17 +153,17 @@
   }
 
   async function refreshInbox({ silent = false } = {}) {
+    if (silent && busy) return;
     if (!silent) {
       busy = true;
       error = '';
     }
     try {
-      applyPayload(
-        await tempMailApi('inbox', {
-          address: mailbox?.address || preferredAddress || undefined
-        }),
-        { announce: silent }
-      );
+      const data = await tempMailApi('inbox', {
+        address: mailbox?.address || preferredAddress || undefined
+      });
+      if (silent && busy) return;
+      applyPayload(data, { announce: silent });
       if (!silent) flash('Inbox refreshed');
     } catch (err) {
       if (!silent) error = err.message || 'Could not refresh inbox.';
@@ -208,7 +209,7 @@
   }
 
   async function keepCurrent() {
-    if (!mailbox?.address) return;
+    if (!mailbox?.address || mailbox.kept || busy) return;
     busy = true;
     error = '';
     try {
@@ -217,6 +218,40 @@
       flash('Address saved');
     } catch (err) {
       error = err.message || 'Could not keep inbox.';
+    } finally {
+      busy = false;
+    }
+  }
+
+  function requestMailboxRemoval() {
+    if (!mailbox?.address || busy) return;
+    deleteMailboxTarget = mailbox;
+  }
+
+  async function removeMailbox() {
+    const target = deleteMailboxTarget;
+    if (!target?.address || busy) return;
+
+    busy = true;
+    error = '';
+    try {
+      applyPayload(await tempMailApi('delete', { address: target.address }));
+      if (preferredAddress === target.address) tempMailPreferredAddress.set('');
+      selectedMessageId = '';
+
+      const nextAddress = mailboxes[0]?.address;
+      if (nextAddress) {
+        try {
+          applyPayload(await tempMailApi('select', { address: nextAddress }));
+        } catch {
+          // The delete response already has the updated address list.
+        }
+      }
+
+      deleteMailboxTarget = null;
+      flash('Mailbox removed');
+    } catch (err) {
+      error = err.message || 'Could not remove mailbox.';
     } finally {
       busy = false;
     }
@@ -427,20 +462,32 @@
 
     <div class="min-h-0 overflow-y-auto border-[var(--color-line)] px-3 py-3 lg:border-r {selectedMessage ? 'max-lg:hidden' : ''}">
       {#if mailbox}
-        <section class="rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)] p-4">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="min-w-0">
-              <p class="text-[12px] text-mute">Active address</p>
-              <p class="truncate font-mono text-[14px] tracking-tight text-ink" title={mailbox.address}>{mailbox.address}</p>
-              <p class="mt-0.5 text-[11px] text-mute">{messageCountLabel(mailbox.messageCount ?? messages.length)}</p>
-            </div>
-            <div class="flex items-center gap-1">
-              <CopyButton value={mailbox.address} label="Copy address" size="md" />
+        <section class="rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)] px-3 py-3">
+          <div class="flex items-center justify-between gap-2">
+            <p class="min-w-0 text-[12px] text-mute">
+              Active address
+              {#if mailbox.kept}<span class="font-medium text-ink-2">· Saved</span>{/if}
+            </p>
+            <button
+              type="button"
+              class="inline-flex h-9 shrink-0 items-center gap-1 rounded-full px-2.5 text-[13px] font-medium text-danger transition-colors hover:bg-[color-mix(in_oklab,var(--color-danger)_10%,transparent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)] disabled:opacity-40"
+              aria-label={`Remove mailbox ${mailbox.address}`}
+              disabled={busy}
+              on:click={requestMailboxRemoval}
+            >
+              <IconTrash size={15} stroke={1.7} />
+              Remove
+            </button>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <p class="min-w-0 flex-1 break-all font-mono text-[14px] tracking-tight text-ink">{mailbox.address}</p>
+            <CopyButton value={mailbox.address} label="Copy address" />
+            {#if !mailbox.kept}
               <Button variant="secondary" size="sm" disabled={busy} on:click={keepCurrent}>
                 <IconBookmark size={15} stroke={1.7} />
-                {mailbox.kept ? 'Saved' : 'Keep address'}
+                Save
               </Button>
-            </div>
+            {/if}
           </div>
         </section>
 
@@ -643,6 +690,27 @@
     paywallOpen = true;
   }}
 />
+
+<Modal
+  open={Boolean(deleteMailboxTarget)}
+  title="Remove mailbox?"
+  subtitle="The address and every message in its inbox will be permanently deleted."
+  width="max-w-md"
+  dismissible={!busy}
+  onclose={() => (deleteMailboxTarget = null)}
+>
+  <p class="break-all rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-paper-2)] px-3 py-2 font-mono text-[13px] text-ink">
+    {deleteMailboxTarget?.address || ''}
+  </p>
+  <svelte:fragment slot="footer">
+    <div class="flex flex-wrap justify-end gap-2">
+      <Button variant="secondary" size="sm" disabled={busy} onclick={() => (deleteMailboxTarget = null)}>Cancel</Button>
+      <Button variant="danger" size="sm" disabled={busy} onclick={removeMailbox}>
+        {busy ? 'Removing…' : 'Remove mailbox'}
+      </Button>
+    </div>
+  </svelte:fragment>
+</Modal>
 
 <Modal
   open={Boolean(deleteTarget)}

@@ -145,6 +145,40 @@ test('complimentary Premium allowlist users can create a disposable inbox', asyn
   assert.ok(body.mailbox?.address);
 });
 
+test('removing a saved mailbox deletes its messages but preserves other inboxes', async () => {
+  const env = testEnv();
+  const username = createUser(env, 'mailbox-owner');
+  createUser(env, 'another-user');
+  await grantPremium(env, username);
+
+  const first = await (await tempMailRequest(env, { username, action: 'create' })).json();
+  const second = await (await tempMailRequest(env, { username, action: 'create' })).json();
+  const address = first.mailbox.address;
+  const otherAddress = second.mailbox.address;
+  await tempMailRequest(env, { username, action: 'keep', address });
+  env.DB.database.prepare(
+    `INSERT INTO temp_mail_messages (id, address, user_id, from_addr, subject, body_text, received_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`
+  ).run('mailbox-removal-message', address, username, 'sender@example.com', 'Code', '123456', new Date().toISOString());
+
+  const unauthorized = await tempMailRequest(env, { username: 'another-user', action: 'delete', address });
+  assert.equal(unauthorized.status, 404);
+  assert.equal(mailboxCount(env, username), 2);
+
+  const response = await tempMailRequest(env, { username, action: 'delete', address });
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.mailbox, null);
+  assert.equal(body.unreadCount, 0);
+  assert.deepEqual(body.mailboxes.map((box) => box.address), [otherAddress]);
+  assert.equal(mailboxCount(env, username), 1);
+  assert.equal(env.DB.database.prepare('SELECT COUNT(*) AS n FROM temp_mail_messages WHERE address = ?').get(address).n, 0);
+
+  const repeated = await tempMailRequest(env, { username, action: 'delete', address });
+  assert.equal(repeated.status, 404);
+  assert.equal(mailboxCount(env, username), 1);
+});
+
 test('Free users can list existing inboxes and still cannot allocate a new one via claim', async () => {
   const env = testEnv();
   const username = createUser(env, 'free-user');
