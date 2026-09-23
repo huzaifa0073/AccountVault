@@ -59,14 +59,18 @@
     {error}
     busy={snap.authBusy}
     googleBusy={snap.googleLoginBusy}
+    discordBusy={snap.discordLoginBusy}
     googleEmail={snap.accessEmail || ''}
+    authProvider={snap.accessProvider || ''}
     vaultMode={currentVaultMode}
     onContinueGoogle={continueGoogle}
     onMigrateGoogle={migrateGoogle}
     onGoogle={() => vault.signInWithGoogle()}
+    onDiscord={() => vault.signInWithDiscord()}
     onSignOutGoogle={() => vault.signOutGoogle()}
     on:submit={onSubmit}
     on:google={() => vault.signInWithGoogle()}
+    on:discord={() => vault.signInWithDiscord()}
     on:continueGoogle={continueGoogle}
     on:migrateGoogle={migrateGoogle}
     on:signOutGoogle={() => vault.signOutGoogle()}

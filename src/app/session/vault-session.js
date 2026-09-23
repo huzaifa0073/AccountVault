@@ -49,6 +49,7 @@ function createInitialSession() {
     authError: '',
     authBusy: false,
     googleLoginBusy: false,
+    discordLoginBusy: false,
     identityLoading: true,
     appBooting: true,
     forceCloudUnlock: false,
@@ -56,6 +57,7 @@ function createInitialSession() {
     hasLegacyData: false,
     cloudUsername: '',
     accessEmail: '',
+    accessProvider: '',
     accessProfileName: '',
     accessAvatarUrl: '',
     cloudAuthHash: '',
@@ -614,8 +616,10 @@ export function createVaultSession(hooks = {}) {
 
         const accessProfileName = String(identity.name ?? '').trim();
         const accessAvatarUrl = String(identity.picture ?? '').trim();
+        const accessProvider = identity.provider === 'discord' ? 'discord' : 'google';
         patch({
           accessEmail: identity.email,
+          accessProvider,
           accessProfileName,
           accessAvatarUrl,
           cloudUsername: identity.email
@@ -624,7 +628,7 @@ export function createVaultSession(hooks = {}) {
         identifyVaultUser(identity.email, {
           name: accessProfileName || displayNameFromIdentity(identity.email),
           email: identity.email,
-          accountType: 'google',
+          accountType: accessProvider,
           stage: 'auth'
         });
 
@@ -647,6 +651,11 @@ export function createVaultSession(hooks = {}) {
     window.location.assign('/api/auth/google/start');
   }
 
+  function signInWithDiscord() {
+    patch({ authError: '', discordLoginBusy: true });
+    window.location.assign('/api/auth/discord/start');
+  }
+
   async function signOutGoogle() {
     const signedOutEmail = snapshot().accessEmail;
     try {
@@ -656,6 +665,7 @@ export function createVaultSession(hooks = {}) {
     }
     patch({
       accessEmail: '',
+      accessProvider: '',
       accessProfileName: '',
       accessAvatarUrl: ''
     });
@@ -1084,6 +1094,7 @@ export function createVaultSession(hooks = {}) {
     lockVault,
     loadCloudIdentity,
     signInWithGoogle,
+    signInWithDiscord,
     signOutGoogle,
     currentSessionPin,
     currentVaultPayload,

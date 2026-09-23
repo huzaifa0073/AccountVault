@@ -7,6 +7,16 @@ SESSION_SECRET=replace-with-a-long-random-string-for-google-sign-in
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
 
+# Optional: Discord sign-in (OAuth2 scopes: identify, email)
+# Register these redirect URIs in the Discord Developer Portal (OAuth2).
+# Discord does not allow wildcard redirect URIs.
+#   Production: https://loginscout.com/api/auth/discord/callback
+#   Local Pages functions: http://127.0.0.1:8788/api/auth/discord/callback
+#   Preview: https://<preview-host>.pages.dev/api/auth/discord/callback
+# The callback origin is taken from the request, same as Google.
+DISCORD_CLIENT_ID=
+DISCORD_CLIENT_SECRET=
+
 # Optional: Stripe billing
 STRIPE_SECRET_KEY=
 STRIPE_WEBHOOK_SECRET=

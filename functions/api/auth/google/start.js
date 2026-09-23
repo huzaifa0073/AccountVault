@@ -1,11 +1,6 @@
 import { base64UrlEncode } from '../../../_shared/auth.js';
 import { googleCallbackUrl, redirectToAuthScreen } from '../../../_shared/google.js';
-
-function safeNextPath(value) {
-  const next = String(value || '').trim();
-  if (!next.startsWith('/') || next.startsWith('//') || next.includes('\\')) return '';
-  return next.slice(0, 200);
-}
+import { applyOAuthCookies, safeNextPath } from '../../../_shared/oauth.js';
 
 export async function onRequestGet({ request, env }) {
   if (!env.GOOGLE_CLIENT_ID) {
@@ -27,16 +22,7 @@ export async function onRequestGet({ request, env }) {
   const headers = new Headers({
     location: `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`
   });
-  headers.append(
-    'set-cookie',
-    `av_oauth_state=${encodeURIComponent(state)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600`
-  );
-  if (next) {
-    headers.append(
-      'set-cookie',
-      `av_oauth_next=${encodeURIComponent(next)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600`
-    );
-  }
+  applyOAuthCookies(headers, { state, next });
 
   return new Response(null, {
     status: 302,

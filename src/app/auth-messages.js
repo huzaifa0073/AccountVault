@@ -4,10 +4,19 @@ export function googleAuthErrorMessage(code) {
     google_cancelled: 'Google sign-in was cancelled. Try again or use your vault username.',
     google_request: 'That Google sign-in request expired. Please try again.',
     google_exchange: 'Google could not complete the sign-in. Please try again.',
-    google_identity: 'Google did not return a verified email address for this account.'
+    google_identity: 'Google did not return a verified email address for this account.',
+    discord_config: 'Discord sign-in is not available yet. You can still use Google or your vault username.',
+    discord_cancelled: 'Discord sign-in was cancelled. Try again, or use Google or your vault username.',
+    discord_request: 'That Discord sign-in request expired. Please try again.',
+    discord_exchange: 'Discord could not complete the sign-in. Please try again.',
+    discord_identity: 'Discord did not return a verified email address for this account.'
   };
 
-  return messages[code] ?? 'Google sign-in could not be completed. Please try again.';
+  if (messages[code]) return messages[code];
+  if (String(code || '').startsWith('discord_')) {
+    return 'Discord sign-in could not be completed. Please try again.';
+  }
+  return 'Google sign-in could not be completed. Please try again.';
 }
 
 export function summarizeCloudBackup(status = '') {

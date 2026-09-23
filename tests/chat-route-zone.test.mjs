@@ -27,7 +27,7 @@ test('welcome copy and replies follow the current page zone', () => {
   assert.equal(dashboard.replies[0].id, 'start-account-draft');
 
   const auth = getNode('welcome', { zone: 'auth' });
-  assert.match(auth.messages[1].text, /Google Sign-In/i);
+  assert.match(auth.messages[1].text, /Google or Discord sign-in/i);
   assert.equal(auth.replies[0].id, 'auth-help');
 
   const settings = getNode('welcome', { zone: 'settings' });

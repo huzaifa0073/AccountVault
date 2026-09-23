@@ -1,5 +1,6 @@
 import { clearCookieHeader, createSessionCookie, parseCookies, sessionCookieHeader } from '../../../_shared/auth.js';
 import { googleCallbackUrl, redirectToAuthScreen } from '../../../_shared/google.js';
+import { readOAuthNext } from '../../../_shared/oauth.js';
 
 export async function onRequestGet({ request, env }) {
   if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET || !env.SESSION_SECRET) {
@@ -53,15 +54,11 @@ export async function onRequestGet({ request, env }) {
 
   const session = await createSessionCookie(user.email, env.SESSION_SECRET, {
     name: user.name,
-    picture: user.picture
+    picture: user.picture,
+    provider: 'google'
   });
 
-  const cookies = parseCookies(request);
-  const rawNext = String(cookies.av_oauth_next || '').trim();
-  const next =
-    rawNext.startsWith('/') && !rawNext.startsWith('//') && !rawNext.includes('\\')
-      ? rawNext.slice(0, 200)
-      : '/';
+  const next = readOAuthNext(parseCookies(request));
 
   const headers = new Headers({ location: next || '/' });
   headers.append('set-cookie', sessionCookieHeader(session));

@@ -10,6 +10,7 @@
   import PasswordField from '../components/PasswordField.svelte';
   import {
     IconAlertTriangle,
+    IconBrandDiscord,
     IconBrandGoogle,
     IconDeviceGamepad2,
     IconMail,
@@ -26,11 +27,15 @@
   export let error = '';
   export let busy = false;
   export let googleBusy = false;
-  /** Set when a Google identity is already connected. */
+  export let discordBusy = false;
+  /** Set when a Google or Discord identity is already connected. */
   export let googleEmail = '';
+  /** @type {'google' | 'discord' | ''} */
+  export let authProvider = '';
   /** @type {'login' | 'signup' | 'unlock' | 'setup' | 'migrate'} */
   export let vaultMode = '';
   export let onGoogle = () => {};
+  export let onDiscord = () => {};
   export let onContinueGoogle = () => {};
   export let onSignOutGoogle = () => {};
   export let onMigrateGoogle = () => {};
@@ -61,11 +66,13 @@
   ];
 
   $: isSignup = mode === 'signup';
+  $: providerLabel = authProvider === 'discord' ? 'Discord' : 'Google';
+  $: oauthBusy = googleBusy || discordBusy;
   $: eyebrow = isSignup ? 'Sign up' : 'Sign in';
   $: title = isSignup ? 'Create your account' : 'Welcome back';
   $: subtitle = googleEmail
     ? migrating
-      ? 'Enter the old 4-digit PIN once to move this vault to Google.'
+      ? `Enter the old 4-digit PIN once to move this vault to ${providerLabel}.`
       : 'Continue to open your encrypted vault.'
     : isSignup
       ? 'Choose a username and a 4-digit PIN to get started.'
@@ -187,11 +194,19 @@
         <div
           class="flex items-center gap-3 rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-paper-2)] px-3.5 py-3"
         >
-          <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--color-paper)] text-ink">
-            <IconBrandGoogle size={16} stroke={2} />
+          <span
+            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full {authProvider === 'discord'
+              ? 'bg-[#5865F2] text-white'
+              : 'bg-[var(--color-paper)] text-ink'}"
+          >
+            {#if authProvider === 'discord'}
+              <IconBrandDiscord size={16} stroke={2} />
+            {:else}
+              <IconBrandGoogle size={16} stroke={2} />
+            {/if}
           </span>
           <span class="min-w-0 flex-1">
-            <span class="block text-[12px] text-mute">Signed in with Google</span>
+            <span class="block text-[12px] text-mute">Signed in with {providerLabel}</span>
             <span class="block truncate text-[13px] font-medium text-ink">{googleEmail}</span>
           </span>
           <button
@@ -221,7 +236,7 @@
               />
             </div>
             <p class="text-[12px] leading-relaxed text-mute">
-              This Google account still has a PIN-encrypted vault. Enter that PIN once to move it over.
+              This {providerLabel} account still has a PIN-encrypted vault. Enter that PIN once to move it over.
             </p>
             <Button type="submit" size="lg" block disabled={busy}>{submitLabel}</Button>
           </form>
@@ -231,19 +246,36 @@
           </form>
         {/if}
       {:else}
-        <Button
-          variant="secondary"
-          block
-          size="lg"
-          disabled={googleBusy || busy}
-          onclick={() => {
-            onGoogle();
-            dispatch('google');
-          }}
-        >
-          <IconBrandGoogle size={18} stroke={2} />
-          {googleBusy ? 'Opening Google…' : 'Continue with Google'}
-        </Button>
+        <div class="grid gap-2.5">
+          <Button
+            variant="secondary"
+            block
+            size="lg"
+            disabled={oauthBusy || busy}
+            onclick={() => {
+              onGoogle();
+              dispatch('google');
+            }}
+          >
+            <IconBrandGoogle size={18} stroke={2} />
+            {googleBusy ? 'Opening Google…' : 'Continue with Google'}
+          </Button>
+
+          <Button
+            variant="secondary"
+            block
+            size="lg"
+            class="!border-transparent !bg-[#5865F2] !text-white hover:!bg-[#4752C4]"
+            disabled={oauthBusy || busy}
+            onclick={() => {
+              onDiscord();
+              dispatch('discord');
+            }}
+          >
+            <IconBrandDiscord size={18} stroke={2} />
+            {discordBusy ? 'Opening Discord…' : 'Continue with Discord'}
+          </Button>
+        </div>
 
         <Divider label="or continue with username" />
 

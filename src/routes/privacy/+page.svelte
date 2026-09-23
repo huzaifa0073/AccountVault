@@ -18,17 +18,17 @@
 <MarketingDocScreen
   kicker="Company"
   title="Privacy Policy"
-  lede="Last updated August 19, 2026. LoginScout is built to keep logins private. This page explains what we collect and why."
+  lede="Last updated September 23, 2026. LoginScout is built to keep logins private. This page explains what we collect and why."
   breadcrumbs={crumbs}
 >
   <h2 class="text-[18px] font-semibold tracking-[-0.03em] text-ink">Vault contents</h2>
   <p>
-    Logins, notes, MFA secrets, and other vault items are encrypted in your browser before they are stored. We cannot read a PIN-protected vault. If you use Google convenience mode, we store a random vault key and release it only to your authenticated Google session on this site.
+    Logins, notes, MFA secrets, and other vault items are encrypted in your browser before they are stored. We cannot read a PIN-protected vault. If you use Google or Discord convenience mode, we store a random vault key and release it only to your authenticated session for that verified email on this site.
   </p>
 
   <h2 class="text-[18px] font-semibold tracking-[-0.03em] text-ink">Account and billing</h2>
   <p>
-    We keep the username or Google identity needed to sign you in, plan status, and usage counters (for example account limits and monthly burner buys). Payments go through Stripe. We do not store full card numbers.
+    We keep the username, or the verified email from Google or Discord, needed to sign you in, plus the display name and picture those providers return for the session. We also keep plan status and usage counters (for example account limits and monthly burner buys). Payments go through Stripe. We do not store full card numbers.
   </p>
 
   <h2 class="text-[18px] font-semibold tracking-[-0.03em] text-ink">Optional tools</h2>

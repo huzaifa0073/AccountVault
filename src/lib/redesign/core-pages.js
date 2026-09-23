@@ -46,7 +46,7 @@ export const corePages = {
     steps: [
       {
         title: 'Create a free vault',
-        body: 'Sign up with a username and PIN, or continue with Google. The free plan holds up to five accounts with local encryption, notes, authenticator codes, and encrypted backups.'
+        body: 'Sign up with a username and PIN, or continue with Google or Discord. The free plan holds up to five accounts with local encryption, notes, authenticator codes, and encrypted backups.'
       },
       {
         title: 'Add the logins you already have',
@@ -136,8 +136,8 @@ export const corePages = {
         body: 'Username and PIN vaults derive a key in the browser. We cannot read a PIN-protected vault, and we cannot reset a forgotten PIN.'
       },
       {
-        title: 'Google convenience mode is different',
-        body: 'If you sign in with Google convenience mode, we store a vault key and release it only to your authenticated Google session on this site. That mode is not zero-knowledge. Privacy Policy has the exact wording.'
+        title: 'Google and Discord convenience mode is different',
+        body: 'If you sign in with Google or Discord, we store a vault key and release it only to your authenticated session for that verified email on this site. That mode is not zero-knowledge. Privacy Policy has the exact wording.'
       },
       {
         title: 'Premium sync is ciphertext',
@@ -151,7 +151,7 @@ export const corePages = {
     steps: [
       {
         title: 'Create a vault',
-        body: 'Pick a username and 4-digit PIN, or continue with Google. No card is required for the free plan.'
+        body: 'Pick a username and 4-digit PIN, or continue with Google or Discord. No card is required for the free plan.'
       },
       {
         title: 'Add library cards',
@@ -183,7 +183,7 @@ export const corePages = {
       {
         question: 'Where is my data stored?',
         answer:
-          'PIN vaults encrypt in the browser before storage. Optional cloud sync stores ciphertext. Google convenience mode stores a vault key for that Google session. See Privacy and Security.'
+          'PIN vaults encrypt in the browser before storage. Optional cloud sync stores ciphertext. Google or Discord convenience mode stores a vault key for that verified-email session. See Privacy and Security.'
       },
       {
         question: 'Can support recover my PIN?',
@@ -215,7 +215,7 @@ export const corePages = {
     title: 'LoginScout security: on-device encryption, PIN unlock, and what we cannot read',
     metaTitle: 'Security and encryption | LoginScout',
     description:
-      'How LoginScout encrypts vault contents in the browser, what Google convenience mode changes, and which claims we do not make. No invented certifications.',
+      'How LoginScout encrypts vault contents in the browser, what Google and Discord convenience mode changes, and which claims we do not make. No invented certifications.',
     lede:
       'This page restates what Privacy, Help, and the encryption guide already say. We do not list SOC 2, ISO 27001, pentest badges, or insurance — those are not published here.',
     primaryCta: 'Read the encryption guide',
@@ -244,8 +244,8 @@ export const corePages = {
         body: 'When Premium sync is on, the encrypted blob can be stored for that account. Unlocked contents are not uploaded as a readable list.'
       },
       {
-        title: 'Google convenience mode is not zero-knowledge',
-        body: 'We store a random vault key and release it only to your authenticated Google session on this site. Use a PIN vault if you need the stricter model.'
+        title: 'Google and Discord convenience mode is not zero-knowledge',
+        body: 'We store a random vault key and release it only to your authenticated Google or Discord session for that verified email on this site. Use a PIN vault if you need the stricter model.'
       }
     ],
     benefits: [
@@ -283,7 +283,7 @@ export const corePages = {
       {
         question: 'Is LoginScout zero-knowledge?',
         answer:
-          'PIN-protected vaults are encrypted in the browser and we cannot read them. Google convenience mode stores a vault key for that Google session, so it is not zero-knowledge. Say which mode you use before calling the product “zero-knowledge.”'
+          'PIN-protected vaults are encrypted in the browser and we cannot read them. Google or Discord convenience mode stores a vault key for that verified-email session, so it is not zero-knowledge. Say which mode you use before calling the product “zero-knowledge.”'
       },
       {
         question: 'Do you have a bug bounty?',
@@ -397,7 +397,7 @@ export const corePages = {
       {
         question: 'Is my vault encrypted?',
         answer:
-          'Username and PIN vaults are encrypted in the browser before they are stored. Optional cloud sync stores ciphertext. Google convenience mode is not zero-knowledge; it keeps a vault key for that Google session.'
+          'Username and PIN vaults are encrypted in the browser before they are stored. Optional cloud sync stores ciphertext. Google or Discord convenience mode is not zero-knowledge; it keeps a vault key for that verified-email session.'
       },
       {
         question: 'Does LoginScout auto-fill Steam or the browser?',
@@ -611,10 +611,10 @@ export const corePages = {
   integrations: {
     path: '/integrations',
     kicker: 'Integrations',
-    title: 'LoginScout integrations: Google sign-in, Stripe, and 5sim',
-    metaTitle: 'Integrations: Google sign-in, Stripe, and 5sim | LoginScout',
+    title: 'LoginScout integrations: Google and Discord sign-in, Stripe, and 5sim',
+    metaTitle: 'Integrations: Google and Discord sign-in, Stripe, and 5sim | LoginScout',
     description:
-      'LoginScout uses Google for optional sign-in, Stripe for Premium billing, and 5sim for burner numbers. There is no marketplace of hundreds of apps.',
+      'LoginScout uses Google and Discord for optional sign-in, Stripe for Premium billing, and 5sim for burner numbers. There is no marketplace of hundreds of apps.',
     lede:
       'This is the honest list — not a fake integrations directory. If a provider is down, burner SMS or billing can fail; Terms already says third-party numbers and inboxes are not guaranteed.',
     primaryCta: 'See pricing',
@@ -631,7 +631,11 @@ export const corePages = {
     steps: [
       {
         title: 'Google sign-in',
-        body: 'Optional convenience login. Convenience mode stores a vault key for that Google session and is not zero-knowledge.'
+        body: 'Optional convenience login. Convenience mode stores a vault key for that verified-email session and is not zero-knowledge.'
+      },
+      {
+        title: 'Discord sign-in',
+        body: 'Optional convenience login next to Google. A verified Discord email that matches an existing vault opens that vault. The same convenience-mode key rules apply.'
       },
       {
         title: 'Stripe',
@@ -664,7 +668,7 @@ export const corePages = {
       {
         heading: 'What you will actually see in the product',
         paragraphs: [
-          'Google is an optional sign-in button when you create a vault. It is not a Chrome password importer and it does not read Gmail. Convenience mode stores a vault key for that Google session — Security and Privacy spell out that this is not zero-knowledge.',
+          'Google and Discord are optional sign-in buttons when you create a vault. Google is not a Chrome password importer and it does not read Gmail. Discord sign-in uses the identify and email scopes so a verified email can open an existing vault. Convenience mode stores a vault key for that session — Security and Privacy spell out that this is not zero-knowledge.',
           'Stripe appears only when you upgrade to Premium. Checkout is Stripe-hosted. We do not keep the full card number; billing identifiers are what Privacy already lists.',
           '5sim is how Premium burner SMS is purchased. The short-lived number and inbound texts show in the vault so you can finish a signup you own. There is no 5sim account screen inside LoginScout, and availability follows that provider.',
           'Temp mail is issued by LoginScout for Premium vaults. It is listed here so nobody mistakes it for a Guerrilla Mail or Temp-Mail.org API. Free still stores whichever recovery address you type on the card.'

@@ -714,8 +714,8 @@ const integrationsFile = htmlPathFor('/integrations');
 if (existsSync(integrationsFile)) {
   const integrationsHtml = readFileSync(integrationsFile, 'utf8');
   const integrationsTitle = attr(integrationsHtml, /<title>([^<]+)<\/title>/i);
-  if (!/Google sign-in, Stripe, and 5sim/i.test(integrationsTitle)) {
-    errors.push('integrations title should name Google, Stripe, and 5sim');
+  if (!/Google and Discord sign-in, Stripe, and 5sim/i.test(integrationsTitle)) {
+    errors.push('integrations title should name Google, Discord, Stripe, and 5sim');
   }
   if (!/What you will actually see in the product/i.test(integrationsHtml)) {
     errors.push('integrations missing product-surface section');

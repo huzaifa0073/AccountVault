@@ -69,6 +69,11 @@ function normalizeSessionPicture(value) {
   }
 }
 
+function normalizeSessionProvider(value) {
+  const provider = String(value ?? '').trim().toLowerCase();
+  return provider === 'discord' || provider === 'google' ? provider : '';
+}
+
 export async function createSessionCookie(email, secret, identity = {}) {
   const session = {
     email: normalizeUsername(email),
@@ -76,8 +81,10 @@ export async function createSessionCookie(email, secret, identity = {}) {
   };
   const name = normalizeSessionName(identity.name);
   const picture = normalizeSessionPicture(identity.picture);
+  const provider = normalizeSessionProvider(identity.provider);
   if (name) session.name = name;
   if (picture) session.picture = picture;
+  if (provider) session.provider = provider;
 
   const payload = base64UrlEncode(JSON.stringify(session));
   const signature = await signValue(payload, secret);
@@ -101,7 +108,8 @@ export async function readSession(request, env) {
     return {
       email: normalizeUsername(session.email),
       name: normalizeSessionName(session.name),
-      picture: normalizeSessionPicture(session.picture)
+      picture: normalizeSessionPicture(session.picture),
+      provider: normalizeSessionProvider(session.provider)
     };
   } catch {
     return null;
