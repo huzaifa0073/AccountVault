@@ -3,7 +3,7 @@
   import Button from '../components/Button.svelte';
   import Modal from '../components/Modal.svelte';
   import { billingOptions, paywallFeatures } from '../demo-data.js';
-  import { IconCheck, IconLock, IconSparkles } from '../icons.js';
+  import { IconCheck, IconLock } from '../icons.js';
 
   export let open = false;
   export let selected = 'yearly';
@@ -69,7 +69,6 @@
       {#if busy}
         Opening secure checkout…
       {:else}
-        <IconSparkles size={16} stroke={1.8} />
         {checkoutLabel}
       {/if}
     </Button>
