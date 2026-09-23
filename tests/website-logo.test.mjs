@@ -5,6 +5,7 @@ import {
   accountNeedsWebsiteLogo,
   hasUsableAccountLogo,
   linksWithWebsiteUrl,
+  websiteUrlOnPlatformChange,
   websiteUrlFromAccount
 } from '../src/app/website-logo-client.js';
 import {
@@ -106,6 +107,14 @@ test('existing website links are reused when an account has no dedicated website
   const links = linksWithWebsiteUrl([], 'https://archivehd.net/dashboard', () => 'id-1');
   assert.equal(links[0].url, 'https://archivehd.net/dashboard');
   assert.equal(links[0].label, 'Website link');
+});
+
+test('changing platforms clears a temporary website URL without changing saved account URLs', () => {
+  const saved = { gameName: 'archivehd.net', websiteUrl: 'https://archivehd.net/dashboard' };
+  assert.equal(websiteUrlOnPlatformChange('archivehd.net', 'Fortnite', saved.websiteUrl), '');
+  assert.equal(websiteUrlOnPlatformChange('Fortnite', 'Other / Custom', 'https://www.fortnite.com/'), '');
+  assert.equal(websiteUrlOnPlatformChange('Steam', 'Steam', 'https://store.steampowered.com/'), 'https://store.steampowered.com/');
+  assert.equal(websiteUrlFromAccount(saved), 'https://archivehd.net/dashboard');
 });
 
 function pngResponse() {

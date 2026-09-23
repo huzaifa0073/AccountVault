@@ -3,6 +3,10 @@ import { websiteOriginFromUrl } from '../../functions/_shared/website-logo.js';
 
 export { websiteOriginFromUrl, builtinAccountLogo };
 
+export function websiteUrlOnPlatformChange(currentPlatform, nextPlatform, currentUrl) {
+  return currentPlatform === nextPlatform ? currentUrl : '';
+}
+
 export function websiteUrlFromAccount(account) {
   const direct = String(account?.websiteUrl || '').trim();
   if (direct) return direct;

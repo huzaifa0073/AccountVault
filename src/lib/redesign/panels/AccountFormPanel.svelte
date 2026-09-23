@@ -27,6 +27,7 @@
     builtinAccountLogo,
     requestWebsiteLogo,
     websiteOriginFromUrl,
+    websiteUrlOnPlatformChange,
     websiteUrlFromAccount
   } from '../../../app/website-logo-client.js';
   import {
@@ -141,6 +142,9 @@
   // Reload the draft each time the panel opens.
   $: if (open && !wasOpen) {
     wasOpen = true;
+    if (websiteTimer) window.clearTimeout(websiteTimer);
+    websiteTimer = null;
+    logoRequest += 1;
     form = account
       ? {
           ...emptyForm,
@@ -323,6 +327,19 @@
   }
 
   function onPlatform(name) {
+    if (form.platform !== name) {
+      if (websiteTimer) window.clearTimeout(websiteTimer);
+      websiteTimer = null;
+      logoRequest += 1;
+      logoBusy = false;
+      logoError = '';
+      lastWebsiteOrigin = '';
+      if (logoSource === 'website') {
+        form.logo = '';
+        logoSource = '';
+      }
+    }
+    form.websiteUrl = websiteUrlOnPlatformChange(form.platform, name, form.websiteUrl);
     form.platform = name;
     if (!form.title) form.title = name;
     const builtin = platformCatalog.find((p) => p.name === name)?.logo || builtinAccountLogo(name) || '';
@@ -531,7 +548,7 @@
           id="rd-form-website"
           class="min-w-0 flex-1"
           type="url"
-          placeholder="https://archivehd.net/dashboard"
+          placeholder="Enter a website URL"
           bind:value={form.websiteUrl}
           on:input={onWebsiteUrlInput}
         />
