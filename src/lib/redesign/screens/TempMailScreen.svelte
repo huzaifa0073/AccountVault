@@ -40,6 +40,8 @@
   let deleteMailboxTarget = null;
   let selectedMessageId = '';
   let pollTimer = null;
+  let mounted = false;
+  let seenPreferred = '';
   let seenMessageIds = new Set();
   let deleteTarget = null;
   let deleteBusy = false;
@@ -57,15 +59,22 @@
   $: credentials = snap.mailCredentials || { username: '', authHash: '' };
   $: paidPlan = snap.billing?.plan === 'premium' || snap.billing?.plan === 'pro';
   $: preferredAddress = $tempMailPreferredAddress || '';
+  $: if (mounted && String(preferredAddress || '').trim().toLowerCase() !== seenPreferred) {
+    void startSession();
+  }
   $: messages = mailbox?.messages || [];
   $: selectedMessage = messages.find((m) => m.id === selectedMessageId) || null;
   $: latest = messages.find((m) => m.code) || messages[0] || null;
   $: if (snap.upgradeOpen) paywallOpen = true;
 
   onMount(() => {
-    startSession();
+    mounted = true;
+    void startSession();
     pollTimer = window.setInterval(() => refreshInbox({ silent: true }), 12000);
-    return () => stopPolling();
+    return () => {
+      mounted = false;
+      stopPolling();
+    };
   });
 
   onDestroy(stopPolling);
@@ -125,22 +134,41 @@
     }
   }
 
+  function claimFailureIsFinal(err) {
+    const status = Number(err?.status || 0);
+    return err?.code === 'premium_required' || status === 400 || status === 401 || status === 403 || status === 404;
+  }
+
+  async function reopenPreferredAddress(address) {
+    let lastError = null;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        applyPayload(await tempMailApi('claim', { address }));
+        return;
+      } catch (err) {
+        lastError = err;
+        if (claimFailureIsFinal(err) || attempt === 1) break;
+      }
+    }
+    mailbox = null;
+    if (lastError?.code === 'premium_required') {
+      error = '';
+      return;
+    }
+    error = lastError?.message || 'Could not open that temp inbox.';
+  }
+
   async function startSession() {
+    const target = String(preferredAddress || '').trim().toLowerCase();
+    seenPreferred = target;
     busy = true;
     error = '';
     try {
-      if (preferredAddress) {
-        try {
-          applyPayload(await tempMailApi('claim', { address: preferredAddress }));
-          return;
-        } catch (err) {
-          if (err.code === 'premium_required') {
-            error = '';
-          }
-          /* fall through */
-        }
+      if (target) {
+        await reopenPreferredAddress(target);
+        return;
       }
-      applyPayload(await tempMailApi('inbox', { address: preferredAddress || undefined }));
+      applyPayload(await tempMailApi('inbox'));
     } catch (err) {
       if (err.code === 'premium_required') {
         error = '';

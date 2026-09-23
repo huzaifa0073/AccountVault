@@ -102,8 +102,15 @@
           applyPayload(claimed);
           startPolling();
           return;
-        } catch {
-          // Fall through to normal status/create.
+        } catch (err) {
+          if (err.code === 'premium_required') {
+            error = '';
+            onPremiumRequired();
+          } else {
+            error = err.message || 'Could not reopen that address.';
+          }
+          mailbox = null;
+          return;
         }
       }
 
