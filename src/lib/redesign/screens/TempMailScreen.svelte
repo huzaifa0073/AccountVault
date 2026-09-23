@@ -14,14 +14,17 @@
   import PaywallDialog from '../panels/PaywallDialog.svelte';
   import Modal from '../components/Modal.svelte';
   import TempMailHtmlBody from '$components/TempMailHtmlBody.svelte';
+  import TempMailComposeModal from '../components/TempMailComposeModal.svelte';
   import { appNav, categoryGroups, platformGroups } from '../nav.js';
   import { tempMailUnread } from '$lib/temp-mail-unread.js';
   import {
     IconBookmark,
+    IconCornerUpLeft,
     IconMail,
     IconMenu2,
     IconPlus,
     IconRefresh,
+    IconSend,
     IconTrash,
     IconX
   } from '../icons.js';
@@ -47,6 +50,33 @@
   let deleteBusy = false;
   let deleteFailed = false;
   let lightboxImage = null;
+  let composeOpen = false;
+  let composeInitial = null;
+
+  function openCompose(initial = null) {
+    composeInitial = initial;
+    composeOpen = true;
+  }
+
+  function handleReply(message) {
+    if (!message) return;
+    const quotedBody = (message.body || '').trim();
+    const replyBody = quotedBody
+      ? `\n\nOn ${message.receivedAt ? new Date(message.receivedAt).toLocaleDateString() : 'earlier'}, ${message.from || 'sender'} wrote:\n> ` +
+        quotedBody.split('\n').join('\n> ')
+      : '';
+    const subject = message.subject
+      ? message.subject.startsWith('Re:')
+        ? message.subject
+        : `Re: ${message.subject}`
+      : 'Re: (no subject)';
+    openCompose({
+      to: message.from || '',
+      subject,
+      body: replyBody,
+      isReplyOrForward: true
+    });
+  }
 
   $: snap = $state ?? {};
   $: vaultAccounts = snap.accounts ?? [];
@@ -415,6 +445,10 @@
         <IconRefresh size={16} stroke={1.7} />
         {busy ? 'Checking…' : 'Refresh'}
       </Button>
+      <Button variant="secondary" on:click={() => openCompose()}>
+        <IconSend size={15} stroke={1.8} />
+        <span>New message</span>
+      </Button>
       {#if paidPlan}
         <Button disabled={busy} on:click={createAddress}>
           <IconPlus size={16} stroke={1.9} />
@@ -620,6 +654,10 @@
               </p>
             </div>
             <div class="flex shrink-0 items-center gap-1">
+              <Button variant="ghost" size="sm" on:click={() => handleReply(selectedMessage)} title="Reply to this email">
+                <IconCornerUpLeft size={15} stroke={1.7} />
+                <span class="max-sm:hidden">Reply</span>
+              </Button>
               <IconButton label="Delete email" size="sm" class="hover:!bg-[color-mix(in_oklab,var(--color-danger)_14%,transparent)] hover:!text-danger" on:click={() => requestDelete(selectedMessage)}>
                 <IconTrash size={15} stroke={1.7} />
               </IconButton>
@@ -762,6 +800,18 @@
     </div>
   </svelte:fragment>
 </Modal>
+
+<TempMailComposeModal
+  bind:open={composeOpen}
+  {mailboxes}
+  defaultFrom={mailbox?.address || mailboxes[0]?.address || ''}
+  initialData={composeInitial}
+  {tempMailApi}
+  on:sent={() => {
+    flash('Message sent');
+    refreshInbox({ silent: true });
+  }}
+/>
 
 {#if lightboxImage}
   <div

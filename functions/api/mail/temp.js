@@ -12,6 +12,11 @@ import {
   tempMailDomain,
   uniqueConstraintFailed
 } from '../../_shared/temp-mail.js';
+import {
+  listSentMessages,
+  outboundProviderStatus,
+  sendOutboundEmail
+} from '../../_shared/outbound-mail.js';
 
 async function mailboxByAddress(env, address, userId) {
   return env.DB.prepare(
@@ -274,6 +279,46 @@ export async function onRequestPost({ request, env }) {
   const paid = isPaidPlan(entitlement.plan);
   const action = String(body.action || 'status').toLowerCase();
   const requestedAddress = normalizeRecipientAddress(body.address || '');
+
+  if (action === 'outbound-status') {
+    return json(
+      withPlan(entitlement, {
+        ready: true,
+        outbound: outboundProviderStatus(env)
+      })
+    );
+  }
+
+  if (action === 'sent') {
+    const sent = await listSentMessages(env, user.userId, body.limit);
+    return json(
+      withPlan(entitlement, {
+        ready: true,
+        sent
+      })
+    );
+  }
+
+  if (action === 'send') {
+    if (!paid) return premiumRequiredResponse(entitlement);
+    try {
+      const result = await sendOutboundEmail(env, user.userId, body);
+      return json(
+        withPlan(entitlement, {
+          ready: true,
+          ...result
+        })
+      );
+    } catch (err) {
+      return json(
+        withPlan(entitlement, {
+          error: err.message || 'Could not send email.',
+          code: err.code || 'send_failed'
+        }),
+        err.status || 500
+      );
+    }
+  }
 
   if (action === 'create') {
     if (!paid) return premiumRequiredResponse(entitlement);
