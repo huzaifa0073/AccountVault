@@ -1,4 +1,9 @@
-import { APEX_LEGENDS_LOGO_URL, LEGACY_BROKEN_ICON_URLS, LEGACY_FORTNITE_ICON_URLS } from './constants.js';
+import {
+  APEX_LEGENDS_LOGO_URL,
+  FORTNITE_LOGO_URL,
+  LEGACY_BROKEN_ICON_URLS,
+  LEGACY_FORTNITE_ICON_URLS
+} from './constants.js';
 import { GAME_LOGO_RULES, gameLogoForText } from '../lib/gameLogos.js';
 import {
   siApple,
@@ -42,7 +47,7 @@ export const platformOptions = [
   { name: 'Epic Games', logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/3/31/Epic_Games_logo.svg', brandColor: '#313131' },
   { name: 'Minecraft', logoUrl: '/brands/minecraft.png', brandColor: '#62b046' },
   { name: 'Roblox', logoUrl: '/brands/roblox.png', brandColor: '#e2231a' },
-  { name: 'Fortnite', logoUrl: '/brands/fortnite.png', brandColor: '#2f6fe4' },
+  { name: 'Fortnite', logoUrl: FORTNITE_LOGO_URL, brandColor: '#2f6fe4' },
   { name: 'Valorant', logoUrl: '/brands/valorant.png', brandColor: '#ff4655' },
   { name: 'Riot Games', logoUrl: 'https://cdn.simpleicons.org/riotgames/d32936', brandColor: '#d32936' },
   { name: 'Battle.net', logoUrl: '/brands/battle-net.png', brandColor: '#148eff' },
@@ -453,11 +458,15 @@ export function normalizeIconUrl(value) {
   const iconUrl = String(value ?? '').trim();
   if (!iconUrl) return '';
   if (LEGACY_BROKEN_ICON_URLS.has(iconUrl)) return APEX_LEGENDS_LOGO_URL;
-  if (LEGACY_FORTNITE_ICON_URLS.has(iconUrl)) return '/brands/fortnite.png';
+  if (LEGACY_FORTNITE_ICON_URLS.has(iconUrl)) return FORTNITE_LOGO_URL;
   return iconUrl;
 }
 
 export function accountIconFor(account) {
+  if (isFortniteName(account?.gameName)) {
+    return { type: 'image', src: FORTNITE_LOGO_URL, label: 'Fortnite' };
+  }
+
   const explicitIcon = normalizeIconUrl(account?.iconUrl);
   if (explicitIcon) return { type: 'image', src: explicitIcon };
 

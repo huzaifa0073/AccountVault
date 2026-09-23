@@ -18,6 +18,7 @@
   import Toggle from '../components/Toggle.svelte';
   import {
     buildCustomGameCatalog,
+    isFortniteName,
     platformOptions as catalogPlatforms
   } from '../../../app/catalog.js';
   import { categoryOptions, linkedAccountTypes, quickLinkTypes, statusOptions } from '../demo-data.js';
@@ -160,6 +161,11 @@
       : '';
     resetTempMailSession();
     const builtin = builtinAccountLogo(form.platform) || platformCatalog.find((p) => p.name === form.platform)?.logo;
+    if (isFortniteName(form.platform)) {
+      form.logo = builtin;
+      form.logoManual = false;
+      logoSource = 'platform';
+    }
     if (builtin && !form.logo && !form.logoManual) {
       form.logo = builtin;
       logoSource = 'platform';
@@ -320,6 +326,13 @@
     form.platform = name;
     if (!form.title) form.title = name;
     const builtin = platformCatalog.find((p) => p.name === name)?.logo || builtinAccountLogo(name) || '';
+    if (isFortniteName(name)) {
+      form.logo = builtin;
+      form.logoManual = false;
+      logoSource = 'platform';
+      touch();
+      return;
+    }
     if (builtin && !form.logoManual) {
       form.logo = builtin;
       logoSource = 'platform';

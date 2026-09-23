@@ -1,5 +1,5 @@
-import { EMAIL_PATTERN } from './constants.js';
-import { defaultGameIcon, normalizeIconUrl } from './catalog.js';
+import { EMAIL_PATTERN, FORTNITE_LOGO_URL } from './constants.js';
+import { defaultGameIcon, isFortniteName, normalizeIconUrl } from './catalog.js';
 import { parseAccountTags, serializeAccountTags } from './tags.js';
 
 export function blankForm() {
@@ -50,12 +50,15 @@ export function normalizeAccount(account) {
     account.service && account.service !== gameName ? account.service : '';
   const service = serializeAccountTags(parseAccountTags(rawService));
 
-  const logoManual = Boolean(account.logoManual);
+  const isFortnite = isFortniteName(gameName);
+  const logoManual = isFortnite ? false : Boolean(account.logoManual);
   return {
     gameName,
-    iconUrl: logoManual
-      ? normalizeIconUrl(account.iconUrl)
-      : normalizeIconUrl(account.iconUrl) || defaultGameIcon(gameName),
+    iconUrl: isFortnite
+      ? FORTNITE_LOGO_URL
+      : logoManual
+        ? normalizeIconUrl(account.iconUrl)
+        : normalizeIconUrl(account.iconUrl) || defaultGameIcon(gameName),
     service,
     // Older vaults can contain an account-level display name. Keep it intact so
     // loading, editing, and re-saving a vault never discards that legacy value.
