@@ -311,13 +311,32 @@ export async function onRequestPost({ request, env }) {
   }
 
   if (action === 'sent') {
-    const sent = await listSentMessages(env, user.userId, body.limit);
+    if (!requestedAddress) return json({ error: 'Mailbox address is required.' }, 400);
+    const owned = await mailboxByAddress(env, requestedAddress, user.userId);
+    if (!owned) return json({ error: 'Inbox not found.' }, 404);
+    const sent = await listSentMessages(env, user.userId, requestedAddress, body.limit, body.offset);
     return json(
       withPlan(entitlement, {
         ready: true,
         sent
       })
     );
+  }
+
+  if (action === 'delete-sent') {
+    const messageId = String(body.messageId || body.id || '').trim();
+    if (!requestedAddress || !messageId) {
+      return json({ error: 'Mailbox address and sent message ID are required.' }, 400);
+    }
+    const owned = await mailboxByAddress(env, requestedAddress, user.userId);
+    if (!owned) return json({ error: 'Inbox not found.' }, 404);
+    const result = await env.DB.prepare(
+      'DELETE FROM temp_mail_sent WHERE id = ? AND user_id = ? AND from_addr = ?'
+    )
+      .bind(messageId, user.userId, requestedAddress)
+      .run();
+    if (!result.meta?.changes) return json({ error: 'Sent message not found.' }, 404);
+    return json(withPlan(entitlement, { ready: true, deleted: true, id: messageId }));
   }
 
   if (action === 'send') {

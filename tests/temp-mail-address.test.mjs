@@ -106,7 +106,7 @@ test('create path allocates from user identity and keeps the compact temp-mail U
   assert.match(ui, /tm-address-local/);
   assert.match(ui, /messageCountLabel/);
   assert.match(ui, /class="tm-workspace"/);
-  assert.match(ui, /aria-label="Search mail"/);
+  assert.match(ui, /aria-label=\{mailView === 'sent' \? 'Search sent messages' : 'Search inbox'\}/);
   assert.match(ui, /class="tm-message-row"/);
   assert.match(ui, /class="tm-reader-toolbar"/);
   assert.match(ui, /class="tm-verification-code"/);
@@ -114,6 +114,21 @@ test('create path allocates from user identity and keeps the compact temp-mail U
   assert.match(ui, /max-width: 767px/);
   assert.match(ui, /mark-all-read/);
   assert.match(ui, /Load images|temp-mail-remote|TempMailHtmlBody/);
+});
+
+test('sent view is selected-mailbox scoped and does not participate in unread state', () => {
+  const api = readFileSync(new URL('../functions/api/mail/temp.js', import.meta.url), 'utf8');
+  const outbound = readFileSync(new URL('../functions/_shared/outbound-mail.js', import.meta.url), 'utf8');
+  const ui = readFileSync(new URL('../src/lib/redesign/screens/TempMailScreen.svelte', import.meta.url), 'utf8');
+  assert.match(api, /action === 'sent'[\s\S]*mailboxByAddress\(env, requestedAddress, user\.userId\)[\s\S]*listSentMessages\(env, user\.userId, requestedAddress/);
+  assert.match(api, /action === 'delete-sent'[\s\S]*DELETE FROM temp_mail_sent WHERE id = \? AND user_id = \? AND from_addr = \?/);
+  assert.match(outbound, /WHERE user_id = \? AND from_addr = \?/);
+  assert.match(ui, /class="tm-mail-view-tabs"/);
+  assert.match(ui, /tempMailApi\('sent', \{ address, limit: 40, offset \}\)/);
+  assert.match(ui, /message\.subject, message\.from, message\.to, message\.cc, message\.bcc/);
+  assert.match(ui, /class:tm-message-unread=\{mailView === 'inbox' && message\.unread\}/);
+  assert.match(ui, /This removes the message from your LoginScout sent history/);
+  assert.doesNotMatch(ui, /unsend/i);
 });
 
 test('verification codes stay strings, including leading zeros', () => {

@@ -434,18 +434,19 @@ export async function sendOutboundEmail(env, userId, payload = {}) {
   };
 }
 
-export async function listSentMessages(env, userId, limit = 40) {
+export async function listSentMessages(env, userId, fromAddress, limit = 40, offset = 0) {
   await ensureOutboundTables(env);
   const take = Math.min(Math.max(Number(limit) || 40, 1), 100);
+  const skip = Math.min(Math.max(Math.trunc(Number(offset) || 0), 0), 1000000);
 
   const { results } = await env.DB.prepare(
     `SELECT id, user_id, from_addr, to_addrs, cc_addrs, bcc_addrs, subject, body_text, body_html, attachments_json, status, sent_at
      FROM temp_mail_sent
-     WHERE user_id = ?
+     WHERE user_id = ? AND from_addr = ?
      ORDER BY sent_at DESC
-     LIMIT ?`
+     LIMIT ? OFFSET ?`
   )
-    .bind(userId, take)
+    .bind(userId, fromAddress, take, skip)
     .all();
 
   return (results || []).map((row) => ({

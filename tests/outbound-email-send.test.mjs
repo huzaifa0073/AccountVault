@@ -238,7 +238,8 @@ test('send delivers email, appends LoginScout footer, and records sent history',
     from: 'alice-1@loginscout.com',
     to: 'friend@gmail.com',
     subject: 'Meeting follow-up',
-    text: 'Thanks for the chat today.'
+    text: 'Thanks for the chat today.',
+    attachments: [{ name: 'agenda.txt', size: 12, mime: 'text/plain', dataUrl: 'data:text/plain;base64,SGVsbG8gd29ybGQ=' }]
   });
 
   assert.equal(res.status, 200);
@@ -247,13 +248,77 @@ test('send delivers email, appends LoginScout footer, and records sent history',
   assert.equal(data.message, 'Message sent');
 
   // Verify saved in temp_mail_sent
-  const sentRes = await request(env, { action: 'sent' });
+  const sentRes = await request(env, { action: 'sent', address: 'alice-1@loginscout.com' });
   assert.equal(sentRes.status, 200);
   const sentData = await sentRes.json();
   assert.equal(sentData.sent.length, 1);
   assert.equal(sentData.sent[0].subject, 'Meeting follow-up');
   assert.equal(sentData.sent[0].to, 'friend@gmail.com');
   assert.match(sentData.sent[0].body, /Sent with LoginScout secure email/);
+  assert.deepEqual(sentData.sent[0].attachments, [{ name: 'agenda.txt', size: 12, mime: 'text/plain' }]);
+});
+
+test('sent history is scoped to the selected mailbox and delete only removes that history row', async () => {
+  const env = testEnv();
+  grantPremium(env, 'alice@loginscout.com');
+  insertMailbox(env, { address: 'alice-1@loginscout.com', userId: 'alice@loginscout.com' });
+  insertMailbox(env, { address: 'alice-2@loginscout.com', userId: 'alice@loginscout.com' });
+
+  for (const [from, to, subject] of [
+    ['alice-1@loginscout.com', 'one@example.com', 'First mailbox'],
+    ['alice-1@loginscout.com', 'three@example.com', 'Another message'],
+    ['alice-2@loginscout.com', 'two@example.com', 'Second mailbox']
+  ]) {
+    const response = await request(env, { action: 'send', from, to, subject, text: `Sent from ${from}` });
+    assert.equal(response.status, 200);
+  }
+
+  const firstList = await request(env, { action: 'sent', address: 'alice-1@loginscout.com' });
+  const firstData = await firstList.json();
+  assert.equal(firstData.sent.length, 2);
+  assert.equal(firstData.sent[0].from, 'alice-1@loginscout.com');
+  assert.equal(firstData.sent[0].status, 'sent');
+  const olderPage = await request(env, { action: 'sent', address: 'alice-1@loginscout.com', limit: 1, offset: 1 });
+  const olderData = await olderPage.json();
+  assert.equal(olderData.sent.length, 1);
+  assert.notEqual(olderData.sent[0].id, firstData.sent[0].id);
+
+  const forbiddenAddress = await request(env, { action: 'delete-sent', address: 'alice-2@loginscout.com', messageId: firstData.sent[0].id });
+  assert.equal(forbiddenAddress.status, 404);
+  const retained = await request(env, { action: 'sent', address: 'alice-1@loginscout.com' });
+  assert.equal((await retained.json()).sent.length, 2);
+
+  const deleted = await request(env, { action: 'delete-sent', address: 'alice-1@loginscout.com', messageId: firstData.sent[0].id });
+  assert.equal(deleted.status, 200);
+  assert.equal((await deleted.json()).deleted, true);
+  assert.equal((await (await request(env, { action: 'sent', address: 'alice-1@loginscout.com' })).json()).sent.length, 1);
+  assert.equal((await (await request(env, { action: 'sent', address: 'alice-2@loginscout.com' })).json()).sent.length, 1);
+});
+
+test('sent history and deletion reject mailboxes owned by another user', async () => {
+  const env = testEnv();
+  grantPremium(env, 'alice@loginscout.com');
+  grantPremium(env, 'bob@loginscout.com');
+  insertMailbox(env, { address: 'alice-1@loginscout.com', userId: 'alice@loginscout.com' });
+  const sent = await request(env, {
+    action: 'send', from: 'alice-1@loginscout.com', to: 'friend@example.com', subject: 'Private', text: 'Alice message'
+  });
+  assert.equal(sent.status, 200);
+  const aliceMessage = (await (await request(env, { action: 'sent', address: 'alice-1@loginscout.com' })).json()).sent[0];
+
+  const read = await request(env, { action: 'sent', address: 'alice-1@loginscout.com' }, 'bob@loginscout.com');
+  assert.equal(read.status, 404);
+  const deletion = await request(env, {
+    action: 'delete-sent', address: 'alice-1@loginscout.com', messageId: aliceMessage.id
+  }, 'bob@loginscout.com');
+  assert.equal(deletion.status, 404);
+  assert.equal(env.DB.database.prepare('SELECT COUNT(*) AS count FROM temp_mail_sent WHERE id = ?').get(aliceMessage.id).count, 1);
+});
+
+test('sent actions require a mailbox address and message ID for deletion', async () => {
+  const env = testEnv();
+  assert.equal((await request(env, { action: 'sent' })).status, 400);
+  assert.equal((await request(env, { action: 'delete-sent', address: 'alice-1@loginscout.com' })).status, 400);
 });
 
 test('outbound-status returns provider status and reason if unconfigured', async () => {

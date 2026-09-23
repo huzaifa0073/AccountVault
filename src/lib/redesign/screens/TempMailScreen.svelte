@@ -42,6 +42,13 @@
   let error = '';
   let mailbox = null;
   let mailboxes = [];
+  let sentMessages = [];
+  let sentForAddress = '';
+  let mailView = 'inbox';
+  let sentBusy = false;
+  let sentRequestId = 0;
+  let sentOffset = 0;
+  let sentHasMore = false;
   let deleteMailboxTarget = null;
   let selectedMessageId = '';
   let mobileView = 'inbox';
@@ -52,6 +59,7 @@
   let seenPreferred = '';
   let seenMessageIds = new Set();
   let deleteTarget = null;
+  let deleteTargetView = 'inbox';
   let deleteBusy = false;
   let deleteFailed = false;
   let lightboxImage = null;
@@ -98,14 +106,15 @@
     void startSession();
   }
   $: messages = mailbox?.messages || [];
-  $: selectedMessage = messages.find((m) => m.id === selectedMessageId) || null;
+  $: selectedMessage = (mailView === 'sent' ? sentMessages : messages).find((m) => m.id === selectedMessageId) || null;
   $: selectedSender = senderParts(selectedMessage?.from || '');
   $: unreadMessages = messages.filter((message) => message.unread).length;
-  $: visibleMessages = messages.filter((message) => {
-    if (messageFilter === 'unread' && !message.unread) return false;
+  $: listMessages = mailView === 'sent' ? sentMessages : messages;
+  $: visibleMessages = listMessages.filter((message) => {
+    if (mailView === 'inbox' && messageFilter === 'unread' && !message.unread) return false;
     const query = messageQuery.trim().toLowerCase();
     if (!query) return true;
-    return [message.subject, message.from, message.preview, message.body]
+    return [message.subject, message.from, message.to, message.cc, message.bcc, message.preview, message.body]
       .some((value) => String(value || '').toLowerCase().includes(query));
   });
   $: if (snap.upgradeOpen) paywallOpen = true;
@@ -113,7 +122,10 @@
   onMount(() => {
     mounted = true;
     void startSession();
-    pollTimer = window.setInterval(() => refreshInbox({ silent: true }), 12000);
+    pollTimer = window.setInterval(() => {
+      if (mailView === 'sent') void loadSentMessages(mailbox?.address);
+      else void refreshInbox({ silent: true });
+    }, 12000);
     return () => {
       mounted = false;
       stopPolling();
@@ -272,6 +284,13 @@
     busy = true;
     error = '';
     selectedMessageId = '';
+    mailView = 'inbox';
+    sentMessages = [];
+    sentForAddress = '';
+    sentOffset = 0;
+    sentHasMore = false;
+    sentRequestId += 1;
+    sentBusy = false;
     mobileView = 'inbox';
     messageQuery = '';
     try {
@@ -280,6 +299,50 @@
       error = err.message || 'Could not open inbox.';
     } finally {
       busy = false;
+    }
+  }
+
+  function refreshCurrentView() {
+    if (mailView === 'sent') return loadSentMessages(mailbox?.address);
+    return refreshInbox();
+  }
+
+  async function loadSentMessages(address = mailbox?.address, { append = false } = {}) {
+    if (!address) return;
+    const requestId = ++sentRequestId;
+    const offset = append ? sentOffset : 0;
+    sentBusy = true;
+    try {
+      const data = await tempMailApi('sent', { address, limit: 40, offset });
+      if (requestId === sentRequestId && mailbox?.address === address && mailView === 'sent') {
+        const page = data.sent || [];
+        sentMessages = append ? [...sentMessages, ...page] : page;
+        sentForAddress = address;
+        sentOffset = offset + page.length;
+        sentHasMore = page.length === 40;
+        if (selectedMessageId && !sentMessages.some((message) => message.id === selectedMessageId)) {
+          selectedMessageId = '';
+        }
+      }
+    } catch (err) {
+      if (requestId === sentRequestId && mailbox?.address === address) error = err.message || 'Could not load sent messages.';
+    } finally {
+      if (requestId === sentRequestId) sentBusy = false;
+    }
+  }
+
+  function selectMailView(view) {
+    if (!mailbox || (view !== 'inbox' && view !== 'sent')) return;
+    mailView = view;
+    selectedMessageId = '';
+    messageQuery = '';
+    messageFilter = 'all';
+    mobileView = 'inbox';
+    if (view === 'sent' && sentForAddress !== mailbox.address) {
+      sentMessages = [];
+      sentOffset = 0;
+      sentHasMore = false;
+      void loadSentMessages(mailbox.address);
     }
   }
 
@@ -313,6 +376,13 @@
       applyPayload(await tempMailApi('delete', { address: target.address }));
       if (preferredAddress === target.address) tempMailPreferredAddress.set('');
       selectedMessageId = '';
+      mailView = 'inbox';
+      sentMessages = [];
+      sentForAddress = '';
+      sentOffset = 0;
+      sentHasMore = false;
+      sentRequestId += 1;
+      sentBusy = false;
 
       const nextAddress = mailboxes[0]?.address;
       if (nextAddress) {
@@ -337,6 +407,7 @@
   function requestDelete(message) {
     if (!message) return;
     deleteFailed = false;
+    deleteTargetView = mailView;
     deleteTarget = message;
   }
 
@@ -346,21 +417,40 @@
     deleteBusy = true;
     deleteFailed = false;
     const wasSelected = selectedMessageId === target.id;
-    const index = messages.findIndex((m) => m.id === target.id);
+    const targetView = deleteTargetView;
+    const sourceMessages = targetView === 'sent' ? sentMessages : messages;
+    const index = sourceMessages.findIndex((m) => m.id === target.id);
     try {
-      applyPayload(await tempMailApi('delete-message', { messageId: target.id }));
+      if (targetView === 'sent') {
+        await tempMailApi('delete-sent', { address: mailbox?.address, messageId: target.id });
+        sentMessages = sentMessages.filter((message) => message.id !== target.id);
+        sentOffset = Math.max(0, sentOffset - 1);
+      } else {
+        applyPayload(await tempMailApi('delete-message', { messageId: target.id }));
+      }
       deleteTarget = null;
       if (wasSelected) {
-        const remaining = mailbox?.messages || [];
+        const remaining = targetView === 'sent' ? sentMessages : mailbox?.messages || [];
         const next = remaining[Math.min(index, remaining.length - 1)] || null;
         selectedMessageId = next?.id || '';
       }
-      flash('Email deleted');
+      flash(targetView === 'sent' ? 'Removed from Sent history' : 'Email deleted');
     } catch (err) {
       deleteFailed = true;
       error = '';
     } finally {
       deleteBusy = false;
+    }
+  }
+
+  async function handleSent(event) {
+    const sent = event.detail;
+    flash('Message sent');
+    if (sent?.from && mailbox?.address === sent.from) {
+      sentForAddress = '';
+      sentOffset = 0;
+      sentHasMore = false;
+      if (mailView === 'sent') await loadSentMessages(sent.from);
     }
   }
 
@@ -384,6 +474,10 @@
     return date.toLocaleString([], {
       month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit'
     });
+  }
+
+  function firstRecipient(value) {
+    return String(value || '').split(',')[0].trim();
   }
 
   function senderParts(value) {
@@ -445,7 +539,7 @@
     }
   }
 
-  function returnToInbox() {
+  function returnToList() {
     selectedMessageId = '';
     mobileView = 'inbox';
   }
@@ -503,7 +597,7 @@
     </div>
 
     <div class="tm-page-actions">
-      <Button class="tm-page-refresh" variant="secondary" disabled={busy} on:click={() => refreshInbox()}>
+      <Button class="tm-page-refresh" variant="secondary" disabled={busy || sentBusy} on:click={refreshCurrentView}>
         <IconRefresh size={16} stroke={1.7} />
         <span>{busy ? 'Checking…' : 'Refresh'}</span>
       </Button>
@@ -511,7 +605,7 @@
         <IconSend size={15} stroke={1.8} />
         <span>New message</span>
       </Button>
-      <IconButton label={busy ? 'Checking inbox' : 'Refresh inbox'} class="tm-page-refresh-icon" disabled={busy} on:click={() => refreshInbox()}>
+      <IconButton label={sentBusy ? 'Refreshing sent messages' : busy ? 'Checking inbox' : mailView === 'sent' ? 'Refresh sent messages' : 'Refresh inbox'} class="tm-page-refresh-icon" disabled={busy || sentBusy} on:click={refreshCurrentView}>
         <IconRefresh size={16} stroke={1.7} />
       </IconButton>
       {#if paidPlan}
@@ -597,7 +691,7 @@
       class="tm-inbox-pane"
       class:tm-medium-hidden={Boolean(selectedMessage)}
       class:tm-mobile-hidden={mobileView !== 'inbox'}
-      aria-label="Inbox"
+      aria-label={mailView === 'sent' ? 'Sent messages' : 'Inbox'}
     >
       <div class="tm-inbox-toolbar">
         <div class="tm-inbox-heading">
@@ -606,28 +700,36 @@
               <IconChevronLeft size={17} stroke={1.8} />
             </IconButton>
             <div class="min-w-0">
-              <h2>Inbox</h2>
+              <h2>{mailView === 'sent' ? 'Sent' : 'Inbox'}</h2>
               <span>{mailbox?.address || (paidPlan ? 'Choose or create an address' : 'Premium mailbox')}</span>
             </div>
           </div>
-          {#if unreadMessages}
+          {#if mailView === 'inbox' && unreadMessages}
             <Button variant="secondary" size="sm" on:click={markAllRead} disabled={busy}>Mark all read</Button>
           {/if}
         </div>
+        {#if mailbox}
+          <div class="tm-mail-view-tabs" role="group" aria-label="Mailbox view">
+            <button type="button" aria-pressed={mailView === 'inbox'} class:active={mailView === 'inbox'} on:click={() => selectMailView('inbox')}>Inbox</button>
+            <button type="button" aria-pressed={mailView === 'sent'} class:active={mailView === 'sent'} on:click={() => selectMailView('sent')}>Sent</button>
+          </div>
+        {/if}
         <div class="tm-inbox-controls">
           <div class="tm-search">
             <IconSearch size={16} stroke={1.7} aria-hidden="true" />
-            <input aria-label="Search mail" bind:value={messageQuery} placeholder="Search mail" type="search" />
+            <input aria-label={mailView === 'sent' ? 'Search sent messages' : 'Search inbox'} bind:value={messageQuery} placeholder={mailView === 'sent' ? 'Search sent' : 'Search inbox'} type="search" />
             {#if messageQuery}
               <IconButton label="Clear search" size="sm" on:click={() => (messageQuery = '')}>
                 <IconX size={14} stroke={1.8} />
               </IconButton>
             {/if}
           </div>
-          <div class="tm-filter-switch" role="group" aria-label="Filter messages">
-            <button type="button" class:active={messageFilter === 'all'} aria-pressed={messageFilter === 'all'} on:click={() => (messageFilter = 'all')}>All</button>
-            <button type="button" class:active={messageFilter === 'unread'} aria-pressed={messageFilter === 'unread'} on:click={() => (messageFilter = 'unread')}>Unread{#if unreadMessages}<span>{unreadMessages}</span>{/if}</button>
-          </div>
+          {#if mailView === 'inbox'}
+            <div class="tm-filter-switch" role="group" aria-label="Filter messages">
+              <button type="button" class:active={messageFilter === 'all'} aria-pressed={messageFilter === 'all'} on:click={() => (messageFilter = 'all')}>All</button>
+              <button type="button" class:active={messageFilter === 'unread'} aria-pressed={messageFilter === 'unread'} on:click={() => (messageFilter = 'unread')}>Unread{#if unreadMessages}<span>{unreadMessages}</span>{/if}</button>
+            </div>
+          {/if}
         </div>
       </div>
 
@@ -662,7 +764,7 @@
         </div>
 
         <div class="tm-message-list-scroll">
-          {#if busy && !messages.length}
+          {#if (busy && mailView === 'inbox' && !messages.length) || (sentBusy && mailView === 'sent' && !sentMessages.length)}
             <div class="grid gap-2 p-3">
               {#each Array(3) as _}
                 <div
@@ -673,41 +775,52 @@
           {:else if visibleMessages.length}
             <ul class="tm-message-list">
               {#each visibleMessages as message (message.id)}
-                {@const sender = senderParts(message.from)}
+                {@const recipient = firstRecipient(message.to)}
+                {@const sender = mailView === 'sent' ? senderParts(recipient) : senderParts(message.from)}
                 <li>
                   <button
                     type="button"
                     class="tm-message-row"
                     class:selected={selectedMessageId === message.id}
-                    class:tm-message-unread={message.unread}
+                    class:tm-message-unread={mailView === 'inbox' && message.unread}
                     on:click={() => openMessage(message)}
                   >
                     <span class="tm-sender-avatar" aria-hidden="true">{(sender.name || 'M').slice(0, 1).toUpperCase()}</span>
                     <span class="tm-message-copy">
                       <span class="tm-message-sender-line">
-                        <span class="tm-message-sender">{sender.name}</span>
-                        <span class="tm-message-time">{formatTime(message.receivedAt || message.date)}</span>
+                        <span class="tm-message-sender">{mailView === 'sent' ? `To: ${message.to || 'Unknown recipient'}` : sender.name}</span>
+                        <span class="tm-message-time">{formatTime(message.sentAt || message.receivedAt || message.date)}</span>
                       </span>
                       <span class="tm-message-subject">{message.subject || '(no subject)'}</span>
                       <span class="tm-message-preview">{message.preview || message.body || ''}</span>
                     </span>
-                    {#if message.unread}<span class="tm-unread-dot" aria-label="Unread"></span>{/if}
+                    {#if mailView === 'inbox' && message.unread}<span class="tm-unread-dot" aria-label="Unread"></span>{/if}
                   </button>
                 </li>
               {/each}
             </ul>
+            {#if mailView === 'sent' && sentHasMore}
+              <div class="tm-load-older">
+                <Button variant="secondary" size="sm" disabled={sentBusy} on:click={() => loadSentMessages(mailbox?.address, { append: true })}>
+                  {sentBusy ? 'Loading…' : 'Load older sent messages'}
+                </Button>
+              </div>
+            {/if}
           {:else if messageQuery || messageFilter === 'unread'}
             <EmptyState title="No matching messages" body="Try a different search or switch back to all messages.">
               <svelte:fragment slot="icon"><IconSearch size={19} stroke={1.6} /></svelte:fragment>
+              {#if mailView === 'sent' && sentHasMore}
+                <Button variant="secondary" size="sm" disabled={sentBusy} on:click={() => loadSentMessages(mailbox?.address, { append: true })}>Load older sent messages</Button>
+              {/if}
               <Button variant="secondary" size="sm" on:click={() => { messageQuery = ''; messageFilter = 'all'; }}>Show all messages</Button>
             </EmptyState>
           {:else}
             <EmptyState
-              title="No mail yet"
-              body="Use this address for a signup or verification. New messages are checked automatically."
+              title={mailView === 'sent' ? 'No sent messages yet' : 'No mail yet'}
+              body={mailView === 'sent' ? 'Messages sent from this mailbox will appear here.' : 'Use this address for a signup or verification. New messages are checked automatically.'}
             >
               <svelte:fragment slot="icon"><IconMail size={20} stroke={1.6} /></svelte:fragment>
-              <Button variant="secondary" on:click={() => refreshInbox()}>Check for mail</Button>
+              {#if mailView === 'inbox'}<Button variant="secondary" on:click={() => refreshInbox()}>Check for mail</Button>{/if}
             </EmptyState>
           {/if}
         </div>
@@ -740,32 +853,57 @@
         <article class="tm-reader-article" transition:fly={{ y: 5, duration: 150, easing: cubicOut }}>
           <header class="tm-reader-toolbar">
             <div class="tm-reader-toolbar-start">
-              <IconButton label="Back to inbox" class="xl:hidden" on:click={returnToInbox}>
+              <IconButton label={mailView === 'sent' ? 'Back to sent messages' : 'Back to inbox'} class="xl:hidden" on:click={returnToList}>
                 <IconChevronLeft size={18} stroke={1.8} />
               </IconButton>
-              <IconButton label="Refresh inbox" disabled={busy} on:click={() => refreshInbox()}>
+              <IconButton label={mailView === 'sent' ? 'Refresh sent messages' : 'Refresh inbox'} disabled={busy || sentBusy} on:click={() => mailView === 'sent' ? loadSentMessages(mailbox?.address) : refreshInbox()}>
                 <IconRefresh size={16} stroke={1.7} />
               </IconButton>
             </div>
             <div class="flex shrink-0 items-center gap-1">
-              <Button variant="ghost" size="sm" on:click={() => handleReply(selectedMessage)} title="Reply to this email">
-                <IconCornerUpLeft size={15} stroke={1.7} />
-                <span class="max-sm:hidden">Reply</span>
-              </Button>
-              <IconButton label="Delete email" size="sm" class="hover:!bg-[color-mix(in_oklab,var(--color-danger)_14%,transparent)] hover:!text-danger" on:click={() => requestDelete(selectedMessage)}>
+              {#if mailView === 'inbox'}
+                <Button variant="ghost" size="sm" on:click={() => handleReply(selectedMessage)} title="Reply to this email">
+                  <IconCornerUpLeft size={15} stroke={1.7} />
+                  <span class="max-sm:hidden">Reply</span>
+                </Button>
+              {/if}
+              <IconButton label={mailView === 'sent' ? 'Delete sent message' : 'Delete email'} size="sm" class="hover:!bg-[color-mix(in_oklab,var(--color-danger)_14%,transparent)] hover:!text-danger" on:click={() => requestDelete(selectedMessage)}>
                 <IconTrash size={15} stroke={1.7} />
               </IconButton>
-              <IconButton label="Close message" size="sm" class="hidden xl:inline-flex" on:click={returnToInbox}>
+              <IconButton label="Close message" size="sm" class="hidden xl:inline-flex" on:click={returnToList}>
                 <IconX size={15} stroke={1.7} />
               </IconButton>
             </div>
           </header>
 
           <div class="tm-reader-content">
+            {#if mailView === 'sent'}
+              <div class="tm-sent-heading">
+                <span>Sent message</span>
+                <span class:failed={selectedMessage.status === 'failed'}>{selectedMessage.status === 'failed' ? 'Failed' : 'Sent'}</span>
+              </div>
+            {/if}
             <div class="tm-reader-subject-row">
               <h2>{selectedMessage.subject || '(no subject)'}</h2>
-              {#if selectedMessage.unread}<span class="tm-reader-unread">Unread</span>{/if}
+              {#if mailView === 'inbox' && selectedMessage.unread}<span class="tm-reader-unread">Unread</span>{/if}
             </div>
+            {#if mailView === 'sent'}
+              <div class="tm-sent-metadata">
+                <p><span>From</span><strong>{selectedMessage.from}</strong></p>
+                <p><span>To</span><strong>{selectedMessage.to}</strong></p>
+                {#if selectedMessage.cc}<p><span>Cc</span><strong>{selectedMessage.cc}</strong></p>{/if}
+                {#if selectedMessage.bcc}<p><span>Bcc</span><strong>{selectedMessage.bcc}</strong></p>{/if}
+                <p><span>Sent</span><strong>{formatDetailedDate(selectedMessage.sentAt)}</strong></p>
+              </div>
+              {#if selectedMessage.attachments?.length}
+                <section class="tm-sent-attachments" aria-label="Sent attachments">
+                  <span>Attachments</span>
+                  {#each selectedMessage.attachments as file}
+                    <span class="tm-sent-attachment" title={file.name}>{file.name} · {formatSize(file.size)}</span>
+                  {/each}
+                </section>
+              {/if}
+            {:else}
             <div class="tm-message-metadata">
               <span class="tm-sender-avatar" aria-hidden="true">{(selectedSender.name || 'M').slice(0, 1).toUpperCase()}</span>
               <div class="tm-metadata-details">
@@ -832,6 +970,7 @@
                 </ul>
               </section>
             {/if}
+            {/if}
 
             <div class="tm-email-body">
               <TempMailHtmlBody html={selectedMessage.html || ''} text={selectedMessage.body || selectedMessage.preview || ''} />
@@ -843,7 +982,7 @@
           <div class="tm-reader-empty-inner">
             <span><IconMail size={19} stroke={1.6} /></span>
             <strong>Select a message</strong>
-            <p>Choose an email from your inbox to read it here.</p>
+            <p>Choose an email from your {mailView === 'sent' ? 'sent messages' : 'inbox'} to read it here.</p>
           </div>
         </div>
       {/if}
@@ -892,15 +1031,15 @@
 
 <Modal
   open={Boolean(deleteTarget)}
-  title="Delete this email?"
+  title={deleteTargetView === 'sent' ? 'Delete sent message?' : 'Delete this email?'}
   width="max-w-sm"
   onclose={() => (deleteTarget = null)}
 >
   {#if deleteTarget}
     <p class="text-[14px] font-medium text-ink">“{deleteTarget.subject || '(no subject)'}”</p>
-    <p class="mt-1 truncate text-[13px] text-mute">From: {deleteTarget.from || 'unknown'}</p>
+    <p class="mt-1 truncate text-[13px] text-mute">{deleteTargetView === 'sent' ? `To: ${deleteTarget.to || 'unknown'}` : `From: ${deleteTarget.from || 'unknown'}`}</p>
   {/if}
-  <p class="mt-3 text-[13px] text-mute">This action cannot be undone.</p>
+  <p class="mt-3 text-[13px] text-mute">{deleteTargetView === 'sent' ? 'This removes the message from your LoginScout sent history. It will not retract the email.' : 'This action cannot be undone.'}</p>
   {#if deleteFailed}
     <p class="mt-3 rounded-[var(--radius-md)] bg-[color-mix(in_oklab,var(--color-danger)_10%,transparent)] px-3 py-2 text-[12px] text-danger">
       Couldn't delete this email. Try again.
@@ -910,7 +1049,7 @@
     <div class="flex justify-end gap-2">
       <Button variant="secondary" onclick={() => (deleteTarget = null)}>Cancel</Button>
       <Button variant="danger" disabled={deleteBusy} onclick={confirmDelete}>
-        {deleteBusy ? 'Deleting…' : 'Delete email'}
+        {deleteBusy ? 'Deleting…' : deleteTargetView === 'sent' ? 'Delete from history' : 'Delete email'}
       </Button>
     </div>
   </svelte:fragment>
@@ -922,10 +1061,7 @@
   defaultFrom={mailbox?.address || mailboxes[0]?.address || ''}
   initialData={composeInitial}
   {tempMailApi}
-  on:sent={() => {
-    flash('Message sent');
-    refreshInbox({ silent: true });
-  }}
+  on:sent={handleSent}
 />
 
 {#if lightboxImage}
@@ -1237,6 +1373,10 @@
   .tm-inbox-heading { min-height: 43px; padding: 0 11px; }
   .tm-mobile-heading-controls > div { display: grid; min-width: 0; gap: 1px; }
   .tm-mobile-heading-controls > div > span { overflow: hidden; color: var(--color-mute); font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+  .tm-mail-view-tabs { display: flex; gap: 3px; width: max-content; max-width: calc(100% - 18px); margin: 0 9px 2px; padding: 3px; border: 1px solid var(--color-line); border-radius: 9px; background: var(--color-paper-2); }
+  .tm-mail-view-tabs button { min-width: 64px; min-height: 28px; border: 0; border-radius: 6px; background: transparent; padding: 0 12px; color: var(--color-mute); font-size: 11px; font-weight: 550; transition: color 120ms ease, background-color 120ms ease, box-shadow 120ms ease; }
+  .tm-mail-view-tabs button.active { background: var(--color-paper); color: var(--color-ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .tm-mail-view-tabs button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
   .tm-inbox-controls { justify-content: flex-start; gap: 6px; min-height: 43px; padding: 4px 9px 7px; }
 
   .tm-search {
@@ -1270,6 +1410,7 @@
   .tm-active-mailbox-actions :global(button) { min-height: 28px; }
 
   .tm-message-list-scroll { min-height: 0; flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; }
+  .tm-load-older { display: flex; justify-content: center; padding: 10px; }
   .tm-message-list { margin: 0; padding: 0; }
   .tm-message-list > li + li { border-top: 1px solid var(--color-line); }
   .tm-message-row { display: flex; width: 100%; min-width: 0; min-height: 70px; align-items: flex-start; gap: 8px; border: 0; border-radius: 0; background: var(--color-paper); padding: 9px 10px; text-align: left; transition: background-color 120ms ease; }
@@ -1290,6 +1431,15 @@
   .tm-reader-toolbar { position: sticky; z-index: 2; top: 0; display: flex; align-items: center; justify-content: space-between; min-height: 42px; border-bottom: 1px solid var(--color-line); background: color-mix(in oklab, var(--color-paper) 94%, transparent); padding: 3px 11px; }
   .tm-reader-toolbar-start { display: flex; align-items: center; gap: 2px; }
   .tm-reader-content { width: min(100%, 900px); margin: 0 auto; padding: 20px clamp(16px, 2.7vw, 32px) 34px; }
+  .tm-sent-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; color: var(--color-mute); font-size: 10px; font-weight: 600; }
+  .tm-sent-heading > span:last-child { border: 1px solid color-mix(in oklab, var(--color-accent) 22%, var(--color-line)); border-radius: 999px; background: color-mix(in oklab, var(--color-accent) 7%, var(--color-paper)); padding: 2px 8px; color: var(--color-accent); }
+  .tm-sent-heading > span.failed { border-color: color-mix(in oklab, var(--color-danger) 25%, var(--color-line)); background: color-mix(in oklab, var(--color-danger) 8%, var(--color-paper)); color: var(--color-danger); }
+  .tm-sent-metadata { display: grid; gap: 5px; margin: 0 0 16px; }
+  .tm-sent-metadata p { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 8px; margin: 0; font-size: 10px; }
+  .tm-sent-metadata p > span { color: var(--color-mute); }
+  .tm-sent-metadata strong { min-width: 0; color: var(--color-ink-2); font-weight: 500; overflow-wrap: anywhere; }
+  .tm-sent-attachments { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 16px; color: var(--color-mute); font-size: 9px; }
+  .tm-sent-attachment { max-width: 100%; overflow: hidden; border: 1px solid var(--color-line); border-radius: 7px; background: var(--color-paper-2); padding: 4px 7px; color: var(--color-ink-2); text-overflow: ellipsis; white-space: nowrap; }
   .tm-reader-subject-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 15px; }
   .tm-reader-subject-row h2 { min-width: 0; margin: 0; color: var(--color-ink); font-size: clamp(18px, 1.5vw, 22px); font-weight: 650; letter-spacing: -.025em; line-height: 1.28; overflow-wrap: anywhere; }
   .tm-reader-unread { flex: none; border-radius: 999px; background: color-mix(in oklab, var(--color-accent) 12%, var(--color-paper)); padding: 3px 8px; color: var(--color-accent); font-size: 10px; font-weight: 600; }
