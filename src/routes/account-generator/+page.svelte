@@ -1,6 +1,5 @@
 <script>
-  import KeywordLanding from '$redesign/screens/KeywordLanding.svelte';
-  import { keywordPages } from '$redesign/seo-pages.js';
+  import AccountGeneratorScreen from '$redesign/screens/AccountGeneratorScreen.svelte';
 </script>
 
-<KeywordLanding page={keywordPages['account-generator']} />
+<AccountGeneratorScreen />
