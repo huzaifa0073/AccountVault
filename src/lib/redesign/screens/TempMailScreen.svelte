@@ -678,8 +678,18 @@
                   </span>
                 </span>
               </button>
-              <div class="tm-address-action">
+              <div class="tm-address-action" class:active={active}>
                 <CopyButton value={box.address} label="Copy address" />
+                {#if active}
+                  {#if !box.kept}
+                    <button type="button" class="tm-address-icon-action" aria-label={`Save mailbox ${box.address}`} title="Save mailbox" disabled={busy} on:click={keepCurrent}>
+                      <IconBookmark size={15} stroke={1.7} />
+                    </button>
+                  {/if}
+                  <button type="button" class="tm-address-icon-action remove" aria-label={`Remove mailbox ${box.address}`} title="Remove mailbox" disabled={busy} on:click={requestMailboxRemoval}>
+                    <IconTrash size={15} stroke={1.7} />
+                  </button>
+                {/if}
               </div>
             </div>
           </li>
@@ -701,7 +711,7 @@
             </IconButton>
             <div class="min-w-0">
               <h2>{mailView === 'sent' ? 'Sent' : 'Inbox'}</h2>
-              <span>{mailbox?.address || (paidPlan ? 'Choose or create an address' : 'Premium mailbox')}</span>
+              {#if !mailbox}<span>{paidPlan ? 'Choose or create an address' : 'Premium mailbox'}</span>{/if}
             </div>
           </div>
           {#if mailView === 'inbox' && unreadMessages}
@@ -734,35 +744,6 @@
       </div>
 
       {#if mailbox}
-        <div class="tm-active-mailbox">
-          <div class="tm-active-mailbox-address">
-            <span class="tm-mailbox-avatar" aria-hidden="true">{(splitAddress(mailbox.address).local || 'M').slice(0, 1).toUpperCase()}</span>
-            <div class="min-w-0">
-              <p title={mailbox.address}>{mailbox.address}</p>
-              <span>{messageCountLabel(messages.length)}{mailbox.kept ? ' · Saved' : ' · Temporary'}</span>
-            </div>
-          </div>
-          <div class="tm-active-mailbox-actions">
-            <CopyButton value={mailbox.address} label="Copy address" />
-            {#if !mailbox.kept}
-              <Button variant="secondary" size="sm" disabled={busy} on:click={keepCurrent}>
-                <IconBookmark size={15} stroke={1.7} />
-                Save
-              </Button>
-            {/if}
-            <button
-              type="button"
-              class="inline-flex h-9 shrink-0 items-center gap-1 rounded-full px-2 text-[12px] font-medium text-danger transition-colors hover:bg-[color-mix(in_oklab,var(--color-danger)_10%,transparent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)] disabled:opacity-40"
-              aria-label={`Remove mailbox ${mailbox.address}`}
-              disabled={busy}
-              on:click={requestMailboxRemoval}
-            >
-              <IconTrash size={15} stroke={1.7} />
-              Remove
-            </button>
-          </div>
-        </div>
-
         <div class="tm-message-list-scroll">
           {#if (busy && mailView === 'inbox' && !messages.length) || (sentBusy && mailView === 'sent' && !sentMessages.length)}
             <div class="grid gap-2 p-3">
@@ -1085,7 +1066,7 @@
 <style>
   .tm-address {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 32px;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: stretch;
     border-radius: 10px;
   }
@@ -1160,8 +1141,17 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    padding-right: 2px;
+    gap: 1px;
+    padding: 0 2px 0 0;
   }
+
+  .tm-address-action :global(button),
+  .tm-address-icon-action { display: inline-flex; width: 28px; height: 28px; flex: none; align-items: center; justify-content: center; border: 0; border-radius: 7px; background: transparent; color: var(--color-mute); transition: background-color 120ms ease, color 120ms ease; }
+  .tm-address-action :global(button:hover),
+  .tm-address-icon-action:hover { background: var(--color-paper-3); color: var(--color-ink); }
+  .tm-address-icon-action.remove:hover { background: color-mix(in oklab, var(--color-danger) 10%, transparent); color: var(--color-danger); }
+  .tm-address-icon-action:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -1px; }
+  .tm-address-icon-action:disabled { opacity: .4; }
 
   .tm-address.active .tm-address-local {
     font-weight: 750;
@@ -1365,7 +1355,6 @@
   .tm-address-meta { display: flex; align-items: center; gap: 5px; min-width: 0; margin-top: 4px; }
   .tm-address-count, .tm-address-code { font-size: 9px; }
   .tm-address-code { max-width: 62px; }
-  .tm-address-action { align-items: flex-start; padding-top: 3px; }
   .tm-address-action :global(button) { width: 28px; height: 28px; }
 
   .tm-inbox-toolbar { flex: none; border-bottom: 1px solid var(--color-line); background: var(--color-paper); }
@@ -1400,14 +1389,6 @@
   .tm-filter-switch button { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; border: 0; border-radius: 6px; background: transparent; padding: 0 7px; color: var(--color-mute); font-size: 10px; white-space: nowrap; }
   .tm-filter-switch button.active { background: var(--color-paper); color: var(--color-ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
   .tm-filter-switch button span { color: var(--color-accent); font-variant-numeric: tabular-nums; }
-
-  .tm-active-mailbox { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; border-bottom: 1px solid var(--color-line); padding: 6px 9px; }
-  .tm-active-mailbox-address { display: flex; align-items: center; gap: 7px; min-width: 0; }
-  .tm-active-mailbox-address > div { min-width: 0; }
-  .tm-active-mailbox-address p { overflow: hidden; margin: 0; color: var(--color-ink); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-  .tm-active-mailbox-address > div > span { color: var(--color-mute); font-size: 9px; }
-  .tm-active-mailbox-actions { display: flex; flex: none; align-items: center; gap: 2px; }
-  .tm-active-mailbox-actions :global(button) { min-height: 28px; }
 
   .tm-message-list-scroll { min-height: 0; flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; }
   .tm-load-older { display: flex; justify-content: center; padding: 10px; }
@@ -1495,7 +1476,6 @@
     .tm-inbox-heading { min-height: 48px; }
     .tm-inbox-controls { gap: 6px; }
     .tm-search { flex-basis: 120px; }
-    .tm-active-mailbox { min-height: 52px; }
     .tm-message-row { min-height: 68px; padding-inline: 12px; }
     .tm-reader-content { padding: 16px 13px calc(22px + env(safe-area-inset-bottom)); }
     .tm-reader-subject-row h2 { font-size: 19px; }
@@ -1510,8 +1490,6 @@
     .tm-inbox-controls { flex-wrap: wrap; }
     .tm-search { flex-basis: 100%; }
     .tm-filter-switch { margin-left: auto; }
-    .tm-active-mailbox-actions :global(button) { padding-inline: 6px; }
-    .tm-active-mailbox { align-items: flex-start; flex-direction: column; }
   }
 
   @media (prefers-reduced-motion: reduce) {
