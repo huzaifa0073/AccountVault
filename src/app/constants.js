@@ -21,6 +21,12 @@ export const LEGACY_BROKEN_ICON_URLS = new Set([
   'https://upload.wikimedia.org/wikipedia/commons/3/3e/Apex_Legends_logo.svg',
   '/brands/apex-legends.svg'
 ]);
+
+/** Old Fortnite wordmark URLs that should be replaced with the current F lettermark. */
+export const LEGACY_FORTNITE_ICON_URLS = new Set([
+  'https://1000logos.net/wp-content/uploads/2020/06/Fortnite-Logo-1.png',
+  'https://1000logos.net/wp-content/uploads/2020/06/Fortnite-Logo.png'
+]);
 export const PANEL_TRANSITION_MS = 240;
 export const ACCOUNT_EDIT_DELAY = 280;
 export const ACCOUNT_SAVE_DELAY = 720;

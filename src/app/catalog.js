@@ -1,4 +1,4 @@
-import { APEX_LEGENDS_LOGO_URL, LEGACY_BROKEN_ICON_URLS } from './constants.js';
+import { APEX_LEGENDS_LOGO_URL, LEGACY_BROKEN_ICON_URLS, LEGACY_FORTNITE_ICON_URLS } from './constants.js';
 import { GAME_LOGO_RULES, gameLogoForText } from '../lib/gameLogos.js';
 import {
   siApple,
@@ -453,6 +453,7 @@ export function normalizeIconUrl(value) {
   const iconUrl = String(value ?? '').trim();
   if (!iconUrl) return '';
   if (LEGACY_BROKEN_ICON_URLS.has(iconUrl)) return APEX_LEGENDS_LOGO_URL;
+  if (LEGACY_FORTNITE_ICON_URLS.has(iconUrl)) return '/brands/fortnite.png';
   return iconUrl;
 }
 
