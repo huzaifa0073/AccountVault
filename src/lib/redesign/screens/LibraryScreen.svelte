@@ -21,8 +21,15 @@
   import AccountDetailPanel from '../panels/AccountDetailPanel.svelte';
   import AccountFormPanel from '../panels/AccountFormPanel.svelte';
   import DeleteConfirm from '../panels/DeleteConfirm.svelte';
+  import ImportOnboardingPanel from '../panels/ImportOnboardingPanel.svelte';
   import ImportVaultDialog from '../panels/ImportVaultDialog.svelte';
   import PaywallDialog from '../panels/PaywallDialog.svelte';
+  import {
+    markImportOnboardingDone,
+    readImportOnboardingDone,
+    shouldOfferImportOnboarding
+  } from '../../../app/import-onboarding.js';
+  import { platformBrandForAccount } from '../../../app/platform-brand.js';
   import { toAddForm, toUiAccount, toVaultFields } from '../account-adapter.js';
   import {
     accountNeedsBuiltinLogo,
@@ -58,6 +65,9 @@
   let deleteTarget = null;
   let paywallOpen = false;
   let importOpen = false;
+  let importInitialSource = '';
+  let importOnboardingDismissed = false;
+  let importOpenedFromOnboarding = false;
   let toast = '';
   let saveBusy = false;
   const logoHydrateIds = new Set();
@@ -108,6 +118,15 @@
   $: userName = snap.currentProfileName || 'Vault';
   $: userAvatar = snap.currentProfileAvatar || '';
   $: atLimit = Boolean(snap.atAccountLimit);
+  $: importIdentity = String(snap.currentProfileIdentity || '').trim().toLowerCase();
+  $: importOnboardingDone = browser && importIdentity ? readImportOnboardingDone(importIdentity) : false;
+  $: showImportOnboarding =
+    Boolean(snap.isUnlocked) &&
+    !importOnboardingDismissed &&
+    shouldOfferImportOnboarding({
+      accountCount: vaultAccounts.length,
+      completed: importOnboardingDone
+    });
   $: scoped = accounts
     .filter((a) => (favoritesView ? a.favorite : true))
     .filter((a) => (activeCategory ? a.category === activeCategory : true))
@@ -214,8 +233,12 @@
       if (logoHydrateIds.has(account.id)) continue;
       if (accountNeedsBuiltinLogo(account)) {
         logoHydrateIds.add(account.id);
-        vault.updateAccount(account.id, 'iconUrl', builtinAccountLogo(account.gameName));
-        changed = true;
+        const logo =
+          builtinAccountLogo(account.gameName) || platformBrandForAccount(account)?.logoUrl || '';
+        if (logo) {
+          vault.updateAccount(account.id, 'iconUrl', logo);
+          changed = true;
+        }
         continue;
       }
       if (!accountNeedsWebsiteLogo(account)) continue;
@@ -243,6 +266,18 @@
   function flash(message) {
     toast = message;
     setTimeout(() => (toast = ''), 2200);
+  }
+
+  function completeImportOnboarding() {
+    if (importIdentity) markImportOnboardingDone(importIdentity);
+    importOnboardingDismissed = true;
+  }
+
+  /** @param {string} [sourceId] */
+  function openImport(sourceId = '') {
+    importOpenedFromOnboarding = showImportOnboarding;
+    importInitialSource = sourceId || '';
+    importOpen = true;
   }
 
   function setLayout(value) {
@@ -345,9 +380,15 @@
   }}
   on:lock={() => vault.lockVault()}
   on:export={() => vault.exportEncryptedBackup()}
-  on:import={() => (importOpen = true)}
+  on:import={() => openImport('')}
   on:signout={() => vault.signOutAccount()}
 >
+  {#if showImportOnboarding}
+    <ImportOnboardingPanel
+      on:pick={(e) => openImport(e.detail || '')}
+      on:skip={completeImportOnboarding}
+    />
+  {:else}
   <header
     class="relative z-30 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-line)] bg-[color-mix(in_oklab,var(--color-paper)_35%,transparent)] px-5 py-4 backdrop-blur-md"
   >
@@ -458,6 +499,7 @@
                 <IconPlus size={16} stroke={1.9} />
                 Add your first account
               </Button>
+              <Button variant="secondary" on:click={() => openImport('')}>Import CSV</Button>
             </EmptyState>
           {/if}
         </div>
@@ -524,6 +566,7 @@
       {/if}
     </div>
   {/if}
+  {/if}
 </AppShell>
 
 <DeleteConfirm
@@ -548,10 +591,13 @@
 
 <ImportVaultDialog
   bind:open={importOpen}
+  initialSource={importInitialSource}
+  on:close={() => (importInitialSource = '')}
   on:limit={() => {
     paywallOpen = true;
   }}
   on:imported={(e) => {
+    if (importOpenedFromOnboarding) completeImportOnboarding();
     if (e.detail?.kind === 'accounts' && e.detail.added) {
       toast = `Imported ${e.detail.added} account${e.detail.added === 1 ? '' : 's'}.`;
     } else if (e.detail?.kind === 'vault-backup') {

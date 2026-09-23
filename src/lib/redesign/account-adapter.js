@@ -1,6 +1,16 @@
 import { parseAccountTags, serializeAccountTags } from '../../app/tags.js';
 import { builtinAccountLogo, isFortniteName } from '../../app/catalog.js';
+import { platformBrandForAccount } from '../../app/platform-brand.js';
 import { linksWithWebsiteUrl, websiteUrlFromAccount } from '../../app/website-logo-client.js';
+
+/** Logo shown on a library card: saved icon, then platform brand, then catalog fallback. */
+export function accountDisplayLogo(account) {
+  const platform = account?.gameName || account?.service || '';
+  if (isFortniteName(platform)) return builtinAccountLogo(platform);
+  const saved = String(account?.iconUrl || '').trim();
+  if (saved) return saved;
+  return platformBrandForAccount(account)?.logoUrl || builtinAccountLogo(platform) || '';
+}
 
 /** Format an ISO timestamp for card/detail display. */
 export function formatUpdatedAt(value) {
@@ -28,7 +38,7 @@ export function toUiAccount(account) {
     id: account.id,
     title: platform,
     platform,
-    logo: isFortniteName(platform) ? builtinAccountLogo(platform) : account.iconUrl || '',
+    logo: accountDisplayLogo(account),
     email: account.loginEmail || account.email || '',
     // `displayName` is legacy account data. It remains stored unchanged, while
     // the single Username / ID UI uses it only when a username has not yet

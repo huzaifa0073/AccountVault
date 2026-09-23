@@ -1,4 +1,5 @@
 import { builtinAccountLogo } from './catalog.js';
+import { platformBrandForAccount } from './platform-brand.js';
 import { websiteOriginFromUrl } from '../../functions/_shared/website-logo.js';
 
 export { websiteOriginFromUrl, builtinAccountLogo };
@@ -28,6 +29,7 @@ export function accountNeedsWebsiteLogo(account) {
   if (account?.logoManual) return false;
   const name = account?.gameName || account?.platform || account?.title || '';
   if (builtinAccountLogo(name)) return false;
+  if (platformBrandForAccount(account)?.logoUrl) return false;
   if (hasUsableAccountLogo(account)) return false;
   return Boolean(websiteOriginFromUrl(websiteUrlFromAccount(account)).ok);
 }
@@ -35,7 +37,8 @@ export function accountNeedsWebsiteLogo(account) {
 export function accountNeedsBuiltinLogo(account) {
   if (account?.logoManual) return false;
   if (hasUsableAccountLogo(account)) return false;
-  return Boolean(builtinAccountLogo(account?.gameName || account?.platform || account?.title || ''));
+  const name = account?.gameName || account?.platform || account?.title || '';
+  return Boolean(builtinAccountLogo(name) || platformBrandForAccount(account)?.logoUrl);
 }
 
 export function linksWithWebsiteUrl(links, websiteUrl, makeId = () => crypto.randomUUID()) {
