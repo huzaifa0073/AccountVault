@@ -16,6 +16,31 @@ test('OUTBOUND_EMAIL_FOOTER_HTML has subtle styling and clickable link to https:
   assert.match(OUTBOUND_EMAIL_FOOTER_HTML, /color:\s*#64748b/);
   assert.match(OUTBOUND_EMAIL_FOOTER_HTML, /font-size:\s*12px/);
   assert.match(OUTBOUND_EMAIL_FOOTER_HTML, /border-top:\s*1px solid #e2e8f0/);
+  assert.match(OUTBOUND_EMAIL_FOOTER_HTML, /<table\b[^>]*\brole="presentation"/i);
+});
+
+test('OUTBOUND_EMAIL_FOOTER_HTML includes a small linked LoginScout mark', () => {
+  const imgMatch = OUTBOUND_EMAIL_FOOTER_HTML.match(/<img\b[^>]*>/i);
+  assert.ok(imgMatch, 'footer should include an img');
+  const img = imgMatch[0];
+  assert.match(img, /src="https:\/\/loginscout\.com\/login-scout-mark\.png"/);
+  assert.match(img, /alt="LoginScout"/);
+  const width = Number(img.match(/\bwidth="(\d+)"/)?.[1]);
+  const height = Number(img.match(/\bheight="(\d+)"/)?.[1]);
+  assert.ok(width >= 32 && width <= 48, `logo width ${width} should be 32–48px`);
+  assert.equal(height, width, 'square mark should not be stretched');
+  assert.match(img, new RegExp(`width:\\s*${width}px`));
+  assert.match(img, new RegExp(`max-width:\\s*${width}px`));
+
+  const imgAt = OUTBOUND_EMAIL_FOOTER_HTML.indexOf(img);
+  const anchorAt = OUTBOUND_EMAIL_FOOTER_HTML.lastIndexOf('<a ', imgAt);
+  assert.ok(anchorAt !== -1, 'logo should be wrapped in a link');
+  assert.match(
+    OUTBOUND_EMAIL_FOOTER_HTML.slice(anchorAt, imgAt),
+    /href="https:\/\/loginscout\.com"/
+  );
+  assert.ok(OUTBOUND_EMAIL_FOOTER_HTML.indexOf('</a>', imgAt) > imgAt);
+  assert.equal((OUTBOUND_EMAIL_FOOTER_HTML.match(/<img\b/gi) || []).length, 1);
 });
 
 test('OUTBOUND_EMAIL_FOOTER_TEXT follows plain-text signature standard', () => {
@@ -88,6 +113,11 @@ test('appendOutboundEmailFooterHtml is idempotent and never duplicates footer', 
 
   const occurrences = (thirdPass.match(/loginscout-email-footer/g) || []).length;
   assert.equal(occurrences, 1, 'Footer must be appended exactly once');
+  assert.equal(
+    (thirdPass.match(/login-scout-mark\.png/g) || []).length,
+    1,
+    'Logo must be included exactly once'
+  );
 });
 
 test('appendOutboundEmailFooterText appends footer to plain text', () => {
@@ -136,7 +166,47 @@ test('formatOutboundEmail brands outgoing emails from LoginScout addresses', () 
 
   assert.equal(outbound.branded, true);
   assert.match(outbound.text, /Sent with LoginScout secure email\./);
+  assert.match(outbound.text, /https:\/\/loginscout\.com/);
+  assert.doesNotMatch(outbound.text, /login-scout-mark|<img/i);
+  assert.match(outbound.html, /<p>Here is your requested information\.<\/p>/);
   assert.match(outbound.html, /Sent with <a[^>]+>LoginScout<\/a> secure email\./);
+  assert.match(outbound.html, /src="https:\/\/loginscout\.com\/login-scout-mark\.png"/);
+  assert.match(outbound.html, /alt="LoginScout"/);
+});
+
+test('formatOutboundEmail builds an HTML alternative with the logo for text-only compose', () => {
+  const outbound = formatOutboundEmail({
+    from: 'hm-1@loginscout.com',
+    text: 'Hello & welcome <friend>'
+  });
+
+  assert.equal(outbound.branded, true);
+  assert.match(outbound.html, /Hello &amp; welcome &lt;friend&gt;/);
+  assert.doesNotMatch(outbound.html, /<friend>/);
+  assert.match(outbound.html, /src="https:\/\/loginscout\.com\/login-scout-mark\.png"/);
+  assert.match(outbound.html, /alt="LoginScout"/);
+  assert.equal(
+    outbound.text,
+    'Hello & welcome <friend>\n\n--\nSent with LoginScout secure email.\nhttps://loginscout.com'
+  );
+  assert.doesNotMatch(outbound.text, /login-scout-mark|<img/i);
+});
+
+test('formatOutboundEmail places the logo footer above quoted plain-text replies', () => {
+  const outbound = formatOutboundEmail({
+    from: 'support@loginscout.com',
+    text: 'Thanks, that works for me.\n\n> On Sep 20, Alice wrote:\n> Are you available?',
+    isReplyOrForward: true
+  });
+
+  const footerIndex = outbound.html.indexOf('loginscout-email-footer');
+  const quoteIndex = outbound.html.indexOf('<blockquote');
+  assert.ok(footerIndex !== -1 && quoteIndex !== -1);
+  assert.ok(footerIndex < quoteIndex, 'HTML logo footer must sit above the quoted thread');
+  assert.match(outbound.html, /Thanks, that works for me\./);
+  assert.match(outbound.html, /src="https:\/\/loginscout\.com\/login-scout-mark\.png"/);
+  assert.ok(outbound.text.indexOf('Sent with LoginScout secure email.') < outbound.text.indexOf('> On Sep 20'));
+  assert.doesNotMatch(outbound.text, /<img|login-scout-mark/i);
 });
 
 test('formatOutboundEmail skips non-LoginScout senders when from address is specified', () => {
