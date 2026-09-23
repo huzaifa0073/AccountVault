@@ -680,6 +680,7 @@
 
   function openTempMail(preferredAddress = '') {
     tempMailPreferredAddress = String(preferredAddress || '').trim().toLowerCase();
+    mirrors.tempMailPreferredAddress.push();
     closeSidePanelsForPage();
     if (browser) void goto('/app/temp-mail');
   }

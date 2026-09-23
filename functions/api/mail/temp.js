@@ -4,7 +4,6 @@ import {
   allocateTempAddress,
   ensureTempMailTables,
   isTempMailAddress,
-  localPartFromUserId,
   mailboxPublicView,
   normalizeRecipientAddress,
   purgeExpiredTempMail,
@@ -21,6 +20,16 @@ async function mailboxByAddress(env, address, userId) {
      WHERE address = ? AND user_id = ? AND COALESCE(permanent, 0) = 0`
   )
     .bind(address, userId)
+    .first();
+}
+
+async function mailboxOwnerByAddress(env, address) {
+  return env.DB.prepare(
+    `SELECT address, user_id, COALESCE(permanent, 0) AS permanent
+     FROM temp_mailboxes
+     WHERE address = ?`
+  )
+    .bind(address)
     .first();
 }
 
@@ -198,8 +207,14 @@ function withPlan(entitlement, payload = {}) {
 
 async function claimMailbox(env, userId, address, { paid = false } = {}) {
   const normalized = normalizeRecipientAddress(address);
-  const existing = await mailboxByAddress(env, normalized, userId);
-  if (existing) {
+  const owner = await mailboxOwnerByAddress(env, normalized);
+  if (owner && owner.user_id !== userId) {
+    return { error: 'That inbox belongs to another account.', status: 403, code: 'inbox_owned' };
+  }
+  if (owner && Number(owner.permanent)) {
+    return { error: 'That address is a permanent inbox.', status: 400 };
+  }
+  if (owner) {
     await setActiveMailbox(env, userId, normalized);
     return { mailbox: await mailboxByAddress(env, normalized, userId) };
   }
@@ -208,29 +223,30 @@ async function claimMailbox(env, userId, address, { paid = false } = {}) {
     return { error: 'That address is not on the temp-mail domain.', status: 400 };
   }
 
-  const localPart = normalized.split('@')[0] || '';
-  const prefix = localPartFromUserId(userId);
-  if (!localPart.startsWith(prefix)) {
-    return { error: 'You can only reopen temp addresses created for your vault user.', status: 403 };
-  }
-
   if (!paid) {
     return { ...premiumRequiredPayload(), status: 403 };
   }
 
+  const localPart = normalized.split('@')[0] || '';
   const now = new Date().toISOString();
   const expiresAt = new Date(Date.now() + TEMP_MAIL_KEEP_TTL_MS).toISOString();
-  await env.DB.prepare('UPDATE temp_mailboxes SET is_active = 0 WHERE user_id = ? AND COALESCE(permanent, 0) = 0')
-    .bind(userId)
-    .run();
-  await env.DB.prepare(
-    `INSERT INTO temp_mailboxes
-      (address, user_id, local_part, created_at, expires_at, is_active, kept, label)
-     VALUES (?, ?, ?, ?, ?, 1, 1, ?)`
-  )
-    .bind(normalized, userId, localPart, now, expiresAt, 'Recovered inbox')
-    .run();
+  try {
+    await env.DB.prepare(
+      `INSERT INTO temp_mailboxes
+        (address, user_id, local_part, created_at, expires_at, is_active, kept, label)
+       VALUES (?, ?, ?, ?, ?, 1, 1, ?)`
+    )
+      .bind(normalized, userId, localPart, now, expiresAt, 'Recovered inbox')
+      .run();
+  } catch (err) {
+    if (!uniqueConstraintFailed(err)) throw err;
+    const raced = await mailboxOwnerByAddress(env, normalized);
+    if (!raced || raced.user_id !== userId || Number(raced.permanent)) {
+      return { error: 'That inbox belongs to another account.', status: 403, code: 'inbox_owned' };
+    }
+  }
 
+  await setActiveMailbox(env, userId, normalized);
   return { mailbox: await mailboxByAddress(env, normalized, userId) };
 }
 
@@ -448,8 +464,20 @@ export async function onRequestPost({ request, env }) {
     let mailbox = null;
     if (requestedAddress) {
       mailbox = await mailboxByAddress(env, requestedAddress, user.userId);
+      if (!mailbox) {
+        return json(
+          withPlan(entitlement, {
+            ready: true,
+            domain: tempMailDomain(env),
+            unreadCount: await unreadTotal(env, user.userId),
+            mailbox: null,
+            mailboxes: mailboxes.map((row) => mailboxPublicView(row, []))
+          })
+        );
+      }
+    } else {
+      mailbox = await activeMailboxForUser(env, user.userId);
     }
-    if (!mailbox) mailbox = await activeMailboxForUser(env, user.userId);
 
     if (!mailbox) {
       return json(

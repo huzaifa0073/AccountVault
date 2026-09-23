@@ -8,6 +8,8 @@ New addresses look like: `hm-1@loginscout.com` (initials of the signed-in user, 
 
 Older inboxes on `@privatesolution.org` still receive mail, including `ls-001@privatesolution.org` and `loginscout315kzxj@privatesolution.org`. Ingest keeps accepting that domain. Do not remove its Email Routing or DNS.
 
+Ingest delivers only when a `temp_mailboxes` row already exists for that exact address. A saved card such as `hatchenberg3sx29q@privatesolution.org` with no row returns 404 until the owner opens that card’s temp mail once. Open claims and re-inserts the historical address. It does not mint a new `@loginscout.com` inbox. Send the inbound E2E test only after that open.
+
 `TEMP_MAIL_DOMAIN` still overrides the mint domain. `PERMANENT_MAIL_DOMAIN` / `BRANDED_MAIL_DOMAIN` still override permanent inboxes. `TEMP_MAIL_DOMAINS` still adds extra receive domains. `privatesolution.org` stays on the receive list either way.
 
 ## privatesolution.org (existing inboxes)

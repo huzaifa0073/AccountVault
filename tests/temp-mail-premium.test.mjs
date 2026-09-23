@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { getEntitlement, isPaidPlan } from '../functions/_shared/billing.js';
+import { isTempMailAddress } from '../functions/_shared/temp-mail.js';
 import { onRequestPost } from '../functions/api/mail/temp.js';
 
 class D1TestDatabase {
@@ -90,6 +91,21 @@ function mailboxCount(env, userId) {
     .prepare('SELECT COUNT(*) AS n FROM temp_mailboxes WHERE user_id = ?')
     .get(userId);
   return Number(row?.n || 0);
+}
+
+function addressesFor(env, userId) {
+  return env.DB.database
+    .prepare('SELECT address FROM temp_mailboxes WHERE user_id = ? ORDER BY address')
+    .all(userId)
+    .map((row) => row.address);
+}
+
+function functionSlice(source, name, nextName) {
+  const start = source.indexOf(`async function ${name}`);
+  const end = source.indexOf(`async function ${nextName}`, start + 1);
+  assert.ok(start >= 0, name);
+  assert.ok(end > start, nextName);
+  return source.slice(start, end);
 }
 
 test('isPaidPlan treats Premium and Pro as paid', () => {
@@ -220,6 +236,138 @@ test('Free users can list existing inboxes and still cannot allocate a new one v
   assert.equal(claimedNew.status, 403);
   assert.equal(claimedNewBody.code, 'premium_required');
   assert.equal(mailboxCount(env, username), 1);
+});
+
+test('paid claim reopens a missing historical address without minting @loginscout.com', async () => {
+  assert.equal(isTempMailAddress('hatchenberg3sx29q@privatesolution.org', {}), true);
+  assert.equal(isTempMailAddress('kf-1@privatesolution.org', {}), true);
+  assert.equal(isTempMailAddress('ls10@privatesolution.org', {}), true);
+  assert.equal(isTempMailAddress('ha-1@loginscout.com', {}), true);
+  assert.equal(isTempMailAddress('person@gmail.com', {}), false);
+
+  const env = testEnv();
+  const username = createUser(env, 'hatchenberg');
+  await grantPremium(env, username);
+
+  const created = await tempMailRequest(env, { username, action: 'create', displayName: 'Ha User' });
+  const createdBody = await created.json();
+  assert.equal(created.status, 200);
+  assert.match(createdBody.mailbox.address, /@loginscout\.com$/);
+  const minted = createdBody.mailbox.address;
+  const before = addressesFor(env, username);
+  const historical = 'hatchenberg3sx29q@privatesolution.org';
+
+  const premature = await tempMailRequest(env, { username, action: 'inbox', address: historical });
+  const prematureBody = await premature.json();
+  assert.equal(premature.status, 200);
+  assert.equal(prematureBody.mailbox, null);
+  assert.ok(prematureBody.mailboxes.some((box) => box.address === minted));
+
+  const claimed = await tempMailRequest(env, { username, action: 'claim', address: historical });
+  const claimedBody = await claimed.json();
+  assert.equal(claimed.status, 200);
+  assert.equal(claimedBody.mailbox?.address, historical);
+  assert.equal(claimedBody.mailbox?.active, true);
+
+  const legacyLocals = ['kf-1@privatesolution.org', 'ls10@privatesolution.org'];
+  for (const address of legacyLocals) {
+    const response = await tempMailRequest(env, { username, action: 'claim', address });
+    const body = await response.json();
+    assert.equal(response.status, 200, address);
+    assert.equal(body.mailbox?.address, address);
+  }
+
+  const after = addressesFor(env, username);
+  assert.deepEqual(
+    after.filter((address) => address.endsWith('@loginscout.com')),
+    before.filter((address) => address.endsWith('@loginscout.com'))
+  );
+  assert.deepEqual(after.filter((address) => address.endsWith('@loginscout.com')), [minted]);
+  for (const address of [historical, ...legacyLocals]) assert.ok(after.includes(address));
+
+  const again = await tempMailRequest(env, { username, action: 'create', displayName: 'Ha User' });
+  const againBody = await again.json();
+  assert.equal(again.status, 200);
+  assert.match(againBody.mailbox.address, /@loginscout\.com$/);
+  assert.notEqual(againBody.mailbox.address, historical);
+  assert.ok(addressesFor(env, username).includes(historical));
+});
+
+test('claim refuses an address another user already owns and does not mint', async () => {
+  const env = testEnv();
+  const owner = createUser(env, 'other-owner');
+  const username = createUser(env, 'hatchenberg');
+  await grantPremium(env, username);
+  await tempMailRequest(env, { username, action: 'list' });
+
+  const now = new Date().toISOString();
+  const expires = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+  const taken = 'kf-1@privatesolution.org';
+  env.DB.database
+    .prepare(
+      `INSERT INTO temp_mailboxes
+        (address, user_id, local_part, created_at, expires_at, is_active, kept, label)
+       VALUES (?, ?, ?, ?, ?, 1, 1, ?)`
+    )
+    .run(taken, owner, 'kf-1', now, expires, 'Legacy inbox');
+
+  const claimed = await tempMailRequest(env, { username, action: 'claim', address: taken });
+  const body = await claimed.json();
+  assert.equal(claimed.status, 403);
+  assert.equal(body.code, 'inbox_owned');
+  assert.equal(
+    env.DB.database.prepare('SELECT user_id FROM temp_mailboxes WHERE address = ?').get(taken).user_id,
+    owner
+  );
+  assert.equal(mailboxCount(env, username), 0);
+
+  const listed = await tempMailRequest(env, {
+    username,
+    action: 'inbox',
+    address: 'hatchenberg3sx29q@privatesolution.org'
+  });
+  const listedBody = await listed.json();
+  assert.equal(listed.status, 200);
+  assert.equal(listedBody.mailbox, null);
+});
+
+test('open-from-saved claims the preferred address and does not fall through to another inbox', () => {
+  const screen = readFileSync(
+    new URL('../src/lib/redesign/screens/TempMailScreen.svelte', import.meta.url),
+    'utf8'
+  );
+  const page = readFileSync(new URL('../src/components/TempMailPage.svelte', import.meta.url), 'utf8');
+  const helper = readFileSync(new URL('../src/components/TempMailHelper.svelte', import.meta.url), 'utf8');
+  const provider = readFileSync(new URL('../src/lib/VaultAppProvider.svelte', import.meta.url), 'utf8');
+  const api = readFileSync(new URL('../functions/api/mail/temp.js', import.meta.url), 'utf8');
+
+  assert.doesNotMatch(api, /localPart\.startsWith\(prefix\)/);
+  assert.doesNotMatch(api, /localPartFromUserId/);
+
+  for (const source of [screen, page]) {
+    const reopen = functionSlice(source, 'reopenPreferredAddress', 'startSession');
+    const start = functionSlice(source, 'startSession', 'refreshInbox');
+    assert.match(reopen, /tempMailApi\('claim'/);
+    assert.doesNotMatch(reopen, /tempMailApi\('create'|tempMailApi\('inbox'|allocateTempAddress/);
+    const targetBranch = start.indexOf('if (target)');
+    const claimReturn = start.indexOf('return;', targetBranch);
+    const inboxCall = start.indexOf("tempMailApi('inbox'");
+    assert.ok(targetBranch >= 0 && claimReturn > targetBranch && inboxCall > claimReturn);
+  }
+
+  const helperStart = functionSlice(helper, 'startSession', 'refreshInbox');
+  const preferred = helperStart.indexOf('if (preferredAddress)');
+  const preferredReturn = helperStart.indexOf('mailbox = null;', preferred);
+  const createCall = helperStart.indexOf("tempMailApi('create'");
+  assert.ok(preferred >= 0 && preferredReturn > preferred && createCall > preferredReturn);
+  assert.match(helperStart.slice(preferred, preferredReturn), /tempMailApi\('claim'/);
+
+  const openStart = provider.indexOf('function openTempMail');
+  const openEnd = provider.indexOf('function openSettings', openStart);
+  const openFn = provider.slice(openStart, openEnd);
+  const pushAt = openFn.indexOf('mirrors.tempMailPreferredAddress.push()');
+  const gotoAt = openFn.indexOf("goto('/app/temp-mail')");
+  assert.ok(pushAt >= 0 && gotoAt > pushAt);
 });
 
 test('temp-mail UI hard-gates issued inboxes and leaves recovery/notes/MFA fields ungated', () => {
