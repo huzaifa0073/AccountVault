@@ -350,7 +350,7 @@ export const compareRows = [
   },
   {
     label: 'Encryption model (LoginScout)',
-    loginscout: 'PIN vaults encrypt in the browser; Google convenience mode is not zero-knowledge',
+    loginscout: 'PIN vaults encrypt in the browser; Google or Discord convenience mode is not zero-knowledge',
     other: 'See their security whitepapers; we will not paraphrase them here'
   },
   {

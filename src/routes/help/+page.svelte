@@ -17,7 +17,7 @@
     {
       question: 'Is my vault encrypted?',
       answer:
-        'Username and PIN vaults are encrypted on this device. Your PIN never leaves the browser. Optional cloud sync stores ciphertext only. Google convenience mode stores a vault key on our servers for that Google session — it is not zero-knowledge.'
+        'Username and PIN vaults are encrypted on this device. Your PIN never leaves the browser. Optional cloud sync stores ciphertext only. Google or Discord convenience mode stores a vault key on our servers for that verified-email session — it is not zero-knowledge.'
     },
     {
       question: 'What is Premium for?',

@@ -156,6 +156,7 @@
     migrateGoogleVault,
     openGoogleVault,
     signInWithGoogle,
+    signInWithDiscord,
     signOutGoogle,
     loadCloudIdentity,
     saveAccounts,
@@ -428,11 +429,13 @@
   $: ({
     authBusy,
     googleLoginBusy,
+    discordLoginBusy,
     identityLoading,
     appBooting,
     isUnlocked,
     hasLegacyData,
     accessEmail,
+    accessProvider,
     accessProfileName,
     accessAvatarUrl,
     syncStatus,
@@ -571,7 +574,7 @@
     identifyVaultUser(normalizedCloudUsername(), {
       name: currentProfileName,
       email: accessEmail || undefined,
-      accountType: accessEmail ? 'google' : 'username'
+      accountType: accessEmail ? (accessProvider === 'discord' ? 'discord' : 'google') : 'username'
     });
   }
   $: filteredAccounts = filterAccounts({
@@ -1045,11 +1048,13 @@
     copiedEditorField,
     authBusy,
     googleLoginBusy,
+    discordLoginBusy,
     identityLoading,
     appBooting,
     isUnlocked,
     hasLegacyData,
     accessEmail,
+    accessProvider,
     accessProfileName,
     accessAvatarUrl,
     syncStatus,
@@ -1153,6 +1158,7 @@
     migrateGoogleVault,
     openGoogleVault,
     signInWithGoogle,
+    signInWithDiscord,
     signOutGoogle,
     saveProfile,
     exportEncryptedBackup,

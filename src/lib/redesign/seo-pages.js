@@ -1541,6 +1541,6 @@ export const homeFaqs = [
   {
     question: 'Is my vault encrypted?',
     answer:
-      'Username and PIN vaults are encrypted in the browser before they are stored. Optional cloud sync stores ciphertext. Google convenience mode is not zero-knowledge; it keeps a vault key for that Google session.'
+      'Username and PIN vaults are encrypted in the browser before they are stored. Optional cloud sync stores ciphertext. Google or Discord convenience mode is not zero-knowledge; it keeps a vault key for that verified-email session.'
   }
 ];

@@ -14,6 +14,7 @@
   import AdminSharedAccountCard from '../components/AdminSharedAccountCard.svelte';
   import AdminMailbox from '../components/AdminMailbox.svelte';
   import {
+    IconBrandDiscord,
     IconBrandGoogle,
     IconCreditCard,
     IconKey,
@@ -927,14 +928,23 @@
       <section class="rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)] px-5 py-8">
         <div class="mx-auto flex max-w-md flex-col items-center gap-3 text-center">
           <IconShieldLock size={28} stroke={1.7} class="text-mute" />
-          <h2 class="text-[17px] font-semibold">Sign in with Google</h2>
+          <h2 class="text-[17px] font-semibold">Sign in</h2>
           <p class="text-[13px] text-mute">
-            Admin access uses your Google session and the <code class="text-ink">ADMIN_EMAILS</code> allowlist.
+            Admin access uses your verified email and the <code class="text-ink">ADMIN_EMAILS</code> allowlist.
           </p>
-          <Button href="/api/auth/google/start?next=/admin">
-            <IconBrandGoogle size={16} stroke={1.7} />
-            Continue with Google
-          </Button>
+          <div class="grid w-full max-w-xs gap-2">
+            <Button href="/api/auth/google/start?next=/admin">
+              <IconBrandGoogle size={16} stroke={1.7} />
+              Continue with Google
+            </Button>
+            <Button
+              href="/api/auth/discord/start?next=/admin"
+              class="!border-transparent !bg-[#5865F2] !text-white hover:!bg-[#4752C4]"
+            >
+              <IconBrandDiscord size={16} stroke={1.7} />
+              Continue with Discord
+            </Button>
+          </div>
         </div>
       </section>
     {:else if phase === 'forbidden'}

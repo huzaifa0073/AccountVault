@@ -118,7 +118,7 @@ test('footer exposes the previously orphaned integrations URL and signup tools',
 });
 
 test('integrations title names the real providers', () => {
-  assert.match(corePages.integrations.metaTitle, /Google sign-in, Stripe, and 5sim/);
+  assert.match(corePages.integrations.metaTitle, /Google and Discord sign-in, Stripe, and 5sim/);
   assert.ok(corePages.integrations.sections?.some((section) => /actually see in the product/i.test(section.heading)));
 });
 

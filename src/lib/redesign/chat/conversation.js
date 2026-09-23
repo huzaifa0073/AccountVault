@@ -50,7 +50,7 @@ const nodes = {
           : context.zone === 'closing'
             ? 'Ready to begin? I can help you choose a plan or create your first vault.'
           : context.zone === 'auth'
-            ? 'I can help with Google Sign-In, username and PIN unlock, or creating a new vault.'
+            ? 'I can help with Google or Discord sign-in, username and PIN unlock, or creating a new vault.'
           : context.zone === 'dashboard'
             ? 'I can help you add accounts, search your library, or explain vault tools like temp mail and MFA.'
           : context.zone === 'settings'
@@ -67,7 +67,7 @@ const nodes = {
     replies: (context) => {
       if (context.zone === 'auth') {
         return [
-          reply('auth-help', 'Google Sign-In or PIN unlock'),
+          reply('auth-help', 'Google, Discord, or PIN'),
           reply('start-free', 'Create a vault', 'primary'),
           reply('existing-customer', 'I already have a vault')
         ];
@@ -252,8 +252,8 @@ const nodes = {
   },
   authHelp: {
     messages: [
-      text('Continue with Google opens the encrypted vault for that Google account. You can also unlock with your username and 4-digit PIN.'),
-      text('Allow pop-ups if Google does not open. A legacy PIN vault may ask for the old PIN once to move it to Google.')
+      text('Continue with Google or Continue with Discord opens the encrypted vault for that email. If the email already has a vault, you get that same vault. You can also unlock with your username and 4-digit PIN.'),
+      text('Allow pop-ups if the provider does not open. A legacy PIN vault may ask for the old PIN once so it can move to convenience mode.')
     ],
     replies: [
       reply('sign-in', 'Open sign in', 'primary'),
@@ -346,7 +346,7 @@ const actions = {
   'recommend-free': { label: 'Show me Free', next: 'freeRecommendation', set: { plan: 'free' }, event: 'plan_recommendation_viewed' },
   'recommend-premium': { label: 'Show me Premium', next: 'premiumRecommendation', set: { plan: 'premium' }, event: 'plan_recommendation_viewed' },
   'existing-customer': { label: 'I already use LoginScout', next: 'existing' },
-  'auth-help': { label: 'Google Sign-In or PIN unlock', next: 'authHelp' },
+  'auth-help': { label: 'Google, Discord, or PIN', next: 'authHelp' },
   'dashboard-help': { label: 'How do I add an account?', next: 'dashboardHelp' },
   security: { label: 'How is my vault protected?', next: 'security' },
   trial: { label: 'How does the trial work?', next: 'trial' },
@@ -365,7 +365,7 @@ const actions = {
 const intents = [
   { id: 'add-account', pattern: /\b(add account|new account|save (a )?login|create (an )?account entry)\b/i, node: 'dashboardHelp' },
   { id: 'forgot-password', pattern: /\b(forgot|lost|reset)\b[\s\S]{0,36}\b(password|pin)\b/i, node: 'forgotPassword' },
-  { id: 'auth', pattern: /\b(google|continue with google|sign in|log in|login|pin|unlock)\b/i, node: 'authHelp' },
+  { id: 'auth', pattern: /\b(google|discord|continue with google|continue with discord|sign in|log in|login|pin|unlock)\b/i, node: 'authHelp' },
   { id: 'billing', pattern: /\b(bill|billing|invoice|payment|cancel|subscription|manage plan)\b/i, node: 'billing' },
   { id: 'trial', pattern: /\b(trial|3 day|three day)\b/i, node: 'trial' },
   { id: 'pricing', pattern: /\b(price|pricing|cost|how much|monthly|yearly|annual|plan|premium|free tier)\b/i, node: 'pricing' },

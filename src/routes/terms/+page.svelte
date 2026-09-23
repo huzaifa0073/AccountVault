@@ -23,7 +23,7 @@
 >
   <h2 class="text-[18px] font-semibold tracking-[-0.03em] text-ink">The service</h2>
   <p>
-    LoginScout is a private account library. You are responsible for the logins you store, for keeping your PIN or Google session safe, and for exporting backups before you delete a vault.
+    LoginScout is a private account library. You are responsible for the logins you store, for keeping your PIN, Google, or Discord session safe, and for exporting backups before you delete a vault.
   </p>
 
   <h2 class="text-[18px] font-semibold tracking-[-0.03em] text-ink">Acceptable use</h2>

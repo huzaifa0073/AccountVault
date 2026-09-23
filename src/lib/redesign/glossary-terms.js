@@ -79,9 +79,9 @@ export const glossaryTerms = [
   },
   {
     id: 'google-convenience-mode',
-    term: 'Google convenience mode',
+    term: 'Google or Discord convenience mode',
     definition:
-      'Optional Google sign-in where LoginScout stores a vault key and releases it only to your authenticated Google session on this site. It is not zero-knowledge. See Privacy and Security.',
+      'Optional Google or Discord sign-in where LoginScout stores a vault key and releases it only to your authenticated session for that verified email on this site. It is not zero-knowledge. See Privacy and Security.',
     href: '/security',
     linkLabel: 'Security'
   },

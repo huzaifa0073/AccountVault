@@ -94,7 +94,11 @@
   $: hasUploadedAvatar = Boolean(avatarPreview) || isDataAvatar(snap.currentProfileAvatar);
   $: appearancePrefs = $appearance || DEFAULT_APPEARANCE;
   $: identity = snap.currentProfileIdentity || vault.normalizedCloudUsername?.() || '—';
-  $: signInMethod = snap.accessEmail ? 'Google' : 'Username + PIN';
+  $: signInMethod = !snap.accessEmail
+    ? 'Username + PIN'
+    : snap.accessProvider === 'discord'
+      ? 'Discord'
+      : 'Google';
   $: backupLabel = snap.cloudBackupSummary?.label || snap.syncStatus || 'Local';
   $: activeMeta = tabs.find((tab) => tab.id === activeTab) || tabs[0];
   $: if ($profileStore && !profileHydrated) {
