@@ -18,6 +18,7 @@
     resolveAppearanceMode
   } from './redesign/appearance.js';
   import { vaultApi } from '../app/vault-service.ts';
+  import { planImportBatch } from '../app/import/limit.js';
   import {
     GOOGLE_LOGO_URL,
     PLAN_DETAILS,
@@ -873,31 +874,32 @@
     }
 
     const existing = get(accountsStore);
-    let room = Infinity;
-    if (respectLimit && Number.isFinite(accountLimit)) {
-      room = Math.max(0, accountLimit - existing.length);
-      if (room <= 0) {
-        openUpgrade();
-        return {
-          ok: false,
-          added: 0,
-          skipped: list.length,
-          truncated: list.length,
-          error: 'limit',
-          atLimit: true
-        };
-      }
+    const decision = planImportBatch(
+      list.length,
+      existing.length,
+      respectLimit ? accountLimit : Infinity
+    );
+    if (!decision.ok) {
+      if (decision.room <= 0) openUpgrade();
+      return {
+        ok: false,
+        added: 0,
+        skipped: list.length,
+        truncated: decision.truncated,
+        error: 'limit',
+        atLimit: true,
+        room: decision.room
+      };
     }
 
-    const truncated = Math.max(0, list.length - room);
-    const toAdd = list.slice(0, room);
-    await saveAccounts([...toAdd, ...existing]);
+    await saveAccounts([...list, ...existing]);
     return {
       ok: true,
-      added: toAdd.length,
+      added: list.length,
       skipped: 0,
-      truncated,
-      atLimit: truncated > 0
+      truncated: 0,
+      atLimit: false,
+      room: decision.room
     };
   }
 

@@ -1,4 +1,5 @@
 import { normalizeAccount } from '../accounts.js';
+import { resolvePlatformBrand, shouldAdoptPlatformName } from '../platform-brand.js';
 import { hostnameFromUrl, looksLikeEmail, parseCsv, rowsToRecords } from './csv.js';
 import { parseEncryptedBackupText } from '../sync.js';
 
@@ -29,11 +30,16 @@ export function recordToAccount(record, sourceId = 'csv') {
   notesParts.push(`Imported from ${sourceLabel(sourceId)}.`);
 
   const loginEmail = emailField || (looksLikeEmail(username) ? username : '');
+  const brand = resolvePlatformBrand({ name, url, host });
+  const adoptName = Boolean(brand && shouldAdoptPlatformName(name, host, brand));
+  const gameName = adoptName ? brand.label : name;
 
   return normalizeAccount({
     id: crypto.randomUUID(),
-    gameName: name,
-    service: host || sourceId,
+    gameName,
+    iconUrl: brand?.logoUrl || '',
+    // Hostnames are not tags. Keep a custom title's host only when we are not renaming to the platform.
+    service: adoptName ? '' : host || sourceId,
     username: looksLikeEmail(username) && loginEmail === username ? '' : username,
     loginEmail,
     email: loginEmail,
@@ -78,7 +84,7 @@ function sourceLabel(sourceId) {
 function guessCategory(name, url) {
   const hay = `${name} ${url}`.toLowerCase();
   if (
-    /steam|epic|xbox|playstation|nintendo|riot|battle\.net|fortnite|roblox|minecraft|discord\.gg|twitch/.test(
+    /steam|epic|xbox|playstation|nintendo|riot|ubisoft|battle\.net|fortnite|roblox|minecraft|discord\.gg|twitch/.test(
       hay
     )
   ) {

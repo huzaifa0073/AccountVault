@@ -1,7 +1,16 @@
 <script>
   import { createEventDispatcher } from 'svelte';
   import { getVaultContext } from '$lib/vault-context.js';
-  import { IMPORT_SOURCES, getImportSource, markDuplicates, parseImportFile } from '../../../app/import/index.js';
+  import { PLAN_DETAILS } from '../../../app/constants.js';
+  import {
+    IMPORT_SOURCES,
+    getImportSource,
+    limitImportSelection,
+    markDuplicates,
+    parseImportFile,
+    planImportBatch,
+    remainingImportSlots
+  } from '../../../app/import/index.js';
   import Button from '../components/Button.svelte';
   import Modal from '../components/Modal.svelte';
   import {
@@ -37,8 +46,13 @@
   $: source = getImportSource(sourceId);
   $: snap = $state ?? {};
   $: existingAccounts = snap.accounts ?? [];
+  $: accountLimit = Number.isFinite(snap.accountLimit) ? snap.accountLimit : PLAN_DETAILS.free.limit;
+  $: planName = snap.currentPlan?.name || 'Free';
+  $: remainingSlots = remainingImportSlots(existingAccounts.length, accountLimit);
   $: selectedCount = items.filter((i) => i.selected).length;
   $: duplicateCount = items.filter((i) => i.duplicate).length;
+  $: selectableCount = items.filter((i) => !i.duplicate).length;
+  $: overPlanLimit = Number.isFinite(remainingSlots) && selectableCount > remainingSlots;
   $: title =
     step === 'select'
       ? 'Import into LoginScout'
@@ -139,7 +153,8 @@
       }
 
       const marked = markDuplicates(parsed.items || [], existingAccounts);
-      items = marked;
+      const capped = limitImportSelection(marked, remainingSlots);
+      items = capped.items;
       formatLabel = parsed.format || source.id;
       step = 'preview';
     } catch {
@@ -151,13 +166,57 @@
   }
 
   function toggleAll(selected) {
-    items = items.map((item) => (item.duplicate ? item : { ...item, selected }));
+    if (!selected) {
+      items = items.map((item) => (item.duplicate ? item : { ...item, selected: false, blockedByLimit: false }));
+      return;
+    }
+    items = limitImportSelection(
+      items.map((item) => (item.duplicate ? item : { ...item, selected: true })),
+      remainingSlots
+    ).items;
+  }
+
+  /** @param {number} room */
+  function planLimitMessage(room) {
+    if (room <= 0) {
+      return `Your ${planName} plan is full. Upgrade to import more, or remove an account first.`;
+    }
+    const noun = room === 1 ? 'account' : 'accounts';
+    return `Your ${planName} plan has room for ${room} more ${noun}. Choose which logins to keep — nothing past that limit is imported.`;
+  }
+
+  /**
+   * @param {string} key
+   * @param {boolean} checked
+   * @param {HTMLInputElement | null} [input]
+   */
+  function toggleItem(key, checked, input = null) {
+    if (checked && Number.isFinite(remainingSlots)) {
+      const already = items.filter((row) => row.selected && row.key !== key).length;
+      if (already >= remainingSlots) {
+        if (input) input.checked = false;
+        error = planLimitMessage(remainingSlots);
+        return;
+      }
+    }
+    error = '';
+    items = items.map((row) => (row.key === key ? { ...row, selected: checked, blockedByLimit: false } : row));
   }
 
   async function confirmImport() {
-    const chosen = items.filter((i) => i.selected).map((i) => i.account);
+    const chosen = items.filter((i) => i.selected && !i.duplicate).map((i) => i.account);
     if (!chosen.length) {
-      error = 'Select at least one account to import.';
+      error = remainingSlots === 0
+        ? planLimitMessage(0)
+        : 'Select at least one account to import.';
+      if (remainingSlots === 0) dispatch('limit');
+      return;
+    }
+    const decision = planImportBatch(chosen.length, existingAccounts.length, accountLimit);
+    if (!decision.ok) {
+      items = limitImportSelection(items, decision.room).items;
+      error = planLimitMessage(decision.room);
+      if (decision.room <= 0) dispatch('limit');
       return;
     }
     busy = true;
@@ -165,8 +224,9 @@
     try {
       const result = await vault.mergeImportedAccounts(chosen);
       if (!result.ok && result.error === 'limit') {
-        error = 'You’ve reached your plan account limit. Upgrade to import more.';
-        dispatch('limit');
+        const room = Number.isFinite(result.room) ? result.room : remainingSlots;
+        error = planLimitMessage(room);
+        if (room <= 0) dispatch('limit');
         return;
       }
       if (!result.ok) {
@@ -356,6 +416,22 @@
         </div>
       </div>
 
+      {#if overPlanLimit}
+        <div
+          class="flex items-start gap-2 rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-paper-2)] px-3 py-2.5 text-[12px] leading-relaxed text-ink"
+        >
+          <IconAlertTriangle size={15} stroke={1.7} class="mt-0.5 shrink-0 text-warn" />
+          <span>
+            {planLimitMessage(remainingSlots)}
+            {#if remainingSlots === 0}
+              <button type="button" class="ml-1 font-medium text-ink underline underline-offset-2" on:click={() => dispatch('limit')}>
+                Upgrade
+              </button>
+            {/if}
+          </span>
+        </div>
+      {/if}
+
       <div
         class="max-h-[320px] overflow-y-auto rounded-[var(--radius-md)] border border-[var(--color-line)]"
       >
@@ -370,18 +446,15 @@
               class="mt-1"
               checked={item.selected}
               disabled={item.duplicate}
-              on:change={(e) => {
-                const checked = e.currentTarget.checked;
-                items = items.map((row) =>
-                  row.key === item.key ? { ...row, selected: checked } : row
-                );
-              }}
+              on:change={(e) => toggleItem(item.key, e.currentTarget.checked, e.currentTarget)}
             />
             <span class="min-w-0 flex-1">
               <span class="block truncate text-[13px] font-medium text-ink">{item.title}</span>
               <span class="block truncate text-[12px] text-mute">{item.subtitle || 'No username'}</span>
               {#if item.duplicate}
                 <span class="mt-0.5 block text-[11px] text-warn">Already in your vault</span>
+              {:else if item.blockedByLimit}
+                <span class="mt-0.5 block text-[11px] text-warn">Not selected — over your plan limit</span>
               {/if}
             </span>
           </label>
