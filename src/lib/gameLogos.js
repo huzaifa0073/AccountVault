@@ -113,7 +113,7 @@ export const GAME_LOGO_RULES = [
       "fortnite"
     ],
     "logoUrl": "/brands/fortnite.png",
-    "sourceUrl": "https://1000logos.net/wp-content/uploads/2020/06/Fortnite-Logo-1.png"
+    "sourceUrl": "https://upload.wikimedia.org/wikipedia/commons/7/7c/Fortnite_F_lettermark_logo.png"
   },
   {
     "slug": "valorant",
