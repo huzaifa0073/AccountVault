@@ -255,6 +255,12 @@ test('send delivers email, appends LoginScout footer, and records sent history',
   assert.equal(sentData.sent[0].subject, 'Meeting follow-up');
   assert.equal(sentData.sent[0].to, 'friend@gmail.com');
   assert.match(sentData.sent[0].body, /Sent with LoginScout secure email/);
+  assert.match(sentData.sent[0].body, /https:\/\/loginscout\.com/);
+  assert.doesNotMatch(sentData.sent[0].body, /login-scout-mark|<img/i);
+  assert.match(sentData.sent[0].html, /Thanks for the chat today\./);
+  assert.match(sentData.sent[0].html, /src="https:\/\/loginscout\.com\/login-scout-mark\.png"/);
+  assert.match(sentData.sent[0].html, /alt="LoginScout"/);
+  assert.match(sentData.sent[0].html, /href="https:\/\/loginscout\.com"/);
   assert.deepEqual(sentData.sent[0].attachments, [{ name: 'agenda.txt', size: 12, mime: 'text/plain' }]);
 });
 

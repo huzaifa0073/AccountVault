@@ -863,10 +863,26 @@ export function mailboxPublicView(row, messages = []) {
   };
 }
 
+const OUTBOUND_EMAIL_LOGO_URL = 'https://loginscout.com/login-scout-mark.png';
+const OUTBOUND_EMAIL_LOGO_SIZE = 40;
+
 export const OUTBOUND_EMAIL_FOOTER_HTML =
-  '<div class="loginscout-email-footer" data-loginscout-footer="true" style="margin-top: 24px; padding-top: 12px; border-top: 1px solid #e2e8f0; font-family: -apple-system, BlinkMacSystemFont, \'Segoe UI\', Roboto, Helvetica, Arial, sans-serif; font-size: 12px; line-height: 18px; color: #64748b;">\n' +
-  '  Sent with <a href="https://loginscout.com" target="_blank" rel="noopener noreferrer" style="color: #2563eb; text-decoration: underline;">LoginScout</a> secure email.\n' +
-  '</div>';
+  '<table class="loginscout-email-footer" data-loginscout-footer="true" role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin-top: 24px; border-collapse: collapse;">\n' +
+  '  <tr>\n' +
+  '    <td style="padding-top: 12px; border-top: 1px solid #e2e8f0;">\n' +
+  '      <table role="presentation" cellpadding="0" cellspacing="0" border="0">\n' +
+  '        <tr>\n' +
+  '          <td valign="middle" style="padding: 0 10px 0 0; vertical-align: middle;">\n' +
+  `            <a href="https://loginscout.com" target="_blank" rel="noopener noreferrer" style="text-decoration: none; border: 0;"><img src="${OUTBOUND_EMAIL_LOGO_URL}" alt="LoginScout" width="${OUTBOUND_EMAIL_LOGO_SIZE}" height="${OUTBOUND_EMAIL_LOGO_SIZE}" border="0" style="display: block; width: ${OUTBOUND_EMAIL_LOGO_SIZE}px; max-width: ${OUTBOUND_EMAIL_LOGO_SIZE}px; height: ${OUTBOUND_EMAIL_LOGO_SIZE}px; border: 0; outline: none; text-decoration: none;" /></a>\n` +
+  '          </td>\n' +
+  '          <td valign="middle" style="vertical-align: middle; font-family: -apple-system, BlinkMacSystemFont, \'Segoe UI\', Roboto, Helvetica, Arial, sans-serif; font-size: 12px; line-height: 18px; color: #64748b;">\n' +
+  '            Sent with <a href="https://loginscout.com" target="_blank" rel="noopener noreferrer" style="color: #2563eb; text-decoration: underline;">LoginScout</a> secure email.\n' +
+  '          </td>\n' +
+  '        </tr>\n' +
+  '      </table>\n' +
+  '    </td>\n' +
+  '  </tr>\n' +
+  '</table>';
 
 export const OUTBOUND_EMAIL_FOOTER_TEXT =
   '--\n' +
@@ -961,6 +977,49 @@ export function appendOutboundEmailFooterHtml(html, { isReplyOrForward = false }
   return content + '\n' + OUTBOUND_EMAIL_FOOTER_HTML;
 }
 
+function findPlainTextQuoteBoundary(content) {
+  return /(?:\r?\n)(?:>|-----Original Message-----|---------- Forwarded message ---------|On\s+[\s\S]+?\s+wrote:)/i.exec(
+    content
+  );
+}
+
+function escapeHtmlText(value) {
+  return String(value || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function plainTextLinesToHtml(value) {
+  return escapeHtmlText(value).replace(/\r\n|\r|\n/g, '<br>\n');
+}
+
+/**
+ * Builds a minimal HTML body from compose plain text so the branded footer,
+ * including the logo, can be sent when the client does not provide HTML.
+ * Quote boundaries match the plain-text footer so replies keep the mark above the thread.
+ */
+function plainTextToOutboundHtml(text) {
+  const content = String(text || '');
+  const bodyStyle =
+    "font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 14px; line-height: 22px; color: #0f172a;";
+  const match = findPlainTextQuoteBoundary(content);
+  if (match && match.index !== -1) {
+    const before = content.slice(0, match.index);
+    const quoted = content.slice(match.index).replace(/^\r?\n/, '');
+    const parts = [];
+    if (before.trim()) {
+      parts.push(`<div style="${bodyStyle}">${plainTextLinesToHtml(before)}</div>`);
+    }
+    parts.push(
+      `<blockquote type="cite" style="margin: 0; padding: 0 0 0 12px; border-left: 2px solid #e2e8f0; color: #64748b;">${plainTextLinesToHtml(quoted)}</blockquote>`
+    );
+    return parts.join('\n');
+  }
+  return `<div style="${bodyStyle}">${plainTextLinesToHtml(content)}</div>`;
+}
+
 /**
  * Appends the subtle LoginScout-branded footer to plain-text email content.
  * For replies/forwards, places the footer above the quoted text.
@@ -975,8 +1034,7 @@ export function appendOutboundEmailFooterText(text, { isReplyOrForward = false }
     return content;
   }
 
-  const quoteBoundaryRegex = /(?:\r?\n)(?:>|-----Original Message-----|---------- Forwarded message ---------|On\s+[\s\S]+?\s+wrote:)/i;
-  const match = quoteBoundaryRegex.exec(content);
+  const match = findPlainTextQuoteBoundary(content);
 
   if (match && match.index !== -1) {
     const insertAt = match.index;
@@ -992,7 +1050,8 @@ export function appendOutboundEmailFooterText(text, { isReplyOrForward = false }
 }
 
 /**
- * Formats an outgoing email by applying the LoginScout footer to HTML and/or plain-text bodies.
+ * Formats an outgoing email by applying the LoginScout footer to HTML and plain-text bodies.
+ * Compose sends text only; that path gets an HTML alternative so the logo footer is delivered.
  */
 export function formatOutboundEmail({
   html = '',
@@ -1005,8 +1064,13 @@ export function formatOutboundEmail({
     return { html, text, branded: false };
   }
 
-  const formattedHtml = html
-    ? appendOutboundEmailFooterHtml(html, { isReplyOrForward })
+  const sourceHtml = String(html || '').trim()
+    ? String(html || '')
+    : String(text || '').trim()
+      ? plainTextToOutboundHtml(text)
+      : '';
+  const formattedHtml = sourceHtml
+    ? appendOutboundEmailFooterHtml(sourceHtml, { isReplyOrForward })
     : '';
   const formattedText = text
     ? appendOutboundEmailFooterText(text, { isReplyOrForward })
