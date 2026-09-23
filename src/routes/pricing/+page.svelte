@@ -36,7 +36,7 @@
     },
     {
       question: 'What does Premium cost?',
-      answer: `Premium is $4.99 per month, or $49 per year (about $4.08 a month). Yearly billing currently includes a ${PREMIUM_YEARLY_TRIAL_DAYS}-day free trial. Terms says prices can change.`
+      answer: `Premium is $4.99/month or $49/year (about $4.08/month) — vault, private temp mail, and burner SMS in one plan. Annual billing includes a ${PREMIUM_YEARLY_TRIAL_DAYS}-day free trial. You’ll always see the current rate before you pay.`
     },
     {
       question: 'Does Free include temp mail?',
@@ -46,12 +46,12 @@
     {
       question: 'What are burner numbers billed as?',
       answer:
-        'Premium includes a monthly quota purchased through 5sim. If 5sim is unavailable, numbers may fail. Details are in Terms and the burner numbers page.'
+        'Premium includes a monthly SMS quota on high-delivery routes. If a number doesn’t deliver a code, use another from your quota and keep going. Details are in Terms and the burner numbers page.'
     },
     {
       question: 'When am I actually charged?',
       answer:
-        'Never from this page. Choosing Monthly or Annual only changes what is shown here. Payment happens after you create a vault and continue through the Stripe checkout for the plan you picked.'
+        'This page never charges you. Monthly vs Annual only changes the price you see. You only pay after you create a vault and confirm the plan at Stripe checkout.'
     }
   ];
 
@@ -208,7 +208,7 @@
             Free to start. Premium when the library grows.
           </h1>
           <p class="mt-4 max-w-xl text-[16px] leading-relaxed text-mute md:text-[17px]">
-            Start with a free vault, no card needed. Upgrade when you want more room, encrypted sync, and connected tools.
+            One vault for the logins that matter — free to start, no card. Premium unlocks the full stack: bigger library, private temp mail, and burner SMS when you need them.
           </p>
         </div>
 
@@ -425,8 +425,7 @@
     </div>
 
     <p class="reveal mt-6 max-w-2xl text-[13.5px] leading-relaxed text-mute" use:reveal>
-      Burner SMS and temp mail depend on providers. LoginScout does not sell game accounts. Payments go through Stripe.
-      Features, limits, and prices can change — see <a class="inline-link" href="/terms">Terms</a>.
+      Secure checkout via Stripe. We store your logins — we never sell game accounts. Plan details can update over time; see <a class="inline-link" href="/terms">Terms</a> for the fine print.
     </p>
     <nav class="reveal mt-5 flex flex-wrap gap-x-5 gap-y-2 text-[14px]" aria-label="Related" use:reveal>
       <a class="inline-link" href="/features">Features</a>
