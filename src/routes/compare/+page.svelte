@@ -3,6 +3,7 @@
   import LandingFooter from '$redesign/components/LandingFooter.svelte';
   import LandingHeader from '$redesign/components/LandingHeader.svelte';
   import Seo from '$redesign/components/Seo.svelte';
+  import ValueComparison from '$redesign/components/ValueComparison.svelte';
   import { compareHub } from '$redesign/compare-data.js';
   import { canonicalUrl, faqJsonLd, itemListJsonLd, organizationJsonLd } from '$lib/seo.js';
 
@@ -47,6 +48,10 @@
       <a class="underline underline-offset-4 hover:text-ink" href="/temporary-email">permanent temp mail</a>.
       This hub compares tools. It is not a second product URL, and it does not replace the game-signup guide.
     </p>
+
+    <div class="mt-10">
+      <ValueComparison />
+    </div>
 
     <h2 class="mt-12 text-[20px] font-semibold tracking-[-0.04em]">Comparisons</h2>
     <ul class="mt-6 grid gap-4">

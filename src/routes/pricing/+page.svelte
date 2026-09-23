@@ -7,6 +7,7 @@
   import LandingFooter from '$redesign/components/LandingFooter.svelte';
   import LandingHeader from '$redesign/components/LandingHeader.svelte';
   import Seo from '$redesign/components/Seo.svelte';
+  import ValueComparison from '$redesign/components/ValueComparison.svelte';
   import {
     IconArrowRight,
     IconCheck,
@@ -433,6 +434,10 @@
       <a class="inline-link" href="/faq">FAQ</a>
     </nav>
   </section>
+
+  <div class="mx-auto max-w-6xl px-5 pb-6 pt-8 md:pt-12">
+    <ValueComparison onPricingPage />
+  </div>
 
   <!-- FAQ -->
   <section class="mt-14 border-t border-[var(--color-line)] px-5 py-14 md:mt-20 md:py-20">

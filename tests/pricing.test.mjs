@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
   CHECKOUT_INTENT_KEY,
@@ -14,6 +15,19 @@ import {
   signupHrefFor
 } from '../src/lib/redesign/pricing.js';
 import { demoPlans } from '../src/lib/redesign/demo-data.js';
+
+test('pricing and compare show the same qualified value comparison', () => {
+  const pricingPage = readFileSync(new URL('../src/routes/pricing/+page.svelte', import.meta.url), 'utf8');
+  const comparePage = readFileSync(new URL('../src/routes/compare/+page.svelte', import.meta.url), 'utf8');
+  const comparison = readFileSync(new URL('../src/lib/redesign/components/ValueComparison.svelte', import.meta.url), 'utf8');
+  assert.match(pricingPage, /<ValueComparison onPricingPage \/>/);
+  assert.match(comparePage, /<ValueComparison \/>/);
+  assert.match(comparison, /PREMIUM_YEARLY_PRICE/);
+  assert.match(comparison, /PREMIUM_MONTHLY_PRICE/);
+  assert.match(comparison, /LoginScout does not offer browser autofill or unlimited calls and texts/);
+  assert.match(comparison, /number availability or acceptance can vary/);
+  assert.doesNotMatch(comparison, /\$126|guaranteed savings/i);
+});
 
 function memoryStorage() {
   const map = new Map();
