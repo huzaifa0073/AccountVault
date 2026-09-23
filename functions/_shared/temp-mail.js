@@ -862,3 +862,160 @@ export function mailboxPublicView(row, messages = []) {
     messages: messages.map((message) => publicMessage(message))
   };
 }
+
+export const OUTBOUND_EMAIL_FOOTER_HTML =
+  '<div class="loginscout-email-footer" data-loginscout-footer="true" style="margin-top: 24px; padding-top: 12px; border-top: 1px solid #e2e8f0; font-family: -apple-system, BlinkMacSystemFont, \'Segoe UI\', Roboto, Helvetica, Arial, sans-serif; font-size: 12px; line-height: 18px; color: #64748b;">\n' +
+  '  Sent with <a href="https://loginscout.com" target="_blank" rel="noopener noreferrer" style="color: #2563eb; text-decoration: underline;">LoginScout</a> secure email.\n' +
+  '</div>';
+
+export const OUTBOUND_EMAIL_FOOTER_TEXT =
+  '--\n' +
+  'Sent with LoginScout secure email.\n' +
+  'https://loginscout.com';
+
+const FOOTER_DETECTION_PATTERNS = [
+  /data-loginscout-footer/i,
+  /loginscout-email-footer/i,
+  /sent\s+(?:securely\s+with|with)\s+loginscout/i,
+  /sent\s+with\s+<[^>]+>loginscout<\/[^>]+>\s+secure\s+email/i,
+  /loginscout\s+secure\s+email/i,
+  /loginscout\s+[—–-]\s+private\s+email\s+made\s+simple/i
+];
+
+/**
+ * Returns true if the email body already contains the LoginScout outbound footer.
+ */
+export function hasOutboundEmailFooter(content) {
+  if (!content || typeof content !== 'string') return false;
+  return FOOTER_DETECTION_PATTERNS.some((pattern) => pattern.test(content));
+}
+
+/**
+ * Checks whether the sender address is a LoginScout address (@loginscout.com or configured temp-mail domain).
+ */
+export function isLoginScoutSender(address, env = null) {
+  const normalized = normalizeRecipientAddress(address);
+  if (!normalized) return false;
+  const domain = normalized.split('@')[1] || '';
+  if (!domain) return false;
+  if (domain === 'loginscout.com' || domain.endsWith('.loginscout.com')) return true;
+  if (env) {
+    const domains = tempMailDomains(env);
+    if (domains.includes(domain)) return true;
+  }
+  return false;
+}
+
+/**
+ * Appends the subtle LoginScout-branded footer to HTML email content.
+ * For replies/forwards, places the footer directly above the quoted conversation.
+ * Returns unchanged if the footer is already present.
+ */
+export function appendOutboundEmailFooterHtml(html, { isReplyOrForward = false } = {}) {
+  const content = String(html || '');
+  if (!content.trim()) {
+    return OUTBOUND_EMAIL_FOOTER_HTML;
+  }
+  if (hasOutboundEmailFooter(content)) {
+    return content;
+  }
+
+  // Common email client quote delimiters in HTML
+  const quotePatterns = [
+    /<blockquote\b[^>]*>/i,
+    /<div\b[^>]*\bclass="[^"]*(?:gmail_quote|protonmail_quote|moz-cite-prefix|WordSection1|yahoo_quoted)[^"]*"[^>]*>/i,
+    /<div\b[^>]*\bid="[^"]*(?:divRplyFwdMsg|isReplyContent)[^"]*"[^>]*>/i,
+    /<hr\b[^>]*\bid="stopSpelling"[^>]*>/i,
+    /<hr\b[^>]*style="[^"]*display:\s*inline-block[^"]*"[^>]*>/i
+  ];
+
+  let earliestMatchIndex = -1;
+  for (const pattern of quotePatterns) {
+    const match = pattern.exec(content);
+    if (match && match.index !== -1) {
+      if (earliestMatchIndex === -1 || match.index < earliestMatchIndex) {
+        earliestMatchIndex = match.index;
+      }
+    }
+  }
+
+  if (earliestMatchIndex !== -1) {
+    return (
+      content.slice(0, earliestMatchIndex) +
+      OUTBOUND_EMAIL_FOOTER_HTML +
+      '\n' +
+      content.slice(earliestMatchIndex)
+    );
+  }
+
+  const bodyCloseIndex = content.toLowerCase().lastIndexOf('</body>');
+  if (bodyCloseIndex !== -1) {
+    return (
+      content.slice(0, bodyCloseIndex) +
+      OUTBOUND_EMAIL_FOOTER_HTML +
+      '\n' +
+      content.slice(bodyCloseIndex)
+    );
+  }
+
+  return content + '\n' + OUTBOUND_EMAIL_FOOTER_HTML;
+}
+
+/**
+ * Appends the subtle LoginScout-branded footer to plain-text email content.
+ * For replies/forwards, places the footer above the quoted text.
+ * Returns unchanged if the footer is already present.
+ */
+export function appendOutboundEmailFooterText(text, { isReplyOrForward = false } = {}) {
+  const content = String(text || '');
+  if (!content.trim()) {
+    return OUTBOUND_EMAIL_FOOTER_TEXT;
+  }
+  if (hasOutboundEmailFooter(content)) {
+    return content;
+  }
+
+  const quoteBoundaryRegex = /(?:\r?\n)(?:>|-----Original Message-----|---------- Forwarded message ---------|On\s+[\s\S]+?\s+wrote:)/i;
+  const match = quoteBoundaryRegex.exec(content);
+
+  if (match && match.index !== -1) {
+    const insertAt = match.index;
+    return (
+      content.slice(0, insertAt) +
+      '\n\n' +
+      OUTBOUND_EMAIL_FOOTER_TEXT +
+      content.slice(insertAt)
+    );
+  }
+
+  return content.trimEnd() + '\n\n' + OUTBOUND_EMAIL_FOOTER_TEXT;
+}
+
+/**
+ * Formats an outgoing email by applying the LoginScout footer to HTML and/or plain-text bodies.
+ */
+export function formatOutboundEmail({
+  html = '',
+  text = '',
+  from = '',
+  isReplyOrForward = false,
+  env = null
+} = {}) {
+  if (from && !isLoginScoutSender(from, env)) {
+    return { html, text, branded: false };
+  }
+
+  const formattedHtml = html
+    ? appendOutboundEmailFooterHtml(html, { isReplyOrForward })
+    : '';
+  const formattedText = text
+    ? appendOutboundEmailFooterText(text, { isReplyOrForward })
+    : '';
+
+  return {
+    html: formattedHtml,
+    text: formattedText,
+    branded: true
+  };
+}
+
