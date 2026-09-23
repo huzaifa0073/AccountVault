@@ -77,7 +77,7 @@ export const demoAccounts = [
     id: '2',
     title: 'Fortnite',
     platform: 'Epic Games',
-    logo: '/brands/fortnite.png',
+    logo: '/brands/fortnite-f-lettermark.png',
     email: 'epic@priv.example',
     username: 'hatch.fn',
     password: 'Kd3p-9Xv2-Qw7L',
@@ -142,7 +142,7 @@ export const demoCategories = [
 
 export const demoPlatforms = [
   { id: 'Steam', label: 'Steam', count: 1, logo: '/brands/steam.png' },
-  { id: 'Epic Games', label: 'Epic Games', count: 1, logo: '/brands/fortnite.png' },
+  { id: 'Epic Games', label: 'Epic Games', count: 1, logo: '/brands/fortnite-f-lettermark.png' },
   { id: 'PlayStation', label: 'PlayStation', count: 1, logo: '/brands/playstation.png' },
   { id: 'Battle.net', label: 'Battle.net', count: 1, logo: '/brands/battle-net.png' }
 ];

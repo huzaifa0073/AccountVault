@@ -48,15 +48,15 @@ test('Fortnite accounts always use the canonical local F lettermark', () => {
     logoManual: true
   });
 
-  assert.equal(platformOptions.find((platform) => platform.name === 'Fortnite')?.logoUrl, '/brands/fortnite.png');
-  assert.equal(account.iconUrl, '/brands/fortnite.png');
+  assert.equal(platformOptions.find((platform) => platform.name === 'Fortnite')?.logoUrl, '/brands/fortnite-f-lettermark.png');
+  assert.equal(account.iconUrl, '/brands/fortnite-f-lettermark.png');
   assert.equal(account.logoManual, false);
   assert.deepEqual(accountIconFor(account), {
     type: 'image',
-    src: '/brands/fortnite.png',
+    src: '/brands/fortnite-f-lettermark.png',
     label: 'Fortnite'
   });
-  assert.equal(toUiAccount(account)?.logo, '/brands/fortnite.png');
+  assert.equal(toUiAccount(account)?.logo, '/brands/fortnite-f-lettermark.png');
 });
 
 test('the redesign form exposes one Username or ID field and no Display name field', async () => {

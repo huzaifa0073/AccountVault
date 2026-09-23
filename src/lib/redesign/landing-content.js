@@ -7,7 +7,7 @@
 
 export const trustedPlatforms = [
   { name: 'Steam', logo: '/brands/steam.png' },
-  { name: 'Fortnite', logo: '/brands/fortnite.png' },
+  { name: 'Fortnite', logo: '/brands/fortnite-f-lettermark.png' },
   { name: 'PlayStation', logo: '/brands/playstation.png' },
   { name: 'Xbox', logo: '/brands/xbox.png' },
   { name: 'Battle.net', logo: '/brands/battle-net.png' },

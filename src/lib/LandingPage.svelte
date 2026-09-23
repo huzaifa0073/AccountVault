@@ -23,7 +23,7 @@
 
   const platforms = [
     { name: 'Steam', logo: '/brands/steam.png', email: 'player@steam…', status: 'Active' },
-    { name: 'Fortnite', logo: '/brands/fortnite.png', email: 'epic@priv…', status: 'Active' },
+    { name: 'Fortnite', logo: '/brands/fortnite-f-lettermark.png', email: 'epic@priv…', status: 'Active' },
     { name: 'PlayStation', logo: '/brands/playstation.png', email: 'psn@mail…', status: 'Active' },
     { name: 'Xbox', logo: '/brands/xbox.png', email: 'xbox@live…', status: 'Recovery' },
     { name: 'Battle.net', logo: '/brands/battle-net.png', email: 'bnet@mail…', status: 'Active' },

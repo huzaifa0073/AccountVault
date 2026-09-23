@@ -16,7 +16,7 @@ export const PLAN_DETAILS = Object.freeze({
   pro: { name: 'Pro', limit: null }
 });
 export const APEX_LEGENDS_LOGO_URL = '/brands/apex-legends.png';
-export const FORTNITE_LOGO_URL = '/brands/fortnite.png';
+export const FORTNITE_LOGO_URL = '/brands/fortnite-f-lettermark.png';
 export const LEGACY_BROKEN_ICON_URLS = new Set([
   'https://upload.wikimedia.org/wikipedia/commons/3/3e/Apex_legends_logo.svg',
   'https://upload.wikimedia.org/wikipedia/commons/3/3e/Apex_Legends_logo.svg',

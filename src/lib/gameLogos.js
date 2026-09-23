@@ -112,7 +112,7 @@ export const GAME_LOGO_RULES = [
     "aliases": [
       "fortnite"
     ],
-    "logoUrl": "/brands/fortnite.png",
+    "logoUrl": "/brands/fortnite-f-lettermark.png",
     "sourceUrl": "https://upload.wikimedia.org/wikipedia/commons/7/7c/Fortnite_F_lettermark_logo.png"
   },
   {
