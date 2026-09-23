@@ -4,6 +4,7 @@ import {
   allocateTempAddress,
   ensureTempMailTables,
   isTempMailAddress,
+  localPartFromUserId,
   mailboxPublicView,
   normalizeRecipientAddress,
   purgeExpiredTempMail,
@@ -228,11 +229,31 @@ async function claimMailbox(env, userId, address, { paid = false } = {}) {
     return { error: 'That address is not on the temp-mail domain.', status: 400 };
   }
 
+  const conflictingMessageOwner = await env.DB.prepare(
+    `SELECT user_id FROM temp_mail_messages
+     WHERE address = ? AND user_id != ?
+     LIMIT 1`
+  )
+    .bind(normalized, userId)
+    .first();
+  if (conflictingMessageOwner) {
+    return { error: 'That inbox belongs to another account.', status: 403, code: 'inbox_owned' };
+  }
+
+  const localPart = normalized.split('@')[0] || '';
+  const hasOwnedMessage = await env.DB.prepare(
+    'SELECT 1 AS owned FROM temp_mail_messages WHERE address = ? AND user_id = ? LIMIT 1'
+  )
+    .bind(normalized, userId)
+    .first();
+  if (!hasOwnedMessage && !localPart.startsWith(localPartFromUserId(userId))) {
+    return { error: 'You can only reopen temp addresses created for your vault user.', status: 403 };
+  }
+
   if (!paid) {
     return { ...premiumRequiredPayload(), status: 403 };
   }
 
-  const localPart = normalized.split('@')[0] || '';
   const now = new Date().toISOString();
   const expiresAt = new Date(Date.now() + TEMP_MAIL_KEEP_TTL_MS).toISOString();
   try {

@@ -105,6 +105,13 @@ test('create path allocates from user identity and keeps the compact temp-mail U
   assert.match(ui, /CopyButton value=\{box\.address\}/);
   assert.match(ui, /tm-address-local/);
   assert.match(ui, /messageCountLabel/);
+  assert.match(ui, /class="tm-workspace"/);
+  assert.match(ui, /aria-label="Search mail"/);
+  assert.match(ui, /class="tm-message-row"/);
+  assert.match(ui, /class="tm-reader-toolbar"/);
+  assert.match(ui, /class="tm-verification-code"/);
+  assert.match(ui, /class:tm-mobile-hidden=/);
+  assert.match(ui, /max-width: 767px/);
   assert.match(ui, /mark-all-read/);
   assert.match(ui, /Load images|temp-mail-remote|TempMailHtmlBody/);
 });

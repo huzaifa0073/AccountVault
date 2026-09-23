@@ -100,6 +100,16 @@ function addressesFor(env, userId) {
     .map((row) => row.address);
 }
 
+function insertOwnedLegacyMessage(env, { id, address, userId }) {
+  env.DB.database
+    .prepare(
+      `INSERT INTO temp_mail_messages
+        (id, address, user_id, from_addr, subject, body_text, received_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`
+    )
+    .run(id, address, userId, 'legacy@example.com', 'Previous verification', 'Existing inbox history', new Date().toISOString());
+}
+
 function functionSlice(source, name, nextName) {
   const start = source.indexOf(`async function ${name}`);
   const end = source.indexOf(`async function ${nextName}`, start + 1);
@@ -270,6 +280,9 @@ test('paid claim reopens a missing historical address without minting @loginscou
   assert.equal(claimedBody.mailbox?.active, true);
 
   const legacyLocals = ['kf-1@privatesolution.org', 'ls10@privatesolution.org'];
+  legacyLocals.forEach((address, index) => {
+    insertOwnedLegacyMessage(env, { id: `legacy-${index}`, address, userId: username });
+  });
   for (const address of legacyLocals) {
     const response = await tempMailRequest(env, { username, action: 'claim', address });
     const body = await response.json();
@@ -341,8 +354,8 @@ test('open-from-saved claims the preferred address and does not fall through to 
   const provider = readFileSync(new URL('../src/lib/VaultAppProvider.svelte', import.meta.url), 'utf8');
   const api = readFileSync(new URL('../functions/api/mail/temp.js', import.meta.url), 'utf8');
 
-  assert.doesNotMatch(api, /localPart\.startsWith\(prefix\)/);
-  assert.doesNotMatch(api, /localPartFromUserId/);
+  assert.match(api, /localPart\.startsWith\(localPartFromUserId\(userId\)\)/);
+  assert.match(api, /SELECT 1 AS owned FROM temp_mail_messages WHERE address = \? AND user_id = \?/);
 
   for (const source of [screen, page]) {
     const reopen = functionSlice(source, 'reopenPreferredAddress', 'startSession');

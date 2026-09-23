@@ -19,10 +19,12 @@
   import { tempMailUnread } from '$lib/temp-mail-unread.js';
   import {
     IconBookmark,
+    IconChevronLeft,
     IconCornerUpLeft,
     IconMail,
     IconMenu2,
     IconPlus,
+    IconSearch,
     IconRefresh,
     IconSend,
     IconTrash,
@@ -42,6 +44,9 @@
   let mailboxes = [];
   let deleteMailboxTarget = null;
   let selectedMessageId = '';
+  let mobileView = 'inbox';
+  let messageQuery = '';
+  let messageFilter = 'all';
   let pollTimer = null;
   let mounted = false;
   let seenPreferred = '';
@@ -94,7 +99,15 @@
   }
   $: messages = mailbox?.messages || [];
   $: selectedMessage = messages.find((m) => m.id === selectedMessageId) || null;
-  $: latest = messages.find((m) => m.code) || messages[0] || null;
+  $: selectedSender = senderParts(selectedMessage?.from || '');
+  $: unreadMessages = messages.filter((message) => message.unread).length;
+  $: visibleMessages = messages.filter((message) => {
+    if (messageFilter === 'unread' && !message.unread) return false;
+    const query = messageQuery.trim().toLowerCase();
+    if (!query) return true;
+    return [message.subject, message.from, message.preview, message.body]
+      .some((value) => String(value || '').toLowerCase().includes(query));
+  });
   $: if (snap.upgradeOpen) paywallOpen = true;
 
   onMount(() => {
@@ -196,9 +209,11 @@
     try {
       if (target) {
         await reopenPreferredAddress(target);
+        mobileView = 'inbox';
         return;
       }
       applyPayload(await tempMailApi('inbox'));
+      mobileView = 'inbox';
     } catch (err) {
       if (err.code === 'premium_required') {
         error = '';
@@ -257,6 +272,8 @@
     busy = true;
     error = '';
     selectedMessageId = '';
+    mobileView = 'inbox';
+    messageQuery = '';
     try {
       applyPayload(await tempMailApi('select', { address }));
     } catch (err) {
@@ -301,10 +318,12 @@
       if (nextAddress) {
         try {
           applyPayload(await tempMailApi('select', { address: nextAddress }));
+          mobileView = 'inbox';
         } catch {
           // The delete response already has the updated address list.
         }
       }
+      if (!nextAddress) mobileView = 'inbox';
 
       deleteMailboxTarget = null;
       flash('Mailbox removed');
@@ -358,6 +377,40 @@
     return date.toLocaleDateString([], { month: 'short', day: 'numeric' });
   }
 
+  function formatDetailedDate(value) {
+    if (!value) return 'Date unavailable';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return String(value);
+    return date.toLocaleString([], {
+      month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit'
+    });
+  }
+
+  function senderParts(value) {
+    const raw = String(value || '').trim();
+    const match = raw.match(/^(.*?)\s*<([^<>]+)>$/);
+    if (match) {
+      return {
+        name: match[1].replace(/^['"]|['"]$/g, '').trim() || match[2],
+        address: match[2].trim()
+      };
+    }
+    if (raw.includes('@')) {
+      const host = raw.split('@').at(-1).toLowerCase();
+      const labels = host.split('.').filter(Boolean);
+      const commonSecondLevelTlds = new Set(['co.uk', 'org.uk', 'com.au', 'co.jp', 'com.br']);
+      const suffix = labels.slice(-2).join('.');
+      const domainLabel = labels.at(-(commonSecondLevelTlds.has(suffix) ? 3 : 2)) || labels[0] || raw.split('@')[0];
+      const localLabel = raw.split('@')[0].replace(/[._+-]+/g, ' ').trim();
+      const genericLocal = /^(?:no reply|noreply|mail|support|security|info|admin|team|contact)$/i.test(localLabel);
+      const displayName = genericLocal || !localLabel
+        ? domainLabel.replace(/\b\w/g, (letter) => letter.toUpperCase())
+        : localLabel.replace(/\b\w/g, (letter) => letter.toUpperCase());
+      return { name: displayName || 'Unknown sender', address: raw };
+    }
+    return { name: raw || 'Unknown sender', address: '' };
+  }
+
   function formatSize(size) {
     const bytes = Number(size) || 0;
     if (bytes < 1024) return `${bytes} B`;
@@ -368,6 +421,7 @@
   async function openMessage(message) {
     if (!message?.id) return;
     selectedMessageId = message.id;
+    mobileView = 'message';
     if (!message.unread) return;
     try {
       applyPayload(
@@ -389,6 +443,16 @@
     } catch (err) {
       error = err.message || 'Could not mark messages read.';
     }
+  }
+
+  function returnToInbox() {
+    selectedMessageId = '';
+    mobileView = 'inbox';
+  }
+
+  function showMailboxes() {
+    selectedMessageId = '';
+    mobileView = 'mailboxes';
   }
 
   function splitAddress(address) {
@@ -422,9 +486,7 @@
   on:import={() => (importOpen = true)}
   on:signout={() => vault.signOutAccount()}
 >
-  <header
-    class="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-line)] bg-[var(--color-paper)] px-5 py-4"
-  >
+  <header class="tm-page-header">
     <div class="flex min-w-0 items-center gap-2">
       <IconButton label="Open menu" class="lg:hidden" on:click={() => (sidebarOpen = true)}>
         <IconMenu2 size={18} stroke={1.7} />
@@ -440,24 +502,27 @@
       </div>
     </div>
 
-    <div class="flex items-center gap-2">
-      <Button variant="secondary" disabled={busy} on:click={() => refreshInbox()}>
+    <div class="tm-page-actions">
+      <Button class="tm-page-refresh" variant="secondary" disabled={busy} on:click={() => refreshInbox()}>
         <IconRefresh size={16} stroke={1.7} />
-        {busy ? 'Checking…' : 'Refresh'}
+        <span>{busy ? 'Checking…' : 'Refresh'}</span>
       </Button>
       <Button variant="secondary" on:click={() => openCompose()}>
         <IconSend size={15} stroke={1.8} />
         <span>New message</span>
       </Button>
+      <IconButton label={busy ? 'Checking inbox' : 'Refresh inbox'} class="tm-page-refresh-icon" disabled={busy} on:click={() => refreshInbox()}>
+        <IconRefresh size={16} stroke={1.7} />
+      </IconButton>
       {#if paidPlan}
-        <Button disabled={busy} on:click={createAddress}>
+        <Button class="tm-page-new-address" disabled={busy} on:click={createAddress}>
           <IconPlus size={16} stroke={1.9} />
-          New address
+          <span class="tm-full-label">New address</span><span class="tm-short-label">New</span>
         </Button>
       {:else}
-        <Button on:click={openUpgrade}>
+        <Button class="tm-page-new-address" on:click={openUpgrade}>
           <IconPlus size={16} stroke={1.9} />
-          Upgrade to Premium
+          <span class="tm-full-label">Upgrade to Premium</span><span class="tm-short-label">Upgrade</span>
         </Button>
       {/if}
     </div>
@@ -480,13 +545,18 @@
     </div>
   {/if}
 
-  <div class="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-rows-1 lg:grid-cols-[180px_minmax(0,1fr)] 2xl:grid-cols-[190px_minmax(280px,330px)_minmax(0,1fr)] {selectedMessage ? 'max-lg:grid-rows-[minmax(0,1fr)]' : 'max-lg:grid-rows-[max-content_minmax(0,1fr)]'}">
-    <aside class="tm-address-pane flex min-h-0 flex-col border-r border-[var(--color-line)] bg-[var(--color-paper)] max-lg:max-h-[128px] max-lg:border-b max-lg:border-r-0 {selectedMessage ? 'max-lg:hidden' : ''}">
-      <div class="flex items-center justify-between gap-2 px-3 pb-1 pt-2.5">
-        <p class="text-[11px] font-medium uppercase tracking-[0.08em] text-mute-2">Addresses</p>
-        <span class="text-[11px] tabular-nums text-mute">{mailboxes.length}</span>
+  <div class="tm-workspace">
+    <aside
+      class="tm-address-pane"
+      class:tm-medium-hidden={Boolean(selectedMessage)}
+      class:tm-mobile-hidden={mobileView !== 'mailboxes'}
+      aria-label="Mailboxes"
+    >
+      <div class="tm-pane-heading">
+        <h2>Mailboxes</h2>
+        <span>{mailboxes.length}</span>
       </div>
-      <ul class="min-h-0 flex-1 overflow-y-auto px-1.5 pb-1.5">
+      <ul class="tm-address-list">
         {#each mailboxes as box (box.address)}
           {@const parts = splitAddress(box.address)}
           {@const active = box.address === mailbox?.address}
@@ -494,23 +564,24 @@
           <li>
             <div class="tm-address" class:active>
               <button type="button" class="tm-address-main" on:click={() => selectMailbox(box.address)}>
+                <span class="tm-mailbox-avatar" aria-hidden="true">{(parts.local || 'M').slice(0, 1).toUpperCase()}</span>
                 <span class="tm-address-copy">
                   <span class="tm-address-local">{parts.local}</span>
                   <span class="tm-address-domain">{parts.domain}</span>
-                </span>
-                <span class="tm-address-meta">
-                  {#if box.kept}
-                    <Badge tone="ok" class="!h-4 !min-w-0 !px-1.5 !text-[10px]">Saved</Badge>
-                  {:else}
-                    <Badge class="!h-4 !min-w-0 !px-1.5 !text-[10px]">Temp</Badge>
-                  {/if}
-                  <span class="tm-address-count">{messageCountLabel(count)}</span>
-                  {#if box.unreadCount}
-                    <span class="tm-nav-badge">{box.unreadCount > 99 ? '99+' : box.unreadCount}</span>
-                  {/if}
-                  {#if box.latestCode}
-                    <span class="tm-address-code">{box.latestCode}</span>
-                  {/if}
+                  <span class="tm-address-meta">
+                    {#if box.kept}
+                      <Badge tone="ok" class="!h-4 !min-w-0 !px-1.5 !text-[10px]">Saved</Badge>
+                    {:else}
+                      <Badge class="!h-4 !min-w-0 !px-1.5 !text-[10px]">Temp</Badge>
+                    {/if}
+                    <span class="tm-address-count">{messageCountLabel(count)}</span>
+                    {#if box.unreadCount}
+                      <span class="tm-nav-badge">{box.unreadCount > 99 ? '99+' : box.unreadCount}</span>
+                    {/if}
+                    {#if box.latestCode}
+                      <span class="tm-address-code">Code {box.latestCode}</span>
+                    {/if}
+                  </span>
                 </span>
               </button>
               <div class="tm-address-action">
@@ -522,14 +593,54 @@
       </ul>
     </aside>
 
-    <div class="min-h-0 overflow-y-auto border-[var(--color-line)] px-3 py-3 2xl:border-r {selectedMessage ? 'max-2xl:hidden' : ''}">
-      {#if mailbox}
-        <section class="flex flex-wrap items-center gap-x-2 gap-y-1.5 border-b border-[var(--color-line)] pb-2.5">
-          <div class="flex min-w-0 flex-1 items-center gap-2">
-            <p class="min-w-0 truncate font-mono text-[13px] font-medium tracking-tight text-ink" title={mailbox.address}>{mailbox.address}</p>
-            {#if mailbox.kept}<span class="shrink-0 text-[11px] text-mute">Saved</span>{/if}
+    <section
+      class="tm-inbox-pane"
+      class:tm-medium-hidden={Boolean(selectedMessage)}
+      class:tm-mobile-hidden={mobileView !== 'inbox'}
+      aria-label="Inbox"
+    >
+      <div class="tm-inbox-toolbar">
+        <div class="tm-inbox-heading">
+          <div class="tm-mobile-heading-controls">
+            <IconButton label="Show mailboxes" class="md:hidden" on:click={showMailboxes}>
+              <IconChevronLeft size={17} stroke={1.8} />
+            </IconButton>
+            <div class="min-w-0">
+              <h2>Inbox</h2>
+              <span>{mailbox?.address || (paidPlan ? 'Choose or create an address' : 'Premium mailbox')}</span>
+            </div>
           </div>
-          <div class="flex shrink-0 items-center gap-1">
+          {#if unreadMessages}
+            <Button variant="secondary" size="sm" on:click={markAllRead} disabled={busy}>Mark all read</Button>
+          {/if}
+        </div>
+        <div class="tm-inbox-controls">
+          <div class="tm-search">
+            <IconSearch size={16} stroke={1.7} aria-hidden="true" />
+            <input aria-label="Search mail" bind:value={messageQuery} placeholder="Search mail" type="search" />
+            {#if messageQuery}
+              <IconButton label="Clear search" size="sm" on:click={() => (messageQuery = '')}>
+                <IconX size={14} stroke={1.8} />
+              </IconButton>
+            {/if}
+          </div>
+          <div class="tm-filter-switch" role="group" aria-label="Filter messages">
+            <button type="button" class:active={messageFilter === 'all'} aria-pressed={messageFilter === 'all'} on:click={() => (messageFilter = 'all')}>All</button>
+            <button type="button" class:active={messageFilter === 'unread'} aria-pressed={messageFilter === 'unread'} on:click={() => (messageFilter = 'unread')}>Unread{#if unreadMessages}<span>{unreadMessages}</span>{/if}</button>
+          </div>
+        </div>
+      </div>
+
+      {#if mailbox}
+        <div class="tm-active-mailbox">
+          <div class="tm-active-mailbox-address">
+            <span class="tm-mailbox-avatar" aria-hidden="true">{(splitAddress(mailbox.address).local || 'M').slice(0, 1).toUpperCase()}</span>
+            <div class="min-w-0">
+              <p title={mailbox.address}>{mailbox.address}</p>
+              <span>{messageCountLabel(messages.length)}{mailbox.kept ? ' · Saved' : ' · Temporary'}</span>
+            </div>
+          </div>
+          <div class="tm-active-mailbox-actions">
             <CopyButton value={mailbox.address} label="Copy address" />
             {#if !mailbox.kept}
               <Button variant="secondary" size="sm" disabled={busy} on:click={keepCurrent}>
@@ -548,110 +659,93 @@
               Remove
             </button>
           </div>
-        </section>
+        </div>
 
-        {#if latest?.code}
-          <div
-            class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-paper-2)] px-4 py-3"
-          >
-            <div class="min-w-0">
-              <p class="text-[12px] text-mute">Latest code · {latest.subject || 'Verification'}</p>
-              <p class="font-mono text-[20px] font-semibold tracking-[0.12em] text-ink">{latest.code}</p>
-            </div>
-            <CopyButton value={latest.code} label="Copy code" size="md" />
-          </div>
-        {/if}
-
-        <section class="mt-4">
-          <div class="mb-2 flex items-center justify-between gap-2">
-            <p class="text-[11px] font-medium uppercase tracking-[0.08em] text-mute-2">Inbox</p>
-            {#if messages.some((message) => message.unread)}
-              <button type="button" class="text-[12px] text-mute underline" on:click={markAllRead}>Mark all read</button>
-            {/if}
-          </div>
-
+        <div class="tm-message-list-scroll">
           {#if busy && !messages.length}
-            <div class="grid gap-2">
+            <div class="grid gap-2 p-3">
               {#each Array(3) as _}
                 <div
                   class="h-[68px] animate-pulse rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-paper-2)]"
                 ></div>
               {/each}
             </div>
-          {:else if messages.length}
-            <ul class="grid gap-2">
-              {#each messages as message (message.id)}
+          {:else if visibleMessages.length}
+            <ul class="tm-message-list">
+              {#each visibleMessages as message (message.id)}
+                {@const sender = senderParts(message.from)}
                 <li>
                   <button
                     type="button"
-                    class="flex w-full items-start gap-3 rounded-[var(--radius-md)] border px-4 py-3 text-left transition-colors duration-150 {selectedMessageId ===
-                    message.id
-                      ? 'border-[var(--color-ink)] bg-[var(--color-paper)]'
-                      : 'border-[var(--color-line)] bg-[var(--color-paper)] hover:border-[var(--color-mute-2)]'}"
+                    class="tm-message-row"
+                    class:selected={selectedMessageId === message.id}
                     class:tm-message-unread={message.unread}
                     on:click={() => openMessage(message)}
                   >
-                    <span class="min-w-0 flex-1">
-                      <span class="flex items-center justify-between gap-3">
-                        <span class="flex min-w-0 items-center gap-2">
-                          {#if message.unread}<span class="tm-unread-dot" aria-label="Unread"></span>{/if}
-                          <span class="truncate text-[13px] text-ink {message.unread ? 'font-semibold' : 'font-medium'}">{message.subject || '(no subject)'}</span>
-                        </span>
-                        <span class="shrink-0 text-[12px] text-mute-2">{formatTime(message.receivedAt || message.date)}</span>
+                    <span class="tm-sender-avatar" aria-hidden="true">{(sender.name || 'M').slice(0, 1).toUpperCase()}</span>
+                    <span class="tm-message-copy">
+                      <span class="tm-message-sender-line">
+                        <span class="tm-message-sender">{sender.name}</span>
+                        <span class="tm-message-time">{formatTime(message.receivedAt || message.date)}</span>
                       </span>
-                      <span class="mt-0.5 block truncate text-[12px] {message.unread ? 'font-medium text-ink-2' : 'text-mute'}">{message.from || ''}</span>
-                      <span class="mt-1 block truncate text-[12px] text-mute"
-                        >{message.preview || message.body || ''}</span
-                      >
+                      <span class="tm-message-subject">{message.subject || '(no subject)'}</span>
+                      <span class="tm-message-preview">{message.preview || message.body || ''}</span>
                     </span>
+                    {#if message.unread}<span class="tm-unread-dot" aria-label="Unread"></span>{/if}
                   </button>
                 </li>
               {/each}
             </ul>
+          {:else if messageQuery || messageFilter === 'unread'}
+            <EmptyState title="No matching messages" body="Try a different search or switch back to all messages.">
+              <svelte:fragment slot="icon"><IconSearch size={19} stroke={1.6} /></svelte:fragment>
+              <Button variant="secondary" size="sm" on:click={() => { messageQuery = ''; messageFilter = 'all'; }}>Show all messages</Button>
+            </EmptyState>
           {:else}
             <EmptyState
-              title="No messages yet"
-              body="Use this address to sign up, then refresh to pull the verification email."
+              title="No mail yet"
+              body="Use this address for a signup or verification. New messages are checked automatically."
             >
               <svelte:fragment slot="icon"><IconMail size={20} stroke={1.6} /></svelte:fragment>
               <Button variant="secondary" on:click={() => refreshInbox()}>Check for mail</Button>
             </EmptyState>
           {/if}
-        </section>
+        </div>
       {:else}
-        <EmptyState
-          title={paidPlan ? 'No temp addresses yet' : 'Premium feature'}
-          body={paidPlan
-            ? 'Create a disposable inbox to receive verification codes.'
-            : 'Upgrade to Premium for a private vault-tied disposable inbox. You can still store a recovery email on any account card.'}
-        >
-          <svelte:fragment slot="icon"><IconMail size={20} stroke={1.6} /></svelte:fragment>
-          {#if paidPlan}
-            <Button on:click={createAddress}>
-              <IconPlus size={16} stroke={1.9} />
-              New address
-            </Button>
-          {:else}
-            <Button on:click={openUpgrade}>Upgrade to Premium</Button>
-          {/if}
-        </EmptyState>
+        <div class="tm-inbox-empty">
+          <EmptyState
+            title={paidPlan ? 'No temp addresses yet' : 'Private inboxes with Premium'}
+            body={paidPlan
+              ? 'Create an inbox and keep sign-up messages together with your vault.'
+              : 'A private, vault-tied inbox for verification codes. You can still save any recovery email on an account.'}
+          >
+            <svelte:fragment slot="icon"><IconMail size={20} stroke={1.6} /></svelte:fragment>
+            {#if paidPlan}
+              <Button on:click={createAddress}><IconPlus size={16} stroke={1.9} />New address</Button>
+            {:else}
+              <Button on:click={openUpgrade}>Upgrade to Premium</Button>
+            {/if}
+          </EmptyState>
+        </div>
       {/if}
-    </div>
+    </section>
 
-    <section class="min-h-0 overflow-y-auto bg-[var(--color-paper)] {!selectedMessage ? 'max-2xl:hidden' : ''}">
+    <section
+      class="tm-reader"
+      class:tm-reader-open={Boolean(selectedMessage)}
+      class:tm-mobile-hidden={mobileView !== 'message'}
+      aria-label="Email reader"
+    >
       {#if selectedMessage}
-        <article class="flex min-h-full flex-col" transition:fly={{ y: 8, duration: 180, easing: cubicOut }}>
-          <header class="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-[var(--color-line)] bg-[var(--color-paper)] px-4 py-3">
-            <div class="min-w-0">
-              <button type="button" class="mb-1 text-[13px] text-mute 2xl:hidden" on:click={() => (selectedMessageId = '')}>
-                ← Inbox
-              </button>
-              <h2 class="truncate text-[16px] font-semibold tracking-[-0.02em] text-ink">
-                {selectedMessage.subject || '(no subject)'}
-              </h2>
-              <p class="truncate text-[12px] text-mute">
-                {selectedMessage.from || 'unknown'} · {formatTime(selectedMessage.receivedAt || selectedMessage.date)}
-              </p>
+        <article class="tm-reader-article" transition:fly={{ y: 5, duration: 150, easing: cubicOut }}>
+          <header class="tm-reader-toolbar">
+            <div class="tm-reader-toolbar-start">
+              <IconButton label="Back to inbox" class="xl:hidden" on:click={returnToInbox}>
+                <IconChevronLeft size={18} stroke={1.8} />
+              </IconButton>
+              <IconButton label="Refresh inbox" disabled={busy} on:click={() => refreshInbox()}>
+                <IconRefresh size={16} stroke={1.7} />
+              </IconButton>
             </div>
             <div class="flex shrink-0 items-center gap-1">
               <Button variant="ghost" size="sm" on:click={() => handleReply(selectedMessage)} title="Reply to this email">
@@ -661,18 +755,35 @@
               <IconButton label="Delete email" size="sm" class="hover:!bg-[color-mix(in_oklab,var(--color-danger)_14%,transparent)] hover:!text-danger" on:click={() => requestDelete(selectedMessage)}>
                 <IconTrash size={15} stroke={1.7} />
               </IconButton>
-              <IconButton label="Close message" size="sm" on:click={() => (selectedMessageId = '')}>
+              <IconButton label="Close message" size="sm" class="hidden xl:inline-flex" on:click={returnToInbox}>
                 <IconX size={15} stroke={1.7} />
               </IconButton>
             </div>
           </header>
 
-          <div class="mx-auto w-full max-w-[720px] flex-1 px-4 py-4">
+          <div class="tm-reader-content">
+            <div class="tm-reader-subject-row">
+              <h2>{selectedMessage.subject || '(no subject)'}</h2>
+              {#if selectedMessage.unread}<span class="tm-reader-unread">Unread</span>{/if}
+            </div>
+            <div class="tm-message-metadata">
+              <span class="tm-sender-avatar" aria-hidden="true">{(selectedSender.name || 'M').slice(0, 1).toUpperCase()}</span>
+              <div class="tm-metadata-details">
+                <div class="tm-metadata-from">
+                  <strong>{selectedSender.name}</strong>
+                  {#if selectedSender.address}<span>&lt;{selectedSender.address}&gt;</span>{/if}
+                  {#if selectedSender.address}<CopyButton value={selectedSender.address} label="Copy sender address" />{/if}
+                </div>
+                <p><span>To</span> {mailbox?.address || 'your inbox'}</p>
+                <time datetime={selectedMessage.receivedAt || undefined}>{formatDetailedDate(selectedMessage.receivedAt || selectedMessage.date)}</time>
+              </div>
+            </div>
+
             {#if selectedMessage.code}
-              <div class="flex items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-paper-2)] px-4 py-3">
-                <div>
-                  <p class="text-[11px] font-medium uppercase tracking-[0.08em] text-mute">Verification code</p>
-                  <p class="font-mono text-[22px] font-semibold tracking-[0.14em] text-ink">{selectedMessage.code}</p>
+              <div class="tm-verification-code">
+                <div class="tm-verification-code-copy">
+                  <span>Verification code</span>
+                  <strong>{String(selectedMessage.code)}</strong>
                 </div>
                 <CopyButton value={String(selectedMessage.code)} label="Copy code" size="md" />
               </div>
@@ -722,14 +833,18 @@
               </section>
             {/if}
 
-            <div class="min-w-0 overflow-x-hidden pt-4">
+            <div class="tm-email-body">
               <TempMailHtmlBody html={selectedMessage.html || ''} text={selectedMessage.body || selectedMessage.preview || ''} />
             </div>
           </div>
         </article>
       {:else}
-        <div class="hidden h-full items-center justify-center p-8 text-center text-[13px] text-mute lg:flex">
-          Select a message to read it.
+        <div class="tm-reader-empty">
+          <div class="tm-reader-empty-inner">
+            <span><IconMail size={19} stroke={1.6} /></span>
+            <strong>Select a message</strong>
+            <p>Choose an email from your inbox to read it here.</p>
+          </div>
         </div>
       {/if}
     </section>
@@ -1025,10 +1140,231 @@
     color: #fff;
   }
 
+  .tm-page-header {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 70px;
+    border-bottom: 1px solid var(--color-line);
+    background: var(--color-paper);
+    padding: 11px 20px;
+  }
+
+  .tm-page-actions { display: flex; flex: none; align-items: center; gap: 8px; }
+  :global(.tm-page-refresh-icon) { display: none; }
+  .tm-short-label { display: none; }
+
+  .tm-workspace {
+    display: grid;
+    flex: 1 1 auto;
+    min-height: 0;
+    grid-template-columns: minmax(220px, 250px) minmax(330px, 410px) minmax(0, 1fr);
+    overflow: hidden;
+    background: var(--color-paper);
+  }
+
+  .tm-address-pane, .tm-inbox-pane, .tm-reader {
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    background: var(--color-paper);
+  }
+
+  .tm-address-pane, .tm-inbox-pane { display: flex; flex-direction: column; border-right: 1px solid var(--color-line); }
+
+  .tm-pane-heading {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 43px;
+    border-bottom: 1px solid var(--color-line);
+    padding: 0 13px;
+  }
+
+  .tm-pane-heading h2, .tm-inbox-heading h2 {
+    overflow: hidden;
+    margin: 0;
+    color: var(--color-ink);
+    font-size: 13px;
+    font-weight: 650;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tm-pane-heading > span { color: var(--color-mute); font-size: 11px; font-variant-numeric: tabular-nums; }
+
+  .tm-address-list {
+    min-height: 0;
+    flex: 1 1 auto;
+    overflow: auto;
+    padding: 6px;
+    overscroll-behavior: contain;
+  }
+
+  .tm-address { border-radius: 8px; transition: background-color 120ms ease; }
+  .tm-address.active { background: color-mix(in oklab, var(--color-accent) 8%, var(--color-paper-2)); }
+  .tm-address-main { display: flex; align-items: flex-start; gap: 9px; min-height: 70px; padding: 9px 4px 8px 9px; }
+
+  .tm-mailbox-avatar, .tm-sender-avatar {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border: 1px solid color-mix(in oklab, var(--color-accent) 23%, var(--color-line));
+    border-radius: 50%;
+    background: color-mix(in oklab, var(--color-accent) 12%, var(--color-paper-2));
+    color: var(--color-ink-2);
+    font-size: 12px;
+    font-weight: 650;
+  }
+
+  .tm-address-copy { display: grid; flex: 1 1 auto; gap: 1px; min-width: 0; }
+  .tm-address-local { font-size: 12px; }
+  .tm-address-domain { font-size: 10px; }
+  .tm-address-meta { display: flex; align-items: center; gap: 5px; min-width: 0; margin-top: 4px; }
+  .tm-address-count, .tm-address-code { font-size: 9px; }
+  .tm-address-code { max-width: 62px; }
+  .tm-address-action { align-items: flex-start; padding-top: 3px; }
+  .tm-address-action :global(button) { width: 28px; height: 28px; }
+
+  .tm-inbox-toolbar { flex: none; border-bottom: 1px solid var(--color-line); background: var(--color-paper); }
+  .tm-inbox-heading, .tm-mobile-heading-controls, .tm-inbox-controls { display: flex; align-items: center; justify-content: space-between; gap: 9px; min-width: 0; }
+  .tm-inbox-heading { min-height: 43px; padding: 0 11px; }
+  .tm-mobile-heading-controls > div { display: grid; min-width: 0; gap: 1px; }
+  .tm-mobile-heading-controls > div > span { overflow: hidden; color: var(--color-mute); font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+  .tm-inbox-controls { justify-content: flex-start; gap: 6px; min-height: 43px; padding: 4px 9px 7px; }
+
+  .tm-search {
+    display: flex;
+    flex: 1 1 140px;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    height: 32px;
+    border: 1px solid var(--color-line);
+    border-radius: 8px;
+    background: var(--color-paper-2);
+    padding: 0 7px;
+    color: var(--color-mute);
+  }
+  .tm-search:focus-within { border-color: var(--color-focus); outline: 2px solid color-mix(in oklab, var(--color-focus) 24%, transparent); outline-offset: 1px; }
+  .tm-search input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--color-ink); font-size: 11px; }
+  .tm-search input::placeholder { color: var(--color-mute); opacity: 1; }
+
+  .tm-filter-switch { display: flex; flex: none; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--color-line); border-radius: 8px; background: var(--color-paper-2); }
+  .tm-filter-switch button { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; border: 0; border-radius: 6px; background: transparent; padding: 0 7px; color: var(--color-mute); font-size: 10px; white-space: nowrap; }
+  .tm-filter-switch button.active { background: var(--color-paper); color: var(--color-ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .tm-filter-switch button span { color: var(--color-accent); font-variant-numeric: tabular-nums; }
+
+  .tm-active-mailbox { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; border-bottom: 1px solid var(--color-line); padding: 6px 9px; }
+  .tm-active-mailbox-address { display: flex; align-items: center; gap: 7px; min-width: 0; }
+  .tm-active-mailbox-address > div { min-width: 0; }
+  .tm-active-mailbox-address p { overflow: hidden; margin: 0; color: var(--color-ink); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+  .tm-active-mailbox-address > div > span { color: var(--color-mute); font-size: 9px; }
+  .tm-active-mailbox-actions { display: flex; flex: none; align-items: center; gap: 2px; }
+  .tm-active-mailbox-actions :global(button) { min-height: 28px; }
+
+  .tm-message-list-scroll { min-height: 0; flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; }
+  .tm-message-list { margin: 0; padding: 0; }
+  .tm-message-list > li + li { border-top: 1px solid var(--color-line); }
+  .tm-message-row { display: flex; width: 100%; min-width: 0; min-height: 70px; align-items: flex-start; gap: 8px; border: 0; border-radius: 0; background: var(--color-paper); padding: 9px 10px; text-align: left; transition: background-color 120ms ease; }
+  .tm-message-row:hover { background: var(--color-paper-2); }
+  .tm-message-row.selected { background: color-mix(in oklab, var(--color-accent) 10%, var(--color-paper)); box-shadow: inset 3px 0 var(--color-accent); }
+  .tm-message-row.tm-message-unread { background: color-mix(in oklab, var(--color-accent) 4%, var(--color-paper)); }
+  .tm-message-copy { display: grid; flex: 1 1 auto; gap: 2px; min-width: 0; }
+  .tm-message-sender-line { display: flex; align-items: baseline; justify-content: space-between; gap: 7px; min-width: 0; }
+  .tm-message-sender, .tm-message-subject, .tm-message-preview { display: block; overflow: hidden; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }
+  .tm-message-sender { color: var(--color-ink-2); font-size: 10px; font-weight: 550; }
+  .tm-message-unread .tm-message-sender, .tm-message-unread .tm-message-subject { color: var(--color-ink); font-weight: 700; }
+  .tm-message-time { flex: none; color: var(--color-mute); font-size: 9px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .tm-message-subject { color: var(--color-ink-2); font-size: 10px; font-weight: 550; }
+  .tm-message-preview { color: var(--color-mute); font-size: 9px; }
+
+  .tm-reader { overflow: auto; overscroll-behavior: contain; background: var(--color-paper-2); }
+  .tm-reader-article { min-height: 100%; background: var(--color-paper); }
+  .tm-reader-toolbar { position: sticky; z-index: 2; top: 0; display: flex; align-items: center; justify-content: space-between; min-height: 42px; border-bottom: 1px solid var(--color-line); background: color-mix(in oklab, var(--color-paper) 94%, transparent); padding: 3px 11px; }
+  .tm-reader-toolbar-start { display: flex; align-items: center; gap: 2px; }
+  .tm-reader-content { width: min(100%, 900px); margin: 0 auto; padding: 20px clamp(16px, 2.7vw, 32px) 34px; }
+  .tm-reader-subject-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 15px; }
+  .tm-reader-subject-row h2 { min-width: 0; margin: 0; color: var(--color-ink); font-size: clamp(18px, 1.5vw, 22px); font-weight: 650; letter-spacing: -.025em; line-height: 1.28; overflow-wrap: anywhere; }
+  .tm-reader-unread { flex: none; border-radius: 999px; background: color-mix(in oklab, var(--color-accent) 12%, var(--color-paper)); padding: 3px 8px; color: var(--color-accent); font-size: 10px; font-weight: 600; }
+  .tm-message-metadata { display: flex; align-items: flex-start; gap: 9px; margin-bottom: 16px; }
+  .tm-message-metadata .tm-sender-avatar { width: 32px; height: 32px; }
+  .tm-metadata-details { display: grid; flex: 1 1 auto; gap: 2px; min-width: 0; padding-top: 1px; }
+  .tm-metadata-from { display: flex; align-items: center; gap: 5px; min-width: 0; color: var(--color-ink); font-size: 11px; }
+  .tm-metadata-from strong, .tm-metadata-from > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tm-metadata-from > span { color: var(--color-mute); font-size: 10px; }
+  .tm-metadata-from :global(button) { flex: none; width: 25px; height: 25px; }
+  .tm-metadata-details p, .tm-metadata-details time { margin: 0; color: var(--color-mute); font-size: 9px; }
+  .tm-metadata-details p span { color: var(--color-mute-2); }
+
+  .tm-verification-code { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; border: 1px solid color-mix(in oklab, var(--color-accent) 34%, var(--color-line)); border-radius: 9px; background: color-mix(in oklab, var(--color-accent) 6%, var(--color-paper)); padding: 10px 13px; }
+  .tm-verification-code-copy { display: grid; gap: 2px; min-width: 0; }
+  .tm-verification-code-copy span { color: var(--color-mute); font-size: 10px; font-weight: 550; }
+  .tm-verification-code-copy strong { color: var(--color-ink); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 20px; font-weight: 700; letter-spacing: .12em; overflow-wrap: anywhere; }
+  .tm-email-body { min-width: 0; overflow: hidden; border: 1px solid var(--color-line); border-radius: 9px; background: var(--color-paper); }
+  .tm-inbox-empty, .tm-reader-empty { display: grid; min-height: 210px; flex: 1 1 auto; place-items: center; padding: 18px; color: var(--color-mute); text-align: center; }
+  .tm-reader-empty-inner { display: grid; max-width: 270px; justify-items: center; gap: 8px; }
+  .tm-reader-empty-inner > span { display: grid; width: 38px; height: 38px; place-items: center; border-radius: 50%; background: var(--color-paper-2); color: var(--color-mute); }
+  .tm-reader-empty-inner strong { color: var(--color-ink-2); font-size: 13px; }
+  .tm-reader-empty-inner p { margin: 0; font-size: 11px; line-height: 1.5; }
+  .tm-address:focus-within, .tm-message-row:focus-visible, .tm-filter-switch button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+
+  @media (min-width: 1600px) {
+    .tm-workspace { grid-template-columns: minmax(240px, 270px) minmax(370px, 430px) minmax(0, 1fr); }
+  }
+
+  @media (max-width: 1199px) {
+    .tm-workspace { grid-template-columns: minmax(220px, 250px) minmax(0, 1fr); }
+    .tm-medium-hidden { display: none !important; }
+    .tm-reader:not(.tm-reader-open) { display: none; }
+    .tm-workspace:has(.tm-reader.tm-reader-open) { grid-template-columns: minmax(0, 1fr); }
+    .tm-inbox-pane { border-right: 0; }
+  }
+
+  @media (max-width: 767px) {
+    .tm-page-header { min-height: 64px; gap: 8px; padding: 9px 12px; }
+    .tm-page-header h1 { font-size: 18px; }
+    .tm-page-header p { font-size: 11px; }
+    .tm-page-actions { gap: 5px; }
+    .tm-page-actions :global(button) { min-height: 34px; padding-inline: 9px; }
+    :global(.tm-page-refresh) { display: none !important; }
+    :global(.tm-page-refresh-icon) { display: inline-flex !important; width: 34px !important; height: 34px !important; }
+    .tm-full-label { display: none; }
+    .tm-short-label { display: inline; }
+    .tm-workspace { position: relative; grid-template-columns: minmax(0, 1fr); }
+    .tm-address-pane, .tm-inbox-pane, .tm-reader { grid-area: 1 / 1; width: 100%; height: 100%; border-right: 0; }
+    .tm-mobile-hidden { display: none !important; }
+    .tm-address-list { padding: 7px 9px; }
+    .tm-address-main { min-height: 64px; align-items: center; padding-block: 7px; }
+    .tm-inbox-heading { min-height: 48px; }
+    .tm-inbox-controls { gap: 6px; }
+    .tm-search { flex-basis: 120px; }
+    .tm-active-mailbox { min-height: 52px; }
+    .tm-message-row { min-height: 68px; padding-inline: 12px; }
+    .tm-reader-content { padding: 16px 13px calc(22px + env(safe-area-inset-bottom)); }
+    .tm-reader-subject-row h2 { font-size: 19px; }
+    .tm-message-metadata { margin-bottom: 13px; }
+    .tm-inbox-empty, .tm-reader-empty { min-height: 230px; }
+  }
+
+  @media (max-width: 380px) {
+    .tm-page-header { padding-inline: 9px; }
+    .tm-page-header p { max-width: 190px; }
+    .tm-page-actions :global(button) { font-size: 11px; }
+    .tm-inbox-controls { flex-wrap: wrap; }
+    .tm-search { flex-basis: 100%; }
+    .tm-filter-switch { margin-left: auto; }
+    .tm-active-mailbox-actions :global(button) { padding-inline: 6px; }
+    .tm-active-mailbox { align-items: flex-start; flex-direction: column; }
+  }
+
   @media (prefers-reduced-motion: reduce) {
-    :global(.tm-address),
-    article {
-      transition: none !important;
-    }
+    .tm-address, .tm-message-row, article { transition: none !important; }
   }
 </style>

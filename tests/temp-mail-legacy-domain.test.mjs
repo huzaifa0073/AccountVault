@@ -262,6 +262,18 @@ test('a missing legacy address is reopened on privatesolution.org, not minted as
   assert.equal(body.mailbox?.address, LEGACY);
   assert.equal(rowAddress(env, TWIN), null);
 
+  const intruder = createUser(env, 'different-user');
+  const stolen = await tempMailRequest(env, {
+    username: intruder,
+    action: 'claim',
+    address: LEGACY
+  });
+  assert.equal(stolen.status, 403);
+  assert.equal(
+    env.DB.database.prepare('SELECT user_id FROM temp_mailboxes WHERE address = ?').get(LEGACY)?.user_id,
+    username
+  );
+
   const unrelated = await tempMailRequest(env, {
     username,
     action: 'claim',
@@ -270,6 +282,36 @@ test('a missing legacy address is reopened on privatesolution.org, not minted as
   assert.equal(unrelated.status, 403);
   assert.equal(rowAddress(env, 'loginscout315kzxj@loginscout.com'), null);
   assert.equal(rowAddress(env, 'loginscout315kzxj@privatesolution.org'), null);
+
+  env.DB.database
+    .prepare(
+      `INSERT INTO temp_mail_messages
+        (id, address, user_id, from_addr, subject, body_text, received_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`
+    )
+    .run(
+      'orphaned-foreign-message',
+      OTHER_LEGACY,
+      'another-user',
+      'sender@example.com',
+      'Legacy mail',
+      'Keep me',
+      new Date().toISOString()
+    );
+
+  const foreignMessage = await tempMailRequest(env, {
+    username,
+    action: 'claim',
+    address: OTHER_LEGACY
+  });
+  assert.equal(foreignMessage.status, 403);
+  assert.equal(rowAddress(env, OTHER_LEGACY), null);
+  assert.equal(
+    env.DB.database
+      .prepare('SELECT user_id FROM temp_mail_messages WHERE id = ?')
+      .get('orphaned-foreign-message')?.user_id,
+    'another-user'
+  );
 });
 
 test('Open temp mail passes the saved address through and does not swap domains', () => {
@@ -301,8 +343,15 @@ test('Open temp mail passes the saved address through and does not swap domains'
     'utf8'
   );
   const startSession = sliceBetween(screen, 'async function startSession', 'async function refreshInbox');
-  assert.match(startSession, /claim',\s*\{\s*address:\s*preferredAddress\s*\}/);
-  assert.match(startSession, /address:\s*preferredAddress \|\| undefined/);
+  assert.match(startSession, /reopenPreferredAddress\(target\)/);
+  const reopenPreferred = sliceBetween(
+    screen,
+    'async function reopenPreferredAddress',
+    'async function startSession'
+  );
+  assert.match(reopenPreferred, /tempMailApi\('claim',\s*\{\s*address\s*\}\)/);
+  const refreshInbox = sliceBetween(screen, 'async function refreshInbox', 'async function createAddress');
+  assert.match(refreshInbox, /address:\s*mailbox\?\.address \|\| preferredAddress \|\| undefined/);
   assert.doesNotMatch(startSession, /replace\(|loginscout\.com|privatesolution\.org/);
   assert.match(screen, /splitAddress\(box\.address\)/);
 
