@@ -1,6 +1,6 @@
 <script>
   import { onDestroy, onMount } from 'svelte';
-  import { marketingAuth } from '$lib/auth-session.js';
+  import { ensureMarketingAuth, marketingAuth } from '$lib/auth-session.js';
   import Button from './Button.svelte';
   import CopyButton from './CopyButton.svelte';
   import PaywallDialog from '../panels/PaywallDialog.svelte';
@@ -14,6 +14,12 @@
   } from '../free-temp-mail-client.js';
 
   const POLL_MS = 5000;
+  const PAYWALL_FEATURES = [
+    'Unlimited private inboxes that never expire',
+    'Read every email, then send and reply',
+    'Keep this address next to the login it belongs to',
+    'Burner SMS numbers for verification codes'
+  ];
 
   let mailbox = null;
   let token = '';
@@ -62,6 +68,11 @@
     busy = true;
     error = '';
     limited = false;
+    // An expired inbox from an earlier day must not block today's new one.
+    if (expired) {
+      clearInterval(pollTimer);
+      forget();
+    }
     try {
       const { ok, data } = await api('create');
       if (!ok) {
@@ -131,6 +142,7 @@
     const saved = readFreeTempMail();
     if (!saved?.token) return;
     token = saved.token;
+    await ensureMarketingAuth().catch(() => false);
     if ($marketingAuth.authenticated) {
       const adopted = await api('adopt').catch(() => null);
       if (adopted?.ok) {
@@ -155,7 +167,7 @@
   });
 </script>
 
-<div class="rounded-[22px] border border-[var(--color-line)] bg-[var(--color-paper-2)] p-5 md:p-7">
+<div class="min-w-0 max-w-full overflow-hidden rounded-[22px] border border-[var(--color-line)] bg-[var(--color-paper-2)] p-5 md:p-7">
   {#if !mailbox}
     <div class="flex flex-col items-start gap-4">
       <p class="text-[15px] leading-relaxed text-mute">
@@ -174,11 +186,11 @@
       {/if}
     </div>
   {:else}
-    <div class="flex flex-col gap-4">
+    <div class="flex min-w-0 flex-col gap-4">
       <div>
         <p class="text-[12px] font-medium uppercase tracking-[0.12em] text-mute">Your free inbox</p>
-        <div class="mt-2 flex flex-wrap items-center gap-2">
-          <code class="break-all rounded-[10px] bg-[var(--color-paper)] px-3 py-2 text-[16px] font-semibold text-ink md:text-[18px]"
+        <div class="mt-2 flex items-center gap-2">
+          <code class="select-all break-all rounded-[10px] bg-[var(--color-paper)] px-3 py-2 text-[14px] font-semibold text-ink sm:text-[16px] md:text-[18px]"
             >{mailbox.address}</code
           >
           <CopyButton value={mailbox.address} label="Copy address" />
@@ -193,7 +205,7 @@
         <Button on:click={keepPermanent}>Keep email permanent</Button>
       </div>
 
-      <div class="grid gap-3" aria-live="polite">
+      <div class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3" aria-live="polite">
         {#if !mailbox.messages.length && !expired}
           <p class="flex items-center gap-2 rounded-[14px] border border-dashed border-[var(--color-line)] p-4 text-[14px] text-mute">
             <IconMail size={17} stroke={1.8} /> Waiting for email… this checks every few seconds.
@@ -201,7 +213,7 @@
         {/if}
 
         {#each readable as message (message.id)}
-          <article class="rounded-[14px] border border-[var(--color-line)] bg-[var(--color-paper)] p-4">
+          <article class="min-w-0 rounded-[14px] border border-[var(--color-line)] bg-[var(--color-paper)] p-4">
             <p class="text-[13px] text-mute">{message.from}</p>
             <h3 class="mt-1 text-[16px] font-semibold tracking-[-0.02em] text-ink">{message.subject}</h3>
             {#if message.code}
@@ -210,7 +222,7 @@
                 <CopyButton value={message.code} label="Copy code" />
               </p>
             {/if}
-            <p class="mt-3 whitespace-pre-line text-[14px] leading-relaxed text-ink-2">{message.text}</p>
+            <p class="mt-3 whitespace-pre-line break-words text-[14px] leading-relaxed text-ink-2" style="overflow-wrap: anywhere">{message.text}</p>
           </article>
         {/each}
 
@@ -235,8 +247,16 @@
 
         {#if expired}
           <div class="rounded-[14px] border border-[var(--color-line)] bg-[var(--color-paper)] p-4">
-            <p class="text-[15px] text-ink">This free inbox has expired. You can get a new one tomorrow.</p>
+            <p class="text-[15px] text-ink">This free inbox has expired.</p>
             <p class="mt-1 text-[14px] text-mute">Upgrade within 24 hours to move this address into your vault and keep it.</p>
+            <div class="mt-3">
+              <Button variant="secondary" on:click={createInbox} disabled={busy}>
+                {busy ? 'Checking…' : 'Get a new free inbox'}
+              </Button>
+            </div>
+            {#if error}
+              <p class="mt-3 text-[14px] text-ink" role="alert">{error}</p>
+            {/if}
           </div>
         {/if}
       </div>
@@ -247,6 +267,7 @@
 <PaywallDialog
   bind:open={paywallOpen}
   reason={paywallReason}
+  features={PAYWALL_FEATURES}
   on:close={() => (paywallOpen = false)}
   on:checkout={checkout}
 />

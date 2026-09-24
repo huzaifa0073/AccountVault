@@ -9,6 +9,8 @@
   export let selected = 'yearly';
   export let busy = false;
   export let reason = 'You have reached the 5 account limit on the Free plan.';
+  /** Optional context-specific benefit list; defaults to the general Premium list. */
+  export let features = paywallFeatures;
 
   const dispatch = createEventDispatcher();
 
@@ -56,7 +58,7 @@
   </div>
 
   <ul class="mt-4 grid gap-1.5">
-    {#each paywallFeatures as feature}
+    {#each features as feature}
       <li class="flex items-center gap-2 text-[13px] text-ink">
         <IconCheck size={15} stroke={2} class="shrink-0 text-ok" />
         {feature}
