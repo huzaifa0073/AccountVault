@@ -173,6 +173,7 @@
   {#if open}
     <div
       class="absolute left-0 right-0 top-full z-40 mt-2 overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-paper)] py-1"
+      data-floating
       transition:fly={{ y: -6, duration: 160, easing: cubicOut }}
     >
       <p class="px-3 py-1.5 text-[11px] font-medium uppercase tracking-[0.08em] text-mute-2">{caption}</p>

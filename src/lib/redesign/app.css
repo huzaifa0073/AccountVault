@@ -670,6 +670,19 @@
     backdrop-filter: blur(16px) saturate(1.25);
     -webkit-backdrop-filter: blur(16px) saturate(1.25);
   }
+  /* Floating layers sit on top of other content (e.g. the account menu over the
+     sidebar list). Nested backdrop blur is unreliable inside an already-blurred
+     aside, so keep these surfaces opaque in glass mode to stay readable. */
+  .rd-root[data-surface='glass']:not(.dark) :is([role='menu'], [role='listbox'], [role='dialog'], [role='tooltip'], [data-floating]) {
+    --color-paper: #fcfff7;
+    --color-paper-2: #f2f8ea;
+    --color-paper-3: #e6efd9;
+  }
+  .rd-root.dark[data-surface='glass'] :is([role='menu'], [role='listbox'], [role='dialog'], [role='tooltip'], [data-floating]) {
+    --color-paper: #040b01;
+    --color-paper-2: #0a1506;
+    --color-paper-3: #121e0c;
+  }
 
   .rd-root *,
   .rd-root *::before,
