@@ -14,6 +14,8 @@
   import AdminSharedAccountCard from '../components/AdminSharedAccountCard.svelte';
   import AdminMailbox from '../components/AdminMailbox.svelte';
   import AdminSupport from '../components/support/AdminSupport.svelte';
+  import ThemeToggle from '../components/ThemeToggle.svelte';
+  import { getRedesignTheme } from '../theme.js';
   import { adminSupportUnread } from '$lib/support-client.js';
   import {
     IconBrandGoogle,
@@ -841,6 +843,9 @@
     }
   }
 
+  // Same theme context as the vault (VaultAppProvider): persists and updates <html data-theme>.
+  const { theme: adminTheme, toggleTheme: toggleAdminTheme } = getRedesignTheme();
+
   async function signOut() {
     if (pollTimer) window.clearInterval(pollTimer);
     if (mailboxPollTimer) window.clearInterval(mailboxPollTimer);
@@ -922,6 +927,7 @@
             {/if}
           </a>
         {/if}
+        <ThemeToggle theme={$adminTheme} size="sm" on:click={toggleAdminTheme} />
         <Button size="sm" variant="secondary" href="/app">Open app</Button>
         <Button size="sm" variant="ghost" on:click={signOut}>
           <IconLogout size={15} stroke={1.7} />
