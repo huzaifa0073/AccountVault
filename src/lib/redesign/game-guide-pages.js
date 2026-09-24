@@ -694,6 +694,255 @@ const pages = [
       }
     ]
   }),
+  guide('make', {
+    path: '/how-to-make-a-genshin-impact-account',
+    kicker: 'Genshin Impact / HoYoverse',
+    title: 'How to make a Genshin Impact account — HoYoverse ID, server, and backups',
+    metaTitle: 'How to make a Genshin Impact (HoYoverse) account and keep it | LoginScout',
+    description:
+      'Genshin Impact runs on a HoYoverse account. Create it, pick the right server, link your email and console, and save your UID and login details in LoginScout.',
+    lede:
+      'Genshin Impact progress lives on a HoYoverse account, and each server region has its own save. Get the account and server right on day one, then keep the details somewhere you will find them after a long break.',
+    stepsHeading: 'How to make a Genshin Impact account and save it',
+    steps: [
+      {
+        title: 'Install Genshin Impact from an official store',
+        body: 'Use the official launcher, PlayStation Store, App Store, or Google Play. Skip sites selling “starter accounts” with rare characters — they get reclaimed.'
+      },
+      {
+        title: 'Create a HoYoverse account',
+        body: 'Register with an email you will keep and a unique password. The same HoYoverse account works for Honkai: Star Rail and Zenless Zone Zero.'
+      },
+      {
+        title: 'Pick your server carefully',
+        body: 'America, Europe, Asia, and TW/HK/MO are separate saves. Pick where you and your friends play; progress does not transfer between servers.'
+      },
+      {
+        title: 'Link your email and console',
+        body: 'In account settings, confirm your email. On PlayStation, link the HoYoverse account so you can play the same save on PC or mobile.'
+      },
+      {
+        title: 'Save it in LoginScout',
+        body: 'Store the HoYoverse email, password, server, and in-game UID on one card. Add a note for which console account is linked.'
+      }
+    ],
+    benefitsHeading: 'Why note your server and UID',
+    benefits: [
+      {
+        title: 'Four servers, four saves',
+        body: 'Signing in to the wrong server looks like a brand-new account. The card tells you which one is yours.'
+      },
+      {
+        title: 'Your UID proves ownership',
+        body: 'Support asks for it during recovery. Write it down while you can still see it in game.'
+      },
+      {
+        title: 'One login, several games',
+        body: 'HoYoverse accounts cover more than Genshin. Protect it like the hub it is.'
+      },
+      {
+        title: 'Long breaks are normal',
+        body: 'People come back months later with no idea which email they used. The vault remembers.'
+      }
+    ],
+    sections: [
+      {
+        heading: 'Genshin account shops and rerolled accounts',
+        paragraphs: [
+          'Buying or selling accounts breaks HoYoverse’s terms, and sellers often recover sold accounts later using the original email.',
+          'LoginScout does not sell or generate accounts. It stores the ones you created.'
+        ],
+        links: [
+          { href: '/how-to-recover-a-hacked-discord-account', label: 'Recover a hacked Discord account' },
+          { href: '/guides/organize-gaming-alt-accounts', label: 'Organize gaming alt accounts' }
+        ]
+      }
+    ],
+    faqs: [
+      {
+        question: 'Is Genshin Impact free?',
+        answer: 'Yes. Genshin Impact is free to play. You need a free HoYoverse account.'
+      },
+      {
+        question: 'Can I change my Genshin server later?',
+        answer: 'No transfer is offered. Each server is a separate save, so choose carefully.'
+      },
+      {
+        question: 'Where do I find my Genshin UID?',
+        answer: 'It shows in the corner of the game screen and in your in-game profile.'
+      },
+      {
+        question: 'Can LoginScout store Genshin accounts?',
+        answer: 'Yes. Save the HoYoverse login, server, and UID on one card.'
+      }
+    ]
+  }),
+  guide('make', {
+    path: '/how-to-make-an-ea-sports-fc-account',
+    kicker: 'EA Sports FC / EA account',
+    title: 'How to make an EA Sports FC account — EA login for Ultimate Team',
+    metaTitle: 'How to make an EA Sports FC account and protect Ultimate Team | LoginScout',
+    description:
+      'EA Sports FC and Ultimate Team run on your EA account. Create it, link PlayStation, Xbox, or Steam, turn on login verification, and keep your EA ID safe in LoginScout.',
+    lede:
+      'Every new EA Sports FC release signs in with the same EA account, and your Ultimate Team club is tied to it. Because FUT coins and players are valuable, these accounts are a favorite target. Lock yours down before the season starts.',
+    stepsHeading: 'How to make an EA Sports FC account and save it',
+    steps: [
+      {
+        title: 'Create or reuse your EA account',
+        body: 'Sign up at ea.com. If you played Apex, Battlefield, or an older FC or FIFA, use that same account.'
+      },
+      {
+        title: 'Turn on login verification',
+        body: 'Enable EA’s email or authenticator verification and save the backup codes. An Ultimate Team club is exactly what account thieves look for.'
+      },
+      {
+        title: 'Link your platform',
+        body: 'Launching on PlayStation, Xbox, or Steam asks you to link an EA account. Pick the right one — your club follows that link.'
+      },
+      {
+        title: 'Set up the Web and Companion apps',
+        body: 'Sign in to the official FC Web App or Companion App only from EA’s site or app store.'
+      },
+      {
+        title: 'Save it in LoginScout',
+        body: 'Store the EA ID, email, password, linked platform, and backup codes on one card.'
+      }
+    ],
+    benefitsHeading: 'Why Ultimate Team accounts need extra care',
+    benefits: [
+      {
+        title: 'Clubs are valuable',
+        body: 'Coins and rare players attract phishing. A unique password and 2FA stop most takeovers.'
+      },
+      {
+        title: 'Coin sellers get accounts banned',
+        body: 'Buying coins or sharing your login with a “trader” breaks EA’s rules and puts the club at risk.'
+      },
+      {
+        title: 'Same account every year',
+        body: 'Each new FC signs in with your EA ID. Keep it current and you are ready on release day.'
+      },
+      {
+        title: 'Platform links are sticky',
+        body: 'A console account links to one EA ID. Write down which one you used.'
+      }
+    ],
+    sections: [
+      {
+        heading: 'Fake FC Web App and coin sites',
+        paragraphs: [
+          'Scam sites copy the Web App login page to steal EA accounts. Always check you are on ea.com before signing in.',
+          'A password manager fills your password only on the real site, which is an easy extra layer of protection.'
+        ],
+        links: [
+          { href: '/how-to-make-an-apex-legends-account', label: 'How to make an Apex Legends account' },
+          { href: '/how-to-make-a-battlefield-6-account', label: 'How to make a Battlefield 6 account' }
+        ]
+      }
+    ],
+    faqs: [
+      {
+        question: 'Do I need an EA account for EA Sports FC?',
+        answer: 'Yes. Every platform links to an EA account for online modes and Ultimate Team.'
+      },
+      {
+        question: 'Does my Ultimate Team carry over to the next FC?',
+        answer: 'Each yearly FC starts a new Ultimate Team club, but you sign in with the same EA account.'
+      },
+      {
+        question: 'Can I buy FC coins safely?',
+        answer: 'No. Buying coins from third parties breaks EA’s rules and can get your club banned.'
+      },
+      {
+        question: 'Can LoginScout store my EA backup codes?',
+        answer: 'Yes. Keep them in the notes on your EA card.'
+      }
+    ]
+  }),
+  guide('make', {
+    path: '/how-to-make-an-overwatch-2-account',
+    kicker: 'Overwatch 2 / Battle.net',
+    title: 'How to make an Overwatch 2 account — Battle.net login and BattleTag',
+    metaTitle: 'How to make an Overwatch 2 (Battle.net) account and secure it | LoginScout',
+    description:
+      'Overwatch 2 is free and runs on a Battle.net account, even on Steam and consoles. Create it, set your BattleTag, add the Blizzard Authenticator, and store it in LoginScout.',
+    lede:
+      'Overwatch 2 uses a Battle.net account on every platform — Steam and consoles included. Your heroes, skins, and rank follow that Blizzard login, so set it up once and keep it safe.',
+    stepsHeading: 'How to make an Overwatch 2 account and save it',
+    steps: [
+      {
+        title: 'Create a Battle.net account',
+        body: 'Sign up at battle.net with an email you will keep and a unique password. If you play Diablo or WoW, use that account.'
+      },
+      {
+        title: 'Choose your BattleTag',
+        body: 'Your BattleTag is the public name#number. You sign in with your email, not the BattleTag.'
+      },
+      {
+        title: 'Add the Blizzard Authenticator',
+        body: 'Turn on the Blizzard Authenticator app in account security and keep the recovery code.'
+      },
+      {
+        title: 'Link Steam or your console',
+        body: 'Steam and console players are asked to link a Battle.net account. Link the one you want your progress on.'
+      },
+      {
+        title: 'Save it in LoginScout',
+        body: 'Store the Battle.net email, password, BattleTag, linked platforms, and recovery code on one card.'
+      }
+    ],
+    benefitsHeading: 'Why your Battle.net login matters',
+    benefits: [
+      {
+        title: 'Several Blizzard games',
+        body: 'Overwatch, Diablo, and WoW share it. One stolen login costs more than one game.'
+      },
+      {
+        title: 'Email vs BattleTag',
+        body: 'People try to sign in with their BattleTag. The card keeps the real login email.'
+      },
+      {
+        title: 'Cross-progression needs links',
+        body: 'Progress follows the Battle.net account, so each platform must link to the same one.'
+      },
+      {
+        title: 'Recovery code saves you',
+        body: 'Lose the authenticator phone and the recovery code is your fastest way back.'
+      }
+    ],
+    sections: [
+      {
+        heading: 'Overwatch boosting and account sales',
+        paragraphs: [
+          'Blizzard bans boosted, sold, and shared accounts. High-rank listings are often stolen.',
+          'LoginScout stores accounts you own. It never sells or levels them.'
+        ],
+        links: [
+          { href: '/how-to-make-a-call-of-duty-account', label: 'How to make a Call of Duty account' },
+          { href: '/how-to-recover-a-hacked-discord-account', label: 'Recover a hacked Discord account' }
+        ]
+      }
+    ],
+    faqs: [
+      {
+        question: 'Is Overwatch 2 free?',
+        answer: 'Yes. Overwatch 2 is free to play with a Battle.net account.'
+      },
+      {
+        question: 'Do I need Battle.net to play Overwatch 2 on Steam?',
+        answer: 'Yes. Steam players link a Battle.net account.'
+      },
+      {
+        question: 'Do I sign in with my BattleTag?',
+        answer: 'No. You sign in with your Battle.net email. The BattleTag is your public name.'
+      },
+      {
+        question: 'Can LoginScout store my Blizzard recovery code?',
+        answer: 'Yes. Keep it in the notes on your Battle.net card.'
+      }
+    ]
+  }),
 
   // ---------------------------------------------------------------- fix
   guide('fix', {
@@ -1116,6 +1365,174 @@ const pages = [
       }
     ]
   }),
+  guide('fix', {
+    path: '/how-to-recover-a-hacked-minecraft-account',
+    kicker: 'Minecraft / Microsoft account recovery',
+    title: 'How to recover a hacked Minecraft account',
+    metaTitle: 'Hacked Minecraft account? Recover it through Microsoft | LoginScout',
+    description:
+      'Minecraft accounts are Microsoft accounts now. If yours was hacked, use Microsoft’s account recovery form, secure your email, add two-step verification, and store the details in LoginScout.',
+    lede:
+      'Since the move from Mojang accounts, Minecraft signs in with a Microsoft account. That means recovery goes through Microsoft, not Mojang. Here is the order that works best.',
+    primaryCta: 'Secure your logins after recovery',
+    stepsHeading: 'How to recover a hacked Minecraft account',
+    steps: [
+      {
+        title: 'Try a normal password reset',
+        body: 'At login.live.com, choose “Forgot password” and use the email or phone on the Microsoft account.'
+      },
+      {
+        title: 'Use the Microsoft account recovery form',
+        body: 'If the email or phone was changed, fill in Microsoft’s account recovery form from the sign-in help page. Add old passwords, subjects of recent emails, and purchase details.'
+      },
+      {
+        title: 'Contact Minecraft support if needed',
+        body: 'Once you control the Microsoft account again, use minecraft.net help if the game profile or purchase is missing.'
+      },
+      {
+        title: 'Turn on two-step verification',
+        body: 'In Microsoft account security, add an authenticator app and save the recovery code.'
+      },
+      {
+        title: 'Save it in LoginScout',
+        body: 'Store the Microsoft email, password, gamertag, Minecraft username, and recovery code on one card.'
+      }
+    ],
+    benefitsHeading: 'How Minecraft accounts get stolen',
+    benefits: [
+      {
+        title: 'Fake mods and clients',
+        body: 'Downloads that promise free capes or hacks often steal your login session.'
+      },
+      {
+        title: 'Fake server “verification”',
+        body: 'Servers asking you to “verify” with your Microsoft login on another site are phishing.'
+      },
+      {
+        title: 'Reused passwords',
+        body: 'A leak elsewhere gets tried on Microsoft. Use a unique password.'
+      },
+      {
+        title: 'No two-step verification',
+        body: 'Without it, a password is all an attacker needs.'
+      }
+    ],
+    sections: [
+      {
+        heading: 'Your Microsoft account is bigger than Minecraft',
+        paragraphs: [
+          'The same Microsoft account can hold your Xbox profile, Game Pass, Outlook email, and OneDrive. Securing it protects all of them.',
+          'Recovery details like your old password and purchase receipts are much easier to find if they already live on a vault card.'
+        ],
+        links: [
+          { href: '/how-to-make-a-minecraft-account', label: 'How to make a Minecraft account' },
+          { href: '/authenticator', label: 'Authenticator codes in the vault' }
+        ]
+      }
+    ],
+    faqs: [
+      {
+        question: 'Can Mojang recover my Minecraft account?',
+        answer: 'Minecraft accounts now use Microsoft accounts, so recovery goes through Microsoft first.'
+      },
+      {
+        question: 'What if the hacker changed my email?',
+        answer: 'Use Microsoft’s account recovery form with as much proof of ownership as you can.'
+      },
+      {
+        question: 'Will I lose my Minecraft purchase?',
+        answer: 'The purchase is tied to the Microsoft account, so recovering the account usually recovers the game.'
+      },
+      {
+        question: 'Can LoginScout recover Minecraft accounts?',
+        answer: 'No. Only Microsoft can. LoginScout keeps the details that make recovery easier.'
+      }
+    ]
+  }),
+  guide('fix', {
+    path: '/how-to-recover-a-hacked-discord-account',
+    kicker: 'Discord account recovery',
+    title: 'How to recover a hacked Discord account (and stop the scam spreading)',
+    metaTitle: 'Hacked Discord account? How to get it back fast | LoginScout',
+    description:
+      'Discord account hacked and sending scam links? Reset your password, contact Discord support, remove bad authorized apps, turn on 2FA, and warn friends. Then store your backup codes in LoginScout.',
+    lede:
+      'A hacked Discord account usually starts spamming friends with “try my game” or free Nitro links within minutes. Move fast: stop the spread, get back in, then lock the account.',
+    primaryCta: 'Secure your logins after recovery',
+    stepsHeading: 'How to recover a hacked Discord account',
+    steps: [
+      {
+        title: 'Reset your password right away',
+        body: 'Use “Forgot your password?” on the Discord login page. Changing the password also signs out other sessions.'
+      },
+      {
+        title: 'Contact Discord support if the email changed',
+        body: 'Submit a request at support.discord.com, choosing the hacked-account option, with your username and original email.'
+      },
+      {
+        title: 'Warn your friends',
+        body: 'Tell friends and servers your account was compromised so nobody clicks the links it sent.'
+      },
+      {
+        title: 'Remove unknown authorized apps and devices',
+        body: 'In User Settings, check Authorized Apps and Devices. Remove anything you do not recognize.'
+      },
+      {
+        title: 'Turn on 2FA and save backup codes',
+        body: 'Enable an authenticator app, then store the backup codes in LoginScout.'
+      }
+    ],
+    benefitsHeading: 'How Discord accounts get taken',
+    benefits: [
+      {
+        title: '“Try my game” links',
+        body: 'Friends (who were hacked first) send a game download. It steals your login token.'
+      },
+      {
+        title: 'Free Nitro offers',
+        body: 'Fake Nitro gifts lead to fake login pages or QR codes that sign the attacker in.'
+      },
+      {
+        title: 'QR code logins',
+        body: 'Never scan a Discord QR code someone sends you. It logs them in as you.'
+      },
+      {
+        title: 'Reused passwords',
+        body: 'A password leaked from another site is tried on Discord automatically.'
+      }
+    ],
+    sections: [
+      {
+        heading: 'Why Discord leads to stolen game accounts',
+        paragraphs: [
+          'Once attackers have your Discord, they often go after the Steam, Epic, and Riot accounts you mentioned or linked there.',
+          'After recovering Discord, change the passwords on your gaming accounts too — especially any that shared a password.'
+        ],
+        links: [
+          { href: '/how-to-recover-a-hacked-steam-account', label: 'Recover a hacked Steam account' },
+          { href: '/how-to-recover-a-hacked-epic-games-account', label: 'Recover a hacked Epic account' }
+        ]
+      }
+    ],
+    faqs: [
+      {
+        question: 'Can Discord recover my hacked account?',
+        answer: 'Often yes, through support.discord.com, if you can show the account is yours.'
+      },
+      {
+        question: 'My account is sending scam links. What do I do?',
+        answer: 'Reset your password immediately, then warn friends not to click anything it sent.'
+      },
+      {
+        question: 'Is free Nitro real?',
+        answer: 'Only through Discord itself. Links in DMs promising free Nitro are almost always scams.'
+      },
+      {
+        question: 'Can LoginScout store my Discord backup codes?',
+        answer: 'Yes. Keep them in the notes on your Discord card.'
+      }
+    ]
+  }),
 
   // ---------------------------------------------------------------- timely
   guide('timely', {
@@ -1299,6 +1716,92 @@ const pages = [
       {
         question: 'Can LoginScout store more than one Fortnite account?',
         answer: 'Yes. Free covers five cards, and Premium covers up to 100.'
+      }
+    ]
+  }),
+  guide('timely', {
+    path: '/gaming-gift-card-scams',
+    linkLabel: 'Gaming gift card and free skin scams',
+    kicker: 'Holiday season scams',
+    title: 'Gaming gift card and free skin scams to avoid this holiday season',
+    metaTitle: 'Free V-Bucks, Robux, and Steam gift card scams: how to spot them | LoginScout',
+    description:
+      'Black Friday and the holidays bring a wave of free V-Bucks, free Robux, and Steam gift card scams. Learn the common tricks, how to check a gift card is real, and what to do if you got scammed.',
+    lede:
+      'Every holiday season, gamers get hit with fake gift card deals, “free” V-Bucks and Robux generators, and trade scams. They all want one of two things: your login or your money. Here is how to spot them fast.',
+    primaryCta: 'Protect your gaming logins',
+    secondaryCta: 'Gaming password manager',
+    stepsHeading: 'How to buy and use gaming gift cards safely',
+    steps: [
+      {
+        title: 'Buy gift cards only from real retailers',
+        body: 'Official stores, big-box shops, and the platform’s own site. Discount “resellers” on social media often sell stolen or already-used codes.'
+      },
+      {
+        title: 'Redeem codes only on the official site',
+        body: 'Redeem Steam codes in Steam, V-Bucks cards on Epic’s site, Robux cards on roblox.com. Never type a code into a “checker” site.'
+      },
+      {
+        title: 'Never pay anyone with gift cards',
+        body: 'Real companies, support staff, and sellers never ask you to pay with gift cards. That request alone means scam.'
+      },
+      {
+        title: 'Check the card before you buy',
+        body: 'In store, make sure the packaging is sealed and the code area has not been scratched or peeled.'
+      },
+      {
+        title: 'Lock down the accounts you redeem to',
+        body: 'Turn on 2FA and use unique passwords. A stolen account takes the redeemed balance with it.'
+      }
+    ],
+    benefitsHeading: 'The most common holiday gaming scams',
+    benefits: [
+      {
+        title: 'Free V-Bucks and Robux generators',
+        body: 'There are no generators. They ask for your login or make you complete “offers” that never pay out.'
+      },
+      {
+        title: 'Steam gift card trade scams',
+        body: 'Someone asks you to “verify” a gift card or trade for one on a fake site. The fake login page steals your account.'
+      },
+      {
+        title: '“You won a giveaway” messages',
+        body: 'Fake giveaways ask you to sign in or pay a small “shipping fee”. Real platform giveaways never do.'
+      },
+      {
+        title: 'Cheap cards from strangers',
+        body: 'A $100 card for $40 is either stolen, already used, or never arrives.'
+      }
+    ],
+    sections: [
+      {
+        heading: 'If you already got scammed',
+        paragraphs: [
+          'If you typed your password into a scam site, change it right away, turn on 2FA, and sign out of all sessions. Change it anywhere else you reused it.',
+          'If you paid with a gift card, contact the card’s company (Steam, Epic, Roblox, Apple, Google, and so on) with the receipt quickly — sometimes unused balances can be frozen. Report the scam to the platform where it happened.'
+        ],
+        links: [
+          { href: '/how-to-recover-a-hacked-steam-account', label: 'Recover a hacked Steam account' },
+          { href: '/how-to-recover-a-hacked-roblox-account', label: 'Recover a hacked Roblox account' }
+        ]
+      }
+    ],
+    faqs: [
+      {
+        question: 'Are free V-Bucks or Robux generators real?',
+        answer: 'No. Every generator is a scam. The only free currency comes from the games themselves.'
+      },
+      {
+        question: 'Why would a scammer want me to pay with gift cards?',
+        answer: 'Gift card payments are hard to trace and nearly impossible to reverse.'
+      },
+      {
+        question: 'Can I get my money back from a gift card scam?',
+        answer: 'Sometimes, if you contact the card company quickly with the receipt. It is not guaranteed.'
+      },
+      {
+        question: 'How does LoginScout help?',
+        answer: 'It keeps a unique password and 2FA backup codes for every gaming account, so one scam does not unlock the rest.'
       }
     ]
   })

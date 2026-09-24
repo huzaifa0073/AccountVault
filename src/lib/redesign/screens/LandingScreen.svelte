@@ -16,6 +16,7 @@
     IconCheck,
     IconChevronDown,
     IconKey,
+    IconLock,
     IconSearch,
     IconShieldLock,
     IconSparkles
@@ -39,6 +40,30 @@
     { icon: IconSearch, title: 'Find it faster', body: 'Find any alt in seconds. Search by platform, email, tag, or note across Steam, Epic, Roblox, and the rest.' },
     { icon: IconKey, title: 'Keep the whole picture', body: 'Logins, recovery notes, links, and status stay connected.' },
     { icon: IconSparkles, title: 'Make it yours', body: 'Adjust the appearance so your vault feels familiar.' }
+  ];
+
+  /** Claims mirror /security. Keep them in sync; no certifications we cannot link. */
+  const securityPoints = [
+    {
+      icon: IconLock,
+      title: 'Encrypted before it is stored',
+      body: 'Logins, notes, and authenticator secrets are encrypted in your browser first. We cannot read a PIN-protected vault.'
+    },
+    {
+      icon: IconKey,
+      title: 'Your PIN never leaves the browser',
+      body: 'Username and PIN vaults unlock on your device. There is no PIN-reset email for someone else to intercept.'
+    },
+    {
+      icon: IconShieldLock,
+      title: 'Synced vaults stay encrypted',
+      body: 'Premium cloud sync stores the encrypted vault, never a readable list of your accounts.'
+    },
+    {
+      icon: IconCheck,
+      title: 'Honest about the trade-offs',
+      body: 'Google sign-in is a convenience mode, not zero-knowledge. Choose a PIN vault for the strictest setup. No fake badges.'
+    }
   ];
 
   const steps = [
@@ -155,6 +180,34 @@
             </article>
           {/each}
         </div>
+      </div>
+    </section>
+
+    <section id="security" class="border-t border-[var(--color-line)] py-16 md:py-20">
+      <div class="mx-auto grid max-w-6xl gap-10 px-5 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-16">
+        <div class="lp-reveal" use:reveal={landingReveal}>
+          <p class="eyebrow">Security</p>
+          <h2 class="mt-3 text-[clamp(2rem,4vw,3rem)] font-semibold leading-[1.02] tracking-[-0.055em] text-ink">
+            Locked on your device. Not readable by us.
+          </h2>
+          <p class="mt-4 max-w-md text-[15px] leading-relaxed text-mute">
+            Gaming accounts get stolen through reused passwords and fake login pages. LoginScout keeps each login encrypted, so a
+            leak somewhere else doesn’t hand over your library.
+          </p>
+          <div class="mt-6 flex flex-col gap-2">
+            <a href="/security" class="lp-text-link">How LoginScout security works</a>
+            <a href="/blog/local-encryption-basics" class="lp-text-link">What “encrypted on this device” means</a>
+          </div>
+        </div>
+        <ul class="grid gap-x-8 gap-y-7 sm:grid-cols-2">
+          {#each securityPoints as point}
+            <li class="lp-reveal border-t border-[var(--color-line)] pt-5" use:reveal={landingReveal}>
+              <svelte:component this={point.icon} size={21} stroke={1.75} class="text-ink" />
+              <h3 class="mt-4 text-[16px] font-semibold tracking-[-0.025em] text-ink">{point.title}</h3>
+              <p class="mt-2 text-[14px] leading-relaxed text-mute">{point.body}</p>
+            </li>
+          {/each}
+        </ul>
       </div>
     </section>
 
