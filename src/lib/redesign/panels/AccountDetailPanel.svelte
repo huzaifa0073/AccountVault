@@ -1,6 +1,7 @@
 <script>
   import { createEventDispatcher } from 'svelte';
   import { getVaultContext } from '$lib/vault-context.js';
+  import { resolveLinkedAccount } from '../linked-account.js';
   import Badge from '../components/Badge.svelte';
   import Button from '../components/Button.svelte';
   import CopyButton from '../components/CopyButton.svelte';
@@ -26,6 +27,7 @@
 
   export let open = false;
   export let account = {};
+  export let accounts = [];
   export let backdrop = false;
   export let backdropClass = '';
   /** @type {'overlay' | 'docked'} */
@@ -141,14 +143,22 @@
       </p>
       <ul class="mt-2 grid gap-1.5">
         {#each account.linkedAccounts as linked (linked.id)}
+          {@const target = resolveLinkedAccount(linked, accounts, account.id)}
           <li
             class="flex items-center gap-3 rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-paper-2)] px-3 py-2.5"
           >
-            <span class="min-w-0 flex-1">
-              <span class="block truncate text-[13px] text-ink">{linked.value}</span>
-              <span class="block truncate text-[12px] text-mute">{linked.type}{linked.label ? ` · ${linked.label}` : ''}</span>
-            </span>
-            <CopyButton value={linked.value} label="Copy linked account" />
+            {#if target}
+              <button type="button" class="min-w-0 flex-1 rounded-[var(--radius-sm)] text-left focus-visible:outline-2 focus-visible:outline-[var(--color-focus)]" on:click={() => dispatch('openLinked', target.id)} aria-label="Open saved {target.title || target.platform || 'account'} account">
+                <span class="block truncate text-[13px] font-medium text-ink">{target.username || target.email || linked.value}</span>
+                <span class="block truncate text-[12px] text-mute">{target.platform || linked.type} · Open saved account</span>
+              </button>
+            {:else}
+              <span class="min-w-0 flex-1">
+                <span class="block truncate text-[13px] text-ink">{linked.value}</span>
+                <span class="block truncate text-[12px] text-mute">{linked.type}{linked.label ? ` · ${linked.label}` : ''}</span>
+              </span>
+            {/if}
+            <CopyButton value={target?.username || target?.email || linked.value} label="Copy linked account" />
           </li>
         {/each}
       </ul>

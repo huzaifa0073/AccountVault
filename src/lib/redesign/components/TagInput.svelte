@@ -1,10 +1,11 @@
 <script>
+  import { MAX_ACCOUNT_TAGS } from '../../../app/tags.js';
   import { IconX } from '../icons.js';
 
   /** @type {string[]} */
   export let tags = [];
-  export let placeholder = 'main, alt, ranked';
-  export let max = 8;
+  export let placeholder = 'Add a tag…';
+  export let max = MAX_ACCOUNT_TAGS;
   export let hint = '';
 
   let draft = '';
@@ -24,7 +25,7 @@
   }
 
   function onKeydown(e) {
-    if (e.key === 'Enter' || e.key === ',' || e.key === ' ') {
+    if (e.key === 'Enter') {
       e.preventDefault();
       add();
       return;
@@ -63,10 +64,9 @@
       placeholder={tags.length ? 'Add another…' : placeholder}
       class="h-8 min-w-[120px] flex-1 border-0 bg-transparent px-1.5 text-sm text-ink placeholder:text-mute-2 focus:outline-none"
       on:keydown={onKeydown}
-      on:blur={add}
     />
   </div>
   <p class="mt-1.5 text-[12px] text-mute">
-    {hint || `Up to ${max} short tags. Press space or Enter to add.`}
+    {hint || `Up to ${max} short tags. Press Enter to add.`}
   </p>
 </div>

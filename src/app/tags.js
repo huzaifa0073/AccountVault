@@ -6,8 +6,10 @@ export function normalizeTag(raw = '') {
     .trim()
     .replace(/^#+/, '')
     .toLowerCase()
-    .replace(/[^a-z0-9_-]+/g, '')
-    .slice(0, MAX_TAG_LENGTH);
+    .replace(/[^a-z0-9 _-]+/g, '')
+    .replace(/\s+/g, ' ')
+    .slice(0, MAX_TAG_LENGTH)
+    .trim();
 }
 
 export function parseAccountTags(value = '') {
@@ -29,7 +31,10 @@ export function parseAccountTags(value = '') {
 
 export function serializeAccountTags(tags = []) {
   const list = Array.isArray(tags) ? tags : parseAccountTags(tags);
-  return parseAccountTags(list.join(', ')).join(', ');
+  const normalized = [...new Set(list.map(normalizeTag).filter(Boolean))].slice(0, MAX_ACCOUNT_TAGS);
+  const serialized = normalized.join(', ');
+  // A trailing delimiter distinguishes one multi-word tag from legacy space-separated tags.
+  return normalized.length === 1 && normalized[0].includes(' ') ? `${serialized},` : serialized;
 }
 
 export function formatTagLabel(tag = '') {
