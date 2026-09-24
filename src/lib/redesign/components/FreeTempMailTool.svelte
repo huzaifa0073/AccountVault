@@ -190,7 +190,7 @@
       <div>
         <p class="text-[12px] font-medium uppercase tracking-[0.12em] text-mute">Your free inbox</p>
         <div class="mt-2 flex items-center gap-2">
-          <code class="select-all break-all rounded-[10px] bg-[var(--color-paper)] px-3 py-2 text-[14px] font-semibold text-ink sm:text-[16px] md:text-[18px]"
+          <code class="select-all break-all rounded-[10px] bg-[var(--color-paper)] px-2.5 py-2 text-[13px] font-semibold text-ink sm:px-3 sm:text-[16px] md:text-[18px]"
             >{mailbox.address}</code
           >
           <CopyButton value={mailbox.address} label="Copy address" />
