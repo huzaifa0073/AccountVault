@@ -16,6 +16,9 @@
   font-display: swap;
 }
 
+/* Tailwind dark: utilities follow the site theme (.dark on the shell), not the OS setting. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --font-sans: 'Geist', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'Geist Mono', ui-monospace, monospace;
@@ -433,6 +436,25 @@
     --color-focus: #37bb3d;
     --color-accent: #37bb3d;
     --color-logo-tile: #e8e8e8;
+    color: var(--color-ink);
+    background: var(--color-paper);
+  }
+
+  /* Mirror image: prerendered HTML ships .rd-root.dark, so a saved light theme must
+     win before Svelte hydrates. <html data-theme> is kept in sync after boot. */
+  :root[data-theme='light'] .rd-root.dark {
+    --color-ink: #0a1404;
+    --color-ink-2: #1a2a12;
+    --color-mute: #5f6f55;
+    --color-mute-2: #8a9a80;
+    --color-line: #d5e0c6;
+    --color-line-2: #e8efdc;
+    --color-paper: #fcfff7;
+    --color-paper-2: #f2f8ea;
+    --color-paper-3: #e6efd9;
+    --color-focus: #37bb3d;
+    --color-accent: #37bb3d;
+    --color-logo-tile: #fafafa;
     color: var(--color-ink);
     background: var(--color-paper);
   }
