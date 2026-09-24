@@ -32,6 +32,7 @@
     effectiveStatus,
     formatDate,
     isFortniteName,
+    isFullBleedLogo,
     linkedAccountTypeOptions,
     statusOptions
   } from '../app/catalog.js';
@@ -57,6 +58,7 @@
     String(selectedAccount?.loginEmail || '')
   );
   $: selectedUsernameOrId = selectedAccount?.username || selectedAccount?.displayName || '';
+  $: isFullBleed = selectedIcon?.type === 'image' && isFullBleedLogo(selectedIcon?.src, selectedAccount?.gameName);
 
   export let hideBrokenCardIcon = () => {};
   export let toggleFavorite = () => {};
@@ -135,9 +137,9 @@
     <div class="panel-header">
       <div class="panel-header-top">
         <div class="account-hero">
-          <div class:editable-logo={accountPanelEditing} class="account-hero-icon">
+          <div class:editable-logo={accountPanelEditing} class="account-hero-icon" class:full-bleed-icon={isFullBleed}>
             {#if selectedIcon.type === 'image'}
-              <img class="brand-icon-image" src={selectedIcon.src} alt="" on:error={hideBrokenCardIcon} />
+              <img class="brand-icon-image" class:full-bleed-image={isFullBleed} src={selectedIcon.src} alt="" on:error={hideBrokenCardIcon} />
               <span class="library-card-icon-fallback" hidden>
                 {(selectedAccount.gameName || selectedAccount.service || 'A').trim().slice(0, 1).toUpperCase()}
               </span>
@@ -1123,6 +1125,21 @@
       background: var(--panel-strong);
       color: var(--accent);
       box-shadow: none;
+    }
+
+    .account-hero-icon.full-bleed-icon {
+      background: #2b72e6 !important;
+      padding: 0 !important;
+      overflow: hidden !important;
+    }
+
+    .account-hero-icon .brand-icon-image.full-bleed-image {
+      padding: 0 !important;
+      width: 100% !important;
+      height: 100% !important;
+      object-fit: cover !important;
+      border-radius: inherit !important;
+      background: transparent !important;
     }
 
     .account-hero-copy {

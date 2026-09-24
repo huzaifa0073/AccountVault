@@ -16,6 +16,7 @@
     defaultGameIcon,
     formatGameSuggestionName,
     isFortniteName,
+    isFullBleedLogo,
     linkedAccountTypeOptions,
     platformBrandColor,
     quickLinkTypeOptions,
@@ -120,12 +121,13 @@
         <div class="platform-trigger platform-search">
           <span class="platform-leading" aria-hidden="true">
             {#if platformPreview.name}
-              <span class="platform-logo" style={`--platform-color: ${platformBrandColor(platformPreview.name)}`}>
+              {@const fullBleed = isFullBleedLogo(platformPreview.logoUrl, platformPreview.name)}
+              <span class="platform-logo" class:full-bleed-logo={fullBleed} style={`--platform-color: ${platformBrandColor(platformPreview.name)}`}>
                 <span class="platform-logo-fallback" hidden={Boolean(platformPreview.logoUrl)}>
                   {platformInitial(platformPreview.name)}
                 </span>
                 {#if platformPreview.logoUrl}
-                  <img src={platformPreview.logoUrl} alt="" on:error={hideBrokenPlatformLogo} />
+                  <img src={platformPreview.logoUrl} class:full-bleed-img={fullBleed} alt="" on:error={hideBrokenPlatformLogo} />
                 {/if}
               </span>
             {:else}
@@ -180,12 +182,13 @@
                 aria-selected={index === platformSuggestIndex}
                 on:mousedown|preventDefault={() => choosePlatformSuggestion(suggestion)}
               >
-                <span class="platform-logo" style={`--platform-color: ${platformBrandColor(suggestion.name)}`}>
+                {@const fullBleed = isFullBleedLogo(suggestion.logoUrl, suggestion.name)}
+                <span class="platform-logo" class:full-bleed-logo={fullBleed} style={`--platform-color: ${platformBrandColor(suggestion.name)}`}>
                   <span class="platform-logo-fallback" aria-hidden="true" hidden={Boolean(suggestion.logoUrl)}>
                     {platformInitial(suggestion.name)}
                   </span>
                   {#if suggestion.logoUrl}
-                    <img src={suggestion.logoUrl} alt="" on:error={hideBrokenPlatformLogo} />
+                    <img src={suggestion.logoUrl} class:full-bleed-img={fullBleed} alt="" on:error={hideBrokenPlatformLogo} />
                   {/if}
                 </span>
                 <span class="platform-option-copy">
@@ -778,6 +781,20 @@
       filter:
         drop-shadow(0 1px 1px rgba(255, 255, 255, 0.76))
         drop-shadow(0 0 1.2px rgba(9, 20, 38, 0.7));
+    }
+
+    .platform-logo.full-bleed-logo {
+      background: #2b72e6 !important;
+      padding: 0 !important;
+    }
+
+    .platform-logo img.full-bleed-img {
+      max-width: 100% !important;
+      max-height: 100% !important;
+      width: 100% !important;
+      height: 100% !important;
+      object-fit: cover !important;
+      filter: none !important;
     }
 
     .platform-chevron {

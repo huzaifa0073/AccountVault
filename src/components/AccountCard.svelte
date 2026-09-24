@@ -3,6 +3,7 @@
   import { IconBrandOpenai } from '@tabler/icons-svelte';
   import SimpleBrandIcon from '../SimpleBrandIcon.svelte';
   import { formatTagLabel, parseAccountTags } from '../app/tags.js';
+  import { isFullBleedLogo } from '../app/catalog.js';
 
   export let account;
   export let layout = 'grid';
@@ -18,6 +19,7 @@
   $: tags = parseAccountTags(account.service);
   $: tagTitle = tags.map((tag) => formatTagLabel(tag)).join(' ');
   $: identity = account.username || account.displayName || account.loginEmail || 'No login saved';
+  $: isFullBleed = icon.type === 'image' && isFullBleedLogo(icon.src, account.gameName);
 
   function handleIconError(event) {
     if (typeof onIconError === 'function') onIconError(event);
@@ -33,9 +35,9 @@
   <div class="library-card-shell">
     <button class="library-card-main" type="button" on:click={() => dispatch('select', { id: account.id })}>
       <span class="library-card-top">
-        <span class="library-card-icon" aria-hidden="true">
+        <span class="library-card-icon" class:full-bleed-icon={isFullBleed} aria-hidden="true">
           {#if icon.type === 'image'}
-            <img class="brand-icon-image" src={icon.src} alt="" on:error={handleIconError} />
+            <img class="brand-icon-image" class:full-bleed-image={isFullBleed} src={icon.src} alt="" on:error={handleIconError} />
             <span class="library-card-icon-fallback" hidden>
               {(account.gameName || account.service || 'A').trim().slice(0, 1).toUpperCase()}
             </span>
@@ -681,6 +683,23 @@
       border-radius: 7px;
       background: #ffffff;
       padding: 3px;
+    }
+
+    .library-card-icon.full-bleed-icon,
+    .account-hero-icon.full-bleed-icon {
+      background: #2b72e6 !important;
+      padding: 0 !important;
+      overflow: hidden !important;
+    }
+
+    .library-card-icon .brand-icon-image.full-bleed-image,
+    .account-hero-icon .brand-icon-image.full-bleed-image {
+      padding: 0 !important;
+      width: 100% !important;
+      height: 100% !important;
+      object-fit: cover !important;
+      border-radius: inherit !important;
+      background: transparent !important;
     }
 
     @media (max-width: 760px) {

@@ -185,6 +185,21 @@ export function isFortniteName(value) {
   return value?.trim().toLowerCase() === 'fortnite';
 }
 
+/**
+ * Determine if an account logo has a solid full-bleed badge (like Fortnite)
+ * that should fill its tile container edge-to-edge without empty white background padding.
+ */
+export function isFullBleedLogo(url = '', name = '') {
+  const cleanUrl = String(url || '').toLowerCase();
+  const cleanName = String(name || '').trim().toLowerCase();
+  return (
+    isFortniteName(cleanName) ||
+    cleanUrl.includes('fortnite') ||
+    cleanUrl.includes('fifa') ||
+    cleanName === 'fifa'
+  );
+}
+
 export function defaultGameIcon(value) {
   const game = value?.trim().toLowerCase();
   const platformMatch = platformOptions.find((platform) => platform.name.toLowerCase() === game)?.logoUrl;

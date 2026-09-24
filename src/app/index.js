@@ -127,6 +127,7 @@ export {
   isTrackerNetworkLink,
   fortniteTrackerUrl,
   isFortniteName,
+  isFullBleedLogo,
   defaultGameIcon,
   simpleIconDataUrl,
   normalizeLogoText,

@@ -19,6 +19,7 @@
   import {
     buildCustomGameCatalog,
     isFortniteName,
+    isFullBleedLogo,
     platformOptions as catalogPlatforms
   } from '../../../app/catalog.js';
   import { categoryOptions, linkedAccountTypes, quickLinkTypes, statusOptions } from '../demo-data.js';
@@ -182,6 +183,7 @@
   }
 
   $: platformMatch = platformCatalog.find((p) => p.name === form.platform);
+  $: isFullBleed = isFullBleedLogo(form.logo, form.platform || form.title);
   $: heading = mode === 'edit' ? form.title || 'Edit account' : 'Add account';
   $: saveLabel =
     saveState === 'saving'
@@ -532,12 +534,16 @@
       <div class="flex items-center gap-2.5">
         <div
           class="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-line)] {form.logo
-            ? 'bg-[var(--color-logo-tile)]'
+            ? (isFullBleed ? 'bg-[#2b72e6]' : 'bg-[var(--color-logo-tile)]')
             : 'bg-[var(--color-paper-2)]'}"
           aria-hidden="true"
         >
           {#if form.logo}
-            <img src={form.logo} alt="" class="size-7 object-contain" />
+            <img
+              src={form.logo}
+              alt=""
+              class="{isFullBleed ? 'size-full object-cover' : 'size-7 object-contain'}"
+            />
           {:else}
             <span class="text-[15px] font-semibold text-ink">
               {(form.platform || form.title || '?').slice(0, 1)}
