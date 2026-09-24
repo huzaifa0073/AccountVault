@@ -14,7 +14,12 @@
     resolveAppearanceMode
   } from '$lib/redesign/appearance.js';
 
-  if (browser) installDeployReload();
+  if (browser) {
+    installDeployReload();
+    // Present as soon as the app module runs. Reveal CSS hides content only
+    // when a node is also `reveal-ready`, so this class alone cannot blank the page.
+    document.documentElement.classList.add('rd-js');
+  }
 
   const theme = writable(/** @type {'light' | 'dark'} */ ('dark'));
   setContext('rd-theme', {

@@ -10,6 +10,7 @@
   import ProductShowcase from '../components/ProductShowcase.svelte';
   import { demoPlans } from '../demo-data.js';
   import { showcaseFeatures, trustedPlatforms } from '../landing-content.js';
+  import { reveal } from '../reveal.js';
   import { homeFaqs } from '../seo-pages.js';
   import {
     IconCheck,
@@ -59,29 +60,7 @@
   ];
 
   const faqs = homeFaqs;
-
-
-  /** Reveal meaningful groups as they enter view without scroll listeners. */
-  function reveal(node) {
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduced || !('IntersectionObserver' in window)) {
-      node.classList.add('is-visible');
-      return;
-    }
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          node.classList.add('is-visible');
-          observer.disconnect();
-        }
-      },
-      { threshold: 0.14 }
-    );
-
-    observer.observe(node);
-    return { destroy: () => observer.disconnect() };
-  }
+  const landingReveal = { threshold: 0.14, rootMargin: '0px' };
 
   function focusShowcase(id) {
     showcaseId = id;
@@ -162,14 +141,14 @@
 
     <section class="value-section py-16 md:py-24">
       <div class="mx-auto max-w-6xl px-5">
-        <div class="lp-reveal max-w-2xl" use:reveal>
+        <div class="lp-reveal max-w-2xl" use:reveal={landingReveal}>
           <h2 class="text-[clamp(2rem,4vw,3.25rem)] font-semibold leading-[1] tracking-[-0.055em] text-ink">
             Everything around a login, finally together.
           </h2>
         </div>
         <div class="mt-10 grid gap-x-8 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
           {#each valueProps as item}
-            <article class="lp-reveal border-t border-[var(--color-line)] pt-5" use:reveal>
+            <article class="lp-reveal border-t border-[var(--color-line)] pt-5" use:reveal={landingReveal}>
               <svelte:component this={item.icon} size={21} stroke={1.75} class="text-ink" />
               <h3 class="mt-4 text-[16px] font-semibold tracking-[-0.025em] text-ink">{item.title}</h3>
               <p class="mt-2 text-[14px] leading-relaxed text-mute">{item.body}</p>
@@ -181,14 +160,14 @@
 
     <section id="product" class="border-y border-[var(--color-line)] bg-[var(--color-paper-2)] py-16 md:py-24">
       <div class="mx-auto max-w-6xl px-5">
-        <div class="product-intro lp-reveal" use:reveal>
+        <div class="product-intro lp-reveal" use:reveal={landingReveal}>
           <p class="eyebrow">Inside LoginScout</p>
           <h2>A gaming password manager that keeps the rest of the login too.</h2>
           <p>Keep the account, its recovery path, and the small details that make it usable in one calm library.</p>
         </div>
 
         <article class="product-chapter mt-11 md:mt-14">
-          <div class="lp-reveal" use:reveal>
+          <div class="lp-reveal" use:reveal={landingReveal}>
             <DesktopFrame title="LoginScout" url="loginscout.com/app" contentClass="aspect-video">
               <ProductMedia
                 poster="/product-previews/library.webp?v=20260824"
@@ -200,7 +179,7 @@
             </DesktopFrame>
           </div>
 
-          <div class="product-copy lp-reveal" use:reveal>
+          <div class="product-copy lp-reveal" use:reveal={landingReveal}>
             <IconSearch size={22} stroke={1.75} />
             <h3>Find the right login in seconds, not screenshots.</h3>
             <p>Search by platform, status, email, or note. Open one account and see the credentials, linked profiles, and recovery context together.</p>
@@ -209,14 +188,14 @@
         </article>
 
         <article class="product-chapter product-chapter-reverse mt-12 border-t border-[var(--color-line)] pt-12 md:mt-16 md:pt-16">
-          <div class="product-copy lp-reveal" use:reveal>
+          <div class="product-copy lp-reveal" use:reveal={landingReveal}>
             <IconShieldLock size={22} stroke={1.75} />
             <h3>Codes and recovery details stay close to the account they unlock.</h3>
             <p>Bring your authenticator secrets into the vault, keep recovery notes beside them, and use a private inbox when a sign-up needs one.</p>
             <button type="button" class="lp-text-link mt-5" on:click={() => focusShowcase('mfa')}>See the security tools</button>
           </div>
 
-          <div class="lp-reveal" use:reveal>
+          <div class="lp-reveal" use:reveal={landingReveal}>
             <DesktopFrame title="LoginScout" url="loginscout.com/app/mfa" contentClass="aspect-video">
               <ProductMedia
                 poster="/product-previews/mfa.webp?v=20260824"
@@ -233,7 +212,7 @@
 
     <section id="how-it-works" class="py-16 md:py-24">
       <div class="mx-auto max-w-6xl px-5">
-        <div class="lp-reveal max-w-2xl" use:reveal>
+        <div class="lp-reveal max-w-2xl" use:reveal={landingReveal}>
           <p class="eyebrow">How it works</p>
           <h2 class="mt-4 text-[clamp(2rem,4vw,3.25rem)] font-semibold leading-[1] tracking-[-0.055em] text-ink">Set it up once. Stop searching for it later.</h2>
         </div>
@@ -257,7 +236,7 @@
             {/each}
           </div>
 
-          <div id="product-demo" class="lp-reveal" use:reveal>
+          <div id="product-demo" class="lp-reveal" use:reveal={landingReveal}>
             <ProductShowcase bind:activeId={showcaseId} />
           </div>
         </div>
@@ -266,7 +245,7 @@
 
     <section id="pricing" class="border-y border-[var(--color-line)] bg-[var(--color-paper-2)] py-16 md:py-24">
       <div class="mx-auto max-w-6xl px-5">
-        <div class="lp-reveal max-w-2xl" use:reveal>
+        <div class="lp-reveal max-w-2xl" use:reveal={landingReveal}>
           <p class="eyebrow">Plans</p>
           <h2 class="mt-4 text-[clamp(2rem,4vw,3.25rem)] font-semibold leading-[1] tracking-[-0.055em] text-ink">A free start. More room when your library grows.</h2>
           <p class="mt-4 text-[16px] leading-relaxed text-mute">Create the vault first. Upgrade only when you want the extra space and connected features.</p>
@@ -274,7 +253,7 @@
 
         <div class="mt-10 grid gap-4 md:grid-cols-2">
           {#each demoPlans as plan}
-            <article class:pricing-featured={plan.featured} class="lp-reveal pricing-card rounded-[16px] border border-[var(--color-line)] bg-[var(--color-paper)] p-6 md:p-8" use:reveal>
+            <article class:pricing-featured={plan.featured} class="lp-reveal pricing-card rounded-[16px] border border-[var(--color-line)] bg-[var(--color-paper)] p-6 md:p-8" use:reveal={landingReveal}>
               <div class="flex items-start justify-between gap-4">
                 <div>
                   <h3 class="text-[21px] font-semibold tracking-[-0.035em] text-ink">{plan.name}</h3>
@@ -313,7 +292,7 @@
 
     <section id="faq" class="py-16 md:py-24">
       <div class="mx-auto grid max-w-6xl gap-10 px-5 lg:grid-cols-[minmax(230px,0.6fr)_minmax(0,1fr)] lg:gap-16">
-        <div class="lp-reveal" use:reveal>
+        <div class="lp-reveal" use:reveal={landingReveal}>
           <h2 class="text-[clamp(2rem,4vw,3.1rem)] font-semibold leading-[1] tracking-[-0.055em] text-ink">Questions before you begin.</h2>
           <p class="mt-4 max-w-sm text-[15px] leading-relaxed text-mute">If you need a deeper answer, the help center and product guides are ready when you are.</p>
           <div class="mt-6 flex flex-col gap-2">
@@ -336,7 +315,7 @@
           </div>
         </div>
 
-        <div class="lp-reveal border-t border-[var(--color-line)]" use:reveal>
+        <div class="lp-reveal border-t border-[var(--color-line)]" use:reveal={landingReveal}>
           {#each faqs as faq, index}
             <div class="border-b border-[var(--color-line)]">
               <button type="button" class="flex w-full items-center justify-between gap-5 py-5 text-left text-[16px] font-semibold tracking-[-0.025em] text-ink focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--color-focus)]" aria-expanded={openFaq === index} aria-controls="faq-panel-{index}" on:click={() => openFaqAt(index)}>
@@ -362,7 +341,7 @@
 
     <section class="closing-section pb-16 pt-2 md:pb-24">
       <div class="mx-auto max-w-6xl px-5">
-        <div class="lp-reveal closing-panel overflow-hidden rounded-[18px] border border-[var(--color-line)]" use:reveal>
+        <div class="lp-reveal closing-panel overflow-hidden rounded-[18px] border border-[var(--color-line)]" use:reveal={landingReveal}>
           <div class="grid items-center lg:grid-cols-[minmax(0,0.92fr)_minmax(340px,1.08fr)]">
             <div class="p-8 md:p-12">
               <p class="eyebrow">Your vault, ready when you are</p>
@@ -682,16 +661,39 @@
   }
 
   .lp-reveal {
+    opacity: 1;
+    transform: none;
+    animation: lp-reveal-in 480ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+    animation-delay: var(--reveal-delay, 0ms);
+  }
+
+  .hero-section .lp-reveal {
+    animation: none;
+  }
+
+  @keyframes lp-reveal-in {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  :global(html.rd-js) .lp-reveal:global(.reveal-ready):not(:global(.is-visible)) {
+    animation: none;
     opacity: 0;
     transform: translateY(16px);
-    transition:
-      opacity 480ms cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms),
-      transform 480ms cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms);
+    transition: none;
   }
 
   .lp-reveal.is-visible {
     opacity: 1;
-    transform: translateY(0);
+    transition:
+      opacity 480ms cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms),
+      transform 480ms cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms);
   }
 
   .how-step {
@@ -833,7 +835,13 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .lp-reveal { opacity: 1; transform: none; transition: none; }
+    .lp-reveal,
+    :global(html.rd-js) .lp-reveal:global(.reveal-ready):not(:global(.is-visible)) {
+      animation: none;
+      opacity: 1;
+      transform: none;
+      transition: none;
+    }
     .faq-answer { animation: none; }
     .hero-raccoon { animation: none; }
   }
