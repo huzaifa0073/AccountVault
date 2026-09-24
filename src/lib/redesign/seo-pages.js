@@ -1,6 +1,7 @@
 /** Marketing copy for crawlable keyword landings. Keep claims aligned with the product. */
 
 import { editorialGuideLinks } from './guide-pages.js';
+import { gameGuidePages } from './game-guide-pages.js';
 
 export const gameAccountHowTos = [
   { href: '/how-to-make-a-fortnite-account', label: 'How to make a Fortnite account' },
@@ -1495,7 +1496,8 @@ export const keywordPages = {
       }
     ],
     related: howToRelated('/how-to-make-a-roblox-account')
-  }
+  },
+  ...gameGuidePages
 };
 
 export const homeFaqs = [

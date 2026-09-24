@@ -5,6 +5,7 @@
   import Seo from '$redesign/components/Seo.svelte';
   import { blogPosts } from '$redesign/landing-content.js';
   import { editorialGuideLinks } from '$redesign/guide-pages.js';
+  import { gameGuideKindLabels, gameGuideLinksByKind } from '$redesign/game-guide-pages.js';
   import { guideLinks } from '$lib/seo-catalog.js';
   import { itemListJsonLd, organizationJsonLd } from '$lib/seo.js';
 
@@ -15,6 +16,11 @@
 
   const editorialHrefs = new Set(editorialGuideLinks.map((link) => link.href));
   const otherGuides = guideLinks.filter((link) => !editorialHrefs.has(link.href));
+  const gameGuideSections = Object.entries(gameGuideLinksByKind).map(([kind, links]) => ({
+    heading: gameGuideKindLabels[kind],
+    links
+  }));
+  const gameGuideLinks = gameGuideSections.flatMap((section) => section.links);
 </script>
 
 <Seo
@@ -27,7 +33,7 @@
       name: 'LoginScout guides',
       description: 'Official game signups, then store the login — plus editorial guides for alts, temp email, and burner SMS.',
       path: '/guides',
-      items: [...editorialGuideLinks, ...otherGuides].map((link) => ({
+      items: [...editorialGuideLinks, ...gameGuideLinks, ...otherGuides].map((link) => ({
         href: link.href,
         title: link.label || link.title
       }))
@@ -64,6 +70,17 @@
         </li>
       {/each}
     </ul>
+
+    {#each gameGuideSections as section}
+      <h2 class="mt-12 text-[20px] font-semibold">{section.heading}</h2>
+      <ul class="mt-4 grid gap-2 text-[15px]">
+        {#each section.links as link}
+          <li>
+            <a class="underline underline-offset-4 hover:text-ink" href={link.href}>{link.label}</a>
+          </li>
+        {/each}
+      </ul>
+    {/each}
 
     <h2 class="mt-12 text-[20px] font-semibold">Official game signups, then storage</h2>
     <ul class="mt-4 grid gap-2 text-[15px]">

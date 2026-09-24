@@ -322,6 +322,11 @@
             <a href="/compare/loginscout-vs-proton-pass" class="lp-text-link">LoginScout vs Proton Pass</a>
             <a href="/compare/loginscout-vs-temp-mail" class="lp-text-link">LoginScout vs public temp-mail</a>
             <a href="/how-to-make-a-gta-6-account" class="lp-text-link">How to make a GTA 6 account</a>
+            <a href="/can-you-get-gta-6-for-free" class="lp-text-link">Can you get GTA 6 for free?</a>
+            <a href="/how-to-make-a-battlefield-6-account" class="lp-text-link">How to make a Battlefield 6 account</a>
+            <a href="/how-to-make-a-valorant-account" class="lp-text-link">How to make a Valorant account</a>
+            <a href="/how-to-recover-a-hacked-epic-games-account" class="lp-text-link">Recover a hacked Fortnite account</a>
+            <a href="/guides" class="lp-text-link">All game guides</a>
           </div>
         </div>
 
