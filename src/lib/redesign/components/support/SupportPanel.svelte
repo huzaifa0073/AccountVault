@@ -213,7 +213,7 @@
           <p class="text-[13px] text-mute">Attach screenshots or a short video if it helps.</p>
         </div>
       </div>
-      <Button size="sm" on:click={() => go('&new=1')}>
+      <Button size="sm" class="shrink-0 whitespace-nowrap" on:click={() => go('&new=1')}>
         <IconPlus size={15} stroke={2} />
         Create support ticket
       </Button>

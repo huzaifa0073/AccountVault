@@ -75,8 +75,8 @@
   let uiObserver;
   $: pagePath = $page.url.pathname;
   // Keep the launcher compact on screens with a bottom reply box so it never covers Send.
-  $: compactLauncher =
-    pagePath === '/app/burner' || (pagePath === '/app/settings' && $page.url.searchParams.get('tab') === 'support');
+  $: supportTabOpen = pagePath === '/app/settings' && $page.url.searchParams.get('tab') === 'support';
+  $: compactLauncher = pagePath === '/app/burner' || supportTabOpen;
   $: attentionVisible = attentionBadgeVisible({ state: attentionState, open, suppressed });
   /** @type {ReturnType<typeof setTimeout>[]} */
   let timers = [];
@@ -436,6 +436,7 @@
 
   async function askForSupportDetails() {
     supportDraftMode = 'collecting';
+    replies = [];
     await addLillyReply("Sure. What's going on? Describe it in a sentence or two and I'll prepare a ticket for you to review.");
     await tick();
     composer?.focus();
@@ -443,6 +444,7 @@
 
   async function showSupportDraft(draft) {
     supportDraftMode = '';
+    replies = [];
     removeSupportCards();
     if (!(await addLillyReply('I can send this to support for you. Take a look first.'))) return;
     await addMessage(createMessage('assistant', { kind: 'support-draft', draft, busy: false }), true);
@@ -757,7 +759,7 @@
 <svelte:window on:keydown={handleWindowKeydown} />
 
 <div class:sales-widget-open={open} class:burner-widget={compactLauncher} class="sales-widget" data-marcel-root="true" hidden={suppressed && !open}>
-  {#if teaserVisible && !open && !suppressed && context.zone !== 'auth'}
+  {#if teaserVisible && !open && !suppressed && context.zone !== 'auth' && !supportTabOpen}
     <div class="chat-teaser" role="status" transition:fly={{ y: 8, duration: reducedMotion ? 0 : 180 }}>
       <button type="button" class="teaser-message" aria-label={CHAT_AGENT.openLabel} on:click={openChat}>
         <ChatAvatar tone="ring" size={34} />
