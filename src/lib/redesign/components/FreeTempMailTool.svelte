@@ -244,4 +244,9 @@
   {/if}
 </div>
 
-<PaywallDialog bind:open={paywallOpen} reason={paywallReason} on:checkout={checkout} />
+<PaywallDialog
+  bind:open={paywallOpen}
+  reason={paywallReason}
+  on:close={() => (paywallOpen = false)}
+  on:checkout={checkout}
+/>
