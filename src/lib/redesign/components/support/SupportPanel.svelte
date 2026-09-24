@@ -11,9 +11,11 @@
   import AttachmentPicker from './AttachmentPicker.svelte';
   import SupportThread from './SupportThread.svelte';
   import {
+    awaitingSupportReply,
     formatTicketNumber,
     SUPPORT_CATEGORIES,
     SUPPORT_LIMITS,
+    SUPPORT_REPLY_TIME,
     supportStatusTone
   } from '$lib/support-shared.js';
   import {
@@ -24,7 +26,7 @@
     supportPrefill,
     supportUnread
   } from '$lib/support-client.js';
-  import { IconArrowLeft, IconHeadset, IconPlus, IconSend } from '../../icons.js';
+  import { IconArrowLeft, IconClock, IconHeadset, IconPlus, IconSend } from '../../icons.js';
 
   /** Vault mailCredentials ({ username, authHash }); Google sessions also use the cookie. */
   export let credentials = {};
@@ -57,6 +59,7 @@
   $: createUploading = createItems.some((item) => item.status === 'uploading');
   $: replyUploading = replyItems.some((item) => item.status === 'uploading');
   $: categoryOptions = SUPPORT_CATEGORIES.map((option) => ({ value: option.value, label: option.label }));
+  $: awaitingReply = awaitingSupportReply(ticket);
 
   let lastView = '';
   $: if (view !== lastView) {
@@ -293,6 +296,16 @@
       <div class="mt-4">
         <SupportThread {ticket} viewer="user" />
       </div>
+
+      {#if awaitingReply}
+        <div class="mt-4 flex items-start gap-3 rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper-2)] px-4 py-3.5 text-[13px] text-mute" role="status">
+          <IconClock size={17} stroke={1.7} class="mt-px shrink-0 text-ink" />
+          <p>
+            <span class="font-medium text-ink">We've got your message.</span>
+            We usually reply {SUPPORT_REPLY_TIME}. Our reply will show up here, and you'll see a badge next to Settings in the menu.
+          </p>
+        </div>
+      {/if}
 
       {#if ticket.status === 'closed'}
         <div class="mt-5 rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper-2)] px-4 py-3.5 text-[13px] text-mute">

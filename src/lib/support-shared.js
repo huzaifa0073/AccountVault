@@ -20,6 +20,9 @@ export const SUPPORT_STATUSES = Object.freeze([
   { value: 'closed', label: 'Closed', tone: 'neutral' }
 ]);
 
+/** Typical first-response time promised to customers ("We usually reply …"). */
+export const SUPPORT_REPLY_TIME = 'within 24 hours';
+
 const MB = 1024 * 1024;
 
 export const SUPPORT_LIMITS = Object.freeze({
@@ -55,6 +58,16 @@ export function supportStatusLabel(value) {
 
 export function supportStatusTone(value) {
   return SUPPORT_STATUSES.find((status) => status.value === value)?.tone || 'neutral';
+}
+
+/**
+ * True while the customer is waiting on support: the ticket is still in the
+ * support queue and the latest non-system message is the customer's.
+ */
+export function awaitingSupportReply(ticket) {
+  if (!ticket || !['open', 'in_progress'].includes(ticket.status)) return false;
+  const messages = (ticket.messages || []).filter((message) => message.role !== 'system');
+  return messages[messages.length - 1]?.role === 'user';
 }
 
 export function fileExtension(name) {

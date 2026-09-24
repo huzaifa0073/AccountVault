@@ -14,6 +14,7 @@ import { onRequestGet as fileGet } from '../functions/api/support/file.js';
 import { onRequestPost as supportPost } from '../functions/api/support/index.js';
 import { onRequestPost as uploadPost } from '../functions/api/support/upload.js';
 import { buildSupportDraft, isSupportIntent } from '../src/lib/redesign/chat/support-draft.js';
+import { awaitingSupportReply } from '../src/lib/support-shared.js';
 
 class D1TestDatabase {
   constructor() {
@@ -238,6 +239,33 @@ test('admin replies, status changes, and unread counters', async () => {
   await adminCall(env, { action: 'supportStatus', ticketId: id, status: 'closed' });
   const closedReply = await call(env, { action: 'reply', ticketId: id, body: 'One more thing' });
   assert.equal(closedReply.status, 409);
+});
+
+test('customers see the reply-time notice only while support owes them a reply', async () => {
+  const env = setup();
+  const view = async (id) => (await call(env, { action: 'get', ticketId: id })).data.ticket;
+  const created = await call(env, { action: 'create', category: 'billing', subject: 'Refund', description: 'I forgot to cancel my trial.' });
+  const id = created.data.ticket.id;
+  assert.equal(awaitingSupportReply(created.data.ticket), true);
+
+  await adminCall(env, { action: 'supportReply', ticketId: id, body: 'Refund issued.' });
+  assert.equal(awaitingSupportReply(await view(id)), false);
+
+  const followUp = await call(env, { action: 'reply', ticketId: id, body: 'Thanks, one more question.' });
+  assert.equal(awaitingSupportReply(followUp.data.ticket), true);
+
+  // Status changes add a system message; the customer's message is still the last real one.
+  await adminCall(env, { action: 'supportStatus', ticketId: id, status: 'in_progress' });
+  assert.equal(awaitingSupportReply(await view(id)), true);
+
+  // Support replied but kept the ticket in the queue: nothing is owed to the customer.
+  await adminCall(env, { action: 'supportReply', ticketId: id, body: 'Looking into it.', status: 'in_progress' });
+  assert.equal(awaitingSupportReply(await view(id)), false);
+
+  await adminCall(env, { action: 'supportStatus', ticketId: id, status: 'resolved' });
+  assert.equal(awaitingSupportReply(await view(id)), false);
+
+  assert.equal(awaitingSupportReply(null), false);
 });
 
 test('Lilly recognizes support requests and prefills a draft', () => {
