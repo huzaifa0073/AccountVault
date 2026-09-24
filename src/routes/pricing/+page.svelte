@@ -28,6 +28,7 @@
     signupHrefFor
   } from '$redesign/pricing.js';
   import { canonicalUrl, faqJsonLd, organizationJsonLd } from '$lib/seo.js';
+  import { reveal } from '$redesign/reveal.js';
 
   const faqs = [
     {
@@ -108,45 +109,6 @@
 
   function forgetIntent() {
     clearCheckoutIntent();
-  }
-
-  /**
-   * Reveal-on-scroll with an IntersectionObserver. Anything already inside the viewport
-   * shows on the next frame, and a timeout guarantees content is never left hidden
-   * (background tabs, odd embeds). Reduced motion shows everything immediately.
-   */
-  function reveal(node) {
-    const show = () => node.classList.add('is-visible');
-    if (reducedMotion || typeof IntersectionObserver === 'undefined') {
-      show();
-      return;
-    }
-    const rect = node.getBoundingClientRect();
-    if (rect.top < window.innerHeight && rect.bottom > 0) {
-      const frame = requestAnimationFrame(show);
-      return { destroy: () => cancelAnimationFrame(frame) };
-    }
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          show();
-          observer.disconnect();
-          clearTimeout(fallback);
-        }
-      },
-      { threshold: 0.12, rootMargin: '0px 0px -8% 0px' }
-    );
-    observer.observe(node);
-    const fallback = setTimeout(() => {
-      show();
-      observer.disconnect();
-    }, 6000);
-    return {
-      destroy() {
-        observer.disconnect();
-        clearTimeout(fallback);
-      }
-    };
   }
 
   /** Soft spotlight that follows the pointer over the featured card (CSS vars only; no layout work). */
@@ -1085,16 +1047,23 @@
     font-size: 14.5px;
     line-height: 1.45;
     color: var(--color-ink-2);
-    opacity: 0;
-    transform: translateY(6px);
-  }
-
-  .reveal:global(.is-visible) .feature {
+    opacity: 1;
+    transform: none;
     animation: pp-feature-in 380ms var(--pp-ease) both;
     animation-delay: calc(160ms + var(--i, 0) * 45ms);
   }
 
+  :global(html.rd-js) .reveal:global(.reveal-ready):not(:global(.is-visible)) .feature {
+    animation: none;
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
   @keyframes pp-feature-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
     to {
       opacity: 1;
       transform: translateY(0);
@@ -1372,18 +1341,46 @@
     max-width: 62ch;
   }
 
-  /* ---------- reveal on scroll ---------- */
+  /* ---------- reveal on scroll ----------
+     Visible by default so a missed hydration or no-JS visit still shows the plans.
+     `html.rd-js` + `.reveal-ready` is the only hidden state, and the action adds
+     that only for nodes that are still outside the viewport. */
   .reveal {
+    opacity: 1;
+    animation: pp-reveal-in 520ms var(--pp-ease) backwards;
+    animation-delay: var(--reveal-delay, 0ms);
+  }
+
+  .plan-featured.reveal {
+    animation:
+      pp-spin 9s linear infinite,
+      pp-reveal-in 520ms var(--pp-ease) backwards;
+    animation-delay: 0s, var(--reveal-delay, 0ms);
+  }
+
+  @keyframes pp-reveal-in {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  :global(html.rd-js) .reveal:global(.reveal-ready):not(:global(.is-visible)) {
+    animation: none;
     opacity: 0;
     transform: translateY(14px);
-    transition:
-      opacity 520ms var(--pp-ease) var(--reveal-delay, 0ms),
-      transform 520ms var(--pp-ease) var(--reveal-delay, 0ms);
+    transition: none;
   }
 
   .reveal:global(.is-visible) {
     opacity: 1;
-    transform: translateY(0);
+    transition:
+      opacity 520ms var(--pp-ease) var(--reveal-delay, 0ms),
+      transform 520ms var(--pp-ease) var(--reveal-delay, 0ms);
   }
 
   /* Card hover transform must not fight the reveal transition once visible. */
@@ -1500,8 +1497,12 @@
   @media (prefers-reduced-motion: reduce) {
     .hero-enter,
     .plan-featured,
+    .plan-featured.reveal,
     .plan-badge::after,
-    .reveal:global(.is-visible) .feature {
+    .reveal,
+    .feature,
+    :global(html.rd-js) .reveal:global(.reveal-ready):not(:global(.is-visible)),
+    :global(html.rd-js) .reveal:global(.reveal-ready):not(:global(.is-visible)) .feature {
       animation: none;
     }
 
@@ -1513,12 +1514,15 @@
     .billing-thumb,
     .plan-card,
     .plan-card.reveal:global(.is-visible),
-    .plan-spot {
+    .plan-spot,
+    :global(html.rd-js) .reveal:global(.reveal-ready):not(:global(.is-visible)) {
       transition: none;
     }
 
     .reveal,
-    .feature {
+    .feature,
+    :global(html.rd-js) .reveal:global(.reveal-ready):not(:global(.is-visible)),
+    :global(html.rd-js) .reveal:global(.reveal-ready):not(:global(.is-visible)) .feature {
       opacity: 1;
       transform: none;
     }
