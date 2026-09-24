@@ -85,4 +85,15 @@ export function installDeployReload() {
       /* ignore */
     }
   }, 5000);
+
+  // The cache-busting reload leaves ?_av= in the address bar; tidy it once booted.
+  try {
+    const url = new URL(location.href);
+    if (url.searchParams.has('_av')) {
+      url.searchParams.delete('_av');
+      history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+    }
+  } catch {
+    /* cosmetic only */
+  }
 }

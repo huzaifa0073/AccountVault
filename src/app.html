@@ -16,6 +16,41 @@
         }
       })();
     </script>
+    <script>
+      // Boot guard for stale HTML after a deploy: if a hashed /_app/immutable/ file
+      // 404s before the app (and $lib/deploy-reload.js) can load, reload once with a
+      // cache-busting query. Inline so it cannot itself be a missing chunk.
+      (() => {
+        const KEY = 'av-boot-reload-at';
+        const reload = () => {
+          try {
+            const last = Number(sessionStorage.getItem(KEY)) || 0;
+            if (Date.now() - last < 30000) return;
+            sessionStorage.setItem(KEY, String(Date.now()));
+          } catch {
+            return;
+          }
+          const url = new URL(location.href);
+          url.searchParams.set('_av', String(Date.now()));
+          location.replace(url.pathname + url.search);
+        };
+        addEventListener(
+          'error',
+          (event) => {
+            const target = event.target;
+            const src = (target && (target.src || target.href)) || '';
+            if (typeof src === 'string' && src.includes('/_app/immutable/')) reload();
+          },
+          true
+        );
+        addEventListener('unhandledrejection', (event) => {
+          const message = String((event.reason && event.reason.message) || event.reason || '');
+          if (message.includes('/_app/immutable/') && /dynamically imported module|module script failed/i.test(message)) {
+            reload();
+          }
+        });
+      })();
+    </script>
     <style>
       html { color-scheme: dark; }
       html[data-theme='light'] { color-scheme: light; }
