@@ -547,7 +547,7 @@ export function adminOwnerId(email) {
   return `admin:${normalizeUsername(email)}`;
 }
 
-export async function listTicketsForAdmin(env, { status = '', query = '', limit = 100 } = {}) {
+export async function listTicketsForAdmin(env, { status = '', query = '', limit = 100, offset = 0 } = {}) {
   await ensureSupportTables(env);
   const where = [];
   const params = [];
@@ -562,14 +562,24 @@ export async function listTicketsForAdmin(env, { status = '', query = '', limit 
     params.push(`%${q}%`, `%${q}%`, `%${q}%`, q);
   }
   const take = Math.min(Math.max(Number(limit) || 100, 1), 250);
-  const rows = await env.DB.prepare(
-    `SELECT * FROM support_tickets ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
-     ORDER BY admin_unread > 0 DESC, updated_at DESC LIMIT ?`
-  )
-    .bind(...params, take)
-    .all();
+  const skip = Math.max(Number(offset) || 0, 0);
+  const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+  const [rows, total, counts] = await Promise.all([
+    env.DB.prepare(
+      `SELECT * FROM support_tickets ${whereSql}
+       ORDER BY admin_unread > 0 DESC, updated_at DESC LIMIT ? OFFSET ?`
+    )
+      .bind(...params, take, skip)
+      .all(),
+    env.DB.prepare(`SELECT COUNT(*) AS count FROM support_tickets ${whereSql}`).bind(...params).first(),
+    env.DB.prepare('SELECT status, COUNT(*) AS count FROM support_tickets GROUP BY status').all()
+  ]);
+  const byStatus = Object.fromEntries((counts?.results || []).map((row) => [row.status, Number(row.count) || 0]));
+  const all = Object.values(byStatus).reduce((sum, value) => sum + value, 0);
   return {
     tickets: (rows?.results || []).map((row) => ticketSummary(row, 'admin')),
+    total: Number(total?.count || 0),
+    counts: { ...byStatus, all, active: all - (byStatus.resolved || 0) - (byStatus.closed || 0) },
     unreadCount: await adminUnreadCount(env)
   };
 }

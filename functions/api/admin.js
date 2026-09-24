@@ -49,7 +49,10 @@ import {
 async function handleSupportAction(env, admin, action, body) {
   if (action === 'supportUnread') return { ok: true, unreadCount: await adminUnreadCount(env) };
   if (action === 'supportTickets') {
-    return { ok: true, ...(await listTicketsForAdmin(env, { status: body.status, query: body.query, limit: body.limit })) };
+    return {
+      ok: true,
+      ...(await listTicketsForAdmin(env, { status: body.status, query: body.query, limit: body.limit, offset: body.offset }))
+    };
   }
   if (action === 'supportTicket') return { ok: true, ticket: await getTicketForAdmin(env, body.ticketId) };
   if (action === 'supportReply') {

@@ -93,3 +93,24 @@ export function formatSupportDate(value, { time = false } = {}) {
     ...(time ? { hour: 'numeric', minute: '2-digit' } : {})
   });
 }
+
+/**
+ * Keep still-valid signed attachment URLs from the previous copy of a ticket so
+ * polling does not reload every image.
+ */
+export function mergeSignedUrls(next, previous) {
+  if (!previous || !next) return next;
+  const old = new Map();
+  for (const message of previous.messages || []) {
+    for (const file of message.attachments || []) old.set(file.id, file.url);
+  }
+  const now = Math.floor(Date.now() / 1000);
+  for (const message of next.messages || []) {
+    for (const file of message.attachments || []) {
+      const prior = old.get(file.id);
+      const exp = Number(new URLSearchParams(String(prior || '').split('?')[1] || '').get('exp'));
+      if (prior && exp - now > 120) file.url = prior;
+    }
+  }
+  return next;
+}

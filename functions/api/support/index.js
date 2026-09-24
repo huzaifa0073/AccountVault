@@ -8,12 +8,13 @@ import {
   replyAsUser,
   userUnreadSummary
 } from '../../_shared/support.js';
+import { notifySupportTeam } from '../../_shared/support-notify.js';
 
 /**
  * Customer support tickets. Works for Google sessions (cookie) and
  * username vaults (username + authHash in the body), like temp mail.
  */
-export async function onRequestPost({ request, env }) {
+export async function onRequestPost({ request, env, waitUntil }) {
   if (!env.DB) return json({ error: 'D1 database binding DB is not configured.' }, 500);
 
   let body = {};
@@ -30,6 +31,11 @@ export async function onRequestPost({ request, env }) {
     }
 
     const action = String(body.action || 'list');
+    // Email the support inbox without delaying the customer's response.
+    const notify = (ticket, kind, message) => {
+      const task = notifySupportTeam(env, { ticket, kind, message, customer: user.email || user.userId }).catch(() => {});
+      if (typeof waitUntil === 'function') waitUntil(task);
+    };
 
     if (action === 'unread') {
       return json({ ok: true, ...(await userUnreadSummary(env, user.userId)) });
@@ -51,6 +57,7 @@ export async function onRequestPost({ request, env }) {
         description: body.description,
         attachmentIds: body.attachmentIds
       });
+      notify(ticket, 'new', ticket.messages[0]);
       return json({ ok: true, ticket });
     }
     if (action === 'reply') {
@@ -59,6 +66,7 @@ export async function onRequestPost({ request, env }) {
         body: body.body,
         attachmentIds: body.attachmentIds
       });
+      notify(ticket, 'reply', ticket.messages.filter((m) => m.role === 'user').at(-1));
       return json({ ok: true, ticket });
     }
     if (action === 'removeAttachment') {

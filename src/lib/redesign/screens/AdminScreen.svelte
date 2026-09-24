@@ -13,7 +13,7 @@
   import AdminNumbers from '../components/AdminNumbers.svelte';
   import AdminSharedAccountCard from '../components/AdminSharedAccountCard.svelte';
   import AdminMailbox from '../components/AdminMailbox.svelte';
-  import AdminSupport from '../components/support/AdminSupport.svelte';
+  import AdminSupportSummary from '../components/support/AdminSupportSummary.svelte';
   import ThemeToggle from '../components/ThemeToggle.svelte';
   import { getRedesignTheme } from '../theme.js';
   import { adminSupportUnread } from '$lib/support-client.js';
@@ -918,7 +918,7 @@
         {/if}
         {#if phase === 'ready'}
           <a
-            href="#support-tickets"
+            href="/admin/support"
             class="inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--color-line)] px-3.5 text-sm font-medium text-ink hover:bg-[var(--color-paper-3)]"
           >
             Support tickets
@@ -1008,7 +1008,7 @@
         </div>
       </section>
 
-      <AdminSupport />
+      <AdminSupportSummary />
 
       <section class="rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)] p-4">
         <div class="mb-3 flex items-center gap-2">

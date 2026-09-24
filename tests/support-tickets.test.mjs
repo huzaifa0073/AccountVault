@@ -261,3 +261,49 @@ test('Lilly recognizes support requests and prefills a draft', () => {
   assert.equal(buildSupportDraft('I was charged twice for my subscription').category, 'billing');
   assert.equal(buildSupportDraft('Feature request: please add dark mode for notes').category, 'feature');
 });
+
+test('support team is emailed about new tickets and throttled replies', async () => {
+  const { buildSupportEmail, notifySupportTeam } = await import('../functions/_shared/support-notify.js');
+  const email = buildSupportEmail({
+    ticket: { id: 1003, subject: '<b>Hack</b>', category: 'billing' },
+    kind: 'new',
+    message: { body: '<script>x</script>', attachments: [{}, {}] },
+    customer: 'a@b.com'
+  });
+  assert.match(email.subject, /^\[Ticket #1003\] New: /);
+  assert.ok(!email.html.includes('<script>') && !email.html.includes('<b>Hack'));
+  assert.match(email.html, /https:\/\/loginscout\.com\/admin\/support\?ticket=1003/);
+  assert.match(email.text, /2 attachments/);
+
+  const env = { ...setup(), RESEND_API_KEY: 're_test' };
+  const sent = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    sent.push({ url, body: JSON.parse(init.body) });
+    return new Response('{"id":"x"}', { status: 200 });
+  };
+  try {
+    const ticket = { id: 1001, subject: 'Help', category: 'bug' };
+    assert.equal((await notifySupportTeam(env, { ticket, kind: 'new', message: { body: 'hi' }, customer: 'a@b.com' })).sent, true);
+    assert.equal((await notifySupportTeam(env, { ticket, kind: 'reply', message: { body: 'more' }, customer: 'a@b.com' })).sent, false);
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].url, 'https://api.resend.com/emails');
+    assert.deepEqual(sent[0].body.to, ['loginscout3@gmail.com']);
+    assert.equal((await notifySupportTeam({ ...env, RESEND_API_KEY: '' }, { ticket, kind: 'new', message: {} })).sent, false);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('admin list reports totals and per-status counts', async () => {
+  const env = setup();
+  await call(env, { action: 'create', category: 'bug', subject: 'One', description: 'First ticket here' });
+  await call(env, { action: 'create', category: 'bug', subject: 'Two', description: 'Second ticket here' });
+  await adminCall(env, { action: 'supportStatus', ticketId: 1002, status: 'closed' });
+  const all = await adminCall(env, { action: 'supportTickets', status: '', limit: 1 });
+  assert.equal(all.data.tickets.length, 1);
+  assert.equal(all.data.total, 2);
+  assert.deepEqual({ open: all.data.counts.open, closed: all.data.counts.closed, active: all.data.counts.active, all: all.data.counts.all }, { open: 1, closed: 1, active: 1, all: 2 });
+  const page2 = await adminCall(env, { action: 'supportTickets', status: '', limit: 1, offset: 1 });
+  assert.notEqual(page2.data.tickets[0].id, all.data.tickets[0].id);
+});

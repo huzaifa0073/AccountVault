@@ -18,6 +18,7 @@
   } from '$lib/support-shared.js';
   import {
     formatSupportDate,
+    mergeSignedUrls,
     refreshSupportUnread,
     supportApi,
     supportPrefill,
@@ -93,24 +94,6 @@
     }
   }
 
-  function keepFreshUrls(next, previous) {
-    // Avoid reloading images on every poll while the previous signed URL is still valid.
-    if (!previous) return next;
-    const old = new Map();
-    for (const message of previous.messages || []) {
-      for (const file of message.attachments || []) old.set(file.id, file.url);
-    }
-    const now = Math.floor(Date.now() / 1000);
-    for (const message of next.messages || []) {
-      for (const file of message.attachments || []) {
-        const prior = old.get(file.id);
-        const exp = Number(new URLSearchParams(String(prior || '').split('?')[1] || '').get('exp'));
-        if (prior && exp - now > 120) file.url = prior;
-      }
-    }
-    return next;
-  }
-
   async function openTicket(id, { silent = false } = {}) {
     loadedTicketId = id;
     if (!silent) {
@@ -119,7 +102,7 @@
     }
     try {
       const data = await supportApi('get', { ticketId: id }, credentials);
-      ticket = keepFreshUrls(data.ticket, silent ? ticket : null);
+      ticket = mergeSignedUrls(data.ticket, silent ? ticket : null);
       ticketError = '';
       void refreshSupportUnread(credentials);
     } catch (error) {
@@ -178,7 +161,7 @@
         },
         credentials
       );
-      ticket = keepFreshUrls(data.ticket, ticket);
+      ticket = mergeSignedUrls(data.ticket, ticket);
       reply = '';
       replyItems = [];
     } catch (error) {
