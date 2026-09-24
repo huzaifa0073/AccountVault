@@ -1,5 +1,5 @@
 <script>
-  import { MAX_ACCOUNT_TAGS } from '../../../app/tags.js';
+  import { MAX_ACCOUNT_TAGS, MAX_TAG_LENGTH, validateAccountTag } from '../../../app/tags.js';
   import { IconX } from '../icons.js';
 
   /** @type {string[]} */
@@ -9,19 +9,21 @@
   export let hint = '';
 
   let draft = '';
+  let error = '';
+  $: atLimit = tags.length >= max;
 
   function add() {
-    const next = draft.trim().replace(/,/g, '');
-    if (!next || tags.includes(next) || tags.length >= max) {
-      draft = '';
-      return;
-    }
-    tags = [...tags, next];
+    const result = validateAccountTag(draft, tags, max);
+    error = result.error;
+    if (!result.tag) return;
+    tags = [...tags, result.tag];
     draft = '';
+    error = '';
   }
 
   function remove(tag) {
     tags = tags.filter((t) => t !== tag);
+    error = '';
   }
 
   function onKeydown(e) {
@@ -38,7 +40,7 @@
 
 <div class={$$props.class || ''}>
   <div
-    class="flex min-h-11 flex-wrap items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-paper-2)] px-2 py-1.5 focus-within:border-[var(--color-ink)]"
+    class="flex min-h-11 flex-wrap items-center gap-1.5 rounded-[var(--radius-md)] border {error ? 'border-[var(--color-danger)]' : 'border-[var(--color-line)]'} bg-[var(--color-paper-2)] px-2 py-1.5 focus-within:border-[var(--color-ink)]"
     role="group"
     aria-label="Account tags"
   >
@@ -61,12 +63,20 @@
     <input
       type="text"
       bind:value={draft}
-      placeholder={tags.length ? 'Add another…' : placeholder}
+      placeholder={atLimit ? 'Tag limit reached' : tags.length ? 'Add another…' : placeholder}
+      disabled={atLimit}
+      aria-invalid={Boolean(error)}
+      aria-describedby="rd-tag-input-help"
       class="h-8 min-w-[120px] flex-1 border-0 bg-transparent px-1.5 text-sm text-ink placeholder:text-mute-2 focus:outline-none"
       on:keydown={onKeydown}
+      on:input={() => (error = '')}
     />
   </div>
-  <p class="mt-1.5 text-[12px] text-mute">
-    {hint || `Up to ${max} short tags. Press Enter to add.`}
+  <p id="rd-tag-input-help" class="mt-1.5 flex items-center justify-between gap-2 text-[12px] {atLimit ? 'text-danger' : 'text-mute'}">
+    <span>{atLimit ? `Limit reached. Remove a tag to add another.` : hint || `Up to ${max} tags, ${MAX_TAG_LENGTH} characters each. Press Enter to add.`}</span>
+    <span class="shrink-0">{tags.length}/{max}</span>
   </p>
+  {#if error}
+    <p class="mt-1 text-[12px] text-danger" role="alert">{error}</p>
+  {/if}
 </div>
