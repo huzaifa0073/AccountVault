@@ -2,6 +2,7 @@
   import { createEventDispatcher } from 'svelte';
   import { getVaultContext } from '$lib/vault-context.js';
   import { resolveLinkedAccount } from '../linked-account.js';
+  import AccountNotes from '../components/AccountNotes.svelte';
   import Badge from '../components/Badge.svelte';
   import Button from '../components/Button.svelte';
   import CopyButton from '../components/CopyButton.svelte';
@@ -16,7 +17,6 @@
     IconKey,
     IconLink,
     IconMail,
-    IconNotes,
     IconPencil,
     IconShieldLock,
     IconTag,
@@ -210,17 +210,7 @@
   {/if}
 
   {#if account.notes}
-    <section class="mt-5">
-      <p class="flex items-center gap-1.5 text-[12px] font-medium text-mute">
-        <IconNotes size={13} stroke={1.8} />
-        Notes
-      </p>
-      <p
-        class="mt-2 rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-paper-2)] px-3 py-2.5 text-[13px] leading-relaxed text-ink"
-      >
-        {account.notes}
-      </p>
-    </section>
+    <AccountNotes note={account.notes} />
   {/if}
 
   <svelte:fragment slot="footer">
