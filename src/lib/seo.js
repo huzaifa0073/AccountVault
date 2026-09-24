@@ -35,6 +35,7 @@ export function isVaultPath(pathname) {
     path === '/signup' ||
     path === '/onboarding' ||
     path === '/admin' ||
+    path.startsWith('/admin/') ||
     path === '/app' ||
     path.startsWith('/app/') ||
     path === '/redesign' ||

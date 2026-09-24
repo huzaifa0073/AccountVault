@@ -315,7 +315,7 @@
               <IconRefresh size={15} stroke={1.7} class={listLoading ? 'animate-spin' : ''} />
             </button>
           </div>
-          <div class="-mx-1 flex gap-1 overflow-x-auto px-1 pb-0.5" role="tablist" aria-label="Filter tickets">
+          <div class="flex flex-wrap gap-1" role="tablist" aria-label="Filter tickets">
             {#each filters as option (option.value)}
               <button
                 type="button"
