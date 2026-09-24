@@ -8,6 +8,8 @@
   export let autocomplete = 'off';
   export let error = false;
   export let mono = false;
+  export let readonly = false;
+  export let maxlength = undefined;
 
   $: className = [
     'h-11 w-full rounded-[var(--radius-md)] border bg-[var(--color-paper-2)] px-3.5 text-sm text-ink placeholder:text-mute-2',
@@ -27,6 +29,8 @@
   {type}
   {placeholder}
   {disabled}
+  {readonly}
+  {maxlength}
   {autocomplete}
   class={className}
   bind:value
