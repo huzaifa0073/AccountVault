@@ -271,6 +271,11 @@
     detailAccount = account;
   }
 
+  function openLinkedAccount(id) {
+    const target = accounts.find((item) => item.id === id);
+    if (target) openDetail(target);
+  }
+
   function openEdit(account) {
     detailAccount = null;
     formMode = 'edit';
@@ -476,11 +481,13 @@
             <AccountDetailPanel
               open
               account={shellDetail}
+              {accounts}
               mode="docked"
               on:close={() => (detailAccount = null)}
               on:edit={(e) => openEdit(e.detail)}
               on:delete={(e) => (deleteTarget = e.detail)}
               on:favorite={(e) => toggleFavorite(e.detail)}
+              on:openLinked={(e) => openLinkedAccount(e.detail)}
             />
           {:else if shellFormOpen}
             <AccountFormPanel
@@ -490,6 +497,7 @@
               slideMode="docked"
               on:close={() => (formOpen = false)}
               on:save={onSaved}
+              on:openLinked={(e) => openLinkedAccount(e.detail)}
             />
           {/if}
         </div>
@@ -504,12 +512,14 @@
         <AccountDetailPanel
           open
           account={detailAccount}
+          {accounts}
           backdrop
           mode="overlay"
           on:close={closeMobileOverlay}
           on:edit={(e) => openEdit(e.detail)}
           on:delete={(e) => (deleteTarget = e.detail)}
           on:favorite={(e) => toggleFavorite(e.detail)}
+          on:openLinked={(e) => openLinkedAccount(e.detail)}
         />
       {:else if formOpen}
         <AccountFormPanel
@@ -520,6 +530,7 @@
           slideMode="overlay"
           on:close={closeMobileOverlay}
           on:save={onSaved}
+          on:openLinked={(e) => openLinkedAccount(e.detail)}
         />
       {/if}
     </div>

@@ -22,6 +22,7 @@
     platformOptions as catalogPlatforms
   } from '../../../app/catalog.js';
   import { categoryOptions, linkedAccountTypes, quickLinkTypes, statusOptions } from '../demo-data.js';
+  import { resolveLinkedAccount } from '../linked-account.js';
   import { generateEmail, uid } from '../utils.js';
   import {
     builtinAccountLogo,
@@ -97,6 +98,7 @@
   let newLinkedType = 'Discord';
   let newLinkedLabel = '';
   let newLinkedValue = '';
+  let newSavedAccountId = '';
   let newLinkType = 'Website link';
   let newLinkLabel = '';
   let newLinkUrl = '';
@@ -113,6 +115,12 @@
 
   $: credentials = ($state ?? {}).mailCredentials || { username: '', authHash: '' };
   $: paidPlan = ($state ?? {}).billing?.plan === 'premium' || ($state ?? {}).billing?.plan === 'pro';
+  $: vaultAccounts = ($state?.accounts || []).filter((entry) => entry.id !== account?.id);
+  $: savedAccountOptions = vaultAccounts.map((entry) => ({
+    value: entry.id,
+    label: entry.gameName || 'Account',
+    detail: entry.username || entry.loginEmail || entry.email || ''
+  }));
   $: latestCode =
     mailbox?.latestCode ||
     mailbox?.messages?.find((message) => message.code)?.code ||
@@ -155,6 +163,7 @@
         }
       : { ...emptyForm };
     detail = 'simple';
+    linkedOpen = Boolean(form.linkedAccounts.length);
     saveState = 'clean';
     error = '';
     logoBusy = false;
@@ -164,6 +173,9 @@
       ? websiteOriginFromUrl(form.websiteUrl).origin
       : '';
     resetTempMailSession();
+    newSavedAccountId = '';
+    newLinkedLabel = '';
+    newLinkedValue = '';
     const builtin = builtinAccountLogo(form.platform) || platformCatalog.find((p) => p.name === form.platform)?.logo;
     if (isFortniteName(form.platform)) {
       form.logo = builtin;
@@ -451,6 +463,29 @@
     touch();
   }
 
+  function addSavedLinked() {
+    const target = vaultAccounts.find((entry) => entry.id === newSavedAccountId);
+    if (!target || form.linkedAccounts.some((linked) => linked.accountId === target.id)) return;
+    form.linkedAccounts = [
+      ...form.linkedAccounts,
+      {
+        id: uid('linked'),
+        accountId: target.id,
+        type: target.gameName || 'Account',
+        label: 'Saved in LoginScout',
+        value: target.username || target.loginEmail || target.email || target.gameName || 'Account'
+      }
+    ];
+    newSavedAccountId = '';
+    touch();
+  }
+
+  function openLinked(target) {
+    if (!target) return;
+    if (saveState === 'unsaved' && !window.confirm('Discard unsaved changes and open the linked account?')) return;
+    dispatch('openLinked', target.id);
+  }
+
   function removeLinked(id) {
     form.linkedAccounts = form.linkedAccounts.filter((l) => l.id !== id);
     touch();
@@ -688,11 +723,6 @@
 
     {#if detail === 'advanced'}
       <div>
-        <Label forId="rd-form-expiry" hint="Optional">Expiry or renewal date</Label>
-        <Input id="rd-form-expiry" type="date" bind:value={form.expiresAt} on:change={touch} />
-      </div>
-
-      <div>
         <Label>Tags</Label>
         <TagInput bind:tags={form.tags} />
       </div>
@@ -700,7 +730,7 @@
       <SectionToggle
         bind:open={linkedOpen}
         title="Linked accounts"
-        caption="Discord, Xbox, Gmail…"
+        caption="Keep related logins together"
         count={form.linkedAccounts.length}
       >
         <svelte:fragment slot="icon"><IconLink size={15} stroke={1.7} /></svelte:fragment>
@@ -708,15 +738,17 @@
         {#if form.linkedAccounts.length}
           <ul class="mb-3 grid gap-1.5">
             {#each form.linkedAccounts as linked (linked.id)}
+              {@const target = resolveLinkedAccount(linked, vaultAccounts, account?.id)}
               <li
                 class="flex items-center gap-3 rounded-[var(--radius-sm)] border border-[var(--color-line)] bg-[var(--color-paper-2)] px-3 py-2"
               >
                 <span class="min-w-0 flex-1">
-                  <span class="block truncate text-[13px] text-ink">{linked.value}</span>
-                  <span class="block truncate text-[12px] text-mute"
-                    >{linked.type}{linked.label ? ` · ${linked.label}` : ''}</span
-                  >
+                  <span class="block truncate text-[13px] text-ink">{target?.username || target?.loginEmail || linked.value}</span>
+                  <span class="block truncate text-[12px] text-mute">{target?.gameName || linked.type}{target ? ' · Saved in vault' : linked.label ? ` · ${linked.label}` : ''}</span>
                 </span>
+                {#if target}
+                  <button type="button" class="shrink-0 rounded-[var(--radius-sm)] px-2 py-1.5 text-[12px] font-medium text-ink hover:bg-[var(--color-paper-3)] focus-visible:outline-2 focus-visible:outline-[var(--color-focus)]" on:click={() => openLinked(target)} aria-label="Open saved {target.gameName || 'account'} account">Open</button>
+                {/if}
                 <IconButton label="Remove linked account" size="sm" on:click={() => removeLinked(linked.id)}>
                   <IconTrash size={15} stroke={1.7} />
                 </IconButton>
@@ -725,7 +757,16 @@
           </ul>
         {/if}
 
+        {#if savedAccountOptions.length}
+          <div class="mb-3 grid gap-2 border-b border-[var(--color-line)] pb-3">
+            <p class="text-[12px] font-medium text-mute">Link an account already in your vault</p>
+            <Select options={savedAccountOptions} bind:value={newSavedAccountId} placeholder="Choose saved account" ariaLabel="Choose saved account to link" searchable />
+            <Button variant="secondary" size="sm" disabled={!newSavedAccountId} on:click={addSavedLinked}>Link saved account</Button>
+          </div>
+        {/if}
+
         <div class="grid gap-2.5">
+          <p class="text-[12px] font-medium text-mute">Or add an external account</p>
           <Select options={linkedAccountTypes} bind:value={newLinkedType} ariaLabel="Linked account type" searchable />
           <Input placeholder="Personal Gmail" bind:value={newLinkedLabel} />
           <Input placeholder="Email, username, gamertag, or ID" bind:value={newLinkedValue} />
@@ -788,6 +829,11 @@
           bind:value={form.notes}
           on:input={touch}
         />
+      </div>
+
+      <div>
+        <Label forId="rd-form-expiry" hint="Optional">Expiry or renewal date</Label>
+        <Input id="rd-form-expiry" type="date" bind:value={form.expiresAt} on:change={touch} />
       </div>
     {:else}
       <button
