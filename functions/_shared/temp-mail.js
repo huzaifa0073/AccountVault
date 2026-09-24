@@ -1,3 +1,5 @@
+import { FREE_TEMP_MAIL_ADOPT_GRACE_MS } from './free-temp-mail.js';
+
 export const TEMP_MAIL_TTL_MS = 1000 * 60 * 60 * 24; // 24h default
 export const TEMP_MAIL_KEEP_TTL_MS = 1000 * 60 * 60 * 24 * 90; // 90d for kept/account inboxes
 export const DEFAULT_TEMP_MAIL_DOMAIN = 'loginscout.com';
@@ -138,21 +140,19 @@ export async function ensureTempMailTables(env) {
 
 export async function purgeExpiredTempMail(env) {
   const now = new Date().toISOString();
+  // Free /free-temp-mail inboxes stop receiving at expiry but stay adoptable for a grace period.
+  const freeCutoff = new Date(Date.now() - FREE_TEMP_MAIL_ADOPT_GRACE_MS).toISOString();
   // Never purge kept/permanent mailboxes; only expire disposable ones.
+  const expired = `expires_at < ? AND COALESCE(kept, 0) = 0 AND COALESCE(permanent, 0) = 0
+       AND (user_id NOT LIKE 'free:%' OR expires_at < ?)`;
   await env.DB.prepare(
     `DELETE FROM temp_mail_messages
-     WHERE address IN (
-       SELECT address FROM temp_mailboxes
-       WHERE expires_at < ? AND COALESCE(kept, 0) = 0 AND COALESCE(permanent, 0) = 0
-     )`
+     WHERE address IN (SELECT address FROM temp_mailboxes WHERE ${expired})`
   )
-    .bind(now)
+    .bind(now, freeCutoff)
     .run();
-  await env.DB.prepare(
-    `DELETE FROM temp_mailboxes
-     WHERE expires_at < ? AND COALESCE(kept, 0) = 0 AND COALESCE(permanent, 0) = 0`
-  )
-    .bind(now)
+  await env.DB.prepare(`DELETE FROM temp_mailboxes WHERE ${expired}`)
+    .bind(now, freeCutoff)
     .run();
 }
 

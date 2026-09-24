@@ -17,6 +17,7 @@
   import TempMailComposeModal from '../components/TempMailComposeModal.svelte';
   import { appNav, categoryGroups, platformGroups } from '../nav.js';
   import { tempMailUnread } from '$lib/temp-mail-unread.js';
+  import { clearFreeTempMail, readFreeTempMail } from '../free-temp-mail-client.js';
   import {
     IconBookmark,
     IconChevronLeft,
@@ -213,8 +214,33 @@
     error = lastError?.message || 'Could not open that temp inbox.';
   }
 
+  /** Move an inbox made on the public /free-temp-mail page into this vault once it is Premium. */
+  async function adoptFreeInbox() {
+    const saved = readFreeTempMail();
+    if (!saved) return '';
+    try {
+      const response = await fetch('/api/mail/free', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ action: 'adopt', token: saved.token, ...credentials })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (response.ok && data.address) {
+        clearFreeTempMail();
+        flash(`Kept ${data.address} in your vault`);
+        return data.address;
+      }
+      if (response.status === 410) clearFreeTempMail();
+    } catch {
+      /* try again next visit */
+    }
+    return '';
+  }
+
   async function startSession() {
-    const target = String(preferredAddress || '').trim().toLowerCase();
+    const adopted = await adoptFreeInbox();
+    const target = String(adopted || preferredAddress || '').trim().toLowerCase();
     seenPreferred = target;
     busy = true;
     error = '';

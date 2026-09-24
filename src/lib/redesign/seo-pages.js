@@ -39,8 +39,8 @@ export const keywordPages = {
       'Public temp mail — Guerrilla Mail, Temp-Mail.org, and other 10-minute inboxes — is a shared dump that disappears. LoginScout Premium issues a disposable email bound to your vault. Keep the address, reuse it for a signup you own, and store it next to the password. A brand-new address is short-lived until you keep it. Free vaults still store a recovery email you already have — they do not issue a LoginScout mailbox.',
     primaryCta: 'See Premium',
     primaryHref: '/pricing',
-    secondaryCta: 'Compare public temp mail',
-    secondaryHref: '/compare/loginscout-vs-temp-mail',
+    secondaryCta: 'Try a free inbox',
+    secondaryHref: '/free-temp-mail',
     image: '/blog/temp-mail-for-signups.jpg',
     /** Stay a weekly product URL in the sitemap even with HowTo schema. */
     changefreq: 'weekly',
