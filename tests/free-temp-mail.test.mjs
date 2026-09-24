@@ -92,6 +92,59 @@ test('purge keeps expired free inboxes for the adoption grace period', async () 
   }
 });
 
+function fakeDocument(execResult) {
+  const doc = {
+    activeElement: null,
+    appended: [],
+    body: { appendChild: (node) => doc.appended.push(node) },
+    createElement: () => {
+      const node = {
+        style: {},
+        setAttribute() {},
+        focus() {},
+        select() {},
+        setSelectionRange() {},
+        remove: () => (node.removed = true)
+      };
+      return node;
+    },
+    execCommand: (command) => {
+      doc.command = command;
+      doc.copiedValue = doc.appended.at(-1)?.value;
+      if (execResult instanceof Error) throw execResult;
+      return execResult;
+    }
+  };
+  return doc;
+}
+
+test('copyText uses the Clipboard API when it works', async () => {
+  const { copyText } = await import('../src/lib/redesign/components/copy-text.js');
+  let written = '';
+  const nav = { clipboard: { writeText: async (text) => (written = text) } };
+  assert.equal(await copyText('scout-a@loginscout.com', { nav, doc: fakeDocument(false) }), true);
+  assert.equal(written, 'scout-a@loginscout.com');
+});
+
+test('copyText falls back to execCommand when the Clipboard API is blocked or missing', async () => {
+  const { copyText } = await import('../src/lib/redesign/components/copy-text.js');
+  const blocked = { clipboard: { writeText: async () => { throw new Error('NotAllowedError'); } } };
+  const doc = fakeDocument(true);
+  assert.equal(await copyText('482913', { nav: blocked, doc }), true);
+  assert.equal(doc.command, 'copy');
+  assert.equal(doc.copiedValue, '482913');
+  assert.equal(doc.appended[0].removed, true);
+  assert.equal(await copyText('482913', { nav: {}, doc: fakeDocument(true) }), true);
+});
+
+test('copyText reports failure honestly', async () => {
+  const { copyText } = await import('../src/lib/redesign/components/copy-text.js');
+  const blocked = { clipboard: { writeText: async () => { throw new Error('denied'); } } };
+  assert.equal(await copyText('x', { nav: blocked, doc: fakeDocument(false) }), false);
+  assert.equal(await copyText('x', { nav: blocked, doc: fakeDocument(new Error('nope')) }), false);
+  assert.equal(await copyText('', { nav: {}, doc: fakeDocument(true) }), false);
+});
+
 test('client storage round-trips and formats the countdown', () => {
   const store = new Map();
   const storage = {
