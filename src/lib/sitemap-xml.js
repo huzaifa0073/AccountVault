@@ -51,6 +51,7 @@ export const FALLBACK_PUBLIC_PATHS = [
   '/terms',
   '/blog',
   '/temporary-email',
+  '/free-temp-mail',
   '/burner-numbers',
   '/account-generator',
   '/what-is-loginscout',

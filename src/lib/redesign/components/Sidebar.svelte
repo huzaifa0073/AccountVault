@@ -15,6 +15,7 @@
   import ProgressBar from './ProgressBar.svelte';
   import ThemeToggle from './ThemeToggle.svelte';
   import { getRedesignTheme } from '../theme.js';
+  import { isFullBleedLogo } from '../../../app/catalog.js';
   import {
     IconArchive,
     IconCategory,
@@ -299,10 +300,15 @@
                 on:click={() => toggleFilter('platform', item.id)}
               >
                 {#if item.logo}
+                  {@const fullBleed = isFullBleedLogo(item.logo, item.label)}
                   <span
-                    class="flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden rounded-[4px] bg-[var(--color-logo-tile)]"
+                    class="flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden rounded-[4px] {fullBleed ? 'bg-[#2b72e6]' : 'bg-[var(--color-logo-tile)]'}"
                   >
-                    <img src={item.logo} alt="" class="h-3.5 w-3.5 object-contain" />
+                    <img
+                      src={item.logo}
+                      alt=""
+                      class="{fullBleed ? 'h-full w-full object-cover' : 'h-3.5 w-3.5 object-contain'}"
+                    />
                   </span>
                 {:else}
                   <IconDeviceGamepad2 size={16} stroke={1.7} class="shrink-0 text-mute" />

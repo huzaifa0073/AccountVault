@@ -39,8 +39,8 @@ export const keywordPages = {
       'Public temp mail — Guerrilla Mail, Temp-Mail.org, and other 10-minute inboxes — is a shared dump that disappears. LoginScout Premium issues a disposable email bound to your vault. Keep the address, reuse it for a signup you own, and store it next to the password. A brand-new address is short-lived until you keep it. Free vaults still store a recovery email you already have — they do not issue a LoginScout mailbox.',
     primaryCta: 'See Premium',
     primaryHref: '/pricing',
-    secondaryCta: 'Compare public temp mail',
-    secondaryHref: '/compare/loginscout-vs-temp-mail',
+    secondaryCta: 'Try a free inbox',
+    secondaryHref: '/free-temp-mail',
     image: '/blog/temp-mail-for-signups.jpg',
     /** Stay a weekly product URL in the sitemap even with HowTo schema. */
     changefreq: 'weekly',
@@ -1507,6 +1507,11 @@ export const homeFaqs = [
       'LoginScout is a private vault for gaming logins — a gaming password manager that stores Steam, Epic, Roblox, and other accounts you own. Each library card can hold the password, recovery notes, and authenticator codes for that login. Premium can add a larger library, temporary email, and burner numbers.'
   },
   {
+    question: 'Is my vault encrypted?',
+    answer:
+      'Username and PIN vaults are encrypted in the browser before they are stored. Optional cloud sync stores ciphertext. Google convenience mode is not zero-knowledge; it keeps a vault key for that Google session.'
+  },
+  {
     question: 'Can I organize gaming alt accounts in one place?',
     answer:
       'Yes. LoginScout is built to organize gaming alt accounts without a spreadsheet: search by platform, tag the ones you actually play, and keep recovery email beside each login. It works as a Steam, Epic, and Roblox account organizer and for the rest of your library.'
@@ -1529,11 +1534,6 @@ export const homeFaqs = [
       'It is a signup kit and a vault — passwords, temp email, optional SMS, and storage — not a shop that generates or sells Steam, Fortnite, or streaming accounts.'
   },
   {
-    question: 'I searched “login scout” — is this Scouts Canada?',
-    answer:
-      'No. LoginScout is account-storage software at loginscout.com. Scouts Canada, Scoutbook, and Skout are unrelated. Google often splits the name into two words; bookmark the one-word domain.'
-  },
-  {
     question: 'Is LoginScout the same as Guerrilla Mail or Temp-Mail.org?',
     answer:
       'No. Those sites are public disposable inboxes. LoginScout is a private vault for logins you own. Premium can issue a mailbox next to the password; Free stores the recovery email you type.',
@@ -1541,8 +1541,8 @@ export const homeFaqs = [
     hrefLabel: 'Compare LoginScout vs public temp-mail'
   },
   {
-    question: 'Is my vault encrypted?',
+    question: 'I searched “login scout” — is this Scouts Canada?',
     answer:
-      'Username and PIN vaults are encrypted in the browser before they are stored. Optional cloud sync stores ciphertext. Google convenience mode is not zero-knowledge; it keeps a vault key for that Google session.'
+      'No. LoginScout is account-storage software at loginscout.com. Scouts Canada, Scoutbook, and Skout are unrelated. Google often splits the name into two words; bookmark the one-word domain.'
   }
 ];

@@ -4,6 +4,7 @@
   import { cubicOut } from 'svelte/easing';
   import IconButton from './IconButton.svelte';
   import { IconSearch, IconX } from '../icons.js';
+  import { isFullBleedLogo } from '../../../app/catalog.js';
 
   /** @type {{ name: string, logo?: string, caption?: string, aliases?: string[] }[]} */
   export let options = [];
@@ -149,10 +150,15 @@
           on:mousedown={openSearch}
         >
           {#if selected?.logo}
+            {@const fullBleed = isFullBleedLogo(selected.logo, selected.name || value)}
             <span
-              class="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-[5px] bg-[var(--color-logo-tile)]"
+              class="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-[5px] {fullBleed ? 'bg-[#2b72e6]' : 'bg-[var(--color-logo-tile)]'}"
             >
-              <img src={selected.logo} alt="" class="h-4 w-4 object-contain" />
+              <img
+                src={selected.logo}
+                alt=""
+                class="{fullBleed ? 'h-full w-full object-cover' : 'h-4 w-4 object-contain'}"
+              />
             </span>
           {/if}
           <span class="truncate text-ink">{value}</span>
@@ -179,10 +185,15 @@
             on:mousedown|preventDefault={() => pick(option.name)}
           >
             {#if option.logo}
+              {@const fullBleed = isFullBleedLogo(option.logo, option.name)}
               <span
-                class="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-[5px] bg-[var(--color-logo-tile)]"
+                class="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-[5px] {fullBleed ? 'bg-[#2b72e6]' : 'bg-[var(--color-logo-tile)]'}"
               >
-                <img src={option.logo} alt="" class="h-4 w-4 object-contain" />
+                <img
+                  src={option.logo}
+                  alt=""
+                  class="{fullBleed ? 'h-full w-full object-cover' : 'h-4 w-4 object-contain'}"
+                />
               </span>
             {:else}
               <span

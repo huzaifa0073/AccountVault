@@ -35,7 +35,7 @@
   const platformLogos = trustedPlatforms.slice(0, 16);
   const valueProps = [
     { icon: IconShieldLock, title: 'Private by design', body: 'Your vault unlocks on the device in front of you.' },
-    { icon: IconSearch, title: 'Find it faster', body: 'Search Steam, Epic, Roblox, and every other login without rebuilding the story around it.' },
+    { icon: IconSearch, title: 'Find it faster', body: 'Find any alt in seconds. Search by platform, email, tag, or note across Steam, Epic, Roblox, and the rest.' },
     { icon: IconKey, title: 'Keep the whole picture', body: 'Logins, recovery notes, links, and status stay connected.' },
     { icon: IconSparkles, title: 'Make it yours', body: 'Adjust the appearance so your vault feels familiar.' }
   ];
@@ -104,20 +104,25 @@
   <main>
     <section class="hero-section relative overflow-hidden">
       <div class="hero-wash pointer-events-none absolute inset-0" aria-hidden="true"></div>
-      <div class="hero-layout relative mx-auto grid max-w-6xl items-center gap-8 px-5 pb-10 pt-14 md:grid-cols-[minmax(0,1.05fr)_minmax(360px,0.95fr)] md:pb-12 md:pt-16 lg:gap-12">
+      <div class="hero-layout relative mx-auto grid max-w-6xl items-center gap-8 px-5 pb-10 pt-14 md:px-8 lg:px-10 md:grid-cols-[minmax(0,1.05fr)_minmax(360px,0.95fr)] md:pb-12 md:pt-16 lg:gap-12">
         <div class="lp-reveal is-visible max-w-xl">
           <h1 class="hero-heading">
             <span class="hero-brand">LoginScout</span>
             <span class="hero-tagline">Private vault for gaming logins</span>
           </h1>
           <p class="mt-6 max-w-lg text-[17px] leading-relaxed text-mute md:text-[19px]">
-            A gaming password manager to organize alt accounts for Steam, Epic, Roblox, and the rest of your library. Encrypted on this device, ready when you are.
+            The gaming password manager for every alt. Keep each Steam, Epic, Roblox, and Riot login with its 2FA codes and recovery notes, all in one library encrypted on your device.
           </p>
           <div class="mt-8 flex min-h-12 flex-wrap items-center gap-3" class:auth-ctas-pending={authPending} aria-hidden={authPending}>
             {#each heroButtons as cta (cta.label)}
               <Button size="lg" variant={cta.variant} href={cta.href}>{cta.label}</Button>
             {/each}
           </div>
+          {#if auth.resolved && !auth.authenticated}
+            <p class="mt-4 text-[14px] text-mute">
+              Free forever for 5 accounts <span aria-hidden="true">·</span> No card required <span aria-hidden="true">·</span> Set up in a minute
+            </p>
+          {/if}
         </div>
 
         <div class="lp-reveal hero-mascot is-visible" style="--reveal-delay: 100ms">
@@ -197,7 +202,7 @@
 
           <div class="product-copy lp-reveal" use:reveal>
             <IconSearch size={22} stroke={1.75} />
-            <h3>Find the right login without rebuilding the story around it.</h3>
+            <h3>Find the right login in seconds, not screenshots.</h3>
             <p>Search by platform, status, email, or note. Open one account and see the credentials, linked profiles, and recovery context together.</p>
             <button type="button" class="lp-text-link mt-5" on:click={() => focusShowcase('library')}>Explore the library</button>
           </div>
@@ -315,6 +320,7 @@
             <a href="/help" class="lp-text-link">Visit the help center</a>
             <a href="/guides/organize-gaming-alt-accounts" class="lp-text-link">Organize gaming alt accounts</a>
             <a href="/temporary-email" class="lp-text-link">Permanent temp mail</a>
+            <a href="/free-temp-mail" class="lp-text-link">Free temp mail (no signup)</a>
             <a href="/guides/temp-email-for-game-signups" class="lp-text-link">Temp email for game signups</a>
             <a href="/guides/burner-sms-for-game-signups" class="lp-text-link">Burner SMS for game signups</a>
             <a href="/compare/loginscout-vs-bitwarden" class="lp-text-link">LoginScout vs Bitwarden</a>

@@ -1,0 +1,252 @@
+<script>
+  import { onDestroy, onMount } from 'svelte';
+  import { marketingAuth } from '$lib/auth-session.js';
+  import Button from './Button.svelte';
+  import CopyButton from './CopyButton.svelte';
+  import PaywallDialog from '../panels/PaywallDialog.svelte';
+  import { saveCheckoutIntent, signupHrefFor } from '../pricing.js';
+  import { IconClock, IconLock, IconMail } from '../icons.js';
+  import {
+    clearFreeTempMail,
+    formatRemaining,
+    readFreeTempMail,
+    writeFreeTempMail
+  } from '../free-temp-mail-client.js';
+
+  const POLL_MS = 5000;
+
+  let mailbox = null;
+  let token = '';
+  let busy = false;
+  let error = '';
+  let limited = false;
+  let now = Date.now();
+  let paywallOpen = false;
+  let paywallReason = '';
+  let seenLocked = 0;
+  let pollTimer;
+  let clockTimer;
+
+  $: remainingMs = mailbox ? Date.parse(mailbox.expiresAt) - now : 0;
+  $: expired = Boolean(mailbox) && (mailbox.expired || remainingMs <= 0);
+  $: readable = mailbox?.messages?.filter((message) => !message.locked) || [];
+  $: locked = mailbox?.messages?.filter((message) => message.locked) || [];
+
+  async function api(action, extra = {}) {
+    const response = await fetch('/api/mail/free', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({ action, token, ...extra })
+    });
+    const data = await response.json().catch(() => ({}));
+    return { ok: response.ok, status: response.status, data };
+  }
+
+  function apply(data) {
+    if (data.token) token = data.token;
+    mailbox = data.mailbox || null;
+    if (mailbox) writeFreeTempMail({ token, address: mailbox.address });
+    const lockedNow = mailbox?.lockedCount || 0;
+    if (lockedNow > seenLocked) {
+      const latest = mailbox.messages.filter((message) => message.locked).at(-1);
+      const from = latest?.fromDomain ? ` from ${latest.fromDomain}` : '';
+      openPaywall(
+        `You just got another email${from}. Free inboxes only show the first one. Upgrade to read it and keep this address.`
+      );
+    }
+    seenLocked = lockedNow;
+  }
+
+  async function createInbox() {
+    busy = true;
+    error = '';
+    limited = false;
+    try {
+      const { ok, data } = await api('create');
+      if (!ok) {
+        error = data.error || 'Could not create a free inbox.';
+        limited = Boolean(data.upgrade);
+        if (limited) openPaywall(error);
+        return;
+      }
+      seenLocked = data.mailbox?.lockedCount || 0;
+      apply(data);
+      startPolling();
+    } catch {
+      error = 'Could not reach LoginScout. Check your connection and try again.';
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function refresh() {
+    if (!token || expired) return;
+    try {
+      const { ok, data } = await api('status');
+      if (ok && data.mailbox) apply(data);
+      else if (ok) forget();
+    } catch {
+      /* next poll retries */
+    }
+  }
+
+  function forget() {
+    mailbox = null;
+    token = '';
+    clearFreeTempMail();
+  }
+
+  function startPolling() {
+    clearInterval(pollTimer);
+    pollTimer = setInterval(refresh, POLL_MS);
+  }
+
+  function openPaywall(reason) {
+    paywallReason = reason;
+    paywallOpen = true;
+  }
+
+  function keepPermanent() {
+    openPaywall(
+      mailbox
+        ? `Keep ${mailbox.address} forever, read every email, and get unlimited private inboxes with Premium.`
+        : 'Get permanent private inboxes that never expire with Premium.'
+    );
+  }
+
+  function checkout(event) {
+    const interval = event.detail;
+    if ($marketingAuth.authenticated) {
+      // Signed-in vaults upgrade from the vault's own temp mail screen, which then adopts this inbox.
+      window.location.href = '/app/temp-mail';
+      return;
+    }
+    saveCheckoutIntent({ plan: 'premium', interval });
+    window.location.href = signupHrefFor('premium', interval);
+  }
+
+  onMount(async () => {
+    clockTimer = setInterval(() => (now = Date.now()), 1000);
+    const saved = readFreeTempMail();
+    if (!saved?.token) return;
+    token = saved.token;
+    if ($marketingAuth.authenticated) {
+      const adopted = await api('adopt').catch(() => null);
+      if (adopted?.ok) {
+        clearFreeTempMail();
+        window.location.href = '/app/temp-mail';
+        return;
+      }
+    }
+    const { ok, data } = await api('status').catch(() => ({ ok: false, data: {} }));
+    if (ok && data.mailbox) {
+      seenLocked = data.mailbox.lockedCount || 0;
+      apply(data);
+      startPolling();
+    } else if (ok) {
+      forget();
+    }
+  });
+
+  onDestroy(() => {
+    clearInterval(pollTimer);
+    clearInterval(clockTimer);
+  });
+</script>
+
+<div class="rounded-[22px] border border-[var(--color-line)] bg-[var(--color-paper-2)] p-5 md:p-7">
+  {#if !mailbox}
+    <div class="flex flex-col items-start gap-4">
+      <p class="text-[15px] leading-relaxed text-mute">
+        One free inbox per day. It receives email for 15 minutes and shows the first message. No signup.
+      </p>
+      <Button size="lg" on:click={createInbox} disabled={busy}>
+        {busy ? 'Creating inbox…' : 'Get a free inbox'}
+      </Button>
+      {#if error}
+        <div class="w-full rounded-[14px] border border-[var(--color-line)] bg-[var(--color-paper)] p-4" role="alert">
+          <p class="text-[15px] text-ink">{error}</p>
+          {#if limited}
+            <div class="mt-3"><Button variant="secondary" on:click={keepPermanent}>See Premium inboxes</Button></div>
+          {/if}
+        </div>
+      {/if}
+    </div>
+  {:else}
+    <div class="flex flex-col gap-4">
+      <div>
+        <p class="text-[12px] font-medium uppercase tracking-[0.12em] text-mute">Your free inbox</p>
+        <div class="mt-2 flex flex-wrap items-center gap-2">
+          <code class="break-all rounded-[10px] bg-[var(--color-paper)] px-3 py-2 text-[16px] font-semibold text-ink md:text-[18px]"
+            >{mailbox.address}</code
+          >
+          <CopyButton value={mailbox.address} label="Copy address" />
+        </div>
+        <p class="mt-2 flex items-center gap-1.5 text-[13px] text-mute" aria-live="polite">
+          <IconClock size={15} stroke={1.8} />
+          {expired ? 'Expired. This address no longer receives mail.' : `Receiving for ${formatRemaining(remainingMs)}`}
+        </p>
+      </div>
+
+      <div class="flex flex-wrap gap-3">
+        <Button on:click={keepPermanent}>Keep email permanent</Button>
+      </div>
+
+      <div class="grid gap-3" aria-live="polite">
+        {#if !mailbox.messages.length && !expired}
+          <p class="flex items-center gap-2 rounded-[14px] border border-dashed border-[var(--color-line)] p-4 text-[14px] text-mute">
+            <IconMail size={17} stroke={1.8} /> Waiting for email… this checks every few seconds.
+          </p>
+        {/if}
+
+        {#each readable as message (message.id)}
+          <article class="rounded-[14px] border border-[var(--color-line)] bg-[var(--color-paper)] p-4">
+            <p class="text-[13px] text-mute">{message.from}</p>
+            <h3 class="mt-1 text-[16px] font-semibold tracking-[-0.02em] text-ink">{message.subject}</h3>
+            {#if message.code}
+              <p class="mt-3 flex flex-wrap items-center gap-2 text-[14px] text-ink-2">
+                Code: <code class="rounded-[8px] bg-[var(--color-paper-2)] px-2 py-1 text-[18px] font-semibold text-ink">{message.code}</code>
+                <CopyButton value={message.code} label="Copy code" />
+              </p>
+            {/if}
+            <p class="mt-3 whitespace-pre-line text-[14px] leading-relaxed text-ink-2">{message.text}</p>
+          </article>
+        {/each}
+
+        {#each locked as message (message.id)}
+          <button
+            type="button"
+            class="flex w-full items-center gap-3 rounded-[14px] border border-[var(--color-line)] bg-[var(--color-paper)] p-4 text-left hover:border-[var(--color-mute-2)]"
+            on:click={() =>
+              openPaywall(
+                `Upgrade to read this email${message.fromDomain ? ` from ${message.fromDomain}` : ''} and keep ${mailbox.address}.`
+              )}
+          >
+            <IconLock size={18} stroke={1.8} class="shrink-0 text-mute" />
+            <span class="min-w-0">
+              <span class="block text-[15px] font-semibold text-ink"
+                >New email{message.fromDomain ? ` from ${message.fromDomain}` : ''}</span
+              >
+              <span class="block text-[13px] text-mute">Locked on the free inbox. Upgrade to read it.</span>
+            </span>
+          </button>
+        {/each}
+
+        {#if expired}
+          <div class="rounded-[14px] border border-[var(--color-line)] bg-[var(--color-paper)] p-4">
+            <p class="text-[15px] text-ink">This free inbox has expired. You can get a new one tomorrow.</p>
+            <p class="mt-1 text-[14px] text-mute">Upgrade within 24 hours to move this address into your vault and keep it.</p>
+          </div>
+        {/if}
+      </div>
+    </div>
+  {/if}
+</div>
+
+<PaywallDialog
+  bind:open={paywallOpen}
+  reason={paywallReason}
+  on:close={() => (paywallOpen = false)}
+  on:checkout={checkout}
+/>

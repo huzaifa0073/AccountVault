@@ -1,17 +1,18 @@
 <script>
   import { createEventDispatcher } from 'svelte';
-  import { builtinAccountLogo } from '../../../app/catalog.js';
+  import { builtinAccountLogo, isFullBleedLogo } from '../../../app/catalog.js';
   import { IconCheck, IconPencil, IconX } from '../icons.js';
 
   export let draft = {};
   export let busy = false;
   const dispatch = createEventDispatcher();
   $: logo = builtinAccountLogo(draft.platform || '');
+  $: isFullBleed = isFullBleedLogo(logo, draft.platform);
 </script>
 
 <article class="draft-card" aria-label={`Review ${draft.platform || 'account'} account`}>
   <div class="draft-heading">
-    <span class="draft-logo" aria-hidden="true">
+    <span class="draft-logo" class:full-bleed={isFullBleed} aria-hidden="true">
       {#if logo}<img src={logo} alt="" />{:else}{(draft.platform || 'A').slice(0, 1).toUpperCase()}{/if}
     </span>
     <span class="draft-title">
@@ -48,6 +49,8 @@
   .draft-heading { display: flex; align-items: center; gap: 10px; padding-bottom: 11px; }
   .draft-logo { display: grid; width: 38px; height: 38px; flex: 0 0 auto; place-items: center; overflow: hidden; border: 1px solid var(--chat-line); border-radius: 10px; background: var(--chat-hover); font-weight: 700; }
   .draft-logo img { width: 24px; height: 24px; object-fit: contain; }
+  .draft-logo.full-bleed { background: #2b72e6; }
+  .draft-logo.full-bleed img { width: 100%; height: 100%; object-fit: cover; }
   .draft-title { display: grid; min-width: 0; gap: 1px; }
   .draft-title small { color: var(--color-mute); font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
   .draft-title strong { overflow: hidden; font-size: 15px; text-overflow: ellipsis; white-space: nowrap; }

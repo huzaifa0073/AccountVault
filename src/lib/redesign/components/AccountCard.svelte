@@ -4,6 +4,7 @@
   import StatusPill from './StatusPill.svelte';
   import FavoriteButton from './FavoriteButton.svelte';
   import { IconChevronRight } from '../icons.js';
+  import { isFullBleedLogo } from '../../../app/catalog.js';
 
   export let account = {};
   export let selected = false;
@@ -13,6 +14,7 @@
   const dispatch = createEventDispatcher();
 
   $: usernameOrId = account.username || account.displayName || '';
+  $: isFullBleed = Boolean(account?.isFullBleed) || isFullBleedLogo(account?.logo, account?.title || account?.platform || account?.gameName);
 
 </script>
 
@@ -28,11 +30,15 @@
   >
     <div
       class="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[var(--color-line)] {account.logo
-        ? 'bg-[var(--color-logo-tile)]'
+        ? (isFullBleed ? 'bg-[#2b72e6]' : 'bg-[var(--color-logo-tile)]')
         : 'bg-[var(--color-paper-2)]'}"
     >
       {#if account.logo}
-        <img src={account.logo} alt="" class="h-6 w-6 object-contain" />
+        <img
+          src={account.logo}
+          alt=""
+          class="{isFullBleed ? 'h-full w-full object-cover' : 'h-6 w-6 object-contain'}"
+        />
       {:else}
         <span class="text-[13px] font-semibold">{(account.title || '?').slice(0, 1)}</span>
       {/if}
@@ -81,11 +87,15 @@
       <div class="flex min-w-0 items-center gap-3">
         <div
           class="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-line)] {account.logo
-            ? 'bg-[var(--color-logo-tile)]'
+            ? (isFullBleed ? 'bg-[#2b72e6]' : 'bg-[var(--color-logo-tile)]')
             : 'bg-[var(--color-paper-2)]'}"
         >
           {#if account.logo}
-            <img src={account.logo} alt="" class="h-7 w-7 object-contain" />
+            <img
+              src={account.logo}
+              alt=""
+              class="{isFullBleed ? 'h-full w-full object-cover' : 'h-7 w-7 object-contain'}"
+            />
           {:else}
             <span class="text-sm font-semibold">{(account.title || '?').slice(0, 1)}</span>
           {/if}

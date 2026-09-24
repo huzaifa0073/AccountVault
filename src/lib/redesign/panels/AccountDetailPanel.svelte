@@ -23,6 +23,7 @@
     IconTrash,
     IconUser
   } from '../icons.js';
+  import { isFullBleedLogo } from '../../../app/catalog.js';
 
   export let open = false;
   export let account = {};
@@ -37,6 +38,7 @@
 
   $: usesTempMail = /@(loginscout\.com|privatesolution\.org)$/i.test(String(account?.email || ''));
   $: usernameOrId = account?.username || account?.displayName || '';
+  $: isFullBleed = Boolean(account?.isFullBleed) || isFullBleedLogo(account?.logo, account?.title || account?.platform);
 </script>
 
 <SlideOver
@@ -51,11 +53,15 @@
     <div class="flex items-center gap-3 pr-1">
       <div
         class="flex size-[76px] shrink-0 items-center justify-center overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-line)] {account.logo
-          ? 'bg-[var(--color-logo-tile)]'
+          ? (isFullBleed ? 'bg-[#2b72e6]' : 'bg-[var(--color-logo-tile)]')
           : 'bg-[var(--color-paper-2)]'}"
       >
         {#if account.logo}
-          <img src={account.logo} alt="" class="size-10 object-contain" />
+          <img
+            src={account.logo}
+            alt=""
+            class="{isFullBleed ? 'size-full object-cover' : 'size-10 object-contain'}"
+          />
         {:else}
           <span class="text-[18px] font-semibold">{(account.title || '?').slice(0, 1)}</span>
         {/if}

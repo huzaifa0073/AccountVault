@@ -54,6 +54,7 @@ export const publicCatalog = [
   { path: '/privacy', lastmod: TODAY, changefreq: 'yearly', priority: 0.3 },
   { path: '/terms', lastmod: TODAY, changefreq: 'yearly', priority: 0.3 },
   { path: '/blog', lastmod: latestBlog, changefreq: 'weekly', priority: 0.8 },
+  { path: '/free-temp-mail', lastmod: '2026-09-24', changefreq: 'weekly', priority: 0.9 },
   ...Object.values(keywordPages).map((page) => ({
     path: page.path,
     lastmod: TODAY,
