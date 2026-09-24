@@ -3,6 +3,7 @@
   import ChatAvatar from './ChatAvatar.svelte';
   import AccountDraftCard from './AccountDraftCard.svelte';
   import ProductRecommendation from './ProductRecommendation.svelte';
+  import SupportDraftCard from './SupportDraftCard.svelte';
 
   export let message;
   export let showAvatar = false;
@@ -13,6 +14,11 @@
   <div class="assistant-row rich-row">
     <ChatAvatar size={24} visible={showAvatar} />
     <AccountDraftCard draft={message.draft} busy={message.busy} on:action={(event) => dispatch('action', event.detail)} />
+  </div>
+{:else if message.kind === 'support-draft'}
+  <div class="assistant-row rich-row">
+    <ChatAvatar size={24} visible={showAvatar} />
+    <SupportDraftCard draft={message.draft} busy={message.busy} on:action={(event) => dispatch('action', event.detail)} />
   </div>
 {:else if message.kind === 'recommendation'}
   <div class="assistant-row rich-row">

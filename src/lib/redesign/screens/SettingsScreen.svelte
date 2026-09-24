@@ -1,7 +1,12 @@
 <script>
   import { fly } from 'svelte/transition';
   import { cubicOut } from 'svelte/easing';
+  import { goto } from '$app/navigation';
+  import { page } from '$app/stores';
   import { getVaultContext } from '$lib/vault-context.js';
+  import { supportUnread } from '$lib/support-client.js';
+  import { formatUnreadBadge } from '$lib/temp-mail-unread.js';
+  import SupportPanel from '../components/support/SupportPanel.svelte';
   import AppShell from '../components/AppShell.svelte';
   import Avatar from '../components/Avatar.svelte';
   import Badge from '../components/Badge.svelte';
@@ -23,6 +28,7 @@
   import {
     IconCreditCard,
     IconDownload,
+    IconHeadset,
     IconLock,
     IconLockOpen,
     IconLogout,
@@ -49,7 +55,7 @@
     appearance
   } = vault;
 
-  /** @type {'general' | 'profile' | 'plan' | 'security' | 'appearance' | 'data' | 'session'} */
+  /** @type {'general' | 'profile' | 'plan' | 'security' | 'appearance' | 'data' | 'support' | 'session'} */
   let activeTab = 'general';
   let sidebarOpen = false;
   let paywallOpen = false;
@@ -71,8 +77,18 @@
     { id: 'security', label: 'Security', icon: IconShieldLock },
     { id: 'appearance', label: 'Appearance', icon: IconSun },
     { id: 'data', label: 'Vault data', icon: IconDownload },
+    { id: 'support', label: 'Support', icon: IconHeadset },
     { id: 'session', label: 'Session', icon: IconLock }
   ];
+
+  // `?tab=support` deep links (Ask Lilly, notifications) open the Support tab.
+  let lastUrlTab = '';
+  $: urlTab = $page.url.searchParams.get('tab') || '';
+  $: if (urlTab !== lastUrlTab) {
+    lastUrlTab = urlTab;
+    if (tabs.some((tab) => tab.id === urlTab)) activeTab = urlTab;
+  }
+  $: supportBadge = formatUnreadBadge($supportUnread.count);
 
   function isDataAvatar(value) {
     return String(value || '').trim().startsWith('data:image/');
@@ -139,6 +155,11 @@
 
   function selectTab(id) {
     activeTab = id;
+    const target = `${$page.url.pathname}${id === 'support' ? '?tab=support' : ''}`;
+    if (`${$page.url.pathname}${$page.url.search}` !== target) {
+      lastUrlTab = id === 'support' ? 'support' : '';
+      goto(target, { replaceState: id !== 'support', noScroll: true, keepFocus: true });
+    }
   }
 
   async function saveProfile() {
@@ -251,7 +272,10 @@
             on:click={() => selectTab(tab.id)}
           >
             <svelte:component this={tab.icon} size={16} stroke={1.7} class="shrink-0" />
-            <span class="truncate">{tab.label}</span>
+            <span class="min-w-0 flex-1 truncate">{tab.label}</span>
+            {#if tab.id === 'support' && supportBadge}
+              <span class="inline-flex min-w-[1.15rem] shrink-0 items-center justify-center rounded-full bg-[#e11d48] px-1 text-[10px] font-bold leading-[1.15rem] text-white" aria-label="{supportBadge} new support {supportBadge === '1' ? 'reply' : 'replies'}">{supportBadge}</span>
+            {/if}
           </button>
         {/each}
       </nav>
@@ -287,6 +311,9 @@
             on:click={() => selectTab(tab.id)}
           >
             {tab.label}
+            {#if tab.id === 'support' && supportBadge}
+              <span class="ml-1 inline-flex min-w-[1.05rem] items-center justify-center rounded-full bg-[#e11d48] px-1 text-[10px] font-bold leading-[1.05rem] text-white" aria-label="{supportBadge} new">{supportBadge}</span>
+            {/if}
           </button>
         {/each}
       </div>
@@ -544,6 +571,8 @@
                     </Button>
                   </div>
                 </div>
+              {:else if activeTab === 'support'}
+                <SupportPanel credentials={snap.mailCredentials || {}} />
               {:else if activeTab === 'session'}
                 <p class="mt-1 text-[13px] text-mute">
                   Locking keeps your data on this device and asks for your PIN next time.

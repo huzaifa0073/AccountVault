@@ -248,7 +248,15 @@ const nodes = {
   },
   support: {
     messages: [text('The help center covers setup and product questions. For account-specific help, contact LoginScout support.')],
-    replies: [reply('help-center', 'Open help center', 'primary'), reply('contact-support', 'Contact support'), reply('sign-in', 'Sign in')]
+    replies: [
+      reply('create-support-ticket', 'Create a support ticket', 'primary'),
+      reply('help-center', 'Open help center'),
+      reply('contact-support', 'Contact support')
+    ]
+  },
+  supportSignedOut: {
+    messages: [text('Support tickets are linked to your LoginScout account. Sign in and I can send one for you, or use the contact page.')],
+    replies: [reply('sign-in', 'Sign in', 'primary'), reply('contact-support', 'Contact page')]
   },
   authHelp: {
     messages: [
@@ -353,6 +361,7 @@ const actions = {
   signup: { label: 'How do I sign up?', next: 'signup' },
   billing: { label: 'Billing help', next: 'billing' },
   support: { label: 'Get support', next: 'support' },
+  'create-support-ticket': { label: 'Create a support ticket', next: 'supportSignedOut' },
   'ask-question': { label: 'I have a question', next: 'prompt', focusComposer: true },
   'start-free': { label: 'Create free vault', next: 'handoffSignup', destination: '/signup', event: 'signup_clicked' },
   'continue-premium': { label: 'Start 3-day free trial', next: 'handoffPremium', destination: '/signup', event: 'trial_clicked' },

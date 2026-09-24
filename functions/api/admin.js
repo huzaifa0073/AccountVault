@@ -35,6 +35,40 @@ import { json, normalizeUsername, readSession } from '../_shared/auth.js';
 import { ensureBillingTables, PLAN_LIMITS } from '../_shared/billing.js';
 import { burnerPeriodKey, ensureBurnerTables } from '../_shared/burner-quota.js';
 import { ensureTempMailTables } from '../_shared/temp-mail.js';
+import {
+  adminOwnerId,
+  adminUnreadCount,
+  deletePendingAttachment,
+  getTicketForAdmin,
+  listTicketsForAdmin,
+  replyAsAdmin,
+  setTicketStatus
+} from '../_shared/support.js';
+
+/** Support desk actions. Returns null for non-support actions. */
+async function handleSupportAction(env, admin, action, body) {
+  if (action === 'supportUnread') return { ok: true, unreadCount: await adminUnreadCount(env) };
+  if (action === 'supportTickets') {
+    return { ok: true, ...(await listTicketsForAdmin(env, { status: body.status, query: body.query, limit: body.limit })) };
+  }
+  if (action === 'supportTicket') return { ok: true, ticket: await getTicketForAdmin(env, body.ticketId) };
+  if (action === 'supportReply') {
+    const ticket = await replyAsAdmin(env, admin, {
+      ticketId: body.ticketId,
+      body: body.body,
+      attachmentIds: body.attachmentIds,
+      status: body.status
+    });
+    return { ok: true, ticket };
+  }
+  if (action === 'supportStatus') {
+    return { ok: true, ticket: await setTicketStatus(env, admin, { ticketId: body.ticketId, status: body.status }) };
+  }
+  if (action === 'supportRemoveAttachment') {
+    return { ok: true, ...(await deletePendingAttachment(env, adminOwnerId(admin.email), body.attachmentId)) };
+  }
+  return null;
+}
 
 function normalizePlan(plan) {
   const value = String(plan || '').trim().toLowerCase();
@@ -276,6 +310,15 @@ export async function onRequestPost({ request, env }) {
   }
 
   const action = String(body.action || 'listUsers').trim();
+
+  if (action.startsWith('support')) {
+    try {
+      const result = await handleSupportAction(env, admin, action, body);
+      return result ? json(result) : json({ error: 'Unknown admin action.' }, 400);
+    } catch (error) {
+      return json({ error: error?.message || 'Support request failed.' }, Number(error?.status) || 500);
+    }
+  }
 
   try {
     await ensureBillingTables(env);

@@ -27,6 +27,8 @@
   } from '../chat/account-draft.js';
   import { applyAction, createMessage, getAction, getNode, matchCasualConversation, matchIntent } from '../chat/conversation.js';
   import { SCROLL_TARGET_ROUTES, zoneFromPath } from '../chat/route-zone.js';
+  import { buildSupportDraft, isSupportIntent } from '../chat/support-draft.js';
+  import { supportApi, supportPrefill, supportUnread } from '$lib/support-client.js';
   import {
     ATTENTION_DELAY_MS,
     attentionBadgeVisible,
@@ -66,9 +68,15 @@
   let accountDraftMode = '';
   let accountSaveBusy = false;
   let lastAccountSaveAt = 0;
+  let supportDraftMode = '';
+  let supportBusy = false;
+  let supportTicketId = 0;
   let vaultSessionUnsubscribe = () => {};
   let uiObserver;
   $: pagePath = $page.url.pathname;
+  // Keep the launcher compact on screens with a bottom reply box so it never covers Send.
+  $: compactLauncher =
+    pagePath === '/app/burner' || (pagePath === '/app/settings' && $page.url.searchParams.get('tab') === 'support');
   $: attentionVisible = attentionBadgeVisible({ state: attentionState, open, suppressed });
   /** @type {ReturnType<typeof setTimeout>[]} */
   let timers = [];
@@ -246,6 +254,7 @@
     typing = false;
     nearBottom = true;
     clearAccountDraft();
+    supportDraftMode = '';
     if (persistNow) persist();
   }
 
@@ -408,6 +417,127 @@
     return true;
   }
 
+  function canUseSupport() {
+    return Boolean(vault && get(vault.sessionStore)?.isUnlocked);
+  }
+
+  function supportCredentials() {
+    return (vault && get(vault.state)?.mailCredentials) || {};
+  }
+
+  function removeSupportCards() {
+    messages = messages.filter((message) => message.kind !== 'support-draft');
+    persist();
+  }
+
+  function latestSupportDraft() {
+    return [...messages].reverse().find((message) => message.kind === 'support-draft')?.draft || null;
+  }
+
+  async function askForSupportDetails() {
+    supportDraftMode = 'collecting';
+    await addLillyReply("Sure. What's going on? Describe it in a sentence or two and I'll prepare a ticket for you to review.");
+    await tick();
+    composer?.focus();
+  }
+
+  async function showSupportDraft(draft) {
+    supportDraftMode = '';
+    removeSupportCards();
+    if (!(await addLillyReply('I can send this to support for you. Take a look first.'))) return;
+    await addMessage(createMessage('assistant', { kind: 'support-draft', draft, busy: false }), true);
+  }
+
+  async function beginSupportDraft(value) {
+    if (!canUseSupport()) {
+      await runNode(getNode('supportSignedOut', context));
+      return;
+    }
+    const draft = buildSupportDraft(value);
+    if (draft.needsDetails) await askForSupportDetails();
+    else await showSupportDraft(draft);
+  }
+
+  async function openSupportTicket(id) {
+    await closeChat();
+    await goto(id ? `/app/settings?tab=support&ticket=${id}` : '/app/settings?tab=support');
+  }
+
+  async function handleSupportAction(actionId, label = '') {
+    if (actionId === 'create-support-ticket' || actionId === 'contact-support') {
+      if (!canUseSupport()) return false;
+      nearBottom = true;
+      await addMessage(createMessage('user', label || 'Create a support ticket'), true);
+      await askForSupportDetails();
+      return true;
+    }
+    if (actionId === 'open-support-ticket') {
+      await openSupportTicket(supportTicketId);
+      return true;
+    }
+    if (actionId === 'cancel-support-draft') {
+      removeSupportCards();
+      await addMessage(createMessage('assistant', 'Canceled. Nothing was sent.'), true);
+      return true;
+    }
+    if (actionId === 'edit-support-draft') {
+      const draft = latestSupportDraft();
+      removeSupportCards();
+      supportPrefill.set(draft);
+      await closeChat();
+      await goto('/app/settings?tab=support&new=1');
+      return true;
+    }
+    if (actionId !== 'confirm-support-draft') return false;
+    const draft = latestSupportDraft();
+    if (!draft || supportBusy) return true;
+    if (!canUseSupport()) {
+      removeSupportCards();
+      await addMessage(createMessage('assistant', 'Your vault is locked. Sign in again and I can send it.'), true);
+      return true;
+    }
+    supportBusy = true;
+    messages = messages.map((message) => (message.kind === 'support-draft' ? { ...message, busy: true } : message));
+    try {
+      const data = await supportApi(
+        'create',
+        { category: draft.category, subject: draft.subject, description: draft.description, attachmentIds: [] },
+        supportCredentials()
+      );
+      supportTicketId = data.ticket.id;
+      removeSupportCards();
+      trackProductEvent('chat_support_ticket_created', { context: context.zone });
+      await addMessage(
+        createMessage('assistant', `Ticket #${data.ticket.number} was sent to support. Replies will show up in Settings → Support.`),
+        true
+      );
+      replies = [{ id: 'open-support-ticket', label: 'View ticket', tone: 'primary' }];
+    } catch (error) {
+      messages = messages.map((message) => (message.kind === 'support-draft' ? { ...message, busy: false } : message));
+      persist();
+      await addMessage(createMessage('assistant', error?.message || 'I could not send that. Your draft is still here.'), true);
+    } finally {
+      supportBusy = false;
+    }
+    return true;
+  }
+
+  /** One gentle in-chat note per new support reply; never pops the widget open. */
+  async function announceSupportReply() {
+    const { count, latestTicketId } = get(supportUnread);
+    if (!count || !latestTicketId || !canUseSupport()) return;
+    const key = `${latestTicketId}:${count}`;
+    try {
+      if (sessionStorage.getItem('ls-support-announced') === key) return;
+      sessionStorage.setItem('ls-support-announced', key);
+    } catch {
+      /* storage unavailable: announce anyway */
+    }
+    supportTicketId = latestTicketId;
+    await addMessage(createMessage('assistant', `You have a new reply on support ticket #${latestTicketId}.`), true);
+    replies = [{ id: 'open-support-ticket', label: 'View reply', tone: 'primary' }];
+  }
+
   async function restart() {
     clearChatSession();
     initializeConversation();
@@ -517,6 +647,7 @@
     await tick();
     await scrollToLatest(true);
     if (!introduced) await finishIntroduction();
+    await announceSupportReply();
     await tick();
     composer?.focus();
   }
@@ -533,6 +664,7 @@
   async function handleAction(actionId, fallbackLabel = '') {
     if (typing) return;
     if (await handleAccountDraftAction(actionId)) return;
+    if (await handleSupportAction(actionId, fallbackLabel)) return;
     const action = getAction(actionId);
     if (!action) return;
 
@@ -578,8 +710,16 @@
       await continueAccountDraft(value);
       return;
     }
+    if (supportDraftMode === 'collecting') {
+      await showSupportDraft({ ...buildSupportDraft(value), needsDetails: false });
+      return;
+    }
     if (isAccountCreationIntent(value)) {
       await beginAccountDraft(value);
+      return;
+    }
+    if (isSupportIntent(value)) {
+      await beginSupportDraft(value);
       return;
     }
     const userTurn = messages.filter((message) => message.role === 'user').length;
@@ -616,7 +756,7 @@
 
 <svelte:window on:keydown={handleWindowKeydown} />
 
-<div class:sales-widget-open={open} class:burner-widget={pagePath === '/app/burner'} class="sales-widget" data-marcel-root="true" hidden={suppressed && !open}>
+<div class:sales-widget-open={open} class:burner-widget={compactLauncher} class="sales-widget" data-marcel-root="true" hidden={suppressed && !open}>
   {#if teaserVisible && !open && !suppressed && context.zone !== 'auth'}
     <div class="chat-teaser" role="status" transition:fly={{ y: 8, duration: reducedMotion ? 0 : 180 }}>
       <button type="button" class="teaser-message" aria-label={CHAT_AGENT.openLabel} on:click={openChat}>

@@ -4,6 +4,7 @@
   import { afterNavigate } from '$app/navigation';
   import { getVaultContext } from '$lib/vault-context.js';
   import { formatUnreadBadge, tempMailUnread } from '$lib/temp-mail-unread.js';
+  import { refreshSupportUnread, supportUnread } from '$lib/support-client.js';
   import { page } from '$app/stores';
   import { libraryFilterHref } from '../nav.js';
   import { fade } from 'svelte/transition';
@@ -151,7 +152,15 @@
     };
     pollUnread();
     timer = window.setInterval(pollUnread, 25000);
-    return () => window.clearInterval(timer);
+    const pollSupport = () => {
+      if (!document.hidden) void refreshSupportUnread(get(vault.state)?.mailCredentials || {});
+    };
+    pollSupport();
+    const supportTimer = window.setInterval(pollSupport, 60000);
+    return () => {
+      window.clearInterval(timer);
+      window.clearInterval(supportTimer);
+    };
   });
 
   function toggleFilter(kind, id) {
@@ -245,11 +254,15 @@
                 <span class="min-w-0 flex-1 truncate">{item.label}</span>
                 {#if item.id === 'temp-mail' && $tempMailUnread > 0}
                   <span class="inline-flex min-w-[1.15rem] shrink-0 items-center justify-center rounded-full bg-[#e11d48] px-1 text-[10px] font-bold leading-[1.15rem] text-white" aria-label="{formatUnreadBadge($tempMailUnread)} unread">{formatUnreadBadge($tempMailUnread)}</span>
+                {:else if item.id === 'settings' && $supportUnread.count > 0}
+                  <span class="inline-flex min-w-[1.15rem] shrink-0 items-center justify-center rounded-full bg-[#e11d48] px-1 text-[10px] font-bold leading-[1.15rem] text-white" aria-label="{formatUnreadBadge($supportUnread.count)} new support {$supportUnread.count === 1 ? 'reply' : 'replies'}">{formatUnreadBadge($supportUnread.count)}</span>
                 {:else if item.count != null}
                   <span class="shrink-0 text-[12px] text-mute">{item.count}</span>
                 {/if}
               {:else if item.id === 'temp-mail' && $tempMailUnread > 0}
                 <span class="inline-flex min-w-[1.15rem] shrink-0 items-center justify-center rounded-full bg-[#e11d48] px-1 text-[10px] font-bold leading-[1.15rem] text-white" aria-label="{formatUnreadBadge($tempMailUnread)} unread">{formatUnreadBadge($tempMailUnread)}</span>
+              {:else if item.id === 'settings' && $supportUnread.count > 0}
+                <span class="inline-flex min-w-[1.15rem] shrink-0 items-center justify-center rounded-full bg-[#e11d48] px-1 text-[10px] font-bold leading-[1.15rem] text-white" aria-label="{formatUnreadBadge($supportUnread.count)} new support {$supportUnread.count === 1 ? 'reply' : 'replies'}">{formatUnreadBadge($supportUnread.count)}</span>
               {/if}
             </a>
           </li>

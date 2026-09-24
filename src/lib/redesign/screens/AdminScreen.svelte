@@ -13,6 +13,8 @@
   import AdminNumbers from '../components/AdminNumbers.svelte';
   import AdminSharedAccountCard from '../components/AdminSharedAccountCard.svelte';
   import AdminMailbox from '../components/AdminMailbox.svelte';
+  import AdminSupport from '../components/support/AdminSupport.svelte';
+  import { adminSupportUnread } from '$lib/support-client.js';
   import {
     IconBrandGoogle,
     IconCreditCard,
@@ -909,6 +911,17 @@
         {#if adminEmail}
           <span class="truncate text-[12px] text-mute">{adminName || adminEmail}</span>
         {/if}
+        {#if phase === 'ready'}
+          <a
+            href="#support-tickets"
+            class="inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--color-line)] px-3.5 text-sm font-medium text-ink hover:bg-[var(--color-paper-3)]"
+          >
+            Support tickets
+            {#if $adminSupportUnread}
+              <span class="inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-[#e11d48] px-1.5 text-[11px] font-bold leading-5 text-white">{$adminSupportUnread}</span>
+            {/if}
+          </a>
+        {/if}
         <Button size="sm" variant="secondary" href="/app">Open app</Button>
         <Button size="sm" variant="ghost" on:click={signOut}>
           <IconLogout size={15} stroke={1.7} />
@@ -988,6 +1001,8 @@
           <p class="mt-1 text-[11px] text-mute">Temp mailboxes: {stats?.tempMailboxes ?? '—'}</p>
         </div>
       </section>
+
+      <AdminSupport />
 
       <section class="rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)] p-4">
         <div class="mb-3 flex items-center gap-2">
