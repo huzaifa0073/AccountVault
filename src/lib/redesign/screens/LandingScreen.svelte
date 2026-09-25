@@ -9,8 +9,10 @@
   import PlatformMarquee from '../components/PlatformMarquee.svelte';
   import ProductMedia from '../components/ProductMedia.svelte';
   import ProductShowcase from '../components/ProductShowcase.svelte';
-  import { demoPlans } from '../demo-data.js';
+  import PlanCards from '../components/pricing/PlanCards.svelte';
+  import PricingControls from '../components/pricing/PricingControls.svelte';
   import { showcaseFeatures, trustedPlatforms } from '../landing-content.js';
+  import { DEFAULT_BILLING_INTERVAL } from '../pricing.js';
   import { reveal } from '../reveal.js';
   import { homeFaqs } from '../seo-pages.js';
   import {
@@ -27,6 +29,8 @@
   let showcaseId = 'library';
   let activeStep = 0;
   let openFaq = 0;
+  /** @type {'monthly' | 'yearly'} */
+  let billingInterval = DEFAULT_BILLING_INTERVAL;
 
   $: auth = $marketingAuth;
   $: heroButtons = heroAuthButtons(auth.authenticated);
@@ -319,50 +323,27 @@
       </div>
     </section>
 
-    <section id="pricing" class="border-y border-[var(--color-line)] bg-[var(--color-paper-2)] py-16 md:py-24">
-      <div class="mx-auto max-w-6xl px-5">
-        <div class="lp-reveal max-w-2xl" use:reveal={landingReveal}>
-          <p class="eyebrow">Plans</p>
-          <h2 class="mt-4 text-[clamp(2rem,4vw,3.25rem)] font-semibold leading-[1] tracking-[-0.055em] text-ink">A free start. More room when your library grows.</h2>
-          <p class="mt-4 text-[16px] leading-relaxed text-mute">Create the vault first. Upgrade only when you want the extra space and connected features.</p>
+    <section id="pricing" class="pricing-section border-y border-[var(--color-line)] bg-[var(--color-paper-2)] py-16 md:py-24">
+      <div class="pricing-glow" aria-hidden="true"></div>
+      <div class="relative mx-auto max-w-6xl px-5">
+        <div class="pricing-head">
+          <div class="lp-reveal max-w-2xl" use:reveal={landingReveal}>
+            <p class="eyebrow">Plans</p>
+            <h2 class="mt-4 text-[clamp(2rem,4vw,3.25rem)] font-semibold leading-[1] tracking-[-0.055em] text-ink">A free start. More room when your library grows.</h2>
+            <p class="mt-4 text-[16px] leading-relaxed text-mute">Create the vault first. Upgrade only when you want the extra space and connected features.</p>
+          </div>
+          <div class="lp-reveal" style="--reveal-delay: 80ms" use:reveal={landingReveal}>
+            <PricingControls bind:interval={billingInterval} />
+          </div>
         </div>
 
-        <div class="mt-10 grid gap-4 md:grid-cols-2">
-          {#each demoPlans as plan}
-            <article class:pricing-featured={plan.featured} class="lp-reveal pricing-card rounded-[16px] border border-[var(--color-line)] bg-[var(--color-paper)] p-6 md:p-8" use:reveal={landingReveal}>
-              <div class="flex items-start justify-between gap-4">
-                <div>
-                  <h3 class="text-[21px] font-semibold tracking-[-0.035em] text-ink">{plan.name}</h3>
-                  <p class="mt-3 text-[36px] font-semibold leading-none tracking-[-0.055em] text-ink">
-                    {plan.price}<span class="ml-1 text-[15px] font-medium tracking-[-0.02em] text-mute">{plan.period}</span>
-                  </p>
-                </div>
-                {#if plan.featured}
-                  <span class="rounded-full border border-[color-mix(in_oklab,var(--color-accent)_42%,var(--color-line))] bg-[color-mix(in_oklab,var(--color-accent)_13%,var(--color-paper))] px-3 py-1 text-[11px] font-semibold text-ink">Best for larger libraries</span>
-                {/if}
-              </div>
-              <p class="mt-4 text-[14px] leading-relaxed text-mute">
-                {plan.featured ? 'More room and connected tools for a library that keeps growing.' : 'A secure place to start with the accounts you use most.'}
-              </p>
-              {#if plan.note}
-                <p class="mt-3 text-[12px] font-medium text-mute">{plan.note}</p>
-              {/if}
-              <ul class="mt-7 grid gap-3" aria-label="{plan.name} plan includes">
-                {#each plan.features as item}
-                  <li class="flex items-start gap-2.5 text-[14px] text-ink">
-                    <IconCheck size={17} stroke={2.1} class="mt-0.5 shrink-0 text-ok" />
-                    <span>{item}</span>
-                  </li>
-                {/each}
-              </ul>
-              <div class="mt-8">
-                <Button href="/signup" variant={plan.featured ? 'primary' : 'secondary'} block>
-                  {plan.featured ? 'Create vault for Premium' : 'Start free'}
-                </Button>
-              </div>
-            </article>
-          {/each}
+        <div class="mt-11 md:mt-12">
+          <PlanCards bind:interval={billingInterval} headingLevel={3} listLabel="plan includes" />
         </div>
+
+        <p class="mt-7 text-center">
+          <a href="/pricing" class="lp-text-link">Compare every feature, side by side</a>
+        </p>
       </div>
     </section>
 
@@ -884,11 +865,6 @@
     box-shadow: var(--lp-shadow-sm);
   }
 
-  :global(:root[data-theme='light'] .rd-root:not(.dark)) .pricing-card {
-    background: var(--lp-surface-raised);
-    box-shadow: var(--lp-shadow-sm);
-  }
-
   .how-step-number {
     padding-top: 2px;
     color: var(--color-mute);
@@ -914,14 +890,34 @@
     line-height: 1.5;
   }
 
-  .pricing-featured {
-    border-color: color-mix(in oklab, var(--color-accent) 54%, var(--color-line));
-    box-shadow: 0 16px 42px color-mix(in oklab, var(--color-accent) 10%, transparent);
+  .pricing-section {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
   }
 
-  :global(:root[data-theme='light'] .rd-root:not(.dark)) .pricing-featured {
-    border-color: #86bc91;
-    box-shadow: 0 18px 44px rgba(31, 91, 45, 0.13), 0 2px 7px rgba(35, 58, 43, 0.06);
+  /* Soft light behind the Premium card, like the /pricing stage. */
+  .pricing-glow {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(38% 46% at 76% 68%, color-mix(in oklab, var(--color-accent) 16%, transparent), transparent 72%),
+      radial-gradient(26% 30% at 12% 18%, color-mix(in oklab, var(--color-accent) 7%, transparent), transparent 70%);
+  }
+
+  .pricing-head {
+    display: grid;
+    gap: 24px;
+    align-items: end;
+  }
+
+  @media (min-width: 1024px) {
+    .pricing-head {
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 32px;
+    }
   }
 
   .closing-panel {

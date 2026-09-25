@@ -179,26 +179,6 @@ export const demoFeatures = [
   }
 ];
 
-export const demoPlans = [
-  {
-    id: 'free',
-    name: 'Free',
-    price: '$0',
-    period: 'forever',
-    features: ['Up to 5 accounts', 'Local encryption', 'Notes & authenticator codes', 'Encrypted backups'],
-    featured: false
-  },
-  {
-    id: 'premium',
-    name: 'Premium',
-    price: '$4.99',
-    period: '/month',
-    note: 'or $49/year',
-    features: ['Up to 100 accounts', 'Encrypted cloud sync', 'Private temp mailbox', 'Burner SMS numbers'],
-    featured: true
-  }
-];
-
 export const billingOptions = [
   {
     id: 'yearly',

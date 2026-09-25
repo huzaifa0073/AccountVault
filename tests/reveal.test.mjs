@@ -186,14 +186,21 @@ test('an unusable viewport does not hide on-screen content', () => {
 test('pricing and landing reveal CSS stays visible without the pending class', () => {
   const pricing = readFileSync(new URL('../src/routes/pricing/+page.svelte', import.meta.url), 'utf8');
   const landing = readFileSync(new URL('../src/lib/redesign/screens/LandingScreen.svelte', import.meta.url), 'utf8');
+  const planCards = readFileSync(new URL('../src/lib/redesign/components/pricing/PlanCards.svelte', import.meta.url), 'utf8');
 
   assert.match(pricing, /\.reveal \{\s*opacity: 1;/);
   assert.doesNotMatch(pricing, /\.reveal \{\s*opacity: 0;/);
   assert.match(pricing, /html\.rd-js[\s\S]*\.reveal:global\(\.reveal-ready\):not\(:global\(\.is-visible\)\)/);
   assert.match(pricing, /from '\$redesign\/reveal\.js'/);
   assert.doesNotMatch(pricing, /function reveal\(node\)/);
-  assert.match(pricing, /\.feature \{\s*display: flex;[\s\S]*?opacity: 1;/);
   assert.match(pricing, /prefers-reduced-motion: reduce/);
+
+  // The plan cards moved into a shared component; the same visible-by-default rules apply there.
+  assert.match(planCards, /\.reveal \{\s*opacity: 1;/);
+  assert.match(planCards, /html\.rd-js[\s\S]*\.reveal:global\(\.reveal-ready\):not\(:global\(\.is-visible\)\)/);
+  assert.match(planCards, /from '\.\.\/\.\.\/reveal\.js'/);
+  assert.match(planCards, /\.feature \{\s*display: flex;[\s\S]*?opacity: 1;/);
+  assert.match(planCards, /prefers-reduced-motion: reduce/);
 
   assert.match(landing, /\.lp-reveal \{\s*opacity: 1;/);
   assert.doesNotMatch(landing, /\.lp-reveal \{\s*opacity: 0;/);

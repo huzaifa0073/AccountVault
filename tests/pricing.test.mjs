@@ -14,7 +14,6 @@ import {
   saveCheckoutIntent,
   signupHrefFor
 } from '../src/lib/redesign/pricing.js';
-import { demoPlans } from '../src/lib/redesign/demo-data.js';
 
 test('pricing and compare show the same qualified value comparison', () => {
   const pricingPage = readFileSync(new URL('../src/routes/pricing/+page.svelte', import.meta.url), 'utf8');
@@ -136,20 +135,16 @@ test('plan content stays within the documented feature set', () => {
   assert.notEqual(burner?.premium, false);
   assert.ok(comparisonRows.length >= 6);
   assert.ok(comparisonRows.every((r) => r.label && 'free' in r && 'premium' in r));
+});
 
-  const homeFree = demoPlans.find((p) => p.id === 'free');
-  const homePremium = demoPlans.find((p) => p.id === 'premium');
-  assert.deepEqual(homeFree.features, [
-    'Up to 5 accounts',
-    'Local encryption',
-    'Notes & authenticator codes',
-    'Encrypted backups'
-  ]);
-  assert.equal(
-    homeFree.features.some((f) => /temp mail|mailbox|burner/i.test(f)),
-    false,
-    'homepage Free card must not advertise temp mail or burner SMS'
-  );
-  assert.ok(homePremium.features.includes('Private temp mailbox'));
-  assert.ok(homePremium.features.includes('Burner SMS numbers'));
+test('homepage and /pricing render the same plan cards from pricing.js', () => {
+  const pricingPage = readFileSync(new URL('../src/routes/pricing/+page.svelte', import.meta.url), 'utf8');
+  const landing = readFileSync(new URL('../src/lib/redesign/screens/LandingScreen.svelte', import.meta.url), 'utf8');
+  const cards = readFileSync(new URL('../src/lib/redesign/components/pricing/PlanCards.svelte', import.meta.url), 'utf8');
+
+  assert.match(cards, /pricingPlans/);
+  assert.match(pricingPage, /<PlanCards bind:interval \/>/);
+  // seo-check reads the homepage lists by these names: "Free plan includes", "Premium plan includes".
+  assert.match(landing, /<PlanCards bind:interval=\{billingInterval\} headingLevel=\{3\} listLabel="plan includes" \/>/);
+  assert.doesNotMatch(landing, /\$4\.99|\$49\b/, 'homepage prices must come from pricing.js');
 });
