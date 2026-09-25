@@ -3,8 +3,14 @@ import { websiteOriginFromUrl } from '../../functions/_shared/website-logo.js';
 
 export { websiteOriginFromUrl, builtinAccountLogo };
 
-export function websiteUrlOnPlatformChange(currentPlatform, nextPlatform, currentUrl) {
-  return currentPlatform === nextPlatform ? currentUrl : '';
+/**
+ * Website URL to keep when the platform changes. A URL left over from the
+ * previous platform (saved or auto-filled) is cleared so it cannot go stale;
+ * a URL the user typed in this form session is kept.
+ */
+export function websiteUrlOnPlatformChange(currentPlatform, nextPlatform, currentUrl, { manual = false } = {}) {
+  if (currentPlatform === nextPlatform || manual) return currentUrl;
+  return '';
 }
 
 export function websiteUrlFromAccount(account) {

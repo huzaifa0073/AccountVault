@@ -5,42 +5,7 @@ import {
   LEGACY_FORTNITE_ICON_URLS
 } from './constants.js';
 import { GAME_LOGO_RULES, gameLogoForText } from '../lib/gameLogos.js';
-import {
-  siApple,
-  siClaude,
-  siDiscord,
-  siDropbox,
-  siEa,
-  siEpicgames,
-  siFacebook,
-  siGithub,
-  siGmail,
-  siGogdotcom,
-  siGoogle,
-  siGoogledrive,
-  siIcloud,
-  siInstagram,
-  siLeagueoflegends,
-  siNetflix,
-  siNordvpn,
-  siPaypal,
-  siPinterest,
-  siProtonmail,
-  siProtonvpn,
-  siReddit,
-  siRiotgames,
-  siRockstargames,
-  siSignal,
-  siSnapchat,
-  siSpotify,
-  siSurfshark,
-  siTelegram,
-  siTiktok,
-  siTwitch,
-  siUbisoft,
-  siX,
-  siYoutube
-} from 'simple-icons';
+import { PLATFORMS, resolvePlatform } from './platform-registry.js';
 
 export const platformOptions = [
   { name: 'Steam', logoUrl: '/brands/steam.png', brandColor: '#1b75bb' },
@@ -64,50 +29,24 @@ export const platformOptions = [
 
 export const popularGames = platformOptions.map((platform) => platform.name);
 
-export const automaticLogoRules = [
-  {
-    aliases: ['battlefield 6', 'battlefield 2042', 'battlefield', 'bf6', 'bf 6'],
-    kind: 'battlefield',
-    label: 'Battlefield',
-    logoUrl: '/brands/battlefield.svg'
-  },
-  { aliases: ['chatgpt', 'chat gpt', 'openai'], kind: 'openai', color: '#10a37f', label: 'OpenAI' },
-  { aliases: ['claude ai', 'claude', 'anthropic'], icon: siClaude, label: 'Claude' },
-  { aliases: ['twitter', 'twitter x', 'x com', 'x'], icon: siX, color: 'var(--text)', label: 'X' },
-  { aliases: ['epic games', 'epicgames'], icon: siEpicgames, color: 'var(--text)', label: 'Epic Games' },
-  { aliases: ['riot games', 'riotgames'], icon: siRiotgames, label: 'Riot Games' },
-  { aliases: ['league of legends', 'leagueoflegends', 'lol'], icon: siLeagueoflegends, label: 'League of Legends' },
-  { aliases: ['rockstar games', 'rockstar'], icon: siRockstargames, label: 'Rockstar Games' },
-  { aliases: ['grand theft auto', 'gta', 'gta 5', 'gta v', 'gta online'], icon: siRockstargames, label: 'Grand Theft Auto' },
-  { aliases: ['gog com', 'gog'], icon: siGogdotcom, label: 'GOG' },
-  { aliases: ['electronic arts', 'ea games', 'ea app', 'ea'], icon: siEa, label: 'EA' },
-  { aliases: ['ubisoft connect', 'ubisoft'], icon: siUbisoft, label: 'Ubisoft' },
-  { aliases: ['discord'], icon: siDiscord, label: 'Discord' },
-  { aliases: ['proton mail', 'protonmail'], icon: siProtonmail, label: 'Proton Mail' },
-  { aliases: ['proton vpn', 'protonvpn'], icon: siProtonvpn, label: 'Proton VPN' },
-  { aliases: ['nord vpn', 'nordvpn'], icon: siNordvpn, label: 'NordVPN' },
-  { aliases: ['surfshark'], icon: siSurfshark, label: 'Surfshark' },
-  { aliases: ['google drive', 'googledrive'], icon: siGoogledrive, label: 'Google Drive' },
-  { aliases: ['google mail', 'gmail'], icon: siGmail, label: 'Gmail' },
-  { aliases: ['google'], icon: siGoogle, label: 'Google' },
-  { aliases: ['icloud'], icon: siIcloud, color: 'var(--text)', label: 'iCloud' },
-  { aliases: ['apple id', 'apple'], icon: siApple, color: 'var(--text)', label: 'Apple' },
-  { aliases: ['instagram'], icon: siInstagram, label: 'Instagram' },
-  { aliases: ['facebook'], icon: siFacebook, label: 'Facebook' },
-  { aliases: ['youtube'], icon: siYoutube, label: 'YouTube' },
-  { aliases: ['twitch'], icon: siTwitch, label: 'Twitch' },
-  { aliases: ['reddit'], icon: siReddit, label: 'Reddit' },
-  { aliases: ['tiktok', 'tik tok'], icon: siTiktok, label: 'TikTok' },
-  { aliases: ['snapchat'], icon: siSnapchat, label: 'Snapchat' },
-  { aliases: ['pinterest'], icon: siPinterest, label: 'Pinterest' },
-  { aliases: ['telegram'], icon: siTelegram, label: 'Telegram' },
-  { aliases: ['signal'], icon: siSignal, label: 'Signal' },
-  { aliases: ['github'], icon: siGithub, color: 'var(--text)', label: 'GitHub' },
-  { aliases: ['dropbox'], icon: siDropbox, label: 'Dropbox' },
-  { aliases: ['spotify'], icon: siSpotify, label: 'Spotify' },
-  { aliases: ['netflix'], icon: siNetflix, label: 'Netflix' },
-  { aliases: ['paypal'], icon: siPaypal, label: 'PayPal' }
-];
+/**
+ * Derived from the central platform registry (platform-registry.js) so logos,
+ * suggestions, and the chat parser share one list. Ambiguous everyday-word
+ * brand names are left out of `aliases` (the registry still resolves them).
+ */
+export const automaticLogoRules = PLATFORMS.map((entry) => ({
+  aliases: [...(entry.ambiguousName ? [] : [normalizeLogoText(entry.name)]), ...(entry.aliases || [])],
+  label: entry.name,
+  ...(entry.logo ? { logoUrl: entry.logo } : {}),
+  ...(entry.icon ? { icon: entry.icon } : {}),
+  ...(entry.color ? { color: entry.color } : {})
+}));
+
+function ruleLogo(rule) {
+  if (rule.logoUrl) return rule.logoUrl;
+  if (rule.icon) return simpleIconDataUrl(rule.icon, rule.color);
+  return '';
+}
 
 export const categoryOptions = [
   { value: 'Gaming', label: 'Gaming', description: 'Games and launchers such as Steam, Epic Games, or Fortnite.' },
@@ -215,13 +154,20 @@ export function builtinAccountLogo(name) {
 
   const text = normalizeLogoText(name);
   if (!text) return '';
-  const rule = automaticLogoRules.find((item) =>
-    item.aliases.some((alias) => text === normalizeLogoText(alias) || logoRuleMatches(text, alias))
+
+  // An exact registry match wins, even when that platform has no bundled logo
+  // (its official website icon is discovered instead).
+  const exact = resolvePlatform(name);
+  if (exact) {
+    const rule = automaticLogoRules.find((item) => item.label === exact.name);
+    return rule ? ruleLogo(rule) : '';
+  }
+
+  // Otherwise keep the looser "name contains a brand" match for names like "Discord alt".
+  const rule = automaticLogoRules.find(
+    (item) => ruleLogo(item) && item.aliases.some((alias) => logoRuleMatches(text, alias))
   );
-  if (!rule) return '';
-  if (rule.logoUrl) return rule.logoUrl;
-  if (rule.icon) return simpleIconDataUrl(rule.icon, rule.color);
-  return '';
+  return rule ? ruleLogo(rule) : '';
 }
 
 export function simpleIconDataUrl(icon, preferredColor = '') {
@@ -292,8 +238,9 @@ export function formatGameSuggestionName(value) {
 export function buildCustomGameCatalog(existingAccounts = []) {
   const entries = new Map();
 
-  const addSuggestion = (name, aliases = [], logoUrl = '') => {
-    const displayName = formatGameSuggestionName(name);
+  const addSuggestion = (name, aliases = [], logoUrl = '', { exactName = false } = {}) => {
+    // Registry names are already the official spelling ("ChatGPT", "GitHub", "PayPal").
+    const displayName = exactName ? String(name).trim() : formatGameSuggestionName(name);
     const key = normalizeLogoText(displayName);
     if (!key || key === 'other custom') return;
 
@@ -319,11 +266,7 @@ export function buildCustomGameCatalog(existingAccounts = []) {
   }
 
   for (const rule of automaticLogoRules) {
-    addSuggestion(
-      rule.label,
-      rule.aliases,
-      rule.logoUrl || (rule.icon ? simpleIconDataUrl(rule.icon, rule.color) : '')
-    );
+    addSuggestion(rule.label, rule.aliases, ruleLogo(rule), { exactName: true });
   }
 
   for (const rule of GAME_LOGO_RULES) {

@@ -22,6 +22,7 @@
     isFullBleedLogo,
     platformOptions as catalogPlatforms
   } from '../../../app/catalog.js';
+  import { canonicalPlatformUrl, resolvePlatform } from '../../../app/platform-registry.js';
   import { categoryOptions, linkedAccountTypes, quickLinkTypes, statusOptions } from '../demo-data.js';
   import { resolveLinkedAccount } from '../linked-account.js';
   import { generateEmail, uid } from '../utils.js';
@@ -113,6 +114,8 @@
   let logoRequest = 0;
   let websiteTimer = null;
   let lastWebsiteOrigin = '';
+  /** Website URL was typed by the user in this form session (keep it). */
+  let websiteManual = false;
 
   $: credentials = ($state ?? {}).mailCredentials || { username: '', authHash: '' };
   $: paidPlan = ($state ?? {}).billing?.plan === 'premium' || ($state ?? {}).billing?.plan === 'pro';
@@ -173,6 +176,7 @@
     lastWebsiteOrigin = websiteOriginFromUrl(form.websiteUrl).ok
       ? websiteOriginFromUrl(form.websiteUrl).origin
       : '';
+    websiteManual = false;
     resetTempMailSession();
     newSavedAccountId = '';
     newLinkedLabel = '';
@@ -195,6 +199,13 @@
   }
 
   $: platformMatch = platformCatalog.find((p) => p.name === form.platform);
+  $: detectedPlatform = form.platform ? resolvePlatform(form.platform) : null;
+  $: showUnknownPlatformHint =
+    Boolean(form.platform) &&
+    !detectedPlatform &&
+    !form.logo &&
+    !builtinAccountLogo(form.platform) &&
+    !websiteOriginFromUrl(form.websiteUrl).ok;
   $: isFullBleed = isFullBleedLogo(form.logo, form.platform || form.title);
   $: heading = mode === 'edit' ? form.title || 'Edit account' : 'Add account';
   $: saveLabel =
@@ -353,9 +364,14 @@
         logoSource = '';
       }
     }
-    form.websiteUrl = websiteUrlOnPlatformChange(form.platform, name, form.websiteUrl);
+    form.websiteUrl = websiteUrlOnPlatformChange(form.platform, name, form.websiteUrl, { manual: websiteManual });
     form.platform = name;
     if (!form.title) form.title = name;
+    // A recognised platform supplies its official website, unless the user typed their own.
+    const canonicalUrl = canonicalPlatformUrl(name);
+    if (canonicalUrl && !form.websiteUrl) {
+      form.websiteUrl = canonicalUrl;
+    }
     const builtin = platformCatalog.find((p) => p.name === name)?.logo || builtinAccountLogo(name) || '';
     if (isFortniteName(name)) {
       form.logo = builtin;
@@ -377,6 +393,7 @@
 
   function onWebsiteUrlInput() {
     touch();
+    websiteManual = Boolean(form.websiteUrl.trim());
     form.logoManual = false;
     void maybeDiscoverWebsiteLogo(form.websiteUrl);
   }
@@ -562,6 +579,28 @@
         on:select={(e) => onPlatform(e.detail)}
         placeholder="Search games and platforms"
       />
+      {#if detectedPlatform}
+        <div class="mt-2 flex min-w-0 items-center gap-2.5" aria-live="polite">
+          <span
+            class="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-[8px] border border-[var(--color-line)] {form.logo
+              ? (isFullBleed ? 'bg-[#2b72e6]' : 'bg-[var(--color-logo-tile)]')
+              : 'bg-[var(--color-paper-2)]'}"
+            aria-hidden="true"
+          >
+            {#if form.logo}
+              <img src={form.logo} alt="" class={isFullBleed ? 'size-full object-cover' : 'size-5 object-contain'} />
+            {:else}
+              <span class="text-[12px] font-semibold text-ink">{detectedPlatform.name.slice(0, 1)}</span>
+            {/if}
+          </span>
+          <span class="min-w-0 leading-tight">
+            <span class="block truncate text-[13px] font-medium text-ink">{detectedPlatform.name}</span>
+            <span class="block truncate text-[12px] text-mute">{detectedPlatform.domain}</span>
+          </span>
+        </div>
+      {:else if showUnknownPlatformHint}
+        <p class="mt-1.5 text-[12px] text-mute">Can't identify this platform. Add its website below to find the correct logo.</p>
+      {/if}
     </div>
 
     <div>
