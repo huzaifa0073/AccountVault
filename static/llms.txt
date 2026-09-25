@@ -14,6 +14,18 @@ It is not Scouts Canada, MyScouts, Scoutbook, Skout, or Help Scout. Searches for
 - FAQ: https://loginscout.com/faq
 - What is LoginScout: https://loginscout.com/what-is-loginscout
 
+## Free tools (no signup, run in the browser)
+
+- All free tools: https://loginscout.com/free-tools
+- Password generator (random 12/16/20+ characters or passphrases): https://loginscout.com/password-generator
+- Password strength checker (time to crack, pattern-aware, optional Have I Been Pwned leak check): https://loginscout.com/password-strength-checker
+- 2FA code generator (TOTP codes from a setup key or otpauth link): https://loginscout.com/2fa-code-generator
+- Gaming username generator (names that fit Roblox, Fortnite, Xbox, PSN, Discord, Minecraft, Twitch rules): https://loginscout.com/username-generator
+- Roblox username generator: https://loginscout.com/roblox-username-generator
+- Fortnite name generator: https://loginscout.com/fortnite-name-generator
+- Xbox and PS5 gamertag generator: https://loginscout.com/gamertag-generator
+- Free temp mail (one disposable inbox a day, 15 minutes): https://loginscout.com/free-temp-mail
+
 ## Tools
 
 - Permanent temp mail (reusable disposable inbox; /permanent-temp-mail redirects here): https://loginscout.com/temporary-email
@@ -54,6 +66,7 @@ It is not Scouts Canada, MyScouts, Scoutbook, Skout, or Help Scout. Searches for
 - How to recover a hacked Minecraft account: https://loginscout.com/how-to-recover-a-hacked-minecraft-account
 - How to recover a hacked Discord account (and stop the scam spreading): https://loginscout.com/how-to-recover-a-hacked-discord-account
 - Gaming gift card and free skin scams: https://loginscout.com/gaming-gift-card-scams
+- AI scams targeting gamers (deepfake giveaways, fake support bots, cloned voices): https://loginscout.com/ai-scams-targeting-gamers
 - Compare LoginScout vs Bitwarden: https://loginscout.com/compare/loginscout-vs-bitwarden
 - Compare LoginScout vs 1Password: https://loginscout.com/compare/loginscout-vs-1password
 - Compare LoginScout vs Proton Pass: https://loginscout.com/compare/loginscout-vs-proton-pass

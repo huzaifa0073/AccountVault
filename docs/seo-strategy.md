@@ -50,6 +50,25 @@ Do not target “login scout” (two words) as a winnable #1 query. Treat it as 
 | `/glossary` | Definitions |
 | `/blog/*` | Longer education |
 
+### Free tools (added 2026-09-25)
+
+Real in-browser tools that match popular "generator" / "checker" searches and lead into the vault. Metadata lives in `src/lib/free-tools/tool-pages.js` (feeds the catalog, `/free-tools`, footer, homepage, `/resources`).
+
+| URL | Intent |
+| --- | --- |
+| `/free-tools` | Hub for every free tool |
+| `/password-generator` | "password generator", "strong password generator", 12/16/20 characters, passphrases, "ai password generator" (answered honestly: use a secure random source) |
+| `/password-strength-checker` | "how long to crack my password", "password strength checker", "ai password guesser/checker" |
+| `/2fa-code-generator` | "2fa code generator", "totp generator online", "authenticator code generator" |
+| `/username-generator` | "username generator gaming", "gamertag generator", all platforms |
+| `/roblox-username-generator` | "roblox username generator" (Roblox rules, short names) |
+| `/fortnite-name-generator` | "fortnite name generator" (Epic display name rules) |
+| `/gamertag-generator` | "gamertag generator xbox / ps5" |
+| `/free-temp-mail` | "temp mail generator", "email generator with inbox" (title retargeted 2026-09-25) |
+| `/ai-scams-targeting-gamers` | "ai scams 2026" with a game-account angle |
+
+Rules: never call a tool "AI" unless a model actually runs it. Username pages stay distinct by platform (rules, name-change policy, tips); do not add near-copies per game without platform-specific facts.
+
 ### Long-tail / questions
 
 Game how-tos (`/how-to-make-a-*-account`), FAQ entries, blog checklists.

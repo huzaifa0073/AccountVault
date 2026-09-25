@@ -1804,6 +1804,105 @@ const pages = [
         answer: 'It keeps a unique password and 2FA backup codes for every gaming account, so one scam does not unlock the rest.'
       }
     ]
+  }),
+  guide('timely', {
+    path: '/ai-scams-targeting-gamers',
+    linkLabel: 'AI scams targeting gamers',
+    kicker: 'AI scams',
+    title: 'AI scams targeting gamers: deepfake giveaways, fake support bots, and cloned voices',
+    metaTitle: 'AI Scams Targeting Gamers in 2026 and How to Spot Them | LoginScout',
+    description:
+      'Deepfake streamer giveaways, AI-written phishing DMs, fake support bots, and cloned voices. How AI scams target gamers and how to keep your accounts safe.',
+    lede:
+      'AI did not invent new ways to steal a game account. It made the old ones look real: perfect grammar, familiar faces, and voices you trust. The goal is still the same — your password, your 2FA code, or your money.',
+    stepsHeading: 'How to protect your game accounts from AI scams',
+    steps: [
+      {
+        title: 'Judge the request, not the writing',
+        body: 'AI writes flawless messages, so spelling mistakes are no longer a warning sign. Urgency is. “Your account will be banned in 24 hours” or “claim before it ends” means stop.'
+      },
+      {
+        title: 'Go to the site yourself',
+        body: 'Never sign in through a link in a DM, comment, email, or ad. Type the address or open the official app, then check your account there.'
+      },
+      {
+        title: 'Never scan a QR code to “verify” or “claim”',
+        body: 'Scanning a login QR code signs the scammer into your account. Discord, Steam, and others use QR codes for login, which is exactly why scammers send them.'
+      },
+      {
+        title: 'Check voices and faces another way',
+        body: 'A voice note or video call from a friend asking for a code or a gift card can be cloned. Call them back on a number you already have, or ask something only they would know.'
+      },
+      {
+        title: 'Keep 2FA on and passwords unique',
+        body: 'An authenticator-based 2FA and a different password on every account stop most takeovers. Keep the setup keys and backup codes somewhere safe so you can get back in.'
+      }
+    ],
+    benefitsHeading: 'The AI scams gamers see most',
+    benefits: [
+      {
+        title: 'Deepfake streamer giveaways',
+        body: 'Livestreams and ads using a famous creator’s face and voice, promising skins, currency, or crypto if you sign in, scan a code, or send a small payment first.'
+      },
+      {
+        title: 'AI-written “support” messages',
+        body: 'Polished DMs from “Steam Support” or “Discord Trust & Safety” saying you were reported and must verify your account on a link. Real staff do not DM you like this.'
+      },
+      {
+        title: 'Fake help-desk chatbots',
+        body: 'Lookalike recovery sites with a friendly chatbot that walks you through “securing” your account and asks for your password and the 2FA code you just received.'
+      },
+      {
+        title: 'Cloned voices of friends',
+        body: 'A short clip of someone’s voice is enough to fake a voice note asking you to share a code, a login, or a gift card.'
+      },
+      {
+        title: '“AI” generators, cheats, and mods',
+        body: 'Downloads sold as an AI Robux generator, AI aimbot, or AI mod often carry malware that steals saved passwords and signed-in sessions.'
+      }
+    ],
+    sections: [
+      {
+        heading: 'If you already fell for one',
+        paragraphs: [
+          'Change the password on the affected account from a device you trust, then choose “sign out of all sessions” or the platform’s equivalent. Change the same password anywhere you reused it, starting with your email.',
+          'If you ran a download, assume it stole signed-in sessions. Those can get past 2FA, so remove the malware before you sign back in. Then reset 2FA with a new setup key, check that your recovery email and phone are still yours, and look for forwarding rules you did not add in your email settings.',
+          'Report the scam account, stream, or ad on the platform where you saw it. It helps get it taken down before it reaches your friends.'
+        ],
+        links: [
+          { href: '/how-to-recover-a-hacked-discord-account', label: 'Recover a hacked Discord account' },
+          { href: '/how-to-recover-a-hacked-steam-account', label: 'Recover a hacked Steam account' },
+          { href: '/password-strength-checker', label: 'Check whether a password has leaked' },
+          { href: '/gaming-gift-card-scams', label: 'Gift card and free skin scams' }
+        ]
+      }
+    ],
+    faqs: [
+      {
+        question: 'Can AI hack my gaming account?',
+        answer:
+          'Not on its own. AI mostly makes scams more convincing. Accounts are still taken when someone hands over a password, a 2FA code, a QR scan, or runs a malicious download.'
+      },
+      {
+        question: 'How can I tell if a streamer giveaway is a deepfake?',
+        answer:
+          'Ignore how real it looks and check what it asks for. Real giveaways never need your password, a payment, or a QR scan. Look for the announcement on the creator’s verified channel.'
+      },
+      {
+        question: 'Are AI Robux or V-Bucks generators real?',
+        answer: 'No. No tool can create game currency. Every generator is after your login, your money, or your computer.'
+      },
+      {
+        question: 'Why did 2FA not stop the hacker?',
+        answer:
+          'Either the code was typed into a fake page and passed straight on, or malware copied a session that was already signed in. Sign out of all sessions and remove the malware before you sign in again.'
+      },
+      {
+        question: 'How does LoginScout help?',
+        answer:
+          'It keeps a unique password, the 2FA key, and backup codes for every gaming account on one card, so one scam does not unlock the rest and you can recover quickly.'
+      }
+    ]
   })
 ];
 

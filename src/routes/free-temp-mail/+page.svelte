@@ -10,7 +10,7 @@
   const path = '/free-temp-mail';
   const crumbs = [
     { href: '/', name: 'Home' },
-    { href: '/temporary-email', name: 'Temp mail' },
+    { href: '/free-tools', name: 'Free tools' },
     { href: path, name: 'Free temp mail' }
   ];
 
@@ -50,9 +50,9 @@
     }
   ];
 
-  const title = 'Free temp mail — disposable email inbox, no signup | LoginScout';
+  const title = 'Free Temp Mail Generator: Disposable Email With Inbox | LoginScout';
   const description =
-    'Get a free temporary email address in one click. Receive a verification code in 15 minutes with no signup, then upgrade to keep the address forever.';
+    'Generate a free temporary email address with a real inbox in one click. Catch a verification code within 15 minutes, no signup, then keep it with Premium.';
 </script>
 
 <Seo

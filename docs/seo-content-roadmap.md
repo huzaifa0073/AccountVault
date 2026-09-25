@@ -37,6 +37,12 @@ Temp email, burner numbers, authenticator, gaming PWM, account storage — **alr
 | Encryption / MFA posts | `/blog/*` | Expand when operations change. |
 | Glossary | `/glossary` | Add terms to the **same** page. |
 
+## P3b — Free tools (link magnets)
+
+Shipped 2026-09-25: `/free-tools` hub, password generator, password strength checker (with Have I Been Pwned k-anonymity leak check), 2FA/TOTP code generator, username generator plus Roblox, Fortnite, and Xbox/PSN gamertag variants. Keywords were picked from Google autocomplete, not invented volumes. See `docs/seo-strategy.md` → Free tools.
+
+Candidates next, only once Search Console shows the tools getting impressions: more platform username pages (Discord, Minecraft, Valorant Riot ID) with platform-specific rules, and a real AI username mode (needs a Workers AI binding in the Pages dashboard; label it AI only then).
+
 ## P4 — Emerging / trending
 
 Allowed only with a product hook (new game launch account flow, new 2FA requirement). Editorial review required. See `docs/seo-strategy.md`.

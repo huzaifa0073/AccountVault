@@ -1,0 +1,141 @@
+<script>
+  import { onMount } from 'svelte';
+  import Button from '../Button.svelte';
+  import CopyButton from '../CopyButton.svelte';
+  import Toggle from '../Toggle.svelte';
+  import { IconCheck, IconRefresh } from '../../icons.js';
+  import { PLATFORMS, VIBES, explainName, generateUsernames } from '$lib/free-tools/usernames.js';
+
+  /** Platform ids to offer, in order. */
+  export let platformIds = ['any', 'roblox', 'fortnite', 'xbox', 'playstation', 'discord', 'minecraft', 'twitch'];
+  export let defaultPlatform = platformIds[0];
+  export let defaultVibe = 'sweaty';
+
+  let platform = defaultPlatform;
+  let vibe = defaultVibe;
+  let keyword = '';
+  let numbers = false;
+  let short = false;
+  /** @type {string[]} */
+  let names = [];
+  let ready = false;
+  let checkName = '';
+
+  $: current = PLATFORMS[platform] || PLATFORMS.any;
+  $: if (ready) regenerate(platform, vibe, keyword, numbers, short);
+  $: checkResult = checkName.trim() ? explainName(checkName.trim(), platform) : '';
+
+  function regenerate(..._deps) {
+    names = generateUsernames({ platform, vibe, keyword, numbers, short, count: 12 });
+  }
+
+  onMount(() => {
+    ready = true;
+  });
+</script>
+
+<div class="min-w-0 rounded-[22px] border border-[var(--color-line)] bg-[var(--color-paper-2)] p-5 md:p-7">
+  <div class="grid gap-4 sm:grid-cols-2">
+    {#if platformIds.length > 1}
+      <div>
+        <label for="un-platform" class="text-[13px] font-medium text-ink">Platform</label>
+        <select
+          id="un-platform"
+          class="mt-2 h-11 w-full rounded-[12px] border border-[var(--color-line)] bg-[var(--color-paper)] px-3 text-[14px] text-ink focus:border-[var(--color-ink)] focus:outline-none"
+          bind:value={platform}
+        >
+          {#each platformIds as id}
+            <option value={id}>{PLATFORMS[id].label}</option>
+          {/each}
+        </select>
+      </div>
+    {/if}
+    <div class={platformIds.length > 1 ? '' : 'sm:col-span-2'}>
+      <label for="un-keyword" class="text-[13px] font-medium text-ink">Your name or a word <span class="text-mute">(optional)</span></label>
+      <input
+        id="un-keyword"
+        class="mt-2 h-11 w-full rounded-[12px] border border-[var(--color-line)] bg-[var(--color-paper)] px-3 text-[14px] text-ink placeholder:text-mute-2 focus:border-[var(--color-ink)] focus:outline-none"
+        type="text"
+        maxlength="12"
+        autocomplete="off"
+        placeholder="Alex"
+        bind:value={keyword}
+      />
+    </div>
+  </div>
+
+  <div class="mt-5">
+    <p class="text-[13px] font-medium text-ink">Style</p>
+    <div class="mt-2 flex flex-wrap gap-2" role="group" aria-label="Name style">
+      {#each Object.entries(VIBES) as [id, item]}
+        <button
+          type="button"
+          class="h-8 rounded-full border px-3 text-[12px] font-medium transition-colors {vibe === id
+            ? 'border-[var(--color-ink)] bg-[var(--color-ink)] text-[var(--color-paper)]'
+            : 'border-[var(--color-line)] bg-[var(--color-paper)] text-mute hover:text-ink'}"
+          aria-pressed={vibe === id}
+          on:click={() => (vibe = id)}>{item.label}</button
+        >
+      {/each}
+    </div>
+  </div>
+
+  <div class="mt-5 grid gap-3 sm:grid-cols-2">
+    <Toggle bind:checked={numbers} label="Add numbers" detail="Helps when the plain name is taken" />
+    <Toggle bind:checked={short} label="Short names" detail="4–6 letters, made-up words" />
+  </div>
+
+  <div class="mt-6 flex items-center justify-between gap-3">
+    <p class="text-[13px] font-medium text-ink">Ideas for {current.label}</p>
+    <Button size="sm" variant="secondary" on:click={() => regenerate()}>
+      <IconRefresh size={15} stroke={1.8} /> More names
+    </Button>
+  </div>
+  <ul class="mt-3 grid gap-2 sm:grid-cols-2" aria-live="polite">
+    {#if names.length}
+      {#each names as name (name)}
+        <li class="flex min-w-0 items-center justify-between gap-2 rounded-[12px] border border-[var(--color-line)] bg-[var(--color-paper)] py-1.5 pl-3 pr-1.5">
+          <span class="min-w-0 truncate font-mono text-[15px] font-semibold text-ink">{name}</span>
+          <span class="flex shrink-0 items-center gap-1">
+            <span class="text-[11px] text-mute">{name.length}</span>
+            <CopyButton value={name} label="Copy {name}" />
+          </span>
+        </li>
+      {/each}
+    {:else}
+      {#each Array(ready ? 1 : 6) as _}
+        <li class="h-11 rounded-[12px] border border-dashed border-[var(--color-line)] px-3 py-3 text-[13px] text-mute">
+          {ready ? 'No names fit these settings. Try a shorter word.' : 'Loading ideas…'}
+        </li>
+      {/each}
+    {/if}
+  </ul>
+
+  <div class="mt-6 rounded-[16px] border border-[var(--color-line)] bg-[var(--color-paper)] p-4">
+    <p class="text-[13px] font-medium text-ink">{current.label} name rules</p>
+    <ul class="mt-2 grid gap-1">
+      {#each current.rules as rule}
+        <li class="flex gap-2 text-[13px] text-ink-2"><IconCheck size={14} stroke={2} class="mt-1 shrink-0 text-ok" />{rule}</li>
+      {/each}
+    </ul>
+    <label for="un-check" class="mt-4 block text-[13px] font-medium text-ink">Check your own idea</label>
+    <input
+      id="un-check"
+      class="mt-2 h-10 w-full rounded-[10px] border border-[var(--color-line)] bg-[var(--color-paper-2)] px-3 font-mono text-[14px] text-ink placeholder:text-mute-2 focus:border-[var(--color-ink)] focus:outline-none"
+      type="text"
+      autocomplete="off"
+      spellcheck="false"
+      placeholder="Type a name"
+      bind:value={checkName}
+    />
+    {#if checkName.trim()}
+      <p class="mt-2 text-[13px] {checkResult ? 'text-danger' : 'text-ink'}" role="status">
+        {checkResult || `Fits the ${current.label} rules. Only ${current.label} can tell you if it is taken.`}
+      </p>
+    {/if}
+  </div>
+
+  <p class="mt-5 text-[12px] leading-relaxed text-mute">
+    Names are made in your browser from word lists and each platform’s rules. We cannot see whether a name is taken.
+  </p>
+</div>
