@@ -1,11 +1,18 @@
 <script>
-  import { onDestroy } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
 
   const asset = 'v=20260925';
 
   let stage;
+  let img;
   let active = false;
+  let loaded = false;
   let frame = 0;
+
+  // The key sparkles wait for the raccoon, or a slow connection shows them over nothing.
+  onMount(() => {
+    if (img?.complete && img.naturalWidth) loaded = true;
+  });
 
   const prefersMotion = () =>
     typeof matchMedia === 'function' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -53,6 +60,7 @@
 <div
   class="mascot-stage"
   class:is-active={active}
+  class:is-loaded={loaded}
   role="presentation"
   bind:this={stage}
   on:pointerenter={onEnter}
@@ -80,6 +88,8 @@
           loading="eager"
           decoding="async"
           draggable="false"
+          bind:this={img}
+          on:load={() => (loaded = true)}
         />
       </picture>
       <!-- Positioned in % of the image, on the ring of the key. -->
@@ -190,19 +200,19 @@
       animation: mascot-float 6.5s ease-in-out 900ms infinite;
     }
 
-    .key-glint-main {
+    .is-loaded .key-glint-main {
       animation: key-glint 7s ease-out 2.2s infinite;
     }
 
-    .key-glint-small {
+    .is-loaded .key-glint-small {
       animation: key-glint 7s ease-out 2.45s infinite;
     }
 
-    .is-active .key-glint-main {
+    .is-loaded.is-active .key-glint-main {
       animation: key-glint 1.8s ease-out 120ms infinite;
     }
 
-    .is-active .key-glint-small {
+    .is-loaded.is-active .key-glint-small {
       animation: key-glint 1.8s ease-out 380ms infinite;
     }
   }
