@@ -75,10 +75,17 @@ export function heroAuthButtons(authenticated) {
   ];
 }
 
+/** Hero and header CTAs stay hidden until this answers, so a stalled request must give up. */
+export const AUTH_SESSION_TIMEOUT_MS = 3500;
+
 export async function fetchAuthSession(fetcher = fetch) {
   const response = await fetcher('/api/auth/session', {
     credentials: 'same-origin',
-    cache: 'no-store'
+    cache: 'no-store',
+    signal:
+      typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+        ? AbortSignal.timeout(AUTH_SESSION_TIMEOUT_MS)
+        : undefined
   });
   if (!response.ok) return parseAuthSession(null);
   return parseAuthSession(await response.json());
