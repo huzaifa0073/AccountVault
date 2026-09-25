@@ -1,5 +1,6 @@
 import {
   IconArchive,
+  IconDeviceMobile,
   IconMail,
   IconNotes,
   IconPhone,
@@ -83,6 +84,12 @@ export function appNav(accounts = []) {
       label: 'Temp mail',
       icon: IconMail,
       href: '/app/temp-mail'
+    },
+    {
+      id: 'number',
+      label: 'My number',
+      icon: IconDeviceMobile,
+      href: '/app/number'
     },
     {
       id: 'burner',

@@ -43,6 +43,18 @@ FIVESIM_API_KEY=
 # STRIPE_PRICE_NUMBER_CREDIT_5=
 # STRIPE_PRICE_NUMBER_CREDIT_10=
 
+# Private numbers (numbers users keep, receive-only). See docs/private-number-setup.md.
+# PHONE_PROVIDER=mock gives fake numbers for local development. Never use mock in production.
+# PHONE_PROVIDER=telnyx
+# TELNYX_API_KEY=
+# TELNYX_MESSAGING_PROFILE_ID=
+# TELNYX_PUBLIC_KEY=
+# STRIPE_PRICE_PRIVATE_NUMBER_MONTHLY=
+# PHONE_MAINTENANCE_SECRET=long-random-string-shared-with-the-phone-maintenance-worker
+# PHONE_ALERT_FROM_EMAIL=LoginScout <alerts@loginscout.com>
+# Test accounts that get a private number without paying
+# PRIVATE_NUMBER_ALLOWLIST=hatchenberg
+
 # Automatic complimentary Premium (no Stripe) for these usernames/emails
 # FREE_PREMIUM_ALLOWLIST=hatchenberg,vip@example.com
 

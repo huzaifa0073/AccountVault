@@ -5,6 +5,7 @@
   import { getVaultContext } from '$lib/vault-context.js';
   import { formatUnreadBadge, tempMailUnread } from '$lib/temp-mail-unread.js';
   import { refreshSupportUnread, supportUnread } from '$lib/support-client.js';
+  import { loadPrivateNumberFlag, privateNumberEnabled, visibleAppNav } from '$lib/private-number-flag.js';
   import { page } from '$app/stores';
   import { libraryFilterHref } from '../nav.js';
   import { fade } from 'svelte/transition';
@@ -22,6 +23,7 @@
     IconCategory,
     IconCrown,
     IconDeviceGamepad2,
+    IconDeviceMobile,
     IconDownload,
     IconLayoutSidebar,
     IconLock,
@@ -131,7 +133,10 @@
     return kind === 'category' ? selectedCategory === id : selectedPlatform === id;
   }
 
+  $: shownNav = visibleAppNav(nav, $privateNumberEnabled);
+
   onMount(() => {
+    void loadPrivateNumberFlag();
     let timer = 0;
     const pollUnread = async () => {
       if (document.hidden) return;
@@ -235,7 +240,7 @@
 
     <nav class="min-h-0 flex-1 overflow-y-auto px-2 pb-3" aria-label="Library">
       <ul class="space-y-0.5">
-        {#each nav as item (item.id)}
+        {#each shownNav as item (item.id)}
           <li>
             <a
               href={item.href}
@@ -427,6 +432,11 @@
         <MenuItem href="/app/temp-mail" label="Temp mail" on:click={() => (userMenuOpen = false)}>
           <svelte:fragment slot="icon"><IconMail size={15} stroke={1.7} /></svelte:fragment>
         </MenuItem>
+        {#if $privateNumberEnabled}
+          <MenuItem href="/app/number" label="My number" on:click={() => (userMenuOpen = false)}>
+            <svelte:fragment slot="icon"><IconDeviceMobile size={15} stroke={1.7} /></svelte:fragment>
+          </MenuItem>
+        {/if}
         <MenuItem href="/app/burner" label="Burner number" on:click={() => (userMenuOpen = false)}>
           <svelte:fragment slot="icon"><IconPhone size={15} stroke={1.7} /></svelte:fragment>
         </MenuItem>

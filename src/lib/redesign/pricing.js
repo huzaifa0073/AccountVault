@@ -9,6 +9,8 @@
 export const PREMIUM_MONTHLY_PRICE = 4.99;
 export const PREMIUM_YEARLY_PRICE = 49;
 export const PREMIUM_YEARLY_TRIAL_DAYS = 3;
+/** Private number add-on (any plan). Charged via STRIPE_PRICE_PRIVATE_NUMBER_MONTHLY. */
+export const PRIVATE_NUMBER_MONTHLY_PRICE = 2.99;
 
 /** @typedef {'monthly' | 'yearly'} BillingInterval */
 

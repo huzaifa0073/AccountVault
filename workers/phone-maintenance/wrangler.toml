@@ -1,0 +1,17 @@
+name = "loginscout-phone-maintenance"
+main = "src/index.js"
+compatibility_date = "2024-09-23"
+
+# Daily private-number upkeep: settles pending number orders, starts grace
+# periods when the add-on stops, and releases numbers after the grace period.
+#
+#   npm run deploy:phone-maintenance
+#   npx wrangler secret put PHONE_MAINTENANCE_SECRET -c workers/phone-maintenance/wrangler.toml
+#
+# Use the same PHONE_MAINTENANCE_SECRET as the Pages project.
+
+[vars]
+MAINTENANCE_URL = "https://loginscout.com/api/phone/maintenance"
+
+[triggers]
+crons = ["17 4 * * *"]
