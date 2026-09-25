@@ -529,10 +529,10 @@
     margin-top: 10px;
     max-width: 22ch;
     color: var(--color-ink);
-    font-size: clamp(1.65rem, 3.4vw, 2.25rem);
+    font-size: clamp(1.5rem, 2.6vw, 1.95rem);
     font-weight: 600;
-    line-height: 1.08;
-    letter-spacing: -0.045em;
+    line-height: 1.12;
+    letter-spacing: -0.03em;
   }
 
   .onb-lead {

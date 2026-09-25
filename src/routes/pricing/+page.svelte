@@ -71,7 +71,7 @@
             <span class="eyebrow-dot" aria-hidden="true"></span>
             Pricing
           </p>
-          <h1 class="mt-3 max-w-3xl text-[clamp(2.1rem,4.4vw,3.35rem)] font-semibold leading-[1.02] tracking-[-0.05em] text-ink">
+          <h1 class="mt-3 max-w-3xl text-[clamp(1.85rem,3.4vw,2.6rem)] font-semibold leading-[1.06] tracking-[-0.035em] text-ink">
             Free to start. Premium when the library grows.
           </h1>
           <p class="mt-4 max-w-xl text-[16px] leading-relaxed text-mute md:text-[17px]">
@@ -95,7 +95,7 @@
   <section class="mx-auto max-w-6xl px-5 pb-6 pt-14 md:pt-20">
     <div class="reveal max-w-2xl" use:reveal>
       <p class="eyebrow">Compare</p>
-      <h2 class="mt-3 text-[clamp(1.6rem,3vw,2.2rem)] font-semibold leading-[1.08] tracking-[-0.045em] text-ink">
+      <h2 class="mt-3 text-[clamp(1.45rem,2.4vw,1.85rem)] font-semibold leading-[1.1] tracking-[-0.03em] text-ink">
         Everything side by side.
       </h2>
       <p class="mt-3 text-[15px] leading-relaxed text-mute">
@@ -161,7 +161,7 @@
     <div class="mx-auto grid max-w-6xl gap-8 lg:grid-cols-[minmax(220px,0.55fr)_minmax(0,1fr)] lg:gap-14">
       <div class="reveal" use:reveal>
         <p class="eyebrow">Questions</p>
-        <h2 class="mt-3 text-[clamp(1.6rem,3vw,2.2rem)] font-semibold leading-[1.08] tracking-[-0.045em] text-ink">
+        <h2 class="mt-3 text-[clamp(1.45rem,2.4vw,1.85rem)] font-semibold leading-[1.1] tracking-[-0.03em] text-ink">
           Pricing questions.
         </h2>
         <p class="mt-3 max-w-sm text-[15px] leading-relaxed text-mute">
