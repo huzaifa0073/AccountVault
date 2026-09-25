@@ -69,10 +69,18 @@ function normalizeSessionPicture(value) {
   }
 }
 
+/** Sign-in providers that can mint a session. Cookies from before this field existed are Google. */
+export const SESSION_PROVIDERS = ['google', 'apple', 'discord', 'microsoft'];
+
+function normalizeSessionProvider(value) {
+  return SESSION_PROVIDERS.includes(value) ? value : 'google';
+}
+
 export async function createSessionCookie(email, secret, identity = {}) {
   const session = {
     email: normalizeUsername(email),
-    exp: Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 30
+    exp: Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 30,
+    provider: normalizeSessionProvider(identity.provider)
   };
   const name = normalizeSessionName(identity.name);
   const picture = normalizeSessionPicture(identity.picture);
@@ -101,7 +109,8 @@ export async function readSession(request, env) {
     return {
       email: normalizeUsername(session.email),
       name: normalizeSessionName(session.name),
-      picture: normalizeSessionPicture(session.picture)
+      picture: normalizeSessionPicture(session.picture),
+      provider: normalizeSessionProvider(session.provider)
     };
   } catch {
     return null;

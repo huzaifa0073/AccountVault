@@ -38,6 +38,7 @@
     busy={snap.authBusy}
     googleBusy={snap.googleLoginBusy}
     googleEmail={snap.accessEmail || ''}
+    accessProvider={snap.accessProvider || 'google'}
     vaultMode={currentVaultMode}
     onContinueGoogle={() =>
       currentVaultMode === 'setup' ? vault.setupGoogleVault() : vault.openGoogleVault()}
@@ -49,6 +50,7 @@
     onSignOutGoogle={() => vault.signOutGoogle()}
     on:submit={onSubmit}
     on:google={() => vault.signInWithGoogle()}
+    on:provider={(e) => vault.signInWith(e.detail)}
     on:continueGoogle={() =>
       currentVaultMode === 'setup' ? vault.setupGoogleVault() : vault.openGoogleVault()}
     on:signOutGoogle={() => vault.signOutGoogle()}

@@ -56,6 +56,8 @@ function createInitialSession() {
     hasLegacyData: false,
     cloudUsername: '',
     accessEmail: '',
+    /** Which provider signed this browser in: google, apple, discord, or microsoft. */
+    accessProvider: '',
     accessProfileName: '',
     accessAvatarUrl: '',
     cloudAuthHash: '',
@@ -616,6 +618,7 @@ export function createVaultSession(hooks = {}) {
         const accessAvatarUrl = String(identity.picture ?? '').trim();
         patch({
           accessEmail: identity.email,
+          accessProvider: String(identity.provider || 'google'),
           accessProfileName,
           accessAvatarUrl,
           cloudUsername: identity.email
@@ -642,9 +645,14 @@ export function createVaultSession(hooks = {}) {
     }
   }
 
-  function signInWithGoogle() {
+  /** @param {'google' | 'apple' | 'discord' | 'microsoft'} provider */
+  function signInWith(provider = 'google') {
     patch({ authError: '', googleLoginBusy: true });
-    window.location.assign('/api/auth/google/start');
+    window.location.assign(`/api/auth/${encodeURIComponent(provider)}/start`);
+  }
+
+  function signInWithGoogle() {
+    signInWith('google');
   }
 
   async function signOutGoogle() {
@@ -656,6 +664,7 @@ export function createVaultSession(hooks = {}) {
     }
     patch({
       accessEmail: '',
+      accessProvider: '',
       accessProfileName: '',
       accessAvatarUrl: ''
     });
@@ -1083,6 +1092,7 @@ export function createVaultSession(hooks = {}) {
     unlockVault,
     lockVault,
     loadCloudIdentity,
+    signInWith,
     signInWithGoogle,
     signOutGoogle,
     currentSessionPin,

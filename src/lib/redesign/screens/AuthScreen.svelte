@@ -11,6 +11,8 @@
   import {
     IconAlertTriangle,
     IconArrowRight,
+    IconBrandAppleFilled,
+    IconBrandDiscordFilled,
     IconBrandGoogle,
     IconCheck,
     IconChevronDown,
@@ -27,14 +29,18 @@
   export let error = '';
   export let busy = false;
   export let googleBusy = false;
-  /** Set when a Google identity is already connected. */
+  /** Set when a sign-in identity (Google, Apple, Discord, Microsoft) is already connected. */
   export let googleEmail = '';
+  /** Which provider that identity came from. */
+  export let accessProvider = 'google';
   /** @type {'login' | 'signup' | 'unlock' | 'setup' | 'migrate'} */
   export let vaultMode = '';
   export let onGoogle = () => {};
   export let onContinueGoogle = () => {};
   export let onSignOutGoogle = () => {};
   export let onMigrateGoogle = () => {};
+  /** Start sign-in with a non-Google provider, e.g. onProvider('apple'). */
+  export let onProvider = () => {};
 
   const dispatch = createEventDispatcher();
 
@@ -47,8 +53,19 @@
     'Free for 5 accounts, no card needed'
   ];
 
+  /** Providers beyond Google appear once the server reports their keys are configured. */
+  const PROVIDERS = {
+    apple: { name: 'Apple', label: 'Continue with Apple' },
+    discord: { name: 'Discord', label: 'Continue with Discord' },
+    microsoft: { name: 'Microsoft', label: 'Continue with Microsoft' }
+  };
+  const PROVIDER_NAMES = { google: 'Google', apple: 'Apple', discord: 'Discord', microsoft: 'Microsoft' };
+
   let pinOpen = false;
   let reducedMotion = false;
+  /** @type {string[]} */
+  let extraProviders = [];
+  let pendingProvider = '';
 
   $: isSignup = mode === 'signup';
   $: migrating = vaultMode === 'migrate';
@@ -101,6 +118,14 @@
   onMount(() => {
     reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (readMethod() === 'pin') pinOpen = true;
+    fetch('/api/auth/providers')
+      .then((response) => (response.ok ? response.json() : { providers: [] }))
+      .then((data) => {
+        extraProviders = (data?.providers ?? []).filter((id) => PROVIDERS[id]);
+      })
+      .catch(() => {
+        /* Offline or no Functions: Google and username/PIN still work. */
+      });
   });
 
   async function openPin() {
@@ -119,10 +144,20 @@
   $: confirmPassword = digitsOnly(confirmPassword);
 
   function google() {
+    pendingProvider = 'google';
     rememberMethod('google');
     onGoogle();
     dispatch('google');
   }
+
+  function signInWithProvider(id) {
+    pendingProvider = id;
+    rememberMethod(id);
+    onProvider(id);
+    dispatch('provider', id);
+  }
+
+  $: redirecting = googleBusy || Boolean(pendingProvider);
 
   function submit() {
     error = '';
@@ -182,9 +217,19 @@
 
         {#if googleEmail}
           <div class="auth-identity">
-            <span class="auth-identity-icon" aria-hidden="true"><IconBrandGoogle size={16} stroke={2} /></span>
+            <span class="auth-identity-icon" aria-hidden="true">
+              {#if accessProvider === 'apple'}
+                <IconBrandAppleFilled size={16} />
+              {:else if accessProvider === 'discord'}
+                <IconBrandDiscordFilled size={16} />
+              {:else if accessProvider === 'microsoft'}
+                <span class="auth-ms-logo"><span></span><span></span><span></span><span></span></span>
+              {:else}
+                <IconBrandGoogle size={16} stroke={2} />
+              {/if}
+            </span>
             <span class="min-w-0 flex-1">
-              <span class="block text-[12px] text-mute">Signed in with Google</span>
+              <span class="block text-[12px] text-mute">Signed in with {PROVIDER_NAMES[accessProvider] ?? 'Google'}</span>
               <span class="block truncate text-[13.5px] font-medium text-ink">{googleEmail}</span>
             </span>
             <button
@@ -218,15 +263,39 @@
           </form>
         {:else}
           <div class="auth-methods">
-            <button type="button" class="auth-google" disabled={googleBusy || busy} on:click={google}>
+            <button type="button" class="auth-google" disabled={redirecting || busy} on:click={google}>
               <svg class="auth-google-logo" viewBox="0 0 48 48" aria-hidden="true">
                 <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
                 <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
                 <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
                 <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
               </svg>
-              {googleBusy ? 'Opening Google…' : 'Continue with Google'}
+              {googleBusy && (!pendingProvider || pendingProvider === 'google') ? 'Opening Google…' : 'Continue with Google'}
             </button>
+
+            {#if extraProviders.length}
+              <div class="auth-alt" class:is-single={extraProviders.length === 1} style="--alt-count: {extraProviders.length}">
+                {#each extraProviders as id (id)}
+                  <button
+                    type="button"
+                    class="auth-alt-btn auth-alt-{id}"
+                    aria-label={PROVIDERS[id].label}
+                    title={PROVIDERS[id].label}
+                    disabled={redirecting || busy}
+                    on:click={() => signInWithProvider(id)}
+                  >
+                    {#if id === 'apple'}
+                      <IconBrandAppleFilled size={18} />
+                    {:else if id === 'discord'}
+                      <IconBrandDiscordFilled size={18} />
+                    {:else}
+                      <span class="auth-ms-logo" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+                    {/if}
+                    <span>{pendingProvider === id ? 'Opening…' : extraProviders.length === 1 ? PROVIDERS[id].label : PROVIDERS[id].name}</span>
+                  </button>
+                {/each}
+              </div>
+            {/if}
 
             {#if !pinOpen}
               <button type="button" class="auth-pin-toggle" on:click={openPin}>
@@ -499,6 +568,89 @@
     height: 18px;
     flex: none;
   }
+
+  /* Apple, Discord, Microsoft: one compact row under Google, full labels when there is only one. */
+  .auth-alt {
+    display: grid;
+    grid-template-columns: repeat(var(--alt-count, 1), minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .auth-alt-btn {
+    display: inline-flex;
+    height: 44px;
+    min-width: 0;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border-radius: 999px;
+    font-size: 13.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: filter 150ms ease, transform 150ms ease;
+  }
+
+  .auth-alt.is-single .auth-alt-btn {
+    height: 48px;
+    font-size: 14.5px;
+  }
+
+  .auth-alt-btn:hover:not(:disabled) {
+    filter: brightness(1.08);
+  }
+
+  .auth-alt-btn:active:not(:disabled) {
+    transform: scale(0.985);
+  }
+
+  .auth-alt-btn:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+
+  .auth-alt-btn:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  /* Apple's guidelines: black on light backgrounds, white on dark. */
+  .auth-alt-apple {
+    border: 1px solid #000;
+    background: #000;
+    color: #fff;
+  }
+
+  :global(.rd-root.dark) .auth-alt-apple {
+    border-color: #fff;
+    background: #fff;
+    color: #000;
+  }
+
+  .auth-alt-discord {
+    border: 1px solid #5865f2;
+    background: #5865f2;
+    color: #fff;
+  }
+
+  .auth-alt-microsoft {
+    border: 1px solid #8c8c8c;
+    background: #fff;
+    color: #5e5e5e;
+  }
+
+  .auth-ms-logo {
+    display: grid;
+    width: 16px;
+    height: 16px;
+    flex: none;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5px;
+  }
+
+  .auth-ms-logo span:nth-child(1) { background: #f25022; }
+  .auth-ms-logo span:nth-child(2) { background: #7fba00; }
+  .auth-ms-logo span:nth-child(3) { background: #00a4ef; }
+  .auth-ms-logo span:nth-child(4) { background: #ffb900; }
 
   .auth-pin-toggle {
     border: 1px solid var(--color-line);

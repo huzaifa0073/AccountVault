@@ -41,6 +41,8 @@ export function isFreePremiumIdentity(env, userId) {
 export async function requireAdmin(request, env) {
   const session = await readSession(request, env);
   if (!session?.email) return null;
+  // Other providers can mint sessions for any address they verify; admin stays Google-only.
+  if (session.provider !== 'google') return null;
   if (!isAdminIdentity(env, session.email)) return null;
   return session;
 }
