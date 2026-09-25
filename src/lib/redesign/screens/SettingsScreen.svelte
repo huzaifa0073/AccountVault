@@ -533,7 +533,7 @@
                 </div>
               {:else if activeTab === 'appearance'}
                 <p class="mt-1 text-[13px] text-mute">
-                  Mix mode, color, corner shape, and glass — or start from a preset.
+                  Choose light or dark, pick a color, or try a theme.
                 </p>
 
                 <div class="mt-5 rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)] p-5">

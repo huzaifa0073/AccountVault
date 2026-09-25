@@ -4,34 +4,58 @@
     ACCENT_OPTIONS,
     BACKGROUND_OPTIONS,
     CTA_OPTIONS,
+    DEFAULT_APPEARANCE,
+    FEATURED_THEME_IDS,
     MODE_OPTIONS,
     RADIUS_OPTIONS,
     SURFACE_OPTIONS,
     THEME_PRESETS,
-    matchingPresetId
+    sameLook,
+    withLook
   } from '../appearance.js';
-  import { IconCheck } from '../icons.js';
+  import { IconCheck, IconChevronDown, IconRefresh } from '../icons.js';
 
   /** @type {import('../appearance.js').AppearancePrefs} */
-  export let value = {
-    mode: 'dark',
-    accent: 'forest',
-    radius: 'soft',
-    surface: 'solid',
-    background: 'none',
-    cta: 'accent'
-  };
+  export let value = { ...DEFAULT_APPEARANCE };
 
   const dispatch = createEventDispatcher();
 
-  $: activePreset = matchingPresetId(value);
+  const featuredThemes = FEATURED_THEME_IDS.map((id) => THEME_PRESETS.find((preset) => preset.id === id)).filter(Boolean);
+  const moreThemes = THEME_PRESETS.filter((preset) => !FEATURED_THEME_IDS.includes(preset.id));
+
+  let showMore = false;
+
+  $: isDefaultLook = sameLook(value, DEFAULT_APPEARANCE);
+  $: advancedSummary = [
+    labelOf(BACKGROUND_OPTIONS, value.background),
+    `${labelOf(CTA_OPTIONS, value.cta)} buttons`,
+    `${labelOf(RADIUS_OPTIONS, value.radius)} corners`,
+    `${labelOf(SURFACE_OPTIONS, value.surface)} panels`
+  ].join(' · ');
+
+  function labelOf(options, id) {
+    return options.find((option) => option.id === id)?.label || id;
+  }
 
   function patch(partial) {
     dispatch('change', { ...value, ...partial });
   }
 
-  function applyPreset(preset) {
-    dispatch('change', { ...preset.prefs });
+  /** Themes change the look but keep the user's Light / Dark / System choice. */
+  function applyTheme(preset) {
+    dispatch('change', withLook(value, preset.prefs));
+  }
+
+  function resetLook() {
+    dispatch('change', withLook(value, DEFAULT_APPEARANCE));
+  }
+
+  function accentSwatch(id) {
+    return ACCENT_OPTIONS.find((option) => option.id === id)?.swatch || '#37BB3D';
+  }
+
+  function cornerRadius(id) {
+    return id === 'sharp' ? '2px' : id === 'soft' ? '6px' : id === 'round' ? '10px' : '999px';
   }
 
   /** Preview card background for a mode option */
@@ -97,34 +121,41 @@
   }
 </script>
 
-<section class="grid gap-6">
-  <div>
-    <h3 class="text-[13px] font-medium text-ink">Quick themes</h3>
-    <p class="mt-0.5 text-[12px] text-mute">
-      One-tap mixes — then tweak color, shape, glass, background, and buttons.
-    </p>
-    <div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-      {#each THEME_PRESETS as preset (preset.id)}
-        <button
-          type="button"
-          class="rounded-[var(--radius-md)] border px-3 py-2.5 text-left transition-colors duration-150 {activePreset ===
-          preset.id
-            ? 'border-[var(--color-ink)] bg-[var(--color-paper-3)]'
-            : 'border-[var(--color-line)] bg-[var(--color-paper)] hover:bg-[var(--color-paper-2)]'}"
-          on:click={() => applyPreset(preset)}
-        >
-          <span class="block text-[13px] font-medium text-ink">{preset.label}</span>
-          <span class="mt-0.5 block truncate text-[11px] text-mute">
-            {preset.prefs.accent} · {preset.prefs.background} · {preset.prefs.cta}
-          </span>
-        </button>
-      {/each}
+{#snippet themeCard(preset)}
+  {@const active = sameLook(value, preset.prefs)}
+  <button
+    type="button"
+    class="overflow-hidden rounded-[var(--radius-md)] border-2 text-left transition-colors duration-150 {active
+      ? 'border-[var(--color-ink)]'
+      : 'border-[var(--color-line)] hover:border-[var(--color-mute-2)]'}"
+    aria-pressed={active}
+    on:click={() => applyTheme(preset)}
+  >
+    <div class="relative flex h-16 items-end gap-1.5 p-2.5" style={bgPreviewStyle(preset.prefs.background)} aria-hidden="true">
+      <span
+        class="h-6 flex-1 border border-white/15 bg-white/10"
+        style="border-radius:{cornerRadius(preset.prefs.radius)};"
+      ></span>
+      <span
+        class="h-6 w-10 shrink-0"
+        style="background:{accentSwatch(preset.prefs.accent)};border-radius:{cornerRadius(preset.prefs.radius)};"
+      ></span>
+      {#if active}
+        <span class="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-[var(--color-ink)] text-paper">
+          <IconCheck size={12} stroke={2.4} />
+        </span>
+      {/if}
     </div>
-  </div>
+    <div class="border-t border-[var(--color-line)] bg-[var(--color-paper)] px-2.5 py-2">
+      <span class="block truncate text-[13px] font-medium text-ink">{preset.label}</span>
+    </div>
+  </button>
+{/snippet}
 
+<section class="grid gap-7">
   <div>
     <h3 class="text-[13px] font-medium text-ink">Mode</h3>
-    <p class="mt-0.5 text-[12px] text-mute">Light, dark, or follow the system.</p>
+    <p class="mt-0.5 text-[12px] text-mute">Light, dark, or match your device.</p>
     <div class="mt-3 grid grid-cols-3 gap-2.5">
       {#each MODE_OPTIONS as option (option.id)}
         <button
@@ -173,15 +204,13 @@
   </div>
 
   <div>
-    <h3 class="text-[13px] font-medium text-ink">Color</h3>
-    <p class="mt-0.5 text-[12px] text-mute">
-      Accents and surface tint — mint starts from <span class="font-mono text-ink">#B3FFAA</span>.
-    </p>
-    <div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+    <h3 class="text-[13px] font-medium text-ink">Accent color</h3>
+    <p class="mt-0.5 text-[12px] text-mute">Used for buttons, highlights, and selected items.</p>
+    <div class="mt-3 flex flex-wrap gap-2">
       {#each ACCENT_OPTIONS as option (option.id)}
         <button
           type="button"
-          class="flex items-center gap-2.5 rounded-[var(--radius-md)] border px-2.5 py-2 text-left transition-colors duration-150 {value.accent ===
+          class="flex items-center gap-2 rounded-full border py-1.5 pl-1.5 pr-3 text-left transition-colors duration-150 {value.accent ===
           option.id
             ? 'border-[var(--color-ink)] bg-[var(--color-paper-3)]'
             : 'border-[var(--color-line)] bg-[var(--color-paper)] hover:bg-[var(--color-paper-2)]'}"
@@ -189,138 +218,195 @@
           on:click={() => patch({ accent: option.id })}
         >
           <span
-            class="h-8 w-8 shrink-0 rounded-[var(--radius-sm)] border border-[var(--color-line)] shadow-inner"
-            style="background: linear-gradient(145deg, {option.swatch}, {option.tint});"
-          ></span>
-          <span class="min-w-0">
-            <span class="block truncate text-[13px] font-medium text-ink">{option.label}</span>
-            <span class="block font-mono text-[10px] text-mute">{option.swatch}</span>
+            class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-black/10"
+            style="background: {option.swatch};"
+            aria-hidden="true"
+          >
+            {#if value.accent === option.id}<IconCheck size={13} stroke={2.6} class="text-[#0a0a0a]" />{/if}
           </span>
+          <span class="text-[13px] font-medium text-ink">{option.label}</span>
         </button>
       {/each}
     </div>
   </div>
 
   <div>
-    <h3 class="text-[13px] font-medium text-ink">Background</h3>
-    <p class="mt-0.5 text-[12px] text-mute">SVG grids, icon watermarks, mesh, topo, and animated aurora.</p>
-    <div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-      {#each BACKGROUND_OPTIONS as option (option.id)}
+    <div class="flex items-end justify-between gap-3">
+      <div>
+        <h3 class="text-[13px] font-medium text-ink">Theme</h3>
+        <p class="mt-0.5 text-[12px] text-mute">Sets color, background, and button style in one tap. Keeps your mode.</p>
+      </div>
+      {#if !isDefaultLook}
         <button
           type="button"
-          class="overflow-hidden rounded-[var(--radius-md)] border-2 text-left transition-colors duration-150 {value.background ===
-          option.id
-            ? 'border-[var(--color-ink)]'
-            : 'border-[var(--color-line)] hover:border-[var(--color-mute-2)]'}"
-          aria-pressed={value.background === option.id}
-          on:click={() => patch({ background: option.id })}
+          class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--color-line)] px-3 py-1.5 text-[12px] font-medium text-ink hover:bg-[var(--color-paper-2)]"
+          on:click={resetLook}
         >
-          <div class="h-16" style={bgPreviewStyle(option.id)}></div>
-          <div class="border-t border-[var(--color-line)] bg-[var(--color-paper)] px-2.5 py-2">
-            <span class="block text-[13px] font-medium text-ink">{option.label}</span>
-            <span class="block text-[11px] text-mute">{option.caption}</span>
-          </div>
+          <IconRefresh size={13} stroke={1.8} />
+          Reset to default
         </button>
-      {/each}
+      {/if}
     </div>
-  </div>
-
-  <div>
-    <h3 class="text-[13px] font-medium text-ink">Buttons</h3>
-    <p class="mt-0.5 text-[12px] text-mute">Primary CTA style across the app.</p>
     <div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-      {#each CTA_OPTIONS as option (option.id)}
-        <button
-          type="button"
-          class="rounded-[var(--radius-md)] border px-3 py-3 text-left transition-colors duration-150 {value.cta ===
-          option.id
-            ? 'border-[var(--color-ink)] bg-[var(--color-paper-3)]'
-            : 'border-[var(--color-line)] bg-[var(--color-paper)] hover:bg-[var(--color-paper-2)]'}"
-          aria-pressed={value.cta === option.id}
-          on:click={() => patch({ cta: option.id })}
-        >
-          <span
-            class="mb-2 inline-flex h-8 items-center rounded-[var(--radius-sm)] px-3 text-[12px] font-medium"
-            style={ctaPreviewStyle(option.id)}
-          >
-            Save
-          </span>
-          <span class="block text-[13px] font-medium text-ink">{option.label}</span>
-          <span class="block text-[11px] text-mute">{option.caption}</span>
-        </button>
+      {#each featuredThemes as preset (preset.id)}
+        {@render themeCard(preset)}
       {/each}
     </div>
   </div>
 
-  <div>
-    <h3 class="text-[13px] font-medium text-ink">Shape</h3>
-    <p class="mt-0.5 text-[12px] text-mute">Corner radius across cards, inputs, and panels.</p>
-    <div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-      {#each RADIUS_OPTIONS as option (option.id)}
-        <button
-          type="button"
-          class="rounded-[var(--radius-md)] border px-3 py-3 text-left transition-colors duration-150 {value.radius ===
-          option.id
-            ? 'border-[var(--color-ink)] bg-[var(--color-paper-3)]'
-            : 'border-[var(--color-line)] bg-[var(--color-paper)] hover:bg-[var(--color-paper-2)]'}"
-          aria-pressed={value.radius === option.id}
-          on:click={() => patch({ radius: option.id })}
-        >
-          <span
-            class="mb-2 block h-9 border border-[var(--color-line)] bg-[var(--color-paper-2)]"
-            style="border-radius: {option.id === 'sharp'
-              ? '2px'
-              : option.id === 'soft'
-                ? '10px'
-                : option.id === 'round'
-                  ? '16px'
-                  : '999px'};"
-          ></span>
-          <span class="block text-[13px] font-medium text-ink">{option.label}</span>
-          <span class="block text-[11px] text-mute">{option.caption}</span>
-        </button>
-      {/each}
-    </div>
-  </div>
+  <div class="rounded-[var(--radius-lg)] border border-[var(--color-line)]">
+    <button
+      type="button"
+      class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
+      aria-expanded={showMore}
+      aria-controls="appearance-more"
+      on:click={() => (showMore = !showMore)}
+    >
+      <span class="min-w-0">
+        <span class="block text-[13px] font-medium text-ink">More options</span>
+        <span class="block truncate text-[12px] text-mute">{advancedSummary}</span>
+      </span>
+      <IconChevronDown
+        size={18}
+        stroke={1.8}
+        class="shrink-0 text-mute transition-transform duration-200 {showMore ? 'rotate-180' : ''}"
+      />
+    </button>
 
-  <div>
-    <h3 class="text-[13px] font-medium text-ink">Surface</h3>
-    <p class="mt-0.5 text-[12px] text-mute">Solid panels or frosted glass over a tinted backdrop.</p>
-    <div class="mt-3 grid grid-cols-2 gap-2.5">
-      {#each SURFACE_OPTIONS as option (option.id)}
-        <button
-          type="button"
-          class="overflow-hidden rounded-[var(--radius-lg)] border-2 text-left transition-colors duration-150 {value.surface ===
-          option.id
-            ? 'border-[var(--color-ink)]'
-            : 'border-[var(--color-line)] hover:border-[var(--color-mute-2)]'}"
-          aria-pressed={value.surface === option.id}
-          on:click={() => patch({ surface: option.id })}
-        >
-          <div
-            class="relative h-24 px-3 py-3"
-            style={option.id === 'glass'
-              ? `background:
-                  radial-gradient(120px 80px at 20% 20%, color-mix(in oklab, var(--color-accent) 45%, transparent), transparent),
-                  linear-gradient(135deg, #1a1a1a, #0d0d0d);`
-              : 'background: var(--color-paper-2);'}
-          >
-            <div
-              class="h-full rounded-[var(--radius-md)] border border-[var(--color-line)] px-3 py-2"
-              style={option.id === 'glass'
-                ? 'background: color-mix(in oklab, #ffffff 18%, transparent); backdrop-filter: blur(10px);'
-                : 'background: var(--color-paper);'}
-            >
-              <span class="block h-1.5 w-[66%] rounded-full bg-[var(--color-mute-2)] opacity-50"></span>
-              <span class="mt-1.5 block h-1.5 w-1/2 rounded-full bg-[var(--color-mute-2)] opacity-35"></span>
-            </div>
+    {#if showMore}
+      <div id="appearance-more" class="grid gap-6 border-t border-[var(--color-line)] px-4 pb-4 pt-4">
+        <div>
+          <h4 class="text-[13px] font-medium text-ink">More themes</h4>
+          <div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {#each moreThemes as preset (preset.id)}
+              {@render themeCard(preset)}
+            {/each}
           </div>
-          <div class="border-t border-[var(--color-line)] bg-[var(--color-paper)] px-3 py-2.5">
-            <span class="block text-[13px] font-medium text-ink">{option.label}</span>
-            <span class="block text-[11px] text-mute">{option.caption}</span>
+        </div>
+
+        <div>
+          <h4 class="text-[13px] font-medium text-ink">Background</h4>
+          <p class="mt-0.5 text-[12px] text-mute">A pattern behind your library. "None" is the calmest.</p>
+          <div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {#each BACKGROUND_OPTIONS as option (option.id)}
+              <button
+                type="button"
+                class="overflow-hidden rounded-[var(--radius-md)] border-2 text-left transition-colors duration-150 {value.background ===
+                option.id
+                  ? 'border-[var(--color-ink)]'
+                  : 'border-[var(--color-line)] hover:border-[var(--color-mute-2)]'}"
+                aria-pressed={value.background === option.id}
+                on:click={() => patch({ background: option.id })}
+              >
+                <div class="h-14" style={bgPreviewStyle(option.id)}></div>
+                <div class="border-t border-[var(--color-line)] bg-[var(--color-paper)] px-2.5 py-2">
+                  <span class="block text-[13px] font-medium text-ink">{option.label}</span>
+                  <span class="block text-[11px] text-mute">{option.caption}</span>
+                </div>
+              </button>
+            {/each}
           </div>
-        </button>
-      {/each}
-    </div>
+        </div>
+
+        <div>
+          <h4 class="text-[13px] font-medium text-ink">Button style</h4>
+          <p class="mt-0.5 text-[12px] text-mute">How main buttons like "Save" look.</p>
+          <div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {#each CTA_OPTIONS as option (option.id)}
+              <button
+                type="button"
+                class="rounded-[var(--radius-md)] border px-3 py-2.5 text-left transition-colors duration-150 {value.cta ===
+                option.id
+                  ? 'border-[var(--color-ink)] bg-[var(--color-paper-3)]'
+                  : 'border-[var(--color-line)] bg-[var(--color-paper)] hover:bg-[var(--color-paper-2)]'}"
+                aria-pressed={value.cta === option.id}
+                on:click={() => patch({ cta: option.id })}
+              >
+                <span
+                  class="mb-2 inline-flex h-7 items-center rounded-[var(--radius-sm)] px-3 text-[12px] font-medium"
+                  style={ctaPreviewStyle(option.id)}
+                >
+                  Save
+                </span>
+                <span class="block text-[13px] font-medium text-ink">{option.label}</span>
+                <span class="block text-[11px] text-mute">{option.caption}</span>
+              </button>
+            {/each}
+          </div>
+        </div>
+
+        <div>
+          <h4 class="text-[13px] font-medium text-ink">Corners</h4>
+          <p class="mt-0.5 text-[12px] text-mute">How rounded cards, fields, and buttons are.</p>
+          <div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {#each RADIUS_OPTIONS as option (option.id)}
+              <button
+                type="button"
+                class="rounded-[var(--radius-md)] border px-3 py-2.5 text-left transition-colors duration-150 {value.radius ===
+                option.id
+                  ? 'border-[var(--color-ink)] bg-[var(--color-paper-3)]'
+                  : 'border-[var(--color-line)] bg-[var(--color-paper)] hover:bg-[var(--color-paper-2)]'}"
+                aria-pressed={value.radius === option.id}
+                on:click={() => patch({ radius: option.id })}
+              >
+                <span
+                  class="mb-2 block h-7 border border-[var(--color-line)] bg-[var(--color-paper-2)]"
+                  style="border-radius: {option.id === 'sharp'
+                    ? '2px'
+                    : option.id === 'soft'
+                      ? '10px'
+                      : option.id === 'round'
+                        ? '16px'
+                        : '999px'};"
+                ></span>
+                <span class="block text-[13px] font-medium text-ink">{option.label}</span>
+                <span class="block text-[11px] text-mute">{option.caption}</span>
+              </button>
+            {/each}
+          </div>
+        </div>
+
+        <div>
+          <h4 class="text-[13px] font-medium text-ink">Panels</h4>
+          <p class="mt-0.5 text-[12px] text-mute">Solid panels, or see-through glass over the background.</p>
+          <div class="mt-3 grid grid-cols-2 gap-2.5">
+            {#each SURFACE_OPTIONS as option (option.id)}
+              <button
+                type="button"
+                class="overflow-hidden rounded-[var(--radius-lg)] border-2 text-left transition-colors duration-150 {value.surface ===
+                option.id
+                  ? 'border-[var(--color-ink)]'
+                  : 'border-[var(--color-line)] hover:border-[var(--color-mute-2)]'}"
+                aria-pressed={value.surface === option.id}
+                on:click={() => patch({ surface: option.id })}
+              >
+                <div
+                  class="relative h-20 px-3 py-3"
+                  style={option.id === 'glass'
+                    ? `background:
+                        radial-gradient(120px 80px at 20% 20%, color-mix(in oklab, var(--color-accent) 45%, transparent), transparent),
+                        linear-gradient(135deg, #1a1a1a, #0d0d0d);`
+                    : 'background: var(--color-paper-2);'}
+                >
+                  <div
+                    class="h-full rounded-[var(--radius-md)] border border-[var(--color-line)] px-3 py-2"
+                    style={option.id === 'glass'
+                      ? 'background: color-mix(in oklab, #ffffff 18%, transparent); backdrop-filter: blur(10px);'
+                      : 'background: var(--color-paper);'}
+                  >
+                    <span class="block h-1.5 w-[66%] rounded-full bg-[var(--color-mute-2)] opacity-50"></span>
+                    <span class="mt-1.5 block h-1.5 w-1/2 rounded-full bg-[var(--color-mute-2)] opacity-35"></span>
+                  </div>
+                </div>
+                <div class="border-t border-[var(--color-line)] bg-[var(--color-paper)] px-3 py-2.5">
+                  <span class="block text-[13px] font-medium text-ink">{option.label}</span>
+                  <span class="block text-[11px] text-mute">{option.caption}</span>
+                </div>
+              </button>
+            {/each}
+          </div>
+        </div>
+      </div>
+    {/if}
   </div>
 </section>

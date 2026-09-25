@@ -105,37 +105,63 @@ export const ACCENT_OPTIONS = [
 ];
 
 export const RADIUS_OPTIONS = [
-  { id: 'sharp', label: 'Sharp', caption: 'Tight corners' },
-  { id: 'soft', label: 'Soft', caption: 'Default radius' },
-  { id: 'round', label: 'Round', caption: 'Friendlier curves' },
-  { id: 'pill', label: 'Pill', caption: 'Very rounded' }
+  { id: 'sharp', label: 'Sharp', caption: 'Square corners' },
+  { id: 'soft', label: 'Soft', caption: 'Slightly rounded' },
+  { id: 'round', label: 'Round', caption: 'More rounded' },
+  { id: 'pill', label: 'Pill', caption: 'Fully rounded' }
 ];
 
 export const SURFACE_OPTIONS = [
-  { id: 'solid', label: 'Solid', caption: 'Opaque panels' },
-  { id: 'glass', label: 'Glass', caption: 'Frosted, translucent' }
+  { id: 'solid', label: 'Solid', caption: 'Easiest to read' },
+  { id: 'glass', label: 'Glass', caption: 'See-through, frosted' }
 ];
 
 export const BACKGROUND_OPTIONS = [
-  { id: 'none', label: 'None', caption: 'Clean flat wash' },
-  { id: 'grid', label: 'Grid', caption: 'Subtle blueprint lines' },
-  { id: 'dots', label: 'Dots', caption: 'Soft dotted field' },
-  { id: 'icons', label: 'Icons', caption: 'Vault watermark pattern' },
-  { id: 'mesh', label: 'Mesh', caption: 'Soft SVG blobs' },
-  { id: 'topo', label: 'Topo', caption: 'Contour line map' },
-  { id: 'aurora', label: 'Aurora', caption: 'Animated gradients' },
+  { id: 'none', label: 'None', caption: 'Plain background' },
+  { id: 'grid', label: 'Grid', caption: 'Faint grid lines' },
+  { id: 'dots', label: 'Dots', caption: 'Faint dot pattern' },
+  { id: 'icons', label: 'Icons', caption: 'Faint lock pattern' },
+  { id: 'mesh', label: 'Mesh', caption: 'Soft color blobs' },
+  { id: 'topo', label: 'Topo', caption: 'Map-style lines' },
+  { id: 'aurora', label: 'Aurora', caption: 'Moving color glow' },
   { id: 'beams', label: 'Beams', caption: 'Diagonal light streaks' }
 ];
 
 export const CTA_OPTIONS = [
-  { id: 'ink', label: 'Ink', caption: 'Solid brand black/white' },
-  { id: 'accent', label: 'Accent', caption: 'Filled with theme color' },
-  { id: 'soft', label: 'Soft', caption: 'Tinted quiet fill' },
-  { id: 'outline', label: 'Outline', caption: 'Bordered emphasis' },
-  { id: 'glow', label: 'Glow', caption: 'Accent with bloom' },
-  { id: 'gradient', label: 'Gradient', caption: 'Two-tone CTA wash' },
-  { id: 'mesh', label: 'Mesh', caption: 'Animated color bloom' }
+  { id: 'ink', label: 'Ink', caption: 'Black or white' },
+  { id: 'accent', label: 'Accent', caption: 'Your accent color' },
+  { id: 'soft', label: 'Soft', caption: 'Light tint' },
+  { id: 'outline', label: 'Outline', caption: 'Border only' },
+  { id: 'glow', label: 'Glow', caption: 'Color with a soft glow' },
+  { id: 'gradient', label: 'Gradient', caption: 'Two-tone color' },
+  { id: 'mesh', label: 'Mesh', caption: 'Moving color glow' }
 ];
+
+/** The themes shown up front; the rest live under "More options". */
+export const FEATURED_THEME_IDS = ['classic', 'midnight', 'ocean-breeze', 'warm-sand', 'rose-soft', 'violet-glow'];
+
+const LOOK_KEYS = /** @type {const} */ (['accent', 'radius', 'surface', 'background', 'cta']);
+
+/**
+ * Everything except light/dark. Themes and "Reset" change the look but keep
+ * the user's Light / Dark / System choice.
+ * @param {AppearancePrefs} a
+ * @param {AppearancePrefs} b
+ */
+export function sameLook(a, b) {
+  return LOOK_KEYS.every((key) => a?.[key] === b?.[key]);
+}
+
+/**
+ * @param {AppearancePrefs} current
+ * @param {Partial<AppearancePrefs>} look
+ * @returns {AppearancePrefs}
+ */
+export function withLook(current, look) {
+  const next = { ...current };
+  for (const key of LOOK_KEYS) if (look?.[key]) next[key] = look[key];
+  return next;
+}
 
 /** Curated mixes users can apply in one tap, then tweak. */
 export const THEME_PRESETS = [
