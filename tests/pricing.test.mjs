@@ -148,3 +148,23 @@ test('homepage and /pricing render the same plan cards from pricing.js', () => {
   assert.match(landing, /<PlanCards bind:interval=\{billingInterval\} headingLevel=\{3\} listLabel="plan includes" \/>/);
   assert.doesNotMatch(landing, /\$4\.99|\$49\b/, 'homepage prices must come from pricing.js');
 });
+
+test('onboarding and paywall plan copy comes from pricing.js and stays accurate', async () => {
+  const { billingOptions, onboardingSteps, paywallFeatures } = await import('../src/lib/redesign/demo-data.js');
+  const yearly = premiumPricing('yearly');
+  const monthly = premiumPricing('monthly');
+  const option = (id) => billingOptions.find((o) => o.id === id);
+
+  assert.equal(option('yearly').price, `${yearly.perMonthLabel}/mo`);
+  assert.equal(option('yearly').save, yearly.savingsLabel);
+  assert.equal(option('yearly').badge, `${yearly.trialDays} days free`);
+  assert.equal(option('monthly').price, `${monthly.perMonthLabel}/mo`);
+  assert.equal(paywallFeatures.some((f) => /reminder/i.test(f)), false, 'reminders are not a Premium feature');
+
+  // Vaults unlock with a 4-digit PIN or Google sign-in; sync is Premium-only.
+  const copy = JSON.stringify(onboardingSteps);
+  assert.doesNotMatch(copy, /your password|password-derived/i);
+  assert.match(copy, /PIN/);
+  assert.match(copy, /Google sign-in is a convenience mode/);
+  assert.equal(onboardingSteps.at(-1).id, 'plan');
+});

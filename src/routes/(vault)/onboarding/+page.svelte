@@ -17,6 +17,7 @@
     bind:step
     isUnlocked={snap.isUnlocked}
     billingBusy={snap.billingBusy}
+    billingMessage={snap.billingMessage}
     on:createVault={(e) => vault.createVaultFromOnboarding(e.detail)}
     on:checkout={(e) => vault.beginCheckout('premium', e.detail)}
     on:finish={(e) => vault.finishOnboarding(e.detail)}
