@@ -23,7 +23,7 @@
     {
       question: 'Is this an AI username generator?',
       answer:
-        'No model is involved. It mixes hand-picked word lists with each platform’s naming rules, right in your browser. That is why every result fits: AI chatbots often suggest names that are too long or use characters the platform rejects.'
+        'Yes. Describe a vibe and press Generate with AI: Google’s Gemma 4 model, running on Cloudflare Workers AI, suggests names, and every one is checked against the platform’s length and character rules before you see it. The quick ideas below the box come from word lists in your browser, with no AI involved.'
     },
     {
       question: 'Can I put my own name in it?',
@@ -37,7 +37,8 @@
     },
     {
       question: 'Is the username generator free?',
-      answer: 'Yes. No signup, no limit, and nothing you type is sent to a server.'
+      answer:
+        'Yes, with no signup. Quick ideas are unlimited and never leave your browser. AI ideas are free too, with a short cooldown if you generate very fast. The description you type for AI is sent only to make the names and is not stored.'
     }
   ];
 </script>
@@ -46,13 +47,30 @@
   {page}
   {faqs}
   faqHeading="Username generator questions"
-  kicker="Username generator"
-  heading="Gaming username generator"
-  lede="Get username and gamertag ideas that already fit the rules for Roblox, Fortnite, Xbox, PlayStation, Discord, Minecraft, and Twitch. Pick a style, add your name if you like, and copy."
+  kicker="AI username generator"
+  heading="AI username generator for gamers"
+  lede="Describe the vibe you want and get AI username ideas that already fit the rules for Roblox, Fortnite, Xbox, PlayStation, Discord, Minecraft, and Twitch. Or grab instant ideas, add your name, and copy."
 >
   <svelte:fragment slot="tool"><UsernameGeneratorTool /></svelte:fragment>
 
   <section class="tool-section">
+    <div>
+      <h2>How the AI username generator works</h2>
+      <ol>
+        <li>Describe a vibe in a few words: “icy sniper”, “cozy frog who loves tea”, “chaotic goblin energy”.</li>
+        <li>Pick your platform. The AI gets that platform’s rules, your style, and your name if you added one.</li>
+        <li>Google’s Gemma 4 model on Cloudflare Workers AI suggests about 20 names.</li>
+        <li>We check every suggestion against the platform’s length and character rules and a word filter, and show you the ones that pass.</li>
+      </ol>
+      <p>
+        That last step is the difference from asking a chatbot. Chatbots happily suggest a 19-character Xbox gamertag or a
+        Roblox name with two underscores. Here, a name that breaks the rules never reaches you. What you type for AI is
+        used only to make the names and is not stored.
+      </p>
+    </div>
+  </section>
+
+  <section class="tool-section alt">
     <div>
       <h2>Username rules by platform</h2>
       <p>Every platform limits length and characters differently. These are the rules the generator follows.</p>
@@ -82,12 +100,12 @@
       <p>
         Want ideas tuned to one game? Try the <a href="/roblox-username-generator">Roblox username generator</a>, the
         <a href="/fortnite-name-generator">Fortnite name generator</a>, or the
-        <a href="/gamertag-generator">Xbox and PS5 gamertag generator</a>.
+        <a href="/gamertag-generator">AI gamertag generator for Xbox and PS5</a>.
       </p>
     </div>
   </section>
 
-  <section class="tool-section alt">
+  <section class="tool-section">
     <div>
       <h2>How to pick a name you will not regret</h2>
       <ul>
@@ -100,7 +118,7 @@
     </div>
   </section>
 
-  <section class="tool-section">
+  <section class="tool-section alt">
     <div>
       <h2>Got a name? Lock down the account</h2>
       <p>

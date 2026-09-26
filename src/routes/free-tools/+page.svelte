@@ -60,7 +60,8 @@
         </h1>
         <p class="mt-5 max-w-2xl text-[18px] leading-relaxed text-mute">
           Make a strong password, test the one you have, get a 2FA code, find a username that fits, or catch a verification
-          email. No signup. The password, 2FA, and username tools run entirely in your browser.
+          email. No signup. The password and 2FA tools run entirely in your browser, and the username generator adds AI ideas
+          when you ask for them.
         </p>
       </div>
     </section>

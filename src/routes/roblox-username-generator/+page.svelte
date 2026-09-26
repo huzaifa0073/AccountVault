@@ -27,8 +27,9 @@
         'We cannot see Roblox’s list of taken names. Every idea fits Roblox’s rules; Roblox tells you straight away if one is taken. Tap More names for a fresh batch.'
     },
     {
-      question: 'Is this Roblox username generator free?',
-      answer: 'Yes. No signup and no limits. It runs in your browser and does not need your Roblox login.'
+      question: 'Can AI make Roblox usernames?',
+      answer:
+        'Yes. Describe a vibe and press Generate with AI. The AI suggests names, and we keep only the ones that fit Roblox’s rules: 3–20 characters, letters and numbers, one underscore at most. It is free, needs no signup, and never asks for your Roblox login.'
     }
   ];
 </script>
@@ -39,9 +40,13 @@
   faqHeading="Roblox username questions"
   kicker="Roblox username generator"
   heading="Roblox username generator"
-  lede="Username ideas that fit Roblox’s rules out of the box: 3–20 characters, letters and numbers, and no more than one underscore. Try aesthetic, funny, sweaty, or short 4–6 letter names."
+  lede="Describe a vibe for AI ideas, or grab instant ones. Every name fits Roblox’s rules: 3–20 characters, letters and numbers, and no more than one underscore. Try aesthetic, funny, sweaty, or short 4–6 letter names."
 >
-  <svelte:fragment slot="tool"><UsernameGeneratorTool platformIds={['roblox']} defaultVibe="cute" /></svelte:fragment>
+  <svelte:fragment slot="tool"><UsernameGeneratorTool
+      platformIds={['roblox']}
+      defaultVibe="cute"
+      examples={['aesthetic cloud angel', 'obby speedrunner', 'cute strawberry cat', 'rare 5 letter name']}
+    /></svelte:fragment>
 
   <section class="tool-section">
     <div>

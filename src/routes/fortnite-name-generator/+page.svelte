@@ -26,6 +26,11 @@
         'On consoles, Fortnite can show your PlayStation or Xbox name instead of your Epic display name. If you want one name everywhere, use the same idea on your console account too.'
     },
     {
+      question: 'Is there an AI Fortnite name generator?',
+      answer:
+        'This is one. Describe the vibe, like “cracked sniper” or “funny default skin”, and press Generate with AI. Names that break Epic’s 3–16 character rule never show up.'
+    },
+    {
       question: 'Are these Fortnite names available?',
       answer:
         'We cannot check Epic’s list of taken names. Each idea fits the rules; Epic tells you if one is taken when you save it. Turn on Add numbers to improve your odds.'
@@ -39,9 +44,13 @@
   faqHeading="Fortnite name questions"
   kicker="Fortnite name generator"
   heading="Fortnite name generator"
-  lede="Sweaty, funny, and clean Fortnite name ideas that fit Epic’s display name rules. Add your own name or tag, pick a style, and copy the one you like."
+  lede="Describe a vibe and get sweaty, funny, or clean Fortnite names from AI, or grab instant ideas. Every name fits Epic’s display name rules. Add your name or tag and copy the one you like."
 >
-  <svelte:fragment slot="tool"><UsernameGeneratorTool platformIds={['fortnite']} defaultVibe="sweaty" /></svelte:fragment>
+  <svelte:fragment slot="tool"><UsernameGeneratorTool
+      platformIds={['fortnite']}
+      defaultVibe="sweaty"
+      examples={['sweaty box fighter', 'cracked sniper', 'funny default skin', 'clean one-word name']}
+    /></svelte:fragment>
 
   <section class="tool-section">
     <div>

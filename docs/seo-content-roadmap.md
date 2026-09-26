@@ -41,7 +41,7 @@ Temp email, burner numbers, authenticator, gaming PWM, account storage — **alr
 
 Shipped 2026-09-25: `/free-tools` hub, password generator, password strength checker (with Have I Been Pwned k-anonymity leak check), 2FA/TOTP code generator, username generator plus Roblox, Fortnite, and Xbox/PSN gamertag variants. Keywords were picked from Google autocomplete, not invented volumes. See `docs/seo-strategy.md` → Free tools.
 
-Candidates next, only once Search Console shows the tools getting impressions: more platform username pages (Discord, Minecraft, Valorant Riot ID) with platform-specific rules, and a real AI username mode (needs a Workers AI binding in the Pages dashboard; label it AI only then).
+Candidates next, only once Search Console shows the tools getting impressions: more platform username pages (Discord, Minecraft, Valorant Riot ID) with platform-specific rules, Platform username pages could add Discord, Minecraft, and Valorant Riot ID later. The AI username mode shipped 2026-09-25 as a separate Worker, so the Pages project did not need an AI binding.
 
 ## P4 — Emerging / trending
 

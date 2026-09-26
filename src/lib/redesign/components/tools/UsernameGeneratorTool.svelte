@@ -3,13 +3,16 @@
   import Button from '../Button.svelte';
   import CopyButton from '../CopyButton.svelte';
   import Toggle from '../Toggle.svelte';
-  import { IconCheck, IconRefresh } from '../../icons.js';
+  import { IconCheck, IconRefresh, IconSparkles } from '../../icons.js';
   import { PLATFORMS, VIBES, explainName, generateUsernames } from '$lib/free-tools/usernames.js';
+  import { AI_MODEL_LABEL, PROMPT_MAX, requestAiNames } from '$lib/free-tools/ai-usernames.js';
 
   /** Platform ids to offer, in order. */
   export let platformIds = ['any', 'roblox', 'fortnite', 'xbox', 'playstation', 'discord', 'minecraft', 'twitch'];
   export let defaultPlatform = platformIds[0];
   export let defaultVibe = 'sweaty';
+  /** Tappable prompt ideas for the AI box. */
+  export let examples = ['icy sniper', 'cozy frog who loves tea', 'chaotic goblin energy', 'space pirate'];
 
   let platform = defaultPlatform;
   let vibe = defaultVibe;
@@ -20,13 +23,55 @@
   let names = [];
   let ready = false;
   let checkName = '';
+  let aiPrompt = '';
+  let aiBusy = false;
+  let aiNote = '';
+  /** Where the visible names came from. */
+  let source = /** @type {'quick' | 'ai'} */ ('quick');
 
   $: current = PLATFORMS[platform] || PLATFORMS.any;
+  // Any setting change shows fresh instant ideas; the AI only runs on request.
   $: if (ready) regenerate(platform, vibe, keyword, numbers, short);
   $: checkResult = checkName.trim() ? explainName(checkName.trim(), platform) : '';
 
   function regenerate(..._deps) {
     names = generateUsernames({ platform, vibe, keyword, numbers, short, count: 12 });
+    source = 'quick';
+  }
+
+  async function generateWithAi() {
+    const prompt = aiPrompt.trim();
+    if (!prompt && !keyword.trim()) {
+      aiNote = 'Describe the vibe first, like “icy sniper” or “cozy frog”.';
+      return;
+    }
+    aiBusy = true;
+    aiNote = '';
+    try {
+      const aiNames = await requestAiNames({ prompt, platform, vibe, keyword, numbers, short });
+      if (aiNames.length) {
+        names = aiNames;
+        source = 'ai';
+      } else {
+        aiNote = 'The AI did not come up with names that fit. Try another description.';
+      }
+    } catch (error) {
+      const status = /** @type {{ status?: number }} */ (error).status;
+      aiNote =
+        status === 429
+          ? 'You are going fast. Try the AI again in a minute.'
+          : status === 400
+            ? /** @type {Error} */ (error).message
+            : 'The AI is busy right now. Try again in a moment.';
+    } finally {
+      aiBusy = false;
+    }
+  }
+
+  /** @param {string} example */
+  function useExample(example) {
+    aiPrompt = example;
+    generateWithAi();
   }
 
   onMount(() => {
@@ -35,7 +80,45 @@
 </script>
 
 <div class="min-w-0 rounded-[22px] border border-[var(--color-line)] bg-[var(--color-paper-2)] p-5 md:p-7">
-  <div class="grid gap-4 sm:grid-cols-2">
+  <form class="rounded-[16px] border border-[var(--color-line)] bg-[var(--color-paper)] p-4" on:submit|preventDefault={generateWithAi}>
+    <label for="un-ai" class="flex items-center gap-1.5 text-[13px] font-medium text-ink">
+      <IconSparkles size={15} stroke={1.8} /> Describe your vibe for AI ideas
+    </label>
+    <div class="mt-2 flex flex-col gap-2 sm:flex-row">
+      <input
+        id="un-ai"
+        class="h-11 w-full min-w-0 rounded-[12px] sm:flex-1 border border-[var(--color-line)] bg-[var(--color-paper-2)] px-3 text-[14px] text-ink placeholder:text-mute-2 focus:border-[var(--color-ink)] focus:outline-none"
+        type="text"
+        maxlength={PROMPT_MAX}
+        autocomplete="off"
+        placeholder="icy sniper, cold and quiet"
+        bind:value={aiPrompt}
+      />
+      <Button type="submit" disabled={aiBusy}>
+        <IconSparkles size={16} stroke={1.8} />
+        {aiBusy ? 'Thinking…' : 'Generate with AI'}
+      </Button>
+    </div>
+    <div class="mt-3 flex flex-wrap gap-2" role="group" aria-label="Example descriptions">
+      {#each examples as example}
+        <button
+          type="button"
+          class="h-7 rounded-full border border-[var(--color-line)] px-2.5 text-[12px] text-mute transition-colors hover:text-ink disabled:opacity-50"
+          disabled={aiBusy}
+          on:click={() => useExample(example)}>{example}</button
+        >
+      {/each}
+    </div>
+    {#if aiNote}
+      <p class="mt-3 text-[13px] text-ink" role="status">{aiNote}</p>
+    {/if}
+    <p class="mt-3 text-[12px] leading-relaxed text-mute">
+      AI ideas come from {AI_MODEL_LABEL}. What you type here is sent to make the names and is not stored. Every name is
+      checked against the platform’s rules before you see it.
+    </p>
+  </form>
+
+  <div class="mt-5 grid gap-4 sm:grid-cols-2">
     {#if platformIds.length > 1}
       <div>
         <label for="un-platform" class="text-[13px] font-medium text-ink">Platform</label>
@@ -86,8 +169,10 @@
   </div>
 
   <div class="mt-6 flex items-center justify-between gap-3">
-    <p class="text-[13px] font-medium text-ink">Ideas for {current.label}</p>
-    <Button size="sm" variant="secondary" on:click={() => regenerate()}>
+    <p class="flex items-center gap-1.5 text-[13px] font-medium text-ink">
+      {#if source === 'ai'}<IconSparkles size={15} stroke={1.8} /> AI ideas for {current.label}{:else}Quick ideas for {current.label}{/if}
+    </p>
+    <Button size="sm" variant="secondary" disabled={aiBusy} on:click={() => (source === 'ai' ? generateWithAi() : regenerate())}>
       <IconRefresh size={15} stroke={1.8} /> More names
     </Button>
   </div>
@@ -136,6 +221,6 @@
   </div>
 
   <p class="mt-5 text-[12px] leading-relaxed text-mute">
-    Names are made in your browser from word lists and each platform’s rules. We cannot see whether a name is taken.
+    Quick ideas are made in your browser from word lists and each platform’s rules. We cannot see whether a name is taken.
   </p>
 </div>

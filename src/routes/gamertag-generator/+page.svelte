@@ -27,6 +27,11 @@
         'Modern gamertags can be shared. If someone already has the name, Xbox adds a suffix like #1234 to tell you apart. Pick a less common name if you want it without a suffix.'
     },
     {
+      question: 'How does the AI gamertag generator work?',
+      answer:
+        'You describe a vibe, the AI suggests about 20 gamertags, and we drop any that break the rules for your console. On Xbox that means over 12 characters or not starting with a letter.'
+    },
+    {
       question: 'Are these gamertags available?',
       answer:
         'We cannot check Xbox or PlayStation. Every idea fits the rules for the platform you picked; the console tells you straight away if a name is taken.'
@@ -38,11 +43,15 @@
   {page}
   {faqs}
   faqHeading="Gamertag questions"
-  kicker="Gamertag generator"
-  heading="Gamertag generator for Xbox and PlayStation"
-  lede="Gamertag ideas that fit the rules: up to 12 characters on Xbox and 3–16 on PlayStation. Choose your console, pick a style, add your name if you like, and copy."
+  kicker="AI gamertag generator"
+  heading="AI gamertag generator for Xbox and PlayStation"
+  lede="Describe a vibe for AI gamertag ideas, or grab instant ones. Every idea fits the rules: up to 12 characters on Xbox and 3–16 on PlayStation. Choose your console, add your name if you like, and copy."
 >
-  <svelte:fragment slot="tool"><UsernameGeneratorTool platformIds={['xbox', 'playstation']} defaultVibe="sweaty" /></svelte:fragment>
+  <svelte:fragment slot="tool"><UsernameGeneratorTool
+      platformIds={['xbox', 'playstation']}
+      defaultVibe="sweaty"
+      examples={['stealthy shooter', 'chill racing gamer', 'retro arcade legend', 'funny couch co-op']}
+    /></svelte:fragment>
 
   <section class="tool-section">
     <div>

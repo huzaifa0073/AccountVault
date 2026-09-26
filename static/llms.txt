@@ -20,10 +20,10 @@ It is not Scouts Canada, MyScouts, Scoutbook, Skout, or Help Scout. Searches for
 - Password generator (random 12/16/20+ characters or passphrases): https://loginscout.com/password-generator
 - Password strength checker (time to crack, pattern-aware, optional Have I Been Pwned leak check): https://loginscout.com/password-strength-checker
 - 2FA code generator (TOTP codes from a setup key or otpauth link): https://loginscout.com/2fa-code-generator
-- Gaming username generator (names that fit Roblox, Fortnite, Xbox, PSN, Discord, Minecraft, Twitch rules): https://loginscout.com/username-generator
-- Roblox username generator: https://loginscout.com/roblox-username-generator
-- Fortnite name generator: https://loginscout.com/fortnite-name-generator
-- Xbox and PS5 gamertag generator: https://loginscout.com/gamertag-generator
+- AI username generator for gamers (describe a vibe; Gemma 4 on Cloudflare Workers AI suggests names, each checked against Roblox, Fortnite, Xbox, PSN, Discord, Minecraft, or Twitch rules; instant word-list ideas too): https://loginscout.com/username-generator
+- Roblox username generator with AI: https://loginscout.com/roblox-username-generator
+- Fortnite name generator with AI: https://loginscout.com/fortnite-name-generator
+- AI gamertag generator for Xbox and PS5: https://loginscout.com/gamertag-generator
 - Free temp mail (one disposable inbox a day, 15 minutes): https://loginscout.com/free-temp-mail
 
 ## Tools

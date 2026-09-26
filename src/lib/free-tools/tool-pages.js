@@ -9,7 +9,7 @@ export const FREE_TOOLS_HUB = {
   name: 'Free tools',
   metaTitle: 'Free Security Tools for Gamers, No Signup | LoginScout',
   description:
-    'Free password generator, strength checker, 2FA code generator, username generator, and temp mail. Every tool runs in your browser with no signup.',
+    'Free password generator, strength checker, 2FA code generator, AI username generator, and temp mail for gamers. No signup, and passwords stay in your browser.',
   lastmod: '2026-09-25'
 };
 
@@ -63,11 +63,11 @@ export const toolPages = [
   },
   {
     path: '/username-generator',
-    name: 'Username generator',
-    short: 'Gamer usernames that fit Roblox, Fortnite, Xbox, PSN, and Discord rules.',
-    metaTitle: 'Gaming Username Generator: Names That Fit Every Platform | LoginScout',
+    name: 'AI username generator',
+    short: 'Describe a vibe and get AI names that fit Roblox, Fortnite, Xbox, PSN, and Discord rules.',
+    metaTitle: 'AI Username Generator for Gamers: Names That Fit | LoginScout',
     description:
-      'Generate gaming usernames that fit Roblox, Fortnite, Xbox, PlayStation, Discord, and Minecraft rules. Pick a vibe, add your name, and copy.',
+      'Describe a vibe and get AI username ideas that fit Roblox, Fortnite, Xbox, PlayStation, Discord, and Minecraft rules, or grab instant ideas. Free, no signup.',
     category: 'UtilitiesApplication',
     lastmod: '2026-09-25',
     family: 'username'
@@ -76,9 +76,9 @@ export const toolPages = [
     path: '/roblox-username-generator',
     name: 'Roblox username generator',
     short: 'Roblox names with 3–20 characters and at most one underscore.',
-    metaTitle: 'Roblox Username Generator: Ideas That Fit the Rules | LoginScout',
+    metaTitle: 'Roblox Username Generator with AI: Names That Fit | LoginScout',
     description:
-      'Roblox username ideas that fit the rules: 3–20 characters, letters, numbers, and one underscore. Short, aesthetic, funny, and sweaty styles.',
+      'Roblox username ideas from AI or instant word lists, all within the rules: 3–20 characters, letters, numbers, one underscore. Short, aesthetic, and funny.',
     category: 'UtilitiesApplication',
     lastmod: '2026-09-25',
     family: 'username'
@@ -87,20 +87,20 @@ export const toolPages = [
     path: '/fortnite-name-generator',
     name: 'Fortnite name generator',
     short: 'Sweaty, funny, and clean Epic display names of 3–16 characters.',
-    metaTitle: 'Fortnite Name Generator: Sweaty and Funny Epic Names | LoginScout',
+    metaTitle: 'Fortnite Name Generator with AI: Sweaty and Funny Names | LoginScout',
     description:
-      'Sweaty, funny, and clean Fortnite name ideas that fit Epic’s 3–16 character display name rules. Add your name, pick a vibe, and copy.',
+      'Describe a vibe and get sweaty, funny, or clean Fortnite names from AI, all within Epic’s 3–16 character display name rules. Add your name and copy.',
     category: 'UtilitiesApplication',
     lastmod: '2026-09-25',
     family: 'username'
   },
   {
     path: '/gamertag-generator',
-    name: 'Gamertag generator',
-    short: 'Xbox gamertags up to 12 characters and PSN IDs of 3–16.',
-    metaTitle: 'Gamertag Generator for Xbox and PS5: Names That Fit | LoginScout',
+    name: 'AI gamertag generator',
+    short: 'AI gamertags for Xbox (up to 12 characters) and PSN IDs (3–16).',
+    metaTitle: 'AI Gamertag Generator for Xbox and PS5: Names That Fit | LoginScout',
     description:
-      'Xbox and PS5 gamertag ideas that fit the rules: up to 12 characters on Xbox, 3–16 on PlayStation. Sweaty, funny, and aesthetic styles.',
+      'AI gamertag ideas that fit the rules: up to 12 characters on Xbox, 3–16 on PlayStation. Describe a vibe or pick a style, add your name, and copy.',
     category: 'UtilitiesApplication',
     lastmod: '2026-09-25',
     family: 'username'

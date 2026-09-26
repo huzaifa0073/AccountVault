@@ -107,7 +107,7 @@
         { href: '/password-generator', label: 'Password generator' },
         { href: '/password-strength-checker', label: 'Password strength checker' },
         { href: '/2fa-code-generator', label: '2FA code generator' },
-        { href: '/username-generator', label: 'Username generator' },
+        { href: '/username-generator', label: 'AI username generator' },
         { href: '/free-temp-mail', label: 'Free temp mail (no signup)' }
       ]
     },

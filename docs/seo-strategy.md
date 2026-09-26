@@ -67,7 +67,7 @@ Real in-browser tools that match popular "generator" / "checker" searches and le
 | `/free-temp-mail` | "temp mail generator", "email generator with inbox" (title retargeted 2026-09-25) |
 | `/ai-scams-targeting-gamers` | "ai scams 2026" with a game-account angle |
 
-Rules: never call a tool "AI" unless a model actually runs it. Username pages stay distinct by platform (rules, name-change policy, tips); do not add near-copies per game without platform-specific facts.
+Rules: never call a tool "AI" unless a model actually runs it. The username family is AI-backed since 2026-09-25: `workers/ai-usernames` (Gemma 4 on Workers AI, deployed with `npm run deploy:ai-usernames`, served from `loginscout-ai-usernames.bluep0073.workers.dev`, CORS limited to LoginScout origins, 6 requests/min per IP). Every AI name is re-checked against platform rules and a word filter (`src/lib/free-tools/ai-usernames.js`). Password, strength, and 2FA tools stay local-only; never send secrets to the AI. Username pages stay distinct by platform (rules, name-change policy, tips); do not add near-copies per game without platform-specific facts.
 
 ### Long-tail / questions
 

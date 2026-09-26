@@ -55,10 +55,10 @@ export const footerGroups = [
       { href: '/password-generator', label: 'Password generator' },
       { href: '/password-strength-checker', label: 'Password strength checker' },
       { href: '/2fa-code-generator', label: '2FA code generator' },
-      { href: '/username-generator', label: 'Username generator' },
+      { href: '/username-generator', label: 'AI username generator' },
       { href: '/roblox-username-generator', label: 'Roblox username generator' },
       { href: '/fortnite-name-generator', label: 'Fortnite name generator' },
-      { href: '/gamertag-generator', label: 'Gamertag generator' },
+      { href: '/gamertag-generator', label: 'AI gamertag generator' },
       { href: '/free-temp-mail', label: 'Free temp mail' }
     ]
   },

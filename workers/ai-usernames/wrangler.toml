@@ -1,0 +1,37 @@
+name = "loginscout-ai-usernames"
+main = "src/index.js"
+compatibility_date = "2026-07-21"
+account_id = "6ad108657877669406a41cc47fe2b254"
+workers_dev = true
+
+# AI ideas for the /username-generator family of pages. Lives on the Pages
+# account (not the account that owns loginscout.com DNS), so it is served from
+# workers.dev and called cross-origin; CORS only allows LoginScout origins.
+#
+#   npm run deploy:ai-usernames
+#
+# Cost control: every request is rate limited per IP and overall (per
+# Cloudflare location), and output is capped at max_tokens in src/index.js.
+
+[ai]
+binding = "AI"
+remote = true
+
+[[ratelimits]]
+name = "PER_IP"
+namespace_id = "73011"
+
+  [ratelimits.simple]
+  limit = 6
+  period = 60
+
+[[ratelimits]]
+name = "ALL_USERS"
+namespace_id = "73012"
+
+  [ratelimits.simple]
+  limit = 120
+  period = 60
+
+[observability]
+enabled = true

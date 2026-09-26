@@ -117,8 +117,8 @@
         <li>You cannot check how “random” the answer really was.</li>
       </ul>
       <p>
-        This generator uses your browser’s cryptographic random generator and runs entirely on your device. If you want AI in
-        the loop at all, use it for the fun part, like a <a href="/username-generator">username</a>, not the secret.
+        This generator uses your browser’s cryptographic random generator and runs entirely on your device. Save AI for the
+        fun part: the <a href="/username-generator">AI username generator</a> is great at names, and names are public anyway.
       </p>
     </div>
   </section>
