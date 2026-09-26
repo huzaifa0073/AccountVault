@@ -34,6 +34,12 @@ import {
 import { json, normalizeUsername, readSession } from '../_shared/auth.js';
 import { ensureBillingTables, PLAN_LIMITS } from '../_shared/billing.js';
 import { burnerPeriodKey, ensureBurnerTables } from '../_shared/burner-quota.js';
+import {
+  deletePermanentSent,
+  listPermanentSent,
+  outboundProviderStatus,
+  sendPermanentMailboxEmail
+} from '../_shared/outbound-mail.js';
 import { ensureTempMailTables } from '../_shared/temp-mail.js';
 import {
   adminOwnerId,
@@ -391,6 +397,27 @@ export async function onRequestPost({ request, env }) {
       return json({ ok: true, ...deleted });
     }
 
+    if (action === 'outboundStatus') {
+      return json({ ok: true, outbound: outboundProviderStatus(env) });
+    }
+
+    if (action === 'sendPermanentMail') {
+      const sent = await sendPermanentMailboxEmail(env, admin.email, body);
+      return json({ ...sent, ok: true });
+    }
+
+    if (action === 'permanentSent') {
+      return json({ ok: true, sent: await listPermanentSent(env, body.address, body.limit, body.offset) });
+    }
+
+    if (action === 'deletePermanentSent') {
+      const deleted = await deletePermanentSent(env, {
+        address: body.address,
+        messageId: body.messageId || body.id
+      });
+      return json({ ok: true, ...deleted });
+    }
+
     if (action === 'assignPermanentMailbox') {
       const assigned = await assignPermanentMailbox(env, {
         address: body.address,
@@ -501,7 +528,7 @@ export async function onRequestPost({ request, env }) {
     return json({ error: 'Unknown admin action.' }, 400);
   } catch (error) {
     return json(
-      { error: error?.message || 'Admin request failed.' },
+      { error: error?.message || 'Admin request failed.', ...(error?.code ? { code: error.code } : {}) },
       Number(error?.status) || 500
     );
   }

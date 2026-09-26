@@ -13,6 +13,7 @@
   import AdminNumbers from '../components/AdminNumbers.svelte';
   import AdminSharedAccountCard from '../components/AdminSharedAccountCard.svelte';
   import AdminMailbox from '../components/AdminMailbox.svelte';
+  import TempMailComposeModal from '../components/TempMailComposeModal.svelte';
   import AdminSupportSummary from '../components/support/AdminSupportSummary.svelte';
   import ThemeToggle from '../components/ThemeToggle.svelte';
   import { getRedesignTheme } from '../theme.js';
@@ -65,6 +66,17 @@
   let selectedMessageId = '';
   let inboxLoading = false;
   let inboxRequest = 0;
+  /** @type {'inbox' | 'sent'} */
+  let mailView = 'inbox';
+  /** @type {any[]} */
+  let sentMessages = [];
+  let sentLoading = false;
+  let selectedSentId = '';
+  let sentRequest = 0;
+  let composeOpen = false;
+  let composeFrom = '';
+  /** @type {null | { to?: string, subject?: string, body?: string, isReplyOrForward?: boolean }} */
+  let composeInitial = null;
 
   /** @type {any[]} */
   let sharedAccounts = [];
@@ -138,6 +150,7 @@
   ];
 
   $: selectedMessage = (inbox?.messages || []).find((message) => String(message.id) === String(selectedMessageId)) || null;
+  $: selectedSent = sentMessages.find((message) => String(message.id) === String(selectedSentId)) || null;
   $: countryOptions = countries.map((country) => ({ value: country.slug, label: country.name }));
   $: currentCountry = countries.find((country) => country.slug === selectedCountry) || null;
   $: operatorOptions = [
@@ -363,9 +376,14 @@
     const requestId = ++inboxRequest;
     error = '';
     notice = '';
+    if (!sameAddress(selectedAddress, next)) {
+      sentMessages = [];
+      selectedSentId = '';
+    }
     selectedAddress = next;
     selectedMessageId = '';
     inboxLoading = true;
+    if (mailView === 'sent') void loadSent(next);
     if (!sameAddress(inbox?.address, next)) inbox = { address: next, messages: [] };
     try {
       const data = await adminApi('permanentInbox', { address: next, limit: 100 });
@@ -383,10 +401,94 @@
 
   function closeInbox() {
     inboxRequest += 1;
+    sentRequest += 1;
     inboxLoading = false;
+    sentLoading = false;
     inbox = null;
     selectedAddress = '';
     selectedMessageId = '';
+    sentMessages = [];
+    selectedSentId = '';
+  }
+
+  async function loadSent(address = selectedAddress) {
+    const next = String(address || '').trim().toLowerCase();
+    if (!next) return;
+    const requestId = ++sentRequest;
+    sentLoading = true;
+    try {
+      const data = await adminApi('permanentSent', { address: next, limit: 100 });
+      if (requestId !== sentRequest || !sameAddress(selectedAddress, next)) return;
+      sentMessages = data.sent || [];
+      if (selectedSentId && !sentMessages.some((message) => String(message.id) === String(selectedSentId))) {
+        selectedSentId = '';
+      }
+    } catch (err) {
+      if (requestId === sentRequest) error = err?.message || 'Could not load sent messages.';
+    } finally {
+      if (requestId === sentRequest) sentLoading = false;
+    }
+  }
+
+  function setMailView(view) {
+    mailView = view === 'sent' ? 'sent' : 'inbox';
+    if (mailView === 'sent') void loadSent();
+  }
+
+  function openCompose(initial = null) {
+    composeFrom = selectedAddress || permanentMailboxes[0]?.address || '';
+    composeInitial = initial;
+    composeOpen = true;
+  }
+
+  function replyTo(message) {
+    if (!message) return;
+    const quoted = String(message.body || '').trim();
+    const when = message.receivedAt ? new Date(message.receivedAt).toLocaleDateString() : 'earlier';
+    const subject = String(message.subject || '').trim();
+    openCompose({
+      to: message.from || '',
+      subject: /^re:/i.test(subject) ? subject : `Re: ${subject || '(no subject)'}`,
+      body: quoted ? `\n\nOn ${when}, ${message.from || 'sender'} wrote:\n> ${quoted.split('\n').join('\n> ')}` : '',
+      isReplyOrForward: true
+    });
+  }
+
+  /** Adapter so the shared compose modal talks to the admin API. */
+  function composeApi(action, payload = {}) {
+    if (action === 'outbound-status') return adminApi('outboundStatus');
+    if (action === 'send') return adminApi('sendPermanentMail', payload);
+    return Promise.reject(new Error('Unsupported mail action.'));
+  }
+
+  async function handleComposeSent(event) {
+    const from = String(event.detail?.from || '').trim().toLowerCase();
+    error = '';
+    notice = from ? `Message sent from ${from}.` : 'Message sent.';
+    if (!from) return;
+    if (!sameAddress(selectedAddress, from)) await openInbox(from);
+    mailView = 'sent';
+    selectedSentId = String(event.detail?.id || '');
+    await loadSent(from);
+  }
+
+  async function deleteSent(message) {
+    if (!message?.id || !selectedAddress) return;
+    const label = message.subject || message.to || message.id;
+    if (!window.confirm(`Remove this message from Sent?\n\n${label}\n\nThis only clears it from the Sent folder. It does not unsend it.`)) return;
+    busy = true;
+    error = '';
+    notice = '';
+    try {
+      await adminApi('deletePermanentSent', { address: selectedAddress, messageId: message.id });
+      sentMessages = sentMessages.filter((item) => String(item.id) !== String(message.id));
+      if (String(selectedSentId) === String(message.id)) selectedSentId = '';
+      notice = 'Removed from Sent.';
+    } catch (err) {
+      error = err?.message || 'Could not remove the sent message.';
+    } finally {
+      busy = false;
+    }
   }
 
   async function deleteMessage(message) {
@@ -1040,8 +1142,18 @@
         {selectedMessage}
         bind:mailboxOwner
         {busy}
+        {mailView}
+        {sentMessages}
+        {sentLoading}
+        {selectedSentId}
+        {selectedSent}
         {formatDateTime}
         on:seed={seedMailboxes}
+        on:compose={() => openCompose()}
+        on:reply={(event) => replyTo(event.detail)}
+        on:view={(event) => setMailView(event.detail)}
+        on:selectSent={(event) => (selectedSentId = String(event.detail || ''))}
+        on:deleteSent={(event) => deleteSent(event.detail)}
         on:createRequest={() => {
           newMailboxOwner = mailboxOwner || adminEmail;
           createMailboxOpen = true;
@@ -1053,6 +1165,15 @@
         on:delete={(event) => deleteMessage(event.detail)}
         on:select={(event) => (selectedMessageId = String(event.detail || ''))}
         on:copy={(event) => copyText(event.detail?.value, event.detail?.label)}
+      />
+
+      <TempMailComposeModal
+        bind:open={composeOpen}
+        mailboxes={permanentMailboxes}
+        defaultFrom={composeFrom}
+        initialData={composeInitial}
+        tempMailApi={composeApi}
+        on:sent={handleComposeSent}
       />
 
       <Modal open={createMailboxOpen} title="New permanent mailbox" subtitle="Create a @loginscout.com inbox for an existing user." on:close={() => (createMailboxOpen = false)}>
