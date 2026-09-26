@@ -887,42 +887,50 @@
     background: var(--chat-header);
   }
 
+  /* Launcher pill: same fill as the site's primary buttons, photo filling the left end. */
   .sales-trigger {
     display: inline-flex;
     min-height: 48px;
     min-width: 48px;
     align-items: center;
     justify-content: center;
-    gap: 8px;
-    border: 1px solid color-mix(in oklab, var(--color-accent) 40%, var(--color-line));
+    gap: 10px;
+    border: 1px solid color-mix(in oklab, #000 12%, var(--color-cta, var(--color-accent)));
     border-radius: 999px;
-    background: var(--color-ink);
-    padding: 0 14px 0 7px;
-    color: var(--color-paper);
-    font-size: 13px;
-    font-weight: 700;
-    --chat-launcher-avatar-border: color-mix(in oklab, var(--color-paper) 72%, #16331f);
-    --chat-launcher-avatar-ring: color-mix(in oklab, var(--color-paper) 28%, transparent);
+    background: var(--color-cta, var(--color-accent));
+    padding: 0 18px 0 5px;
+    color: var(--color-cta-fg, #040b01);
+    font-size: 14px;
+    font-weight: 650;
     overflow: visible;
-    box-shadow: 0 12px 30px color-mix(in oklab, var(--color-ink) 24%, transparent);
+    box-shadow:
+      0 1px 2px rgba(0, 0, 0, 0.22),
+      0 8px 22px rgba(0, 0, 0, 0.28);
     transition: transform 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
   }
 
   .sales-trigger-label {
-    padding-right: 2px;
     letter-spacing: -0.01em;
+    white-space: nowrap;
   }
 
   .sales-trigger-avatar {
     position: relative;
     display: inline-flex;
     flex: 0 0 auto;
+    --chat-avatar-size: 36px;
+  }
+
+  /* A fine dark edge instead of the old light border and ring. */
+  .sales-trigger .sales-trigger-avatar :global(.chat-agent-avatar) {
+    border: 0;
+    box-shadow: 0 0 0 1px rgba(4, 11, 1, 0.22);
   }
 
   .sales-attention-badge {
     position: absolute;
-    top: -5px;
-    right: -6px;
+    top: -4px;
+    right: -5px;
     z-index: 1;
     display: inline-flex;
     min-width: 16px;
@@ -930,7 +938,7 @@
     align-items: center;
     justify-content: center;
     padding: 0 4px;
-    border: 2px solid var(--color-ink);
+    border: 2px solid var(--color-cta, var(--color-accent));
     border-radius: 999px;
     background: #e11d2a;
     color: #fff;
@@ -944,10 +952,10 @@
 
   .sales-trigger:hover {
     transform: translateY(-1px);
-    background: var(--color-ink-2);
+    background: var(--color-cta-hover, var(--color-accent));
     box-shadow:
-      0 16px 34px color-mix(in oklab, var(--color-ink) 28%, transparent),
-      0 0 0 1px color-mix(in oklab, var(--color-accent) 34%, transparent);
+      0 2px 4px rgba(0, 0, 0, 0.24),
+      0 12px 28px rgba(0, 0, 0, 0.32);
   }
   .sales-trigger:active { transform: translateY(0) scale(0.98); }
   .sales-trigger:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
@@ -1019,22 +1027,16 @@
     box-shadow: 0 24px 70px rgba(31, 58, 39, 0.2), 0 3px 9px rgba(31, 58, 39, 0.08);
   }
 
+  /* Light theme keeps the same green fill; only the shadow softens. */
   :global(:root[data-theme='light'] .rd-root:not(.dark)) .sales-trigger {
-    border-color: #1f7531;
-    background: #238638;
-    color: #f8fbf8;
-    box-shadow: 0 12px 28px rgba(30, 103, 48, 0.24), 0 2px 5px rgba(31, 58, 39, 0.09);
-    --chat-launcher-avatar-border: rgba(255, 255, 255, 0.9);
-    --chat-launcher-avatar-ring: rgba(8, 28, 14, 0.18);
+    box-shadow: 0 1px 2px rgba(31, 58, 39, 0.14), 0 8px 22px rgba(31, 58, 39, 0.18);
   }
 
   :global(:root[data-theme='light'] .rd-root:not(.dark)) .sales-trigger:hover {
-    background: #1b742f;
-    box-shadow: 0 16px 32px rgba(30, 103, 48, 0.3), 0 0 0 1px rgba(255, 255, 255, 0.18);
+    box-shadow: 0 2px 4px rgba(31, 58, 39, 0.16), 0 12px 28px rgba(31, 58, 39, 0.22);
   }
 
   :global(:root[data-theme='light'] .rd-root:not(.dark)) .sales-attention-badge {
-    border-color: #238638;
     box-shadow: 0 0 0 1px rgba(255, 196, 120, 0.9);
   }
 
@@ -1080,6 +1082,9 @@
     }
     .sales-trigger-label { display: none; }
     .sales-trigger-avatar { display: flex; align-items: center; justify-content: center; }
+    /* Icon-only launcher: the photo fills the whole circle, no ring of button background. */
+    .sales-trigger-avatar { width: 100%; height: 100%; --chat-avatar-size: 100%; }
+    .sales-trigger .sales-trigger-avatar :global(.chat-agent-avatar) { border: 0; box-shadow: none; }
     :global(.chat-header) { padding-top: calc(12px + env(safe-area-inset-top)); }
   }
 
@@ -1088,6 +1093,8 @@
     .burner-widget:not(.sales-widget-open) { bottom: calc(12px + env(safe-area-inset-bottom)); right: 12px; }
     .burner-widget .sales-trigger { width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; justify-content: center; }
     .burner-widget .sales-trigger-label { display: none; }
+    .burner-widget .sales-trigger-avatar { width: 100%; height: 100%; --chat-avatar-size: 100%; }
+    .burner-widget .sales-trigger .sales-trigger-avatar :global(.chat-agent-avatar) { border: 0; box-shadow: none; }
   }
   @media (prefers-reduced-motion: reduce) {
     .sales-trigger { transition: none; }

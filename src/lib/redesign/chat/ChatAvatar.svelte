@@ -16,7 +16,7 @@
   alt=""
   width={size}
   height={size}
-  style="width:{size}px;height:{size}px"
+  style="width:var(--chat-avatar-size, {size}px);height:var(--chat-avatar-size, {size}px)"
   on:error={() => {
     if (!failed) failed = true;
   }}
