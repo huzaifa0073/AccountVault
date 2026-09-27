@@ -12,6 +12,8 @@ export const MAX_TOTAL_ATTACHMENTS_BYTES = 10 * 1024 * 1024; // 10 MB total
 export const BLOCKED_ATTACHMENT_EXTENSIONS = /\.(exe|bat|cmd|sh|vbs|scr|msi|ps1|com|pif)$/i;
 
 export const HOURLY_SEND_LIMIT = 15;
+/** Per-admin cap for sending from permanent @loginscout.com mailboxes. */
+export const ADMIN_HOURLY_SEND_LIMIT = 50;
 
 export function parseRecipientsList(value) {
   if (Array.isArray(value)) {
@@ -178,7 +180,7 @@ export function outboundProviderStatus(env) {
   };
 }
 
-async function checkSendingRateLimit(env, userId) {
+async function checkSendingRateLimit(env, userId, limit = HOURLY_SEND_LIMIT) {
   const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
   const row = await env.DB.prepare(
     `SELECT COUNT(*) AS count FROM temp_mail_sent WHERE user_id = ? AND sent_at > ?`
@@ -187,9 +189,9 @@ async function checkSendingRateLimit(env, userId) {
     .first();
 
   const count = Number(row?.count || 0);
-  if (count >= HOURLY_SEND_LIMIT) {
+  if (count >= limit) {
     const error = new Error(
-      `Sending limit reached (${HOURLY_SEND_LIMIT} messages/hour). Please wait before sending more emails.`
+      `Sending limit reached (${limit} messages/hour). Please wait before sending more emails.`
     );
     error.status = 429;
     error.code = 'rate_limit_exceeded';
@@ -312,77 +314,63 @@ async function deliverViaProvider(env, { from, to, cc, bcc, subject, text, html,
   throw err;
 }
 
-export async function sendOutboundEmail(env, userId, payload = {}) {
-  await ensureOutboundTables(env);
 
-  const rawFrom = normalizeRecipientAddress(payload.from || '');
-  if (!rawFrom) {
-    const err = new Error('Sender address (From) is required.');
-    err.status = 400;
-    throw err;
-  }
+function sendError(message, status = 400, code = '') {
+  const err = new Error(message);
+  err.status = status;
+  if (code) err.code = code;
+  return err;
+}
 
-  // 1. Verify user genuinely owns this sender address in temp_mailboxes
-  const owned = await env.DB.prepare(
-    `SELECT address, user_id FROM temp_mailboxes WHERE address = ? AND user_id = ?`
-  )
-    .bind(rawFrom, userId)
-    .first();
+/**
+ * Display name + address for the From header. The label is admin-editable, so
+ * strip anything that could break out of the quoted display name or the header.
+ */
+export function permanentSenderHeader(mailbox) {
+  const address = normalizeRecipientAddress(mailbox?.address || '');
+  const label = String(mailbox?.label || '')
+    .replace(/[\r\n"<>\\]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 64);
+  if (!label || label.toLowerCase() === String(mailbox?.local_part || '').toLowerCase()) return address;
+  return `"${label}" <${address}>`;
+}
 
-  if (!owned) {
-    const err = new Error('You can only send from an email address you own.');
-    err.status = 403;
-    err.code = 'mailbox_not_owned';
-    throw err;
-  }
-
-  // 2. Validate recipients
+/**
+ * Validates, brands, delivers, and records one message. Callers must already
+ * have authorized `from` for `userId`.
+ */
+async function deliverAndRecord(env, { userId, from, fromHeader = '', payload, hourlyLimit }) {
   const recipientsValidation = validateRecipients({
     to: payload.to,
     cc: payload.cc,
     bcc: payload.bcc
   });
-  if (!recipientsValidation.ok) {
-    const err = new Error(recipientsValidation.error);
-    err.status = 400;
-    throw err;
-  }
+  if (!recipientsValidation.ok) throw sendError(recipientsValidation.error);
 
-  // 3. Validate attachments
   const attachmentsValidation = validateAttachments(payload.attachments || []);
-  if (!attachmentsValidation.ok) {
-    const err = new Error(attachmentsValidation.error);
-    err.status = 400;
-    throw err;
-  }
+  if (!attachmentsValidation.ok) throw sendError(attachmentsValidation.error);
 
-  // 4. Validate subject and body
   const subject = String(payload.subject || '').trim() || '(no subject)';
   const rawText = String(payload.text || payload.bodyText || '').trim();
   const rawHtml = String(payload.html || payload.bodyHtml || '').trim();
+  if (!rawText && !rawHtml) throw sendError('Email body cannot be empty.');
 
-  if (!rawText && !rawHtml) {
-    const err = new Error('Email body cannot be empty.');
-    err.status = 400;
-    throw err;
-  }
+  await checkSendingRateLimit(env, userId, hourlyLimit);
 
-  // 5. Check sending rate limit
-  await checkSendingRateLimit(env, userId);
-
-  // 6. Apply LoginScout footer branding
+  // LoginScout footer branding
   const isReplyOrForward = Boolean(payload.isReplyOrForward);
   const { html: brandedHtml, text: brandedText } = formatOutboundEmail({
     html: rawHtml,
     text: rawText,
-    from: rawFrom,
+    from,
     isReplyOrForward,
     env
   });
 
-  // 7. Deliver via approved outbound provider
   const deliveryResult = await deliverViaProvider(env, {
-    from: rawFrom,
+    from: fromHeader || from,
     to: recipientsValidation.to,
     cc: recipientsValidation.cc,
     bcc: recipientsValidation.bcc,
@@ -392,7 +380,7 @@ export async function sendOutboundEmail(env, userId, payload = {}) {
     attachments: attachmentsValidation.attachments
   });
 
-  // 8. Persist sent email to D1 for sent history
+  // Persist sent email to D1 for sent history
   const id = crypto.randomUUID();
   const sentAt = new Date().toISOString();
   await env.DB.prepare(
@@ -403,7 +391,7 @@ export async function sendOutboundEmail(env, userId, payload = {}) {
     .bind(
       id,
       userId,
-      rawFrom,
+      from,
       recipientsValidation.to.join(', '),
       recipientsValidation.cc.join(', '),
       recipientsValidation.bcc.join(', '),
@@ -427,29 +415,62 @@ export async function sendOutboundEmail(env, userId, payload = {}) {
     ok: true,
     id,
     sentAt,
-    from: rawFrom,
+    from,
     to: recipientsValidation.to,
     subject,
     message: 'Message sent'
   };
 }
 
-export async function listSentMessages(env, userId, fromAddress, limit = 40, offset = 0) {
+export async function sendOutboundEmail(env, userId, payload = {}) {
   await ensureOutboundTables(env);
-  const take = Math.min(Math.max(Number(limit) || 40, 1), 100);
-  const skip = Math.min(Math.max(Math.trunc(Number(offset) || 0), 0), 1000000);
 
-  const { results } = await env.DB.prepare(
-    `SELECT id, user_id, from_addr, to_addrs, cc_addrs, bcc_addrs, subject, body_text, body_html, attachments_json, status, sent_at
-     FROM temp_mail_sent
-     WHERE user_id = ? AND from_addr = ?
-     ORDER BY sent_at DESC
-     LIMIT ? OFFSET ?`
+  const rawFrom = normalizeRecipientAddress(payload.from || '');
+  if (!rawFrom) throw sendError('Sender address (From) is required.');
+
+  // Verify user genuinely owns this sender address in temp_mailboxes
+  const owned = await env.DB.prepare(
+    `SELECT address, user_id FROM temp_mailboxes WHERE address = ? AND user_id = ?`
   )
-    .bind(userId, fromAddress, take, skip)
-    .all();
+    .bind(rawFrom, userId)
+    .first();
+  if (!owned) throw sendError('You can only send from an email address you own.', 403, 'mailbox_not_owned');
 
-  return (results || []).map((row) => ({
+  return deliverAndRecord(env, { userId, from: rawFrom, payload, hourlyLimit: HOURLY_SEND_LIMIT });
+}
+
+async function requirePermanentMailbox(env, address) {
+  const normalized = normalizeRecipientAddress(address || '');
+  if (!normalized) throw sendError('Choose a mailbox address.');
+  const mailbox = await env.DB.prepare(
+    `SELECT address, local_part, label FROM temp_mailboxes WHERE address = ? AND COALESCE(permanent, 0) = 1`
+  )
+    .bind(normalized)
+    .first();
+  if (!mailbox) throw sendError('Permanent mailbox not found.', 404, 'mailbox_not_found');
+  return mailbox;
+}
+
+/**
+ * Admin send from a permanent @loginscout.com mailbox. The caller must have
+ * passed requireAdmin; the row records which admin sent it.
+ */
+export async function sendPermanentMailboxEmail(env, adminId, payload = {}) {
+  await ensureOutboundTables(env);
+  const sender = String(adminId || '').trim().toLowerCase();
+  if (!sender) throw sendError('Admin identity is required.', 401);
+  const mailbox = await requirePermanentMailbox(env, payload.from);
+  return deliverAndRecord(env, {
+    userId: sender,
+    from: mailbox.address,
+    fromHeader: permanentSenderHeader(mailbox),
+    payload,
+    hourlyLimit: ADMIN_HOURLY_SEND_LIMIT
+  });
+}
+
+function sentRowView(row) {
+  return {
     id: row.id,
     from: row.from_addr,
     to: row.to_addrs,
@@ -467,5 +488,61 @@ export async function listSentMessages(env, userId, fromAddress, limit = 40, off
         return [];
       }
     })()
-  }));
+  };
+}
+
+function pageBounds(limit, offset) {
+  return {
+    take: Math.min(Math.max(Number(limit) || 40, 1), 100),
+    skip: Math.min(Math.max(Math.trunc(Number(offset) || 0), 0), 1000000)
+  };
+}
+
+export async function listSentMessages(env, userId, fromAddress, limit = 40, offset = 0) {
+  await ensureOutboundTables(env);
+  const { take, skip } = pageBounds(limit, offset);
+
+  const { results } = await env.DB.prepare(
+    `SELECT id, user_id, from_addr, to_addrs, cc_addrs, bcc_addrs, subject, body_text, body_html, attachments_json, status, sent_at
+     FROM temp_mail_sent
+     WHERE user_id = ? AND from_addr = ?
+     ORDER BY sent_at DESC
+     LIMIT ? OFFSET ?`
+  )
+    .bind(userId, fromAddress, take, skip)
+    .all();
+
+  return (results || []).map(sentRowView);
+}
+
+/** Everything sent from a permanent mailbox, by any admin. */
+export async function listPermanentSent(env, address, limit = 40, offset = 0) {
+  await ensureOutboundTables(env);
+  const mailbox = await requirePermanentMailbox(env, address);
+  const { take, skip } = pageBounds(limit, offset);
+
+  const { results } = await env.DB.prepare(
+    `SELECT id, user_id, from_addr, to_addrs, cc_addrs, bcc_addrs, subject, body_text, body_html, attachments_json, status, sent_at
+     FROM temp_mail_sent
+     WHERE from_addr = ?
+     ORDER BY sent_at DESC
+     LIMIT ? OFFSET ?`
+  )
+    .bind(mailbox.address, take, skip)
+    .all();
+
+  return (results || []).map((row) => ({ ...sentRowView(row), sentBy: row.user_id }));
+}
+
+/** Removes a message from the Sent folder only; it cannot unsend delivered mail. */
+export async function deletePermanentSent(env, { address, messageId }) {
+  await ensureOutboundTables(env);
+  const id = String(messageId || '').trim();
+  if (!id) throw sendError('Sent message id is required.');
+  const mailbox = await requirePermanentMailbox(env, address);
+  const result = await env.DB.prepare('DELETE FROM temp_mail_sent WHERE id = ? AND from_addr = ?')
+    .bind(id, mailbox.address)
+    .run();
+  if (!result.meta?.changes) throw sendError('Sent message not found.', 404);
+  return { deleted: true, id, address: mailbox.address };
 }

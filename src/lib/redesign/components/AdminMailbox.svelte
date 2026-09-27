@@ -19,8 +19,11 @@
     IconCheck,
     IconChevronLeft,
     IconCopy,
+    IconCornerUpLeft,
     IconKey,
     IconMail,
+    IconPaperclip,
+    IconPencil,
     IconPlus,
     IconRefresh,
     IconTrash,
@@ -38,6 +41,14 @@
   export let selectedMessage = null;
   export let mailboxOwner = '';
   export let busy = false;
+  /** @type {'inbox' | 'sent'} */
+  export let mailView = 'inbox';
+  /** @type {any[]} */
+  export let sentMessages = [];
+  export let sentLoading = false;
+  export let selectedSentId = '';
+  /** @type {any} */
+  export let selectedSent = null;
   /** @type {(value: any) => string} */
   export let formatDateTime = (value) => String(value || '—');
 
@@ -53,7 +64,8 @@
 
   $: messages = inbox?.messages || [];
   $: visibleMessages = sortMailboxMessages(messages, readMap, selectedAddress);
-  $: pane = !selectedAddress ? 'boxes' : selectedMessageId ? 'reader' : 'messages';
+  $: sentView = mailView === 'sent';
+  $: pane = !selectedAddress ? 'boxes' : (sentView ? selectedSentId : selectedMessageId) ? 'reader' : 'messages';
   $: if (selectedAddress && !inboxLoading) {
     const box = mailboxes.find(
       (item) => String(item.address || '').toLowerCase() === String(selectedAddress || '').toLowerCase()
@@ -134,6 +146,12 @@
     return String(message?.preview || message?.body || '').replace(/\s+/g, ' ').trim();
   }
 
+  function recipientSummary(value) {
+    const list = String(value || '').split(',').map((item) => item.trim()).filter(Boolean);
+    if (!list.length) return 'No recipients';
+    return list.length > 1 ? `${list[0]} +${list.length - 1}` : list[0];
+  }
+
   function senderName(value) {
     const raw = String(value || '').trim();
     if (!raw) return 'Unknown sender';
@@ -183,6 +201,10 @@
       </div>
     </div>
     <div class="mail-toolbar-actions">
+      <button type="button" class="mail-btn" disabled={busy || !mailboxes.length} on:click={() => dispatch('compose')}>
+        <IconPencil size={15} stroke={1.7} />
+        Compose
+      </button>
       <button type="button" class="mail-btn mail-btn-primary" disabled={busy} on:click={() => dispatch('createRequest')}>
         <IconPlus size={15} stroke={1.7} />
         New permanent mailbox
@@ -296,22 +318,68 @@
           {/if}
         </div>
         <div class="mail-list-tools">
-          <span>{messages.length} message{messages.length === 1 ? '' : 's'}</span>
-          <button
-            type="button"
-            class="mail-text-btn"
-            disabled={busy || selectedUnread <= 0}
-            on:click={(event) => markInboxRead(selectedAddress, event)}
-          >
-            <IconCheck size={14} stroke={1.7} />
-            Mark all as read
-          </button>
+          <div class="mail-tabs" role="tablist" aria-label="Folder">
+            <button type="button" role="tab" class="mail-tab" class:active={!sentView} aria-selected={!sentView} on:click={() => dispatch('view', 'inbox')}>
+              Inbox <span class="mail-tab-count">{messages.length}</span>
+            </button>
+            <button type="button" role="tab" class="mail-tab" class:active={sentView} aria-selected={sentView} on:click={() => dispatch('view', 'sent')}>
+              Sent
+            </button>
+          </div>
+          {#if sentView}
+            <span>{sentMessages.length} sent</span>
+          {:else}
+            <button
+              type="button"
+              class="mail-text-btn"
+              disabled={busy || selectedUnread <= 0}
+              on:click={(event) => markInboxRead(selectedAddress, event)}
+            >
+              <IconCheck size={14} stroke={1.7} />
+              Mark all as read
+            </button>
+          {/if}
         </div>
-        {#if copyStatus && copyStatusKey.startsWith('preview-')}
+        {#if !sentView && copyStatus && copyStatusKey.startsWith('preview-')}
           <p class:error={copyStatus !== 'Copied'} class="mail-copy-status mail-list-copy-status" role="status" aria-live="polite">{copyStatus}</p>
         {/if}
         <div class="mail-scroll">
-          {#if inboxLoading}
+          {#if sentView}
+            {#if sentLoading && !sentMessages.length}
+              <p class="mail-empty">Loading sent messages…</p>
+            {:else}
+              {#each sentMessages as message (message.id)}
+                {@const active = String(selectedSentId) === String(message.id)}
+                <div class="mail-row read" class:active>
+                  <button type="button" class="mail-row-main" on:click={() => dispatch('selectSent', String(message.id))}>
+                    <span class="mail-dot" aria-hidden="true"></span>
+                    <span class="mail-sender">To: {recipientSummary(message.to)}</span>
+                    <span class="mail-time">{formatListDate(message.sentAt)}</span>
+                    <span class="mail-subject">{message.subject || '(no subject)'}</span>
+                    <span class="mail-snippet">{previewText(message) || 'No preview'}</span>
+                  </button>
+                  <div class="mail-row-actions">
+                    <IconButton
+                      label="Remove from Sent"
+                      size="sm"
+                      disabled={busy}
+                      on:click={() => dispatch('deleteSent', message)}
+                    >
+                      <IconTrash size={14} stroke={1.7} />
+                    </IconButton>
+                  </div>
+                </div>
+              {:else}
+                <div class="mail-empty">
+                  <p>Nothing sent from this address yet.</p>
+                  <button type="button" class="mail-btn" disabled={busy} on:click={() => dispatch('compose')}>
+                    <IconPencil size={15} stroke={1.7} />
+                    Compose
+                  </button>
+                </div>
+              {/each}
+            {/if}
+          {:else if inboxLoading}
             <p class="mail-empty">Loading messages…</p>
           {:else}
             {#each visibleMessages as message (message.id)}
@@ -363,7 +431,51 @@
     </section>
 
     <section class="mail-pane mail-reader">
-      {#if inboxLoading}
+      {#if sentView}
+        {#if selectedSent}
+          <div class="mail-reader-head">
+            <div class="mail-reader-top">
+              <button type="button" class="mail-back" on:click={() => dispatch('selectSent', '')}>
+                <IconChevronLeft size={16} stroke={1.8} />
+                Sent
+              </button>
+              <div class="mail-reader-actions">
+                <IconButton
+                  label="Remove from Sent"
+                  size="sm"
+                  disabled={busy}
+                  on:click={() => dispatch('deleteSent', selectedSent)}
+                >
+                  <IconTrash size={14} stroke={1.7} />
+                </IconButton>
+              </div>
+            </div>
+            <h3>{selectedSent.subject || '(no subject)'}</h3>
+            <dl class="mail-sent-meta">
+              <dt>From</dt><dd>{selectedSent.from}</dd>
+              <dt>To</dt><dd>{selectedSent.to || '—'}</dd>
+              {#if selectedSent.cc}<dt>Cc</dt><dd>{selectedSent.cc}</dd>{/if}
+              {#if selectedSent.bcc}<dt>Bcc</dt><dd>{selectedSent.bcc}</dd>{/if}
+              <dt>Sent</dt>
+              <dd>{formatDateTime(selectedSent.sentAt)}{selectedSent.sentBy ? ` · by ${selectedSent.sentBy}` : ''}</dd>
+            </dl>
+            {#if selectedSent.attachments?.length}
+              <ul class="mail-attachments" aria-label="Attachments">
+                {#each selectedSent.attachments as file, index (index)}
+                  <li><IconPaperclip size={13} stroke={1.7} /> {file.name}</li>
+                {/each}
+              </ul>
+            {/if}
+          </div>
+          <div class="mail-reader-body">
+            <TempMailHtmlBody html={selectedSent.html || ''} text={selectedSent.body || ''} />
+          </div>
+        {:else}
+          <div class="mail-placeholder">
+            <p>{sentMessages.length ? 'Select a sent message to read it here.' : 'Messages you send from this address show up here.'}</p>
+          </div>
+        {/if}
+      {:else if inboxLoading}
         <p class="mail-empty">Loading inbox…</p>
       {:else if selectedMessage}
         <div class="mail-reader-head">
@@ -373,6 +485,10 @@
               Messages
             </button>
             <div class="mail-reader-actions">
+              <button type="button" class="mail-text-btn" disabled={busy} on:click={() => dispatch('reply', selectedMessage)}>
+                <IconCornerUpLeft size={14} stroke={1.7} />
+                Reply
+              </button>
               <IconButton
                 label="Delete message"
                 size="sm"
@@ -584,6 +700,73 @@
     justify-content: space-between;
     color: var(--color-mute);
     font-size: 12px;
+  }
+
+  .mail-tabs {
+    display: inline-flex;
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid var(--color-line);
+    border-radius: 10px;
+    background: var(--color-paper);
+  }
+
+  .mail-tab {
+    display: inline-flex;
+    height: 26px;
+    align-items: center;
+    gap: 6px;
+    padding: 0 10px;
+    border-radius: 8px;
+    color: var(--color-mute);
+    font-size: 12px;
+    font-weight: 650;
+  }
+
+  .mail-tab:hover { color: var(--color-ink); }
+  .mail-tab.active { background: var(--color-paper-3); color: var(--color-ink); }
+  .mail-tab:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+
+  .mail-tab-count {
+    color: var(--color-mute);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .mail-reader-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: auto;
+  }
+
+  .mail-sent-meta {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 3px 10px;
+    color: var(--color-mute);
+    font-size: 12px;
+  }
+
+  .mail-sent-meta dt { font-weight: 650; }
+  .mail-sent-meta dd { min-width: 0; overflow-wrap: anywhere; color: var(--color-ink); }
+
+  .mail-attachments {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .mail-attachments li {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border: 1px solid var(--color-line);
+    border-radius: 999px;
+    background: var(--color-paper-2);
+    color: var(--color-ink);
+    font-size: 11px;
   }
 
   .mail-pane-title {
