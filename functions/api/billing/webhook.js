@@ -5,8 +5,27 @@ import {
   upsertSubscription
 } from '../../_shared/billing.js';
 import { json } from '../../_shared/auth.js';
+import { upsertPrivateNumberSubscription } from '../../_shared/phone-line.js';
 
 const encoder = new TextEncoder();
+
+/** Private-number add-on subscriptions carry this metadata kind. */
+const PRIVATE_NUMBER_KIND = 'private_number';
+
+function configuredPrivateNumberPriceId(env) {
+  return String(env?.STRIPE_PRICE_PRIVATE_NUMBER_MONTHLY || '').trim();
+}
+
+function objectPriceId(object) {
+  return String(object?.items?.data?.[0]?.price?.id || '').trim();
+}
+
+/** Match the add-on by checkout metadata, or by the configured monthly price ID. */
+function isPrivateNumberAddon(object, env) {
+  if (object?.metadata?.kind === PRIVATE_NUMBER_KIND) return true;
+  const configured = configuredPrivateNumberPriceId(env);
+  return Boolean(configured && objectPriceId(object) === configured);
+}
 
 function parseSignature(header) {
   const parsed = { timestamp: '', signatures: [] };
@@ -72,6 +91,13 @@ export async function onRequestPost({ request, env }) {
       await ensureAdminOpsTables(env);
       const credits = Number(object.metadata?.credits || 0);
       if (credits > 0) await addNumberCredits(env, userId, credits);
+    } else if (isPrivateNumberAddon(object, env) && userId) {
+      await upsertPrivateNumberSubscription(env, {
+        userId,
+        customerId: typeof object.customer === 'string' ? object.customer : object.customer?.id,
+        subscriptionId: typeof object.subscription === 'string' ? object.subscription : object.subscription?.id,
+        status: object.payment_status === 'paid' ? 'active' : 'incomplete'
+      });
     } else if (userId) {
       await upsertSubscription(env, {
         userId,
@@ -85,7 +111,9 @@ export async function onRequestPost({ request, env }) {
 
   if (event.type === 'customer.subscription.created' || event.type === 'customer.subscription.updated' || event.type === 'customer.subscription.deleted') {
     const values = subscriptionValues(object, env);
-    if (values.userId) await upsertSubscription(env, values);
+    if (isPrivateNumberAddon(object, env)) {
+      if (values.userId) await upsertPrivateNumberSubscription(env, values);
+    } else if (values.userId) await upsertSubscription(env, values);
   }
 
   await env.DB.prepare('INSERT INTO stripe_events (event_id, processed_at) VALUES (?, ?)')

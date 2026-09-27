@@ -1,5 +1,6 @@
 import { billingError, ensureBillingTables, resolveBillingUser, stripeRequest } from '../../_shared/billing.js';
 import { json } from '../../_shared/auth.js';
+import { getPrivateNumberAccess } from '../../_shared/phone-line.js';
 
 export async function onRequestPost({ request, env }) {
   try {
@@ -11,12 +12,15 @@ export async function onRequestPost({ request, env }) {
     const subscription = await env.DB.prepare('SELECT stripe_customer_id FROM vault_subscriptions WHERE user_id = ?')
       .bind(user.userId)
       .first();
-    if (!subscription?.stripe_customer_id) return json({ error: 'No billing account exists yet.' }, 404);
+    // Someone with only the private-number add-on has a customer id there instead.
+    const customerId =
+      subscription?.stripe_customer_id || (await getPrivateNumberAccess(env, user.userId)).customerId;
+    if (!customerId) return json({ error: 'No billing account exists yet.' }, 404);
 
     const origin = new URL(request.url).origin;
     const portal = await stripeRequest(env, 'billing_portal/sessions', {
-      customer: subscription.stripe_customer_id,
-      return_url: `${origin}/#settings`
+      customer: customerId,
+      return_url: body.returnTo === 'number' ? `${origin}/app/number` : `${origin}/#settings`
     });
     return json({ url: portal.url });
   } catch (error) {
