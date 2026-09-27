@@ -386,6 +386,56 @@ test('add-on Stripe events never change the main Premium plan', async () => {
   assert.equal(main.status, 'active');
 });
 
+test('add-on Stripe events also match the configured private-number price ID', async () => {
+  const secret = 'whsec_price';
+  const priceId = 'price_private_number_monthly';
+  const env = testEnv({
+    STRIPE_WEBHOOK_SECRET: secret,
+    STRIPE_PRICE_PRIVATE_NUMBER_MONTHLY: priceId,
+    PHONE_PROVIDER: 'mock'
+  });
+
+  const premium = await stripeWebhook({
+    request: await signedStripeEvent(secret, {
+      id: 'evt_premium_price',
+      type: 'customer.subscription.updated',
+      data: {
+        object: {
+          id: 'sub_premium_price',
+          customer: 'cus_2',
+          status: 'active',
+          metadata: { user_id: USER, plan: 'premium' },
+          items: { data: [{ price: { id: 'price_premium_monthly' } }] }
+        }
+      }
+    }),
+    env
+  });
+  assert.equal(premium.status, 200);
+  assert.equal((await getEntitlement(env, USER)).plan, 'premium');
+  assert.equal((await getPrivateNumberAccess(env, USER)).entitled, false, 'a Premium price is not the add-on');
+
+  const addon = await stripeWebhook({
+    request: await signedStripeEvent(secret, {
+      id: 'evt_addon_price',
+      type: 'customer.subscription.updated',
+      data: {
+        object: {
+          id: 'sub_number_price',
+          customer: 'cus_2',
+          status: 'active',
+          metadata: { user_id: USER },
+          items: { data: [{ price: { id: priceId } }] }
+        }
+      }
+    }),
+    env
+  });
+  assert.equal(addon.status, 200);
+  assert.equal((await getPrivateNumberAccess(env, USER)).entitled, true);
+  assert.equal((await getEntitlement(env, USER)).plan, 'premium', 'price-matched add-on leaves Premium alone');
+});
+
 test('new-text alert emails never include the message', () => {
   const email = buildNewTextEmail({ lineDisplay: '(415) 555-1000', fromNumber: '+13125550001' });
   assert.match(email.text, /ending in 0001/);

@@ -12,6 +12,21 @@ const encoder = new TextEncoder();
 /** Private-number add-on subscriptions carry this metadata kind. */
 const PRIVATE_NUMBER_KIND = 'private_number';
 
+function configuredPrivateNumberPriceId(env) {
+  return String(env?.STRIPE_PRICE_PRIVATE_NUMBER_MONTHLY || '').trim();
+}
+
+function objectPriceId(object) {
+  return String(object?.items?.data?.[0]?.price?.id || '').trim();
+}
+
+/** Match the add-on by checkout metadata, or by the configured monthly price ID. */
+function isPrivateNumberAddon(object, env) {
+  if (object?.metadata?.kind === PRIVATE_NUMBER_KIND) return true;
+  const configured = configuredPrivateNumberPriceId(env);
+  return Boolean(configured && objectPriceId(object) === configured);
+}
+
 function parseSignature(header) {
   const parsed = { timestamp: '', signatures: [] };
   for (const part of String(header || '').split(',')) {
@@ -76,7 +91,7 @@ export async function onRequestPost({ request, env }) {
       await ensureAdminOpsTables(env);
       const credits = Number(object.metadata?.credits || 0);
       if (credits > 0) await addNumberCredits(env, userId, credits);
-    } else if (object.metadata?.kind === PRIVATE_NUMBER_KIND && userId) {
+    } else if (isPrivateNumberAddon(object, env) && userId) {
       await upsertPrivateNumberSubscription(env, {
         userId,
         customerId: typeof object.customer === 'string' ? object.customer : object.customer?.id,
@@ -96,7 +111,7 @@ export async function onRequestPost({ request, env }) {
 
   if (event.type === 'customer.subscription.created' || event.type === 'customer.subscription.updated' || event.type === 'customer.subscription.deleted') {
     const values = subscriptionValues(object, env);
-    if (object.metadata?.kind === PRIVATE_NUMBER_KIND) {
+    if (isPrivateNumberAddon(object, env)) {
       if (values.userId) await upsertPrivateNumberSubscription(env, values);
     } else if (values.userId) await upsertSubscription(env, values);
   }
