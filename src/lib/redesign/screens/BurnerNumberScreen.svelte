@@ -1,5 +1,5 @@
 <script>
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy, onMount, tick } from 'svelte';
   import { getVaultContext } from '$lib/vault-context.js';
   import AppShell from '../components/AppShell.svelte';
   import Badge from '../components/Badge.svelte';
@@ -43,6 +43,8 @@
   /** @type {'ok' | 'info' | 'danger'} */
   let toastTone = 'ok';
   let toastTimer;
+  let confirmCancelId = '';
+  let confirmCancelTimer;
   let busy = false;
   let buying = false;
   let error = '';
@@ -133,6 +135,15 @@
     !hasSelectedSms &&
     !isTerminalStatus(selectedStatus) &&
     !selectedExpired;
+  // Canceling can't be undone, so Cancel asks once. The question goes away if
+  // the user switches numbers or a code arrives while it's open.
+  $: confirmingCancel = Boolean(confirmCancelId) && confirmCancelId === String(selected?.id || '') && canCancelSelected;
+  $: cancelRefundNote =
+    selected?.spendSource === 'credit'
+      ? 'You’ll get your credit back.'
+      : selected?.spendSource === 'quota'
+        ? 'You’ll get your monthly number back.'
+        : 'You’ll get a refund.';
   $: productQuery = `${country}::${operator}`;
   $: if (bootstrapped && productQuery && productQuery !== lastProductQuery) {
     lastProductQuery = productQuery;
@@ -164,6 +175,7 @@
     if (copyPhoneTimer) window.clearTimeout(copyPhoneTimer);
     if (copyCodeTimer) window.clearTimeout(copyCodeTimer);
     if (toastTimer) window.clearTimeout(toastTimer);
+    if (confirmCancelTimer) window.clearTimeout(confirmCancelTimer);
   });
 
   function stopPolling() {
@@ -502,8 +514,25 @@
     }
   }
 
+  async function askToCancel(orderId) {
+    activationError = '';
+    confirmCancelId = String(orderId);
+    if (confirmCancelTimer) window.clearTimeout(confirmCancelTimer);
+    // Unanswered, the question goes away on its own.
+    confirmCancelTimer = window.setTimeout(() => (confirmCancelId = ''), 8000);
+    // The Cancel button is gone now; put focus on the safe choice.
+    await tick();
+    /** @type {HTMLButtonElement | null} */ (document.querySelector('.cancel-confirm .number-actions button:last-of-type'))?.focus();
+  }
+
+  function keepNumber() {
+    confirmCancelId = '';
+    if (confirmCancelTimer) window.clearTimeout(confirmCancelTimer);
+  }
+
   async function cancelOrder(orderId) {
     if (!orderId) return;
+    keepNumber();
     busy = true;
     activationError = '';
     try {
@@ -652,12 +681,22 @@
             {#if hasSelectedSms && smsFetchError}<p class="inline-error" role="alert">Couldn’t check for new messages. Your saved code is still here.</p>{/if}
             {#if activationError}<p class="inline-error" role="alert">{activationError}</p>{/if}
             {#if codeActive}<p class="action-note">A code arrived, so this number can’t be canceled. It closes by itself when the timer runs out.</p>{/if}
+            {#if confirmingCancel}
+              <div class="cancel-confirm" role="group" aria-labelledby="cancel-confirm-title">
+                <p><strong id="cancel-confirm-title">Cancel this number?</strong> It stops working right away. {cancelRefundNote}</p>
+                <!-- "Keep it" sits where Cancel was, so a double-click can't cancel by accident. -->
+                <div class="number-actions">
+                  <Button variant="danger" disabled={busy || buying} on:click={() => cancelOrder(selected.id)}><IconX size={16} />Yes, cancel</Button>
+                  <Button variant="secondary" disabled={busy || buying} on:click={keepNumber}>Keep it</Button>
+                </div>
+              </div>
+            {:else}
             <div class="number-actions">
               <Button variant={hasSelectedSms ? 'secondary' : 'primary'} disabled={busy || buying} on:click={() => checkOrder(selected.id)}>
                 <IconRefresh size={16} />{busy ? 'Checking…' : smsFetchError ? 'Try again' : hasSelectedSms ? 'Check for more' : 'Check now'}
               </Button>
               {#if canCancelSelected}
-                <Button variant="secondary" disabled={busy || buying} on:click={() => cancelOrder(selected.id)}><IconX size={16} />Cancel</Button>
+                <Button variant="secondary" disabled={busy || buying} on:click={() => askToCancel(selected.id)}><IconX size={16} />Cancel</Button>
               {:else if !codeActive}
                 <Button variant="ghost" disabled={busy || buying} on:click={() => forgetOrder(selected.id)}><IconTrash size={16} />Remove</Button>
               {/if}
@@ -665,6 +704,7 @@
                 <Button variant="ghost" disabled={busy || buying} on:click={() => finishOrder(selected.id)}>Mark finished</Button>
               {/if}
             </div>
+            {/if}
           </section>
         {/if}
 
@@ -769,6 +809,9 @@
   .sms-messages p { font-size:13px; line-height:1.65; overflow-wrap:anywhere; color:var(--color-ink); margin-top:6px; }
   .number-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:16px; }
   .action-note { font-size:12px; line-height:1.55; color:var(--color-mute); margin-top:12px; }
+  .cancel-confirm { margin-top:16px; padding:14px; border:1px solid color-mix(in oklab,var(--color-danger) 35%,var(--color-line)); border-radius:var(--radius-md); background:color-mix(in oklab,var(--color-danger) 6%,var(--color-paper)); }
+  .cancel-confirm p { font-size:13px; line-height:1.55; color:var(--color-ink); }
+  .cancel-confirm .number-actions { margin-top:12px; }
   .section-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; color:var(--color-mute); font-size:12px; }
   .section-heading h2 { font-size:14px; font-weight:600; color:var(--color-ink); }
   .buy-fields { display:grid; gap:14px; margin-top:20px; }

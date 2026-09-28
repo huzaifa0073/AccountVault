@@ -301,7 +301,8 @@ export async function onRequestPost({ request, env }) {
 
         return json({
           ready: true,
-          order: publicOrder,
+          // spendSource lets the app say what a cancel would give back.
+          order: { ...publicOrder, spendSource: purchase.source },
           quota: publicQuotaView(nextAccess)
         });
       } finally {
@@ -316,7 +317,7 @@ export async function onRequestPost({ request, env }) {
       await reconcileBurnerOrder(env, user.userId, publicOrder, { allowRefund: false });
       access = await getBurnerAccess(env, user.userId);
       quota = publicQuotaView(access);
-      return json({ ready: true, order: publicOrder, quota });
+      return json({ ready: true, order: { ...publicOrder, spendSource: storedOrder.spendSource || '' }, quota });
     }
 
     if (action === 'cancel') {

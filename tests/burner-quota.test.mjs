@@ -1051,3 +1051,22 @@ test('buy and finish failures use plain-language messages, never 5sim’s wordin
     assert.match(body.error, /Cancel the number instead/);
   });
 });
+
+test('bought and checked numbers say how they were paid for, so Cancel can explain the refund', async () => {
+  const env = signedInEnv();
+  const activation = { id: 6001, phone: '+12526815278', product: 'discord', country: 'usa', status: 'PENDING', price: 0.15, expires: new Date(Date.now() + 15 * 60e3).toISOString(), sms: [] };
+  await withProvider(
+    [
+      ['/buy/activation/usa/any/discord', () => Response.json(activation)],
+      ['/check/6001', () => Response.json(activation)]
+    ],
+    async () => {
+      const bought = await burnerCall(env, 'buy', { country: 'usa', operator: 'any', product: 'discord' });
+      assert.equal(bought.status, 200);
+      assert.equal(bought.body.order.spendSource, 'quota');
+      const checked = await burnerCall(env, 'check', { id: '6001' });
+      assert.equal(checked.status, 200);
+      assert.equal(checked.body.order.spendSource, 'quota');
+    }
+  );
+});
