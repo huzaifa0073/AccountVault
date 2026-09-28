@@ -188,7 +188,7 @@ export async function getOwnedBurnerOrder(env, userId, orderId) {
   await ensureBurnerTables(env);
 
   const row = await env.DB.prepare(
-    `SELECT order_id, status, sms_received, sms_json
+    `SELECT order_id, status, sms_received, sms_json, spend_source
      FROM burner_orders WHERE order_id = ? AND user_id = ?`
   )
     .bind(id, userId)
@@ -209,7 +209,8 @@ export async function getOwnedBurnerOrder(env, userId, orderId) {
       sms,
       latestSms,
       latestCode: String(latestSms?.code || ''),
-      smsReceived: Number(row.sms_received || 0) === 1
+      smsReceived: Number(row.sms_received || 0) === 1,
+      spendSource: normalizeSpendSource(row.spend_source)
     };
   }
 
@@ -221,7 +222,9 @@ export async function getOwnedBurnerOrder(env, userId, orderId) {
   )
     .bind(userId, burnerPeriodKey(), id)
     .first();
-  return legacy ? { id, status: '', sms: [], latestSms: null, latestCode: '', smsReceived: false } : null;
+  return legacy
+    ? { id, status: '', sms: [], latestSms: null, latestCode: '', smsReceived: false, spendSource: 'quota' }
+    : null;
 }
 
 export async function getExtraNumberCredits(env, userId) {

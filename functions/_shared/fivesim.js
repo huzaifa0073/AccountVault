@@ -102,6 +102,7 @@ export async function fivesimFetch(
   } catch (err) {
     const error = new Error(err?.message || 'Could not reach 5sim.');
     error.status = 502;
+    error.provider = true;
     throw error;
   }
 
@@ -121,6 +122,7 @@ export async function fivesimFetch(
     );
     error.status = response.status >= 400 && response.status < 600 ? response.status : 502;
     error.payload = data;
+    error.provider = true;
     throw error;
   }
 
@@ -129,11 +131,37 @@ export async function fivesimFetch(
     if (message && !message.startsWith('{') && !message.startsWith('[')) {
       const error = new Error(message);
       error.status = 400;
+      error.provider = true;
       throw error;
     }
   }
 
   return data;
+}
+
+/** 5sim's plain-text errors (5sim.net/docs), mapped to stable codes the app explains. */
+const PROVIDER_ERROR_CODES = [
+  ['order has sms', 'order_has_sms'],
+  ['order no sms', 'order_no_sms'],
+  ['order expired', 'order_closed'],
+  ['order not found', 'order_closed'],
+  ['no free phones', 'no_numbers'],
+  ['not enough user balance', 'provider_unavailable'],
+  ['not enough rating', 'provider_unavailable'],
+  ['server offline', 'provider_unavailable'],
+  ['bad country', 'bad_selection'],
+  ['bad operator', 'bad_selection'],
+  ['no product', 'bad_selection'],
+  ['select country', 'bad_selection'],
+  ['select operator', 'bad_selection'],
+  ['hosting order', 'unsupported_order']
+];
+
+/** Stable code for an error thrown by fivesimFetch, or '' when it isn't a known 5sim error. */
+export function providerErrorCode(error) {
+  if (!error?.provider) return '';
+  const text = String(error.message || '').trim().toLowerCase();
+  return PROVIDER_ERROR_CODES.find(([needle]) => text.includes(needle))?.[1] || '';
 }
 
 function flattenSmsValue(value, into) {

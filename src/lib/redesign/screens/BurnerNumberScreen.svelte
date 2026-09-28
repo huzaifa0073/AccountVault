@@ -40,6 +40,9 @@
   let paywallOpen = false;
   let importOpen = false;
   let toast = '';
+  /** @type {'ok' | 'info' | 'danger'} */
+  let toastTone = 'ok';
+  let toastTimer;
   let busy = false;
   let buying = false;
   let error = '';
@@ -122,8 +125,12 @@
     !hasSelectedSms &&
     !isTerminalStatus(selectedStatus) &&
     !selectedExpired;
+  // A code has arrived and the number is still open: it can be finished, not canceled.
+  $: codeActive = hasSelectedSms && !isTerminalStatus(selectedStatus) && !selectedExpired;
+  // 5sim refuses to cancel a number once a code has arrived.
   $: canCancelSelected =
     Boolean(selected?.id) &&
+    !hasSelectedSms &&
     !isTerminalStatus(selectedStatus) &&
     !selectedExpired;
   $: productQuery = `${country}::${operator}`;
@@ -156,6 +163,7 @@
     if (successTimer) window.clearTimeout(successTimer);
     if (copyPhoneTimer) window.clearTimeout(copyPhoneTimer);
     if (copyCodeTimer) window.clearTimeout(copyCodeTimer);
+    if (toastTimer) window.clearTimeout(toastTimer);
   });
 
   function stopPolling() {
@@ -169,9 +177,31 @@
     writeToolStore(STORE_KEY, { orders: orders.slice(0, 20) });
   }
 
-  function flash(message) {
+  /** @param {string} message @param {'ok' | 'info' | 'danger'} [tone] */
+  function flash(message, tone = 'ok') {
     toast = message;
-    setTimeout(() => (toast = ''), 2200);
+    toastTone = tone;
+    if (toastTimer) window.clearTimeout(toastTimer);
+    // Longer messages stay up long enough to read.
+    toastTimer = window.setTimeout(() => (toast = ''), Math.min(6000, 2000 + message.length * 35));
+  }
+
+  function cancelMessage(refund) {
+    if (refund?.refunded) {
+      return refund.source === 'credit'
+        ? 'Number canceled. Your credit was returned.'
+        : 'Number canceled. Your monthly number was returned.';
+    }
+    if (refund?.pending) return 'Number canceled. Tap Refresh in a minute to see your balance.';
+    return 'Number canceled.';
+  }
+
+  /** What a manual check found when no new message arrived. */
+  function noNewMessage(order) {
+    if (order?.sms?.length) return 'No new messages.';
+    const status = orderStatus(order);
+    if (isTerminalStatus(status)) return 'No code arrived on this number.';
+    return 'No code yet. We’ll keep checking automatically.';
   }
 
   async function copyToClipboard(text, type, id) {
@@ -180,7 +210,7 @@
       if (!navigator.clipboard) throw new Error('Clipboard unavailable');
       await navigator.clipboard.writeText(text);
     } catch {
-      flash('Couldn’t copy. Please select and copy the text.');
+      flash('Couldn’t copy. Please select and copy the text.', 'danger');
       return;
     }
     if (type === 'phone') {
@@ -297,7 +327,7 @@
   }
 
   async function burnerApi(action, payload = {}) {
-    const fallback = action === 'check' ? 'Couldn’t check for SMS right now. Try again.'
+    const fallback = action === 'check' ? 'Couldn’t check for a code right now. Try again.'
       : action === 'cancel' ? 'Couldn’t cancel this number. Try again.'
       : ['buy', 'products', 'bootstrap'].includes(action) ? 'New numbers are temporarily unavailable. Try again.'
       : 'Couldn’t refresh this information. Try again.';
@@ -312,6 +342,7 @@
       if (data.code === 'premium_required') paywallOpen = true;
       const nextError = new Error(data.error || fallback);
       nextError.code = data.code || '';
+      nextError.order = data.order || null;
       throw nextError;
     }
     return data;
@@ -399,7 +430,7 @@
     error = '';
     try {
       await burnerApi('quota');
-      flash('Quota refreshed');
+      flash('Balance updated');
     } catch (err) {
       if (err.code === 'premium_required') {
         error = '';
@@ -427,7 +458,7 @@
     try {
       const data = await burnerApi('buy', { country, operator, product });
       upsertOrder(data.order);
-      flash(data.warning || 'Number purchased');
+      flash(data.warning || `Number ready. Enter it on ${productLabel(data.order?.product || product)} to get your code.`);
     } catch (err) {
       purchaseError = err.message || 'Could not buy a number.';
     } finally {
@@ -449,18 +480,22 @@
       const data = await burnerApi('check', { id: orderId });
       if (data.order) {
         const previous = orders.find((row) => String(row.id) === id);
-        const hadSms = Boolean(previous?.sms?.length);
+        const previousCount = previous?.sms?.length || 0;
         upsertOrder(data.order);
-        if (!silent) flash('Checked for SMS');
-        if (!hadSms && data.order.sms?.length) {
-          successOrderId = id;
-          if (successTimer) window.clearTimeout(successTimer);
-          successTimer = window.setTimeout(() => (successOrderId = ''), 1800);
-          flash('New SMS received');
+        const count = data.order.sms?.length || 0;
+        if (count > previousCount) {
+          if (!previousCount) {
+            successOrderId = id;
+            if (successTimer) window.clearTimeout(successTimer);
+            successTimer = window.setTimeout(() => (successOrderId = ''), 1800);
+          }
+          flash(previousCount ? 'New message received' : 'Code received');
+        } else if (!silent) {
+          flash(noNewMessage(orders.find((row) => String(row.id) === id)), 'info');
         }
       }
     } catch (err) {
-      if (String(selectedId) === id) smsFetchError = err.message || 'Couldn’t check for SMS. Try again.';
+      if (String(selectedId) === id) smsFetchError = err.message || 'Couldn’t check for a code. Try again.';
     } finally {
       checkingOrderIds.delete(id);
       if (!silent) busy = false;
@@ -478,9 +513,17 @@
         if (['CANCELED', 'CANCELLED'].includes(data.order.status)) selectedId = '';
       }
       smsFetchError = '';
-      flash('Order canceled');
+      flash(cancelMessage(data.refund));
     } catch (err) {
-      activationError = err.message || 'Could not cancel this number.';
+      // The number changed on 5sim's side (a code arrived, or it closed).
+      // Show its real state instead of an error.
+      if (err.code === 'order_has_sms' || err.code === 'order_closed') {
+        if (err.order) upsertOrder(err.order);
+        else void checkOrder(orderId, { silent: true });
+        flash(err.message, 'info');
+      } else {
+        activationError = err.message || 'Couldn’t cancel this number. Try again.';
+      }
     } finally {
       busy = false;
     }
@@ -493,9 +536,14 @@
     try {
       const data = await burnerApi('finish', { id: orderId });
       if (data.order) upsertOrder(data.order);
-      flash('Order finished');
+      flash('Marked as finished. This number won’t get more texts.');
     } catch (err) {
-      activationError = err.message || 'Could not finish this order.';
+      if (err.code === 'order_no_sms' || err.code === 'order_closed') {
+        void checkOrder(orderId, { silent: true });
+        flash(err.message, 'info');
+      } else {
+        activationError = err.message || 'Couldn’t finish this number. Try again.';
+      }
     } finally {
       busy = false;
     }
@@ -505,7 +553,7 @@
     orders = orders.filter((row) => String(row.id) !== String(orderId));
     if (String(selectedId) === String(orderId)) selectedId = orders[0] ? String(orders[0].id) : '';
     persist();
-    flash('Removed from history');
+    flash('Removed from your list');
   }
 </script>
 
@@ -552,7 +600,7 @@
         {#if selected}
           <section class="number-panel" aria-label="Selected burner number">
             <div class="panel-eyebrow">
-              <span><IconPhone size={16} stroke={1.7} />{canCancelSelected ? 'Active number' : 'Number details'}</span>
+              <span><IconPhone size={16} stroke={1.7} />{canCancelSelected || codeActive ? 'Active number' : 'Number details'}</span>
               <Badge tone={statusTone(displaySelectedStatus)}>{formatStatus(displaySelectedStatus)}</Badge>
             </div>
             <div class="phone-row">
@@ -601,18 +649,19 @@
                 <p>No SMS was received on this number.</p>
               {/if}
             </div>
-            {#if hasSelectedSms && smsFetchError}<p class="inline-error" role="alert">Couldn’t check for new SMS. Your saved message is still available.</p>{/if}
+            {#if hasSelectedSms && smsFetchError}<p class="inline-error" role="alert">Couldn’t check for new messages. Your saved code is still here.</p>{/if}
             {#if activationError}<p class="inline-error" role="alert">{activationError}</p>{/if}
+            {#if codeActive}<p class="action-note">A code arrived, so this number can’t be canceled. It closes by itself when the timer runs out.</p>{/if}
             <div class="number-actions">
               <Button variant={hasSelectedSms ? 'secondary' : 'primary'} disabled={busy || buying} on:click={() => checkOrder(selected.id)}>
-                <IconRefresh size={16} />{busy ? 'Checking…' : smsFetchError ? 'Try again' : hasSelectedSms ? 'Pull SMS' : 'Check SMS'}
+                <IconRefresh size={16} />{busy ? 'Checking…' : smsFetchError ? 'Try again' : hasSelectedSms ? 'Check for more' : 'Check now'}
               </Button>
               {#if canCancelSelected}
                 <Button variant="secondary" disabled={busy || buying} on:click={() => cancelOrder(selected.id)}><IconX size={16} />Cancel</Button>
-              {:else}
+              {:else if !codeActive}
                 <Button variant="ghost" disabled={busy || buying} on:click={() => forgetOrder(selected.id)}><IconTrash size={16} />Remove</Button>
               {/if}
-              {#if hasSelectedSms && !isTerminalStatus(selectedStatus)}
+              {#if codeActive}
                 <Button variant="ghost" disabled={busy || buying} on:click={() => finishOrder(selected.id)}>Mark finished</Button>
               {/if}
             </div>
@@ -673,7 +722,7 @@
   on:checkout={(e) => vault.beginCheckout(e.detail)}
 />
 <ImportVaultDialog bind:open={importOpen} />
-<Toast message={toast} />
+<Toast message={toast} tone={toastTone} />
 
 
 <style>
@@ -719,6 +768,7 @@
   .message-meta { display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px; color:var(--color-mute); font-size:11px; }
   .sms-messages p { font-size:13px; line-height:1.65; overflow-wrap:anywhere; color:var(--color-ink); margin-top:6px; }
   .number-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:16px; }
+  .action-note { font-size:12px; line-height:1.55; color:var(--color-mute); margin-top:12px; }
   .section-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; color:var(--color-mute); font-size:12px; }
   .section-heading h2 { font-size:14px; font-weight:600; color:var(--color-ink); }
   .buy-fields { display:grid; gap:14px; margin-top:20px; }

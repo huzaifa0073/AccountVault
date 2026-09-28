@@ -873,7 +873,7 @@ test('check API rejects another user order before contacting 5sim', async () => 
     });
     const body = await response.json();
     assert.equal(response.status, 404);
-    assert.equal(body.error, 'Burner number not found.');
+    assert.equal(body.error, 'We couldn’t find this number on your account.');
     assert.equal(providerCalled, false);
   } finally {
     globalThis.fetch = originalFetch;
@@ -928,10 +928,126 @@ test('SMS checks ignore failed inventory and preserve balances on provider failu
     failSms = true;
     const failed = await call('check');
     assert.equal(failed.status,502);
-    assert.match((await failed.json()).error,/check for SMS/);
+    assert.match((await failed.json()).error,/check for a code/);
     const after = await quota(env);
     assert.equal(after.extraCredits,before.extraCredits);
     assert.equal(after.used,before.used);
     assert.equal((await getOwnedBurnerOrder(env,'burner-test','98765')).status,'WAITING');
   } finally { globalThis.fetch = originalFetch; }
+});
+
+async function burnerCall(env, action, payload = {}) {
+  const response = await onRequestPost({
+    request: new Request('https://vault.example/api/phone/burner', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action, username: 'burner-test', authHash: 'a'.repeat(64), ...payload })
+    }),
+    env
+  });
+  return { status: response.status, body: await response.json() };
+}
+
+function signedInEnv() {
+  const env = { ...testEnv(), FIVESIM_API_KEY: 'test-key' };
+  env.DB.database.exec(
+    `CREATE TABLE vault_users (username TEXT PRIMARY KEY, auth_hash TEXT NOT NULL);
+     INSERT INTO vault_users (username, auth_hash) VALUES ('burner-test', '${'a'.repeat(64)}');`
+  );
+  return env;
+}
+
+async function withProvider(routes, run) {
+  const originalFetch = globalThis.fetch;
+  const paths = [];
+  globalThis.fetch = async (url) => {
+    const path = new URL(url).pathname;
+    paths.push(path);
+    for (const [suffix, reply] of routes) if (path.endsWith(suffix)) return reply();
+    return Response.json([]);
+  };
+  try {
+    return await run(paths);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+}
+
+test('canceling after a code arrived explains it and returns the code instead of an error', async () => {
+  const env = signedInEnv();
+  await consumeBurnerBuy(env, 'burner-test', { orderId: '5001', product: 'manus', country: 'usa', limit: 1 });
+  await withProvider(
+    [['/check/5001', () => Response.json({ id: 5001, status: 'RECEIVED', sms: [{ text: 'Your Manus verification code is: 922780.', code: '922780' }] })]],
+    async (paths) => {
+      const { status, body } = await burnerCall(env, 'cancel', { id: '5001' });
+      assert.equal(status, 409);
+      assert.equal(body.code, 'order_has_sms');
+      assert.equal(body.error, 'This number already got a code, so it can’t be canceled.');
+      assert.equal(body.order.latestCode, '922780');
+      assert.ok(!paths.some((path) => path.includes('/cancel/')), 'no cancel request is sent to 5sim');
+    }
+  );
+  assert.equal((await getBurnerAccess(env, 'burner-test')).remaining, 0, 'a used number is not refunded');
+});
+
+test('5sim’s raw cancel error is translated when a code lands mid-cancel', async () => {
+  const env = signedInEnv();
+  await consumeBurnerBuy(env, 'burner-test', { orderId: '5002', product: 'discord', country: 'usa', limit: 1 });
+  await withProvider(
+    [
+      ['/check/5002', () => Response.json({ id: 5002, status: 'PENDING', sms: [] })],
+      ['/cancel/5002', () => new Response('order has sms', { status: 400 })]
+    ],
+    async () => {
+      const { status, body } = await burnerCall(env, 'cancel', { id: '5002' });
+      assert.equal(status, 409);
+      assert.equal(body.code, 'order_has_sms');
+      assert.doesNotMatch(body.error, /order has sms/);
+    }
+  );
+});
+
+test('a successful cancel says what was refunded', async () => {
+  const env = signedInEnv();
+  await consumeBurnerBuy(env, 'burner-test', { orderId: '5003', product: 'discord', country: 'usa', limit: 1 });
+  await withProvider(
+    [
+      ['/check/5003', () => Response.json({ id: 5003, status: 'PENDING', sms: [] })],
+      ['/cancel/5003', () => Response.json({ id: 5003, status: 'CANCELED', sms: [] })]
+    ],
+    async () => {
+      const { status, body } = await burnerCall(env, 'cancel', { id: '5003' });
+      assert.equal(status, 200);
+      assert.deepEqual(body.refund, { refunded: true, source: 'quota', pending: false });
+      assert.equal(body.quota.remaining, 1);
+    }
+  );
+});
+
+test('buy and finish failures use plain-language messages, never 5sim’s wording', async () => {
+  const env = signedInEnv();
+  const cases = [
+    ['no free phones', 409, 'no_numbers', /No numbers are available/],
+    ['not enough user balance', 503, 'provider_unavailable', /temporarily unavailable/],
+    ['bad country', 400, 'bad_selection', /isn’t offered in that country/],
+    ['something new from 5sim', 502, 'buy_failed', /temporarily unavailable/]
+  ];
+  for (const [providerText, expectedStatus, expectedCode, expectedMessage] of cases) {
+    await withProvider([['/buy/activation/usa/any/discord', () => new Response(providerText, { status: 400 })]], async () => {
+      const { status, body } = await burnerCall(env, 'buy', { country: 'usa', operator: 'any', product: 'discord' });
+      assert.equal(status, expectedStatus, providerText);
+      assert.equal(body.code, expectedCode, providerText);
+      assert.match(body.error, expectedMessage, providerText);
+      assert.ok(!body.error.includes(providerText), `raw 5sim text leaked: ${providerText}`);
+    });
+  }
+  assert.equal((await getBurnerAccess(env, 'burner-test')).used, 0, 'failed buys never use the monthly number');
+
+  await consumeBurnerBuy(env, 'burner-test', { orderId: '5004', product: 'discord', country: 'usa', limit: 1 });
+  await withProvider([['/finish/5004', () => new Response('order no sms', { status: 400 })]], async () => {
+    const { status, body } = await burnerCall(env, 'finish', { id: '5004' });
+    assert.equal(status, 409);
+    assert.equal(body.code, 'order_no_sms');
+    assert.match(body.error, /Cancel the number instead/);
+  });
 });
