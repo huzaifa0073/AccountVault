@@ -250,8 +250,8 @@
           <div class="lp-reveal" use:reveal={landingReveal}>
             <DesktopFrame title="LoginScout" url="loginscout.com/app" contentClass="aspect-video">
               <ProductMedia
-                poster="/product-previews/library.webp?v=20260824"
-                motion="/product-previews/library-animated.webp?v=20260824"
+                poster="/product-previews/library.webp?v=20260928"
+                motion="/product-previews/library-animated.webp?v=20260928"
                 alt="LoginScout library showing a saved gaming account"
                 imageClass="absolute inset-0 h-full w-full bg-[var(--color-paper-2)] object-contain object-top md:object-cover"
                 loading="lazy"
@@ -278,8 +278,8 @@
           <div class="lp-reveal" use:reveal={landingReveal}>
             <DesktopFrame title="LoginScout" url="loginscout.com/app/mfa" contentClass="aspect-video">
               <ProductMedia
-                poster="/product-previews/mfa.webp?v=20260824"
-                motion="/product-previews/mfa-animated.webp?v=20260824"
+                poster="/product-previews/mfa.webp?v=20260928"
+                motion="/product-previews/mfa-animated.webp?v=20260928"
                 alt="LoginScout authenticator setup screen"
                 imageClass="absolute inset-0 h-full w-full bg-[var(--color-paper-2)] object-contain object-top md:object-cover"
                 loading="lazy"
@@ -424,7 +424,7 @@
             </div>
             <div class="closing-visual min-h-[280px] overflow-hidden border-t border-[var(--color-line)] lg:border-l lg:border-t-0">
               <img
-                src="/product-previews/library.webp?v=20260824"
+                src="/product-previews/library.webp?v=20260928"
                 alt="LoginScout account library"
                 width="1440"
                 height="910"
