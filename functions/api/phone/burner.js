@@ -7,9 +7,11 @@ import {
   currentBurnerOrderId,
   getBurnerAccess,
   getOwnedBurnerOrder,
+  isClosedUnusedBurnerOrder,
   publicQuotaView,
   reconcileBurnerOrder,
-  releaseBurnerPurchaseLock
+  releaseBurnerPurchaseLock,
+  unsettledBurnerOrderIds
 } from '../../_shared/burner-quota.js';
 import {
   fivesimFetch,
@@ -205,6 +207,25 @@ async function refreshedBurnerAccess(env, userId) {
   return { access, verifiedOrderId: '' };
 }
 
+/**
+ * Refunds this month's numbers that closed without a code while nobody was
+ * watching (timed out, or closed early by 5sim). Each one is confirmed with
+ * 5sim first, including its message history, so a late code still counts.
+ * A provider failure leaves the number for the next visit.
+ */
+async function refundClosedUnusedOrders(env, userId) {
+  const ids = await unsettledBurnerOrderIds(env, userId);
+  const outcomes = await Promise.allSettled(
+    ids.map(async (id) => {
+      const storedOrder = await getOwnedBurnerOrder(env, userId, id);
+      const publicOrder = mergeStoredSms(await loadProviderOrder(env, id), storedOrder);
+      const { refunded } = await reconcileBurnerOrder(env, userId, publicOrder);
+      return refunded ? { orderId: id, source: storedOrder?.spendSource || 'quota' } : null;
+    })
+  );
+  return outcomes.map((outcome) => (outcome.status === 'fulfilled' ? outcome.value : null)).filter(Boolean);
+}
+
 export async function onRequestPost({ request, env }) {
   let body = {};
   try {
@@ -220,6 +241,12 @@ export async function onRequestPost({ request, env }) {
 
   const action = String(body.action || 'profile').toLowerCase();
   try {
+    // Opening the page, refreshing the balance or buying first refunds numbers
+    // that closed without a code while nobody was watching.
+    const refunds = ['bootstrap', 'buy', 'quota', 'profile'].includes(action)
+      ? await refundClosedUnusedOrders(env, user.userId)
+      : [];
+    const refundNotice = refunds.length ? { refunds } : {};
     // Checking an activation must not trigger quota repair or another order's
     // provider lookup. Only purchasing and explicit quota refresh reconcile it.
     const refreshed = ['buy', 'quota', 'profile'].includes(action)
@@ -229,7 +256,7 @@ export async function onRequestPost({ request, env }) {
     let quota = publicQuotaView(access);
     if (action === 'quota' || action === 'profile') {
       // Never expose the shared 5sim wallet balance to end users.
-      return json({ ready: true, quota });
+      return json({ ready: true, quota, ...refundNotice });
     }
 
     if (!access.paid) {
@@ -314,10 +341,19 @@ export async function onRequestPost({ request, env }) {
       const id = sanitizeOrderId(body.id || body.orderId);
       const storedOrder = await requireOwnedOrder(env, user.userId, id);
       const publicOrder = mergeStoredSms(await loadProviderOrder(env, id), storedOrder);
-      await reconcileBurnerOrder(env, user.userId, publicOrder, { allowRefund: false });
+      // A check only refunds a number that closed without a code. That state
+      // comes from a fresh 5sim lookup that also searched its message history.
+      const outcome = await reconcileBurnerOrder(env, user.userId, publicOrder, {
+        allowRefund: isClosedUnusedBurnerOrder(publicOrder)
+      });
       access = await getBurnerAccess(env, user.userId);
       quota = publicQuotaView(access);
-      return json({ ready: true, order: { ...publicOrder, spendSource: storedOrder.spendSource || '' }, quota });
+      return json({
+        ready: true,
+        order: { ...publicOrder, spendSource: storedOrder.spendSource || '' },
+        quota,
+        ...(outcome.refunded ? { refund: { refunded: true, source: storedOrder.spendSource || 'quota' } } : {})
+      });
     }
 
     if (action === 'cancel') {
@@ -403,6 +439,7 @@ export async function onRequestPost({ request, env }) {
       return json({
         ready: true,
         premiumRequired: false,
+        ...refundNotice,
         quota,
         countries:
           countriesResult.status === 'fulfilled'

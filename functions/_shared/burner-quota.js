@@ -159,6 +159,16 @@ export function isCanceledBurnerOrder(order) {
   return ['CANCELED', 'CANCELLED'].includes(String(order?.status || '').trim().toUpperCase());
 }
 
+/**
+ * The number closed without delivering a code: canceled (by the user or
+ * early by 5sim) or timed out. 5sim returns the money for these, so the user
+ * gets their monthly number or credit back too.
+ */
+export function isClosedUnusedBurnerOrder(order) {
+  const status = String(order?.status || '').trim().toUpperCase();
+  return (isCanceledBurnerOrder(order) || status === 'TIMEOUT') && !burnerOrderHasSms(order);
+}
+
 function refundToken(orderId, now) {
   if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
   return `${orderId}:${now}:${Math.random().toString(36).slice(2)}`;
@@ -331,29 +341,31 @@ export async function syncBurnerOrder(
 }
 
 /**
- * Refunds exactly the balance source that was consumed, once, for a confirmed
- * unused cancellation. Monthly quota purchases restore monthly quota; extra
- * credit purchases restore 1 extra credit. Repeated cancel requests are
- * harmless because the refund token can only be written once.
+ * Refunds exactly the balance source that was consumed, once, for a number
+ * confirmed closed without a code (canceled or timed out). Monthly quota
+ * purchases restore monthly quota; extra credit purchases restore 1 extra
+ * credit. Repeated requests are harmless because the refund token can only
+ * be written once.
  */
 export async function refundUnusedBurnerOrder(env, userId, order) {
   const orderId = burnerOrderId(order);
-  if (!orderId || !isCanceledBurnerOrder(order) || burnerOrderHasSms(order)) return false;
+  if (!orderId || !isClosedUnusedBurnerOrder(order)) return false;
 
   await ensureBurnerTables(env);
   const period = burnerPeriodKey();
   const now = new Date().toISOString();
   const token = refundToken(orderId, now);
   const status = String(order?.status || 'Canceled');
+  const canceledAt = isCanceledBurnerOrder(order) ? now : null;
   const creditUserId = normalizeUsername(userId);
 
   const results = await env.DB.batch([
     env.DB.prepare(
       `UPDATE burner_orders
-       SET status = ?, canceled_at = ?, quota_refund_token = ?, quota_refunded_at = ?, updated_at = ?
+       SET status = ?, canceled_at = COALESCE(?, canceled_at), quota_refund_token = ?, quota_refunded_at = ?, updated_at = ?
        WHERE order_id = ? AND user_id = ? AND period = ?
          AND sms_received = 0 AND quota_refund_token = ''`
-    ).bind(status, now, token, now, now, orderId, userId, period),
+    ).bind(status, canceledAt, token, now, now, orderId, userId, period),
     env.DB.prepare(
       `UPDATE burner_usage
        SET buy_count = CASE WHEN buy_count > 0 THEN buy_count - 1 ELSE 0 END,
@@ -399,6 +411,31 @@ export async function refundUnusedBurnerOrder(env, userId, order) {
   ]);
 
   return Number(results?.[0]?.meta?.changes || 0) > 0;
+}
+
+/** 5sim numbers last at most 20 minutes; anything older should have closed. */
+const BURNER_ORDER_MAX_MINUTES = 20;
+
+/**
+ * This month's numbers that may have closed without a code while nobody was
+ * watching, and were never refunded: bought more than 20 minutes ago, no code
+ * stored, not finished, not already refunded. The newest few only, so a page
+ * load never waits on a long list of provider lookups.
+ */
+export async function unsettledBurnerOrderIds(env, userId, { now = new Date(), limit = 3 } = {}) {
+  await ensureBurnerTables(env);
+  const cutoff = new Date(now.getTime() - BURNER_ORDER_MAX_MINUTES * 60_000).toISOString();
+  const result = await env.DB.prepare(
+    `SELECT order_id FROM burner_orders
+     WHERE user_id = ? AND period = ? AND sms_received = 0 AND quota_refund_token = ''
+       AND upper(status) NOT IN ('FINISHED', 'BANNED', 'RECEIVED')
+       AND created_at < ?
+     ORDER BY created_at DESC
+     LIMIT ?`
+  )
+    .bind(userId, burnerPeriodKey(now), cutoff, limit)
+    .all();
+  return (result?.results || []).map((row) => String(row.order_id));
 }
 
 /** Records an order state and applies the one-time unused-cancellation refund when eligible. */

@@ -45,6 +45,7 @@
   let toastTimer;
   let confirmCancelId = '';
   let confirmCancelTimer;
+  let lastCloseCheckAt = 0;
   let busy = false;
   let buying = false;
   let error = '';
@@ -127,6 +128,16 @@
     !hasSelectedSms &&
     !isTerminalStatus(selectedStatus) &&
     !selectedExpired;
+  // The timer ran out with no code, but 5sim hasn't closed the number yet.
+  // Closing it is what triggers the refund, so the screen keeps asking briefly.
+  $: selectedExpiresAt = selected?.expires ? new Date(selected.expires).getTime() : NaN;
+  $: awaitingClose =
+    Boolean(selected?.id) &&
+    selectedExpired &&
+    !hasSelectedSms &&
+    !isTerminalStatus(selectedStatus) &&
+    Number.isFinite(selectedExpiresAt) &&
+    countdownNow - selectedExpiresAt < 5 * 60_000;
   // A code has arrived and the number is still open: it can be finished, not canceled.
   $: codeActive = hasSelectedSms && !isTerminalStatus(selectedStatus) && !selectedExpired;
   // 5sim refuses to cancel a number once a code has arrived.
@@ -158,6 +169,11 @@
     startSession();
     pollTimer = window.setInterval(() => {
       if (waitingForSms && selected?.id && quota?.canBrowse) {
+        void checkOrder(selected.id, { silent: true });
+      } else if (awaitingClose && selected?.id && Date.now() - lastCloseCheckAt >= 15000) {
+        // 5sim closes an expired number shortly after the timer ends. Keep
+        // asking for a few minutes so the refund shows up without a reload.
+        lastCloseCheckAt = Date.now();
         void checkOrder(selected.id, { silent: true });
       }
     }, 3500);
@@ -206,6 +222,28 @@
     }
     if (refund?.pending) return 'Number canceled. Tap Refresh in a minute to see your balance.';
     return 'Number canceled.';
+  }
+
+  function refundedSentence(source) {
+    return source === 'credit' ? 'Your credit was returned.' : 'Your monthly number was returned.';
+  }
+
+  /** Remembers the refund on the saved number so its panel can say so later. */
+  function markRefunded(orderId, source) {
+    const id = String(orderId);
+    if (!orders.some((row) => String(row.id) === id)) return;
+    orders = orders.map((row) => (String(row.id) === id ? { ...row, refundedTo: source || 'quota' } : row));
+    persist();
+  }
+
+  /** Refunds the server made for numbers that closed while the page was away. */
+  function announceCatchUpRefunds(refunds) {
+    for (const refund of refunds) markRefunded(refund.orderId, refund.source);
+    flash(
+      refunds.length === 1
+        ? `A number closed without a code. ${refundedSentence(refunds[0].source)}`
+        : `${refunds.length} numbers closed without a code, so they were refunded.`
+    );
   }
 
   /** What a manual check found when no new message arrived. */
@@ -379,6 +417,7 @@
     purchaseError = '';
     try {
       const data = await burnerApi('bootstrap', { country, operator });
+      if (data.refunds?.length) announceCatchUpRefunds(data.refunds);
       countries = Array.isArray(data.countries) ? data.countries : [];
       products = Array.isArray(data.products) ? data.products : [];
       if (data.premiumRequired) {
@@ -441,8 +480,9 @@
     busy = true;
     error = '';
     try {
-      await burnerApi('quota');
-      flash('Balance updated');
+      const data = await burnerApi('quota');
+      if (data.refunds?.length) announceCatchUpRefunds(data.refunds);
+      else flash('Balance updated');
     } catch (err) {
       if (err.code === 'premium_required') {
         error = '';
@@ -495,7 +535,10 @@
         const previousCount = previous?.sms?.length || 0;
         upsertOrder(data.order);
         const count = data.order.sms?.length || 0;
-        if (count > previousCount) {
+        if (data.refund?.refunded) {
+          markRefunded(id, data.refund.source);
+          flash(`This number closed without a code. ${refundedSentence(data.refund.source)}`);
+        } else if (count > previousCount) {
           if (!previousCount) {
             successOrderId = id;
             if (successTimer) window.clearTimeout(successTimer);
@@ -542,6 +585,7 @@
         if (['CANCELED', 'CANCELLED'].includes(data.order.status)) selectedId = '';
       }
       smsFetchError = '';
+      if (data.refund?.refunded) markRefunded(orderId, data.refund.source);
       flash(cancelMessage(data.refund));
     } catch (err) {
       // The number changed on 5sim's side (a code arrived, or it closed).
@@ -675,7 +719,10 @@
                 <p>We’re checking automatically. Your code will appear here.</p>
               {:else}
                 <div class="sms-title"><IconMessage size={20} /><h3>{selectedExpired ? 'Number expired' : formatStatus(selectedStatus)}</h3></div>
-                <p>No SMS was received on this number.</p>
+                <p>
+                  No code arrived on this number.
+                  {#if selected.refundedTo}{refundedSentence(selected.refundedTo)}{:else if awaitingClose}You’ll get it back automatically once it closes.{/if}
+                </p>
               {/if}
             </div>
             {#if hasSelectedSms && smsFetchError}<p class="inline-error" role="alert">Couldn’t check for new messages. Your saved code is still here.</p>{/if}

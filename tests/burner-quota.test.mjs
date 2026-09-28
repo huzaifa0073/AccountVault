@@ -28,6 +28,9 @@ class D1TestDatabase {
       async first() {
         return database.prepare(sql).get(...values) || null;
       },
+      async all() {
+        return { results: database.prepare(sql).all(...values) };
+      },
       async run() {
         const result = database.prepare(sql).run(...values);
         return { meta: { changes: Number(result.changes || 0) } };
@@ -1069,4 +1072,87 @@ test('bought and checked numbers say how they were paid for, so Cancel can expla
       assert.equal(checked.body.order.spendSource, 'quota');
     }
   );
+});
+
+test('a number that times out without a code refunds the monthly number once', async () => {
+  const env = signedInEnv();
+  await consumeBurnerBuy(env, 'burner-test', { orderId: '7001', product: 'discord', country: 'usa', limit: 1 });
+  await reconcileBurnerOrder(env, 'burner-test', { id: '7001', status: 'WAITING', sms: [] });
+  assert.equal((await getBurnerAccess(env, 'burner-test')).remaining, 0);
+
+  await withProvider([['/check/7001', () => Response.json({ id: 7001, status: 'TIMEOUT', sms: [] })]], async () => {
+    const first = await burnerCall(env, 'check', { id: '7001' });
+    assert.equal(first.status, 200);
+    assert.equal(first.body.order.status, 'TIMEOUT');
+    assert.deepEqual(first.body.refund, { refunded: true, source: 'quota' });
+    assert.equal(first.body.quota.remaining, 1);
+
+    const again = await burnerCall(env, 'check', { id: '7001' });
+    assert.equal(again.body.refund, undefined, 'checking again never refunds twice');
+    assert.equal(again.body.quota.remaining, 1);
+  });
+});
+
+test('a timed-out number bought with a credit returns the credit', async () => {
+  const env = signedInEnv();
+  await getBurnerAccess(env, 'burner-test');
+  await grantNumberCredits(env, 'burner-test', 1);
+  const purchase = await consumeBurnerPurchase(env, 'burner-test', { orderId: '7002', product: 'discord', country: 'usa', limit: 0 });
+  assert.equal(purchase.source, 'credit');
+  await reconcileBurnerOrder(env, 'burner-test', { id: '7002', status: 'WAITING', sms: [] }, { trustedPurchase: true, spendSource: 'credit' });
+  assert.equal((await getBurnerAccess(env, 'burner-test')).extraCredits, 0);
+
+  const outcome = await reconcileBurnerOrder(env, 'burner-test', { id: '7002', status: 'TIMEOUT', sms: [] });
+  assert.equal(outcome.refunded, true);
+  assert.equal((await getBurnerAccess(env, 'burner-test')).extraCredits, 1);
+});
+
+test('a timed-out number whose code shows up in 5sim history is not refunded', async () => {
+  const env = signedInEnv();
+  await consumeBurnerBuy(env, 'burner-test', { orderId: '7003', product: 'telegram', country: 'usa', limit: 1 });
+  await reconcileBurnerOrder(env, 'burner-test', { id: '7003', status: 'WAITING', sms: [] });
+  await withProvider(
+    [
+      ['/check/7003', () => Response.json({ id: 7003, status: 'TIMEOUT', sms: [] })],
+      ['/user/orders', () => Response.json({ Data: [{ id: 7003, status: 'TIMEOUT', sms: [{ sender: 'Telegram', text: 'Your login code is 903177' }] }] })]
+    ],
+    async () => {
+      const { status, body } = await burnerCall(env, 'check', { id: '7003' });
+      assert.equal(status, 200);
+      assert.equal(body.order.latestCode, '903177');
+      assert.equal(body.refund, undefined);
+    }
+  );
+  assert.equal((await getBurnerAccess(env, 'burner-test')).remaining, 0);
+});
+
+test('opening the page refunds numbers that closed without a code while nobody was watching', async () => {
+  const env = signedInEnv();
+  await consumeBurnerBuy(env, 'burner-test', { orderId: '7004', product: 'discord', country: 'usa', limit: 1 });
+  await reconcileBurnerOrder(env, 'burner-test', { id: '7004', status: 'WAITING', sms: [] });
+  // Bought 40 minutes ago: 5sim numbers last at most 20.
+  const longAgo = new Date(Date.now() - 40 * 60_000).toISOString();
+  env.DB.database.prepare('UPDATE burner_orders SET created_at = ? WHERE order_id = ?').run(longAgo, '7004');
+
+  await withProvider([['/check/7004', () => Response.json({ id: 7004, status: 'TIMEOUT', sms: [] })]], async (paths) => {
+    const { status, body } = await burnerCall(env, 'bootstrap', { country: 'usa', operator: 'any' });
+    assert.equal(status, 200);
+    assert.deepEqual(body.refunds, [{ orderId: '7004', source: 'quota' }]);
+    assert.equal(body.quota.remaining, 1);
+    assert.ok(paths.includes('/v1/user/check/7004'));
+
+    const reopened = await burnerCall(env, 'bootstrap', { country: 'usa', operator: 'any' });
+    assert.equal(reopened.body.refunds, undefined, 'a refunded number is not looked up again');
+  });
+});
+
+test('numbers still inside their 20 minutes are not looked up on page load', async () => {
+  const env = signedInEnv();
+  await consumeBurnerBuy(env, 'burner-test', { orderId: '7005', product: 'discord', country: 'usa', limit: 1 });
+  await reconcileBurnerOrder(env, 'burner-test', { id: '7005', status: 'WAITING', sms: [] });
+  await withProvider([], async (paths) => {
+    const { body } = await burnerCall(env, 'bootstrap', { country: 'usa', operator: 'any' });
+    assert.equal(body.refunds, undefined);
+    assert.ok(!paths.some((path) => path.includes('/user/check/')));
+  });
 });
