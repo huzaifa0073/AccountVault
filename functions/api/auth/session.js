@@ -21,6 +21,7 @@ export async function onRequestGet({ request, env }) {
       email: session?.email ?? null,
       name: session?.name ?? null,
       picture: session?.picture ?? null,
+      provider: session?.provider ?? null,
       hasVault
     },
     200,
