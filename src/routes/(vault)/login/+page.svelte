@@ -60,6 +60,7 @@
     busy={snap.authBusy}
     googleBusy={snap.googleLoginBusy}
     googleEmail={snap.accessEmail || ''}
+    accessProvider={snap.accessProvider || 'google'}
     vaultMode={currentVaultMode}
     onContinueGoogle={continueGoogle}
     onMigrateGoogle={migrateGoogle}
@@ -67,6 +68,7 @@
     onSignOutGoogle={() => vault.signOutGoogle()}
     on:submit={onSubmit}
     on:google={() => vault.signInWithGoogle()}
+    on:provider={(e) => vault.signInWith(e.detail)}
     on:continueGoogle={continueGoogle}
     on:migrateGoogle={migrateGoogle}
     on:signOutGoogle={() => vault.signOutGoogle()}

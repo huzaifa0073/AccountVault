@@ -43,7 +43,7 @@
       <div class="mt-6 flex flex-wrap gap-2">
         <Badge>Tailwind</Badge>
         <Badge>No gradients</Badge>
-        <Badge>Geist</Badge>
+        <Badge>SF / Inter</Badge>
         <Badge>Isolated</Badge>
       </div>
     </div>

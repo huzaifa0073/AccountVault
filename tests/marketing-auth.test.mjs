@@ -119,6 +119,15 @@ test('fetchAuthSession uses the existing session endpoint and ignores failed res
   assert.equal(failed.authenticated, false);
 });
 
+test('a stalled session request times out so logged-out CTAs still appear', async () => {
+  let signal;
+  await fetchAuthSession(async (url, options) => {
+    signal = options.signal;
+    return { ok: false, json: async () => ({}) };
+  });
+  assert.ok(signal instanceof AbortSignal, 'session fetch should carry an abort signal');
+});
+
 test('homepage header and hero consume the shared session helper', () => {
   const header = readFileSync(new URL('../src/lib/redesign/components/LandingHeader.svelte', import.meta.url), 'utf8');
   const hero = readFileSync(new URL('../src/lib/redesign/screens/LandingScreen.svelte', import.meta.url), 'utf8');

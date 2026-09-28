@@ -1,8 +1,10 @@
 @import 'tailwindcss';
 
+/* Inter (OFL, static/fonts/Inter-OFL.txt) with the optical-size axis, so headings get display shapes.
+   Only downloaded where SF (the Apple system font, listed first in --font-sans) is unavailable. */
 @font-face {
-  font-family: 'Geist';
-  src: url('/fonts/Geist-Variable.woff2') format('woff2');
+  font-family: 'Inter';
+  src: url('/fonts/Inter-Variable-latin.woff2') format('woff2');
   font-weight: 100 900;
   font-style: normal;
   font-display: swap;
@@ -20,7 +22,8 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: 'Geist', ui-sans-serif, system-ui, sans-serif;
+  /* SF Pro on Apple devices; Inter elsewhere. */
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'Geist Mono', ui-monospace, monospace;
 
   --color-ink: #0a1404;

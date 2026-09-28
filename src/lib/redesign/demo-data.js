@@ -1,6 +1,7 @@
 /** Static fixtures for redesign screens. No vault logic — real state gets wired in later. */
 
 import { buildCustomGameCatalog, platformOptions } from '../../app/catalog.js';
+import { PREMIUM_YEARLY_PRICE, formatMoney, premiumPricing } from './pricing.js';
 
 export const categoryOptions = [
   'Gaming',
@@ -179,109 +180,103 @@ export const demoFeatures = [
   }
 ];
 
-export const demoPlans = [
-  {
-    id: 'free',
-    name: 'Free',
-    price: '$0',
-    period: 'forever',
-    features: ['Up to 5 accounts', 'Local encryption', 'Notes & authenticator codes', 'Encrypted backups'],
-    featured: false
-  },
-  {
-    id: 'premium',
-    name: 'Premium',
-    price: '$4.99',
-    period: '/month',
-    note: 'or $49/year',
-    features: ['Up to 100 accounts', 'Encrypted cloud sync', 'Private temp mailbox', 'Burner SMS numbers'],
-    featured: true
-  }
-];
+const yearlyPricing = premiumPricing('yearly');
+const monthlyPricing = premiumPricing('monthly');
 
+/** Plan choices for the paywall and the onboarding plan step; every figure comes from pricing.js. */
 export const billingOptions = [
   {
     id: 'yearly',
     name: 'Yearly',
-    badge: '3 days free',
-    detail: 'Then $49 billed once a year',
-    price: '$4.08/mo',
-    save: 'Save 18%'
+    badge: `${yearlyPricing.trialDays} days free`,
+    detail: `Then ${formatMoney(PREMIUM_YEARLY_PRICE, { trimZeros: true })} billed once a year`,
+    price: `${yearlyPricing.perMonthLabel}/mo`,
+    save: yearlyPricing.savingsLabel
   },
   {
     id: 'monthly',
     name: 'Monthly',
     detail: 'Pay month to month with no trial',
-    price: '$4.99/mo'
+    price: `${monthlyPricing.perMonthLabel}/mo`
   }
 ];
 
+/** Premium highlights for the in-app paywall. Keep in step with pricingPlans in pricing.js. */
 export const paywallFeatures = [
   'Store up to 100 accounts',
   'Encrypted cloud sync',
-  'Quick links and reminders'
+  'Private temp mailbox and burner SMS',
+  'Quick links'
 ];
 
+/**
+ * The /onboarding tour. Security wording mirrors the homepage and /security:
+ * PIN vaults are zero-knowledge, Google sign-in is a convenience mode, sync is Premium.
+ * `icon` keys are mapped to icons in OnboardingScreen.
+ */
 export const onboardingSteps = [
   {
     id: 'welcome',
-    kicker: 'Your private account library',
-    title: 'Every account. Always within reach.',
-    body: 'Organize gaming, email, social, and subscription logins without losing the details that matter.'
+    label: 'Welcome',
+    kicker: 'Welcome to LoginScout',
+    title: 'Every gaming login. Always within reach.',
+    body: 'Keep each Steam, Epic, Roblox, and Riot login with its 2FA codes and recovery notes, in one private library.'
   },
   {
     id: 'benefits',
+    label: 'Why LoginScout',
     kicker: 'Less searching, more playing',
     title: 'One calm place for the details you forget.',
-    body: 'Find usernames, recovery notes, linked accounts, and renewal dates in seconds.',
+    body: 'Usernames, recovery notes, linked accounts, and 2FA codes, found in seconds.',
     cards: [
-      { title: 'Unlock quickly', body: 'Your password opens the vault on trusted devices.' },
-      { title: 'Keep context together', body: 'Store recovery details and connected profiles beside each login.' },
-      { title: 'Reach it anywhere', body: 'Your encrypted library stays synced across your devices.' }
-    ]
-  },
-  {
-    id: 'usecase',
-    kicker: 'Make it yours',
-    title: 'What will you keep in your vault?',
-    body: 'Pick everything that fits. You can organize more later.',
-    choices: [
-      { id: 'gaming', label: 'Gaming', detail: 'Launchers, consoles, and game accounts' },
-      { id: 'email', label: 'Email', detail: 'Personal and recovery inboxes' },
-      { id: 'social', label: 'Social', detail: 'Communities and connected profiles' },
-      { id: 'other', label: 'Everything else', detail: 'Subscriptions, work, and custom logins' }
+      { icon: 'search', title: 'Find it fast', body: 'Search by platform, email, tag, or note.' },
+      { icon: 'notes', title: 'Keep the context', body: 'Recovery details and linked profiles sit beside each login.' },
+      { icon: 'key', title: '2FA in one place', body: 'Authenticator codes live next to the account they unlock.' }
     ]
   },
   {
     id: 'security',
+    label: 'Security',
     kicker: 'Security you control',
-    title: 'Your vault is encrypted before it syncs.',
-    body: 'LoginScout protects your library with device-side encryption and a password only you know.',
-    bullets: ['AES-GCM encryption', 'Password-derived vault key', 'Encrypted cloud backup']
+    title: 'Encrypted in your browser before it is stored.',
+    body: 'Logins, notes, and authenticator secrets are encrypted on this device first. We cannot read a PIN-protected vault.',
+    bullets: [
+      { icon: 'lock', text: 'AES-256-GCM encryption, done on your device' },
+      { icon: 'key', text: 'Your PIN never leaves the browser' },
+      { icon: 'shield', text: 'Premium sync stores only the encrypted vault' }
+    ],
+    note: 'Google sign-in is a convenience mode, not zero-knowledge. Choose a PIN vault for the strictest setup.'
   },
   {
     id: 'setup',
+    label: 'Create vault',
     kicker: 'Quick setup',
     title: 'Create your private vault.',
-    body: 'Choose a vault username or Google sign-in, then protect it with your password.',
-    bullets: ['Takes about one minute', 'No card required', 'Five accounts included free']
+    body: 'Pick a vault username and a 4-digit PIN, or continue with Google.',
+    bullets: [
+      { icon: 'check', text: 'Takes about a minute' },
+      { icon: 'check', text: 'No card required' },
+      { icon: 'check', text: '5 accounts free, forever' }
+    ]
   },
   {
     id: 'library',
-    kicker: 'Everything in one place',
-    title: 'Your first win starts here.',
-    body: 'Add an account once, then find every detail without digging through inboxes or reset screens.',
+    label: 'First account',
+    kicker: 'Your first win',
+    title: 'Add one account. Find it every time.',
+    body: 'Save a login once, then find every detail without digging through inboxes or reset screens.',
     cards: [
-      { title: 'Fast search', body: 'Find any login in seconds.' },
-      { title: 'Secure backup', body: 'Encrypted before it leaves the device.' },
-      { title: 'Easy recovery', body: 'Keep recovery notes beside each account.' }
+      { icon: 'search', title: 'Fast search', body: 'Find any login in seconds.' },
+      { icon: 'lock', title: 'Secure backup', body: 'Encrypted before it leaves the device.' },
+      { icon: 'notes', title: 'Easy recovery', body: 'Keep recovery notes beside each account.' }
     ]
   },
   {
     id: 'plan',
+    label: 'Choose plan',
     kicker: 'Choose your plan',
-    title: 'Keep your whole account library together.',
-    body: 'Upgrade once you need more room. Your existing vault stays private and ready to use.'
+    title: 'Start free. Upgrade when your library grows.',
+    body: 'Your vault stays private either way. Premium adds room and the connected tools.'
   }
 ];
 

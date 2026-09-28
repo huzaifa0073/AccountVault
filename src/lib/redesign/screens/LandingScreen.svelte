@@ -3,16 +3,20 @@
   import { ensureMarketingAuth, heroAuthButtons, marketingAuth } from '$lib/auth-session.js';
   import Button from '../components/Button.svelte';
   import DesktopFrame from '../components/DesktopFrame.svelte';
+  import HeroMascot from '../components/HeroMascot.svelte';
   import LandingFooter from '../components/LandingFooter.svelte';
   import LandingHeader from '../components/LandingHeader.svelte';
   import PlatformMarquee from '../components/PlatformMarquee.svelte';
   import ProductMedia from '../components/ProductMedia.svelte';
   import ProductShowcase from '../components/ProductShowcase.svelte';
-  import { demoPlans } from '../demo-data.js';
+  import PlanCards from '../components/pricing/PlanCards.svelte';
+  import PricingControls from '../components/pricing/PricingControls.svelte';
   import { showcaseFeatures, trustedPlatforms } from '../landing-content.js';
+  import { DEFAULT_BILLING_INTERVAL } from '../pricing.js';
   import { reveal } from '../reveal.js';
   import { homeFaqs } from '../seo-pages.js';
   import {
+    IconArrowRight,
     IconCheck,
     IconChevronDown,
     IconKey,
@@ -25,6 +29,8 @@
   let showcaseId = 'library';
   let activeStep = 0;
   let openFaq = 0;
+  /** @type {'monthly' | 'yearly'} */
+  let billingInterval = DEFAULT_BILLING_INTERVAL;
 
   $: auth = $marketingAuth;
   $: heroButtons = heroAuthButtons(auth.authenticated);
@@ -84,6 +90,45 @@
     }
   ];
 
+  /** Every link here is an internal link seo-check expects on the homepage. */
+  const resourceGroups = [
+    {
+      title: 'Compare',
+      links: [
+        { href: '/compare/loginscout-vs-bitwarden', label: 'LoginScout vs Bitwarden' },
+        { href: '/compare/loginscout-vs-1password', label: 'LoginScout vs 1Password' },
+        { href: '/compare/loginscout-vs-proton-pass', label: 'LoginScout vs Proton Pass' },
+        { href: '/compare/loginscout-vs-temp-mail', label: 'LoginScout vs public temp-mail' }
+      ]
+    },
+    {
+      title: 'Temp mail and SMS',
+      links: [
+        { href: '/temporary-email', label: 'Permanent temp mail' },
+        { href: '/free-temp-mail', label: 'Free temp mail (no signup)' },
+        { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' },
+        { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' }
+      ]
+    },
+    {
+      title: 'Game account guides',
+      links: [
+        { href: '/how-to-make-a-gta-6-account', label: 'How to make a GTA 6 account' },
+        { href: '/can-you-get-gta-6-for-free', label: 'Can you get GTA 6 for free?' },
+        { href: '/how-to-make-a-battlefield-6-account', label: 'How to make a Battlefield 6 account' },
+        { href: '/how-to-make-a-valorant-account', label: 'How to make a Valorant account' }
+      ]
+    },
+    {
+      title: 'Account help',
+      links: [
+        { href: '/guides/organize-gaming-alt-accounts', label: 'Organize gaming alt accounts' },
+        { href: '/how-to-recover-a-hacked-epic-games-account', label: 'Recover a hacked Fortnite account' },
+        { href: '/help', label: 'Help center' }
+      ]
+    }
+  ];
+
   const faqs = homeFaqs;
   const landingReveal = { threshold: 0.14, rootMargin: '0px' };
 
@@ -114,7 +159,7 @@
             <span class="hero-brand">LoginScout</span>
             <span class="hero-tagline">Private vault for gaming logins</span>
           </h1>
-          <p class="mt-6 max-w-lg text-[17px] leading-relaxed text-mute md:text-[19px]">
+          <p class="mt-6 max-w-[35rem] text-[17px] leading-relaxed text-mute md:text-[18px]">
             The gaming password manager for every alt. Keep each Steam, Epic, Roblox, and Riot login with its 2FA codes and recovery notes, all in one library encrypted on your device.
           </p>
           <div class="mt-8 flex min-h-12 flex-wrap items-center gap-3" class:auth-ctas-pending={authPending} aria-hidden={authPending}>
@@ -123,34 +168,16 @@
             {/each}
           </div>
           {#if auth.resolved && !auth.authenticated}
-            <p class="mt-4 text-[14px] text-mute">
-              Free forever for 5 accounts <span aria-hidden="true">·</span> No card required <span aria-hidden="true">·</span> Set up in a minute
-            </p>
+            <ul class="hero-assurances" aria-label="What you get">
+              <li><IconCheck size={15} stroke={2.2} aria-hidden="true" />Free forever for 5 accounts</li>
+              <li><IconCheck size={15} stroke={2.2} aria-hidden="true" />No card required</li>
+              <li><IconLock size={15} stroke={2} aria-hidden="true" />Encrypted in your browser</li>
+            </ul>
           {/if}
         </div>
 
         <div class="lp-reveal hero-mascot is-visible" style="--reveal-delay: 100ms">
-          <div class="mascot-stage">
-            <picture>
-              <source
-                type="image/webp"
-                srcset="/raccoon-scout-560.webp?v=20260915 560w, /raccoon-scout.webp?v=20260915 900w"
-                sizes="(max-width: 768px) 90vw, 560px"
-              />
-              <img
-                class="hero-raccoon"
-                src="/raccoon-scout-560.png?v=20260915"
-                srcset="/raccoon-scout-560.png?v=20260915 560w, /raccoon-scout.png?v=20260915 900w"
-                sizes="(max-width: 768px) 90vw, 560px"
-                alt="LoginScout raccoon mascot holding a key, standing beside the gaming login vault headline"
-                width="560"
-                height="560"
-                fetchpriority="high"
-                loading="eager"
-                decoding="async"
-              />
-            </picture>
-          </div>
+          <HeroMascot />
         </div>
       </div>
     </section>
@@ -167,14 +194,14 @@
     <section class="value-section py-16 md:py-24">
       <div class="mx-auto max-w-6xl px-5">
         <div class="lp-reveal max-w-2xl" use:reveal={landingReveal}>
-          <h2 class="text-[clamp(2rem,4vw,3.25rem)] font-semibold leading-[1] tracking-[-0.055em] text-ink">
+          <h2 class="text-[clamp(1.7rem,3vw,2.5rem)] font-semibold leading-[1.08] tracking-[-0.035em] text-ink">
             Everything around a login, finally together.
           </h2>
         </div>
         <div class="mt-10 grid gap-x-8 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
           {#each valueProps as item}
             <article class="lp-reveal border-t border-[var(--color-line)] pt-5" use:reveal={landingReveal}>
-              <svelte:component this={item.icon} size={21} stroke={1.75} class="text-ink" />
+              <span class="lp-icon-chip"><svelte:component this={item.icon} size={19} stroke={1.8} /></span>
               <h3 class="mt-4 text-[16px] font-semibold tracking-[-0.025em] text-ink">{item.title}</h3>
               <p class="mt-2 text-[14px] leading-relaxed text-mute">{item.body}</p>
             </article>
@@ -187,7 +214,7 @@
       <div class="mx-auto grid max-w-6xl gap-10 px-5 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-16">
         <div class="lp-reveal" use:reveal={landingReveal}>
           <p class="eyebrow">Security</p>
-          <h2 class="mt-3 text-[clamp(2rem,4vw,3rem)] font-semibold leading-[1.02] tracking-[-0.055em] text-ink">
+          <h2 class="mt-3 text-[clamp(1.7rem,3vw,2.4rem)] font-semibold leading-[1.08] tracking-[-0.035em] text-ink">
             Locked on your device. Not readable by us.
           </h2>
           <p class="mt-4 max-w-md text-[15px] leading-relaxed text-mute">
@@ -199,10 +226,10 @@
             <a href="/blog/local-encryption-basics" class="lp-text-link">What “encrypted on this device” means</a>
           </div>
         </div>
-        <ul class="grid gap-x-8 gap-y-7 sm:grid-cols-2">
+        <ul class="grid gap-4 sm:grid-cols-2">
           {#each securityPoints as point}
-            <li class="lp-reveal border-t border-[var(--color-line)] pt-5" use:reveal={landingReveal}>
-              <svelte:component this={point.icon} size={21} stroke={1.75} class="text-ink" />
+            <li class="lp-reveal security-card" use:reveal={landingReveal}>
+              <span class="lp-icon-chip"><svelte:component this={point.icon} size={19} stroke={1.8} /></span>
               <h3 class="mt-4 text-[16px] font-semibold tracking-[-0.025em] text-ink">{point.title}</h3>
               <p class="mt-2 text-[14px] leading-relaxed text-mute">{point.body}</p>
             </li>
@@ -267,7 +294,7 @@
       <div class="mx-auto max-w-6xl px-5">
         <div class="lp-reveal max-w-2xl" use:reveal={landingReveal}>
           <p class="eyebrow">How it works</p>
-          <h2 class="mt-4 text-[clamp(2rem,4vw,3.25rem)] font-semibold leading-[1] tracking-[-0.055em] text-ink">Set it up once. Stop searching for it later.</h2>
+          <h2 class="mt-4 text-[clamp(1.7rem,3vw,2.5rem)] font-semibold leading-[1.08] tracking-[-0.035em] text-ink">Set it up once. Stop searching for it later.</h2>
         </div>
 
         <div class="mt-10 grid gap-8 lg:grid-cols-[minmax(280px,0.72fr)_minmax(0,1.28fr)] lg:gap-12">
@@ -296,75 +323,37 @@
       </div>
     </section>
 
-    <section id="pricing" class="border-y border-[var(--color-line)] bg-[var(--color-paper-2)] py-16 md:py-24">
-      <div class="mx-auto max-w-6xl px-5">
-        <div class="lp-reveal max-w-2xl" use:reveal={landingReveal}>
-          <p class="eyebrow">Plans</p>
-          <h2 class="mt-4 text-[clamp(2rem,4vw,3.25rem)] font-semibold leading-[1] tracking-[-0.055em] text-ink">A free start. More room when your library grows.</h2>
-          <p class="mt-4 text-[16px] leading-relaxed text-mute">Create the vault first. Upgrade only when you want the extra space and connected features.</p>
+    <section id="pricing" class="pricing-section border-y border-[var(--color-line)] bg-[var(--color-paper-2)] py-16 md:py-24">
+      <div class="pricing-glow" aria-hidden="true"></div>
+      <div class="relative mx-auto max-w-6xl px-5">
+        <div class="pricing-head">
+          <div class="lp-reveal max-w-2xl" use:reveal={landingReveal}>
+            <p class="eyebrow">Plans</p>
+            <h2 class="mt-4 text-[clamp(1.7rem,3vw,2.5rem)] font-semibold leading-[1.08] tracking-[-0.035em] text-ink">A free start. More room when your library grows.</h2>
+            <p class="mt-4 text-[16px] leading-relaxed text-mute">Create the vault first. Upgrade only when you want the extra space and connected features.</p>
+          </div>
+          <div class="lp-reveal" style="--reveal-delay: 80ms" use:reveal={landingReveal}>
+            <PricingControls bind:interval={billingInterval} />
+          </div>
         </div>
 
-        <div class="mt-10 grid gap-4 md:grid-cols-2">
-          {#each demoPlans as plan}
-            <article class:pricing-featured={plan.featured} class="lp-reveal pricing-card rounded-[16px] border border-[var(--color-line)] bg-[var(--color-paper)] p-6 md:p-8" use:reveal={landingReveal}>
-              <div class="flex items-start justify-between gap-4">
-                <div>
-                  <h3 class="text-[21px] font-semibold tracking-[-0.035em] text-ink">{plan.name}</h3>
-                  <p class="mt-3 text-[36px] font-semibold leading-none tracking-[-0.055em] text-ink">
-                    {plan.price}<span class="ml-1 text-[15px] font-medium tracking-[-0.02em] text-mute">{plan.period}</span>
-                  </p>
-                </div>
-                {#if plan.featured}
-                  <span class="rounded-full border border-[color-mix(in_oklab,var(--color-accent)_42%,var(--color-line))] bg-[color-mix(in_oklab,var(--color-accent)_13%,var(--color-paper))] px-3 py-1 text-[11px] font-semibold text-ink">Best for larger libraries</span>
-                {/if}
-              </div>
-              <p class="mt-4 text-[14px] leading-relaxed text-mute">
-                {plan.featured ? 'More room and connected tools for a library that keeps growing.' : 'A secure place to start with the accounts you use most.'}
-              </p>
-              {#if plan.note}
-                <p class="mt-3 text-[12px] font-medium text-mute">{plan.note}</p>
-              {/if}
-              <ul class="mt-7 grid gap-3" aria-label="{plan.name} plan includes">
-                {#each plan.features as item}
-                  <li class="flex items-start gap-2.5 text-[14px] text-ink">
-                    <IconCheck size={17} stroke={2.1} class="mt-0.5 shrink-0 text-ok" />
-                    <span>{item}</span>
-                  </li>
-                {/each}
-              </ul>
-              <div class="mt-8">
-                <Button href="/signup" variant={plan.featured ? 'primary' : 'secondary'} block>
-                  {plan.featured ? 'Create vault for Premium' : 'Start free'}
-                </Button>
-              </div>
-            </article>
-          {/each}
+        <div class="mt-11 md:mt-12">
+          <PlanCards bind:interval={billingInterval} headingLevel={3} listLabel="plan includes" />
         </div>
+
+        <p class="mt-7 text-center">
+          <a href="/pricing" class="lp-text-link">Compare every feature, side by side</a>
+        </p>
       </div>
     </section>
 
     <section id="faq" class="py-16 md:py-24">
       <div class="mx-auto grid max-w-6xl gap-10 px-5 lg:grid-cols-[minmax(230px,0.6fr)_minmax(0,1fr)] lg:gap-16">
         <div class="lp-reveal" use:reveal={landingReveal}>
-          <h2 class="text-[clamp(2rem,4vw,3.1rem)] font-semibold leading-[1] tracking-[-0.055em] text-ink">Questions before you begin.</h2>
+          <h2 class="text-[clamp(1.7rem,3vw,2.5rem)] font-semibold leading-[1.08] tracking-[-0.035em] text-ink">Questions before you begin.</h2>
           <p class="mt-4 max-w-sm text-[15px] leading-relaxed text-mute">If you need a deeper answer, the help center and product guides are ready when you are.</p>
           <div class="mt-6 flex flex-col gap-2">
             <a href="/help" class="lp-text-link">Visit the help center</a>
-            <a href="/guides/organize-gaming-alt-accounts" class="lp-text-link">Organize gaming alt accounts</a>
-            <a href="/temporary-email" class="lp-text-link">Permanent temp mail</a>
-            <a href="/free-temp-mail" class="lp-text-link">Free temp mail (no signup)</a>
-            <a href="/guides/temp-email-for-game-signups" class="lp-text-link">Temp email for game signups</a>
-            <a href="/guides/burner-sms-for-game-signups" class="lp-text-link">Burner SMS for game signups</a>
-            <a href="/compare/loginscout-vs-bitwarden" class="lp-text-link">LoginScout vs Bitwarden</a>
-            <a href="/compare/loginscout-vs-1password" class="lp-text-link">LoginScout vs 1Password</a>
-            <a href="/compare/loginscout-vs-proton-pass" class="lp-text-link">LoginScout vs Proton Pass</a>
-            <a href="/compare/loginscout-vs-temp-mail" class="lp-text-link">LoginScout vs public temp-mail</a>
-            <a href="/how-to-make-a-gta-6-account" class="lp-text-link">How to make a GTA 6 account</a>
-            <a href="/can-you-get-gta-6-for-free" class="lp-text-link">Can you get GTA 6 for free?</a>
-            <a href="/how-to-make-a-battlefield-6-account" class="lp-text-link">How to make a Battlefield 6 account</a>
-            <a href="/how-to-make-a-valorant-account" class="lp-text-link">How to make a Valorant account</a>
-            <a href="/how-to-recover-a-hacked-epic-games-account" class="lp-text-link">Recover a hacked Fortnite account</a>
-            <a href="/guides" class="lp-text-link">All game guides</a>
           </div>
         </div>
 
@@ -392,13 +381,42 @@
       </div>
     </section>
 
+    <section id="guides" class="border-t border-[var(--color-line)] py-14 md:py-16">
+      <div class="mx-auto max-w-6xl px-5">
+        <div class="lp-reveal flex flex-wrap items-end justify-between gap-x-8 gap-y-3" use:reveal={landingReveal}>
+          <div>
+            <p class="eyebrow">Guides and comparisons</p>
+            <h2 class="mt-3 text-[clamp(1.4rem,2.2vw,1.75rem)] font-semibold leading-[1.1] tracking-[-0.03em] text-ink">Read up before you set up.</h2>
+          </div>
+          <a href="/guides" class="lp-text-link">All game guides</a>
+        </div>
+        <div class="mt-9 grid gap-x-8 gap-y-9 sm:grid-cols-2 lg:grid-cols-4">
+          {#each resourceGroups as group}
+            <nav class="lp-reveal" aria-label={group.title} use:reveal={landingReveal}>
+              <h3 class="resource-title">{group.title}</h3>
+              <ul class="mt-3 grid gap-0.5">
+                {#each group.links as link}
+                  <li>
+                    <a href={link.href} class="resource-link">
+                      <span>{link.label}</span>
+                      <IconArrowRight size={15} stroke={1.9} aria-hidden="true" />
+                    </a>
+                  </li>
+                {/each}
+              </ul>
+            </nav>
+          {/each}
+        </div>
+      </div>
+    </section>
+
     <section class="closing-section pb-16 pt-2 md:pb-24">
       <div class="mx-auto max-w-6xl px-5">
         <div class="lp-reveal closing-panel overflow-hidden rounded-[18px] border border-[var(--color-line)]" use:reveal={landingReveal}>
           <div class="grid items-center lg:grid-cols-[minmax(0,0.92fr)_minmax(340px,1.08fr)]">
             <div class="p-8 md:p-12">
               <p class="eyebrow">Your vault, ready when you are</p>
-              <h2 class="mt-4 max-w-xl text-[clamp(2.15rem,4.6vw,3.8rem)] font-semibold leading-[0.98] tracking-[-0.06em] text-ink">Give every account a place you will actually remember.</h2>
+              <h2 class="mt-4 max-w-xl text-[clamp(1.85rem,3.4vw,2.75rem)] font-semibold leading-[1.05] tracking-[-0.04em] text-ink">Give every account a place you will actually remember.</h2>
               <p class="mt-5 max-w-lg text-[16px] leading-relaxed text-mute">Create a free LoginScout vault, bring your own account details, and keep the context that makes them useful.</p>
               <div class="mt-8">
                 <Button size="lg" href="/signup">Create free vault</Button>
@@ -494,21 +512,41 @@
 
   .hero-brand {
     display: block;
-    font-size: clamp(3.6rem, 9.3vw, 7.25rem);
-    font-weight: 600;
-    line-height: 0.88;
-    letter-spacing: -0.075em;
+    font-size: clamp(3rem, 6.8vw, 5.25rem);
+    font-weight: 650;
+    line-height: 0.95;
+    letter-spacing: -0.05em;
   }
 
   .hero-tagline {
     display: block;
     margin-top: 0.42em;
     max-width: 14.5em;
-    font-size: clamp(1.35rem, 2.9vw, 2.05rem);
+    font-size: clamp(1.2rem, 2.2vw, 1.6rem);
     font-weight: 600;
-    line-height: 1.12;
-    letter-spacing: -0.048em;
+    line-height: 1.2;
+    letter-spacing: -0.025em;
     color: var(--color-ink-2);
+  }
+
+  .hero-assurances {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    margin-top: 18px;
+    color: var(--color-mute);
+    font-size: 13px;
+  }
+
+  .hero-assurances li {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .hero-assurances :global(svg) {
+    flex: none;
+    color: var(--color-accent);
   }
 
   .faq-answer[hidden] {
@@ -580,9 +618,43 @@
     text-transform: uppercase;
   }
 
+  .lp-icon-chip {
+    display: inline-grid;
+    width: 38px;
+    height: 38px;
+    place-items: center;
+    border: 1px solid color-mix(in oklab, var(--color-accent) 30%, var(--color-line));
+    border-radius: 11px;
+    background: color-mix(in oklab, var(--color-accent) 11%, var(--color-paper));
+    color: color-mix(in oklab, var(--color-accent) 55%, var(--color-ink));
+  }
+
+  :global(:root[data-theme='light'] .rd-root:not(.dark)) .lp-icon-chip {
+    border-color: #bfdcc5;
+    background: #eaf5ec;
+    color: #1f7a33;
+  }
+
+  .security-card {
+    padding: 22px;
+    border: 1px solid var(--color-line);
+    border-radius: 16px;
+    background: color-mix(in oklab, var(--color-paper-2) 70%, var(--color-paper));
+    transition: border-color 200ms ease;
+  }
+
+  .security-card:hover {
+    border-color: color-mix(in oklab, var(--color-accent) 35%, var(--color-line));
+  }
+
+  :global(:root[data-theme='light'] .rd-root:not(.dark)) .security-card {
+    background: var(--lp-surface-raised);
+    box-shadow: var(--lp-shadow-sm);
+  }
+
   .product-intro {
     display: grid;
-    grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr);
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
     column-gap: clamp(40px, 8vw, 96px);
   }
 
@@ -594,10 +666,10 @@
   .product-intro h2 {
     margin-top: 14px;
     color: var(--color-ink);
-    font-size: clamp(2.15rem, 4vw, 3.35rem);
+    font-size: clamp(1.75rem, 3vw, 2.5rem);
     font-weight: 650;
-    letter-spacing: -0.06em;
-    line-height: 0.98;
+    letter-spacing: -0.035em;
+    line-height: 1.06;
   }
 
   .product-intro > p:last-child {
@@ -628,10 +700,10 @@
   .product-copy h3 {
     margin-top: 22px;
     color: var(--color-ink);
-    font-size: clamp(1.7rem, 3vw, 2.35rem);
+    font-size: clamp(1.4rem, 2.3vw, 1.8rem);
     font-weight: 650;
-    letter-spacing: -0.052em;
-    line-height: 1.02;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
   }
 
   .product-copy p {
@@ -641,53 +713,17 @@
     line-height: 1.65;
   }
 
+  /* The artwork is cropped flat at the sweater, so it stands on the hero's bottom
+     edge: cancel the grid's bottom padding plus a 16px bleed the section clips. */
   .hero-mascot {
     align-self: end;
-    min-height: 360px;
+    margin-bottom: -56px;
   }
 
-  .mascot-stage {
-    position: relative;
-    display: grid;
-    min-height: 360px;
-    place-items: end center;
-    isolation: isolate;
-  }
-
-  .mascot-stage::before {
-    position: absolute;
-    right: 8%;
-    bottom: 8%;
-    z-index: -1;
-    width: 68%;
-    height: 50%;
-    border-radius: 999px;
-    background: radial-gradient(ellipse, color-mix(in oklab, var(--color-accent) 14%, transparent), transparent 68%);
-    content: '';
-  }
-
-  .hero-raccoon {
-    display: block;
-    width: min(100%, 560px);
-    max-height: min(65dvh, 590px);
-    object-fit: contain;
-    object-position: center bottom;
-    filter: drop-shadow(0 24px 26px color-mix(in oklab, var(--color-ink) 22%, transparent));
-  }
-
-  :global(:root[data-theme='light'] .rd-root:not(.dark)) .hero-raccoon {
-    filter: drop-shadow(0 24px 24px rgba(31, 51, 38, 0.18));
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    .hero-raccoon {
-      animation: mascot-settle 800ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  @media (min-width: 768px) {
+    .hero-mascot {
+      margin-bottom: -64px;
     }
-  }
-
-  @keyframes mascot-settle {
-    from { opacity: 0; transform: translateY(14px) scale(0.985); }
-    to { opacity: 1; transform: translateY(0) scale(1); }
   }
 
   .lp-text-link {
@@ -711,6 +747,48 @@
   .lp-text-link:focus-visible {
     outline: 2px solid var(--color-focus);
     outline-offset: 3px;
+  }
+
+  .resource-title {
+    color: var(--color-ink);
+    font-size: 13px;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+  }
+
+  .resource-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 40px;
+    border-bottom: 1px solid var(--color-line-2, var(--color-line));
+    color: var(--color-mute);
+    font-size: 14px;
+    transition: color 150ms ease, border-color 150ms ease;
+  }
+
+  .resource-link :global(svg) {
+    flex: none;
+    opacity: 0;
+    transform: translateX(-4px);
+    transition: opacity 150ms ease, transform 150ms ease;
+  }
+
+  .resource-link:hover {
+    border-color: var(--color-line);
+    color: var(--color-ink);
+  }
+
+  .resource-link:hover :global(svg) {
+    opacity: 1;
+    transform: none;
+  }
+
+  .resource-link:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+    border-radius: 4px;
   }
 
   .lp-reveal {
@@ -787,11 +865,6 @@
     box-shadow: var(--lp-shadow-sm);
   }
 
-  :global(:root[data-theme='light'] .rd-root:not(.dark)) .pricing-card {
-    background: var(--lp-surface-raised);
-    box-shadow: var(--lp-shadow-sm);
-  }
-
   .how-step-number {
     padding-top: 2px;
     color: var(--color-mute);
@@ -817,14 +890,34 @@
     line-height: 1.5;
   }
 
-  .pricing-featured {
-    border-color: color-mix(in oklab, var(--color-accent) 54%, var(--color-line));
-    box-shadow: 0 16px 42px color-mix(in oklab, var(--color-accent) 10%, transparent);
+  .pricing-section {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
   }
 
-  :global(:root[data-theme='light'] .rd-root:not(.dark)) .pricing-featured {
-    border-color: #86bc91;
-    box-shadow: 0 18px 44px rgba(31, 91, 45, 0.13), 0 2px 7px rgba(35, 58, 43, 0.06);
+  /* Soft light behind the Premium card, like the /pricing stage. */
+  .pricing-glow {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(38% 46% at 76% 68%, color-mix(in oklab, var(--color-accent) 16%, transparent), transparent 72%),
+      radial-gradient(26% 30% at 12% 18%, color-mix(in oklab, var(--color-accent) 7%, transparent), transparent 70%);
+  }
+
+  .pricing-head {
+    display: grid;
+    gap: 24px;
+    align-items: end;
+  }
+
+  @media (min-width: 1024px) {
+    .pricing-head {
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 32px;
+    }
   }
 
   .closing-panel {
@@ -875,15 +968,7 @@
     }
 
     .hero-mascot {
-      min-height: 270px;
       margin-top: -20px;
-    }
-
-    .mascot-stage { min-height: 270px; }
-
-    .hero-raccoon {
-      width: min(100%, 380px);
-      max-height: 350px;
     }
   }
 
@@ -896,6 +981,5 @@
       transition: none;
     }
     .faq-answer { animation: none; }
-    .hero-raccoon { animation: none; }
   }
 </style>

@@ -14,7 +14,6 @@ import {
   saveCheckoutIntent,
   signupHrefFor
 } from '../src/lib/redesign/pricing.js';
-import { demoPlans } from '../src/lib/redesign/demo-data.js';
 
 test('pricing and compare show the same qualified value comparison', () => {
   const pricingPage = readFileSync(new URL('../src/routes/pricing/+page.svelte', import.meta.url), 'utf8');
@@ -136,20 +135,36 @@ test('plan content stays within the documented feature set', () => {
   assert.notEqual(burner?.premium, false);
   assert.ok(comparisonRows.length >= 6);
   assert.ok(comparisonRows.every((r) => r.label && 'free' in r && 'premium' in r));
+});
 
-  const homeFree = demoPlans.find((p) => p.id === 'free');
-  const homePremium = demoPlans.find((p) => p.id === 'premium');
-  assert.deepEqual(homeFree.features, [
-    'Up to 5 accounts',
-    'Local encryption',
-    'Notes & authenticator codes',
-    'Encrypted backups'
-  ]);
-  assert.equal(
-    homeFree.features.some((f) => /temp mail|mailbox|burner/i.test(f)),
-    false,
-    'homepage Free card must not advertise temp mail or burner SMS'
-  );
-  assert.ok(homePremium.features.includes('Private temp mailbox'));
-  assert.ok(homePremium.features.includes('Burner SMS numbers'));
+test('homepage and /pricing render the same plan cards from pricing.js', () => {
+  const pricingPage = readFileSync(new URL('../src/routes/pricing/+page.svelte', import.meta.url), 'utf8');
+  const landing = readFileSync(new URL('../src/lib/redesign/screens/LandingScreen.svelte', import.meta.url), 'utf8');
+  const cards = readFileSync(new URL('../src/lib/redesign/components/pricing/PlanCards.svelte', import.meta.url), 'utf8');
+
+  assert.match(cards, /pricingPlans/);
+  assert.match(pricingPage, /<PlanCards bind:interval \/>/);
+  // seo-check reads the homepage lists by these names: "Free plan includes", "Premium plan includes".
+  assert.match(landing, /<PlanCards bind:interval=\{billingInterval\} headingLevel=\{3\} listLabel="plan includes" \/>/);
+  assert.doesNotMatch(landing, /\$4\.99|\$49\b/, 'homepage prices must come from pricing.js');
+});
+
+test('onboarding and paywall plan copy comes from pricing.js and stays accurate', async () => {
+  const { billingOptions, onboardingSteps, paywallFeatures } = await import('../src/lib/redesign/demo-data.js');
+  const yearly = premiumPricing('yearly');
+  const monthly = premiumPricing('monthly');
+  const option = (id) => billingOptions.find((o) => o.id === id);
+
+  assert.equal(option('yearly').price, `${yearly.perMonthLabel}/mo`);
+  assert.equal(option('yearly').save, yearly.savingsLabel);
+  assert.equal(option('yearly').badge, `${yearly.trialDays} days free`);
+  assert.equal(option('monthly').price, `${monthly.perMonthLabel}/mo`);
+  assert.equal(paywallFeatures.some((f) => /reminder/i.test(f)), false, 'reminders are not a Premium feature');
+
+  // Vaults unlock with a 4-digit PIN or Google sign-in; sync is Premium-only.
+  const copy = JSON.stringify(onboardingSteps);
+  assert.doesNotMatch(copy, /your password|password-derived/i);
+  assert.match(copy, /PIN/);
+  assert.match(copy, /Google sign-in is a convenience mode/);
+  assert.equal(onboardingSteps.at(-1).id, 'plan');
 });

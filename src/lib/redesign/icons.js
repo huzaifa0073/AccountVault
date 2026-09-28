@@ -8,6 +8,8 @@ export {
   IconArrowsSort,
   IconAt,
   IconBookmark,
+  IconBrandAppleFilled,
+  IconBrandDiscordFilled,
   IconBrandGoogle,
   IconBrandInstagram,
   IconCalendar,
