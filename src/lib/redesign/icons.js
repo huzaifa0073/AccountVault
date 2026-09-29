@@ -34,6 +34,7 @@ export {
   IconFileText,
   IconFlame,
   IconHeadset,
+  IconInfoCircle,
   IconKey,
   IconLayoutGrid,
   IconLayoutSidebar,
