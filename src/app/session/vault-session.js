@@ -481,7 +481,8 @@ export function createVaultSession(hooks = {}) {
           vaultKey = await deriveVaultKey(pinToUse, localSalt);
           decryptedVault = await decryptVault(stored, vaultKey);
         } catch (localError) {
-          throw cloudLoginError?.status === 401 ? cloudLoginError : localError;
+          // 401 = wrong PIN, 429 = too many attempts: show the server's message.
+          throw cloudLoginError?.status === 401 || cloudLoginError?.status === 429 ? cloudLoginError : localError;
         }
         cloudRevision = '';
       }

@@ -5,6 +5,7 @@ import {
   parseAllowlist,
   readSession
 } from './auth.js';
+import { verifyPinAttempt } from './pin-guard.js';
 
 export const PLAN_LIMITS = Object.freeze({
   free: 5,
@@ -100,7 +101,14 @@ export async function resolveBillingUser(request, env, body = {}) {
   const user = await env.DB.prepare('SELECT auth_hash FROM vault_users WHERE username = ?')
     .bind(username)
     .first();
-  if (!user || user.auth_hash !== authHash) return null;
+  // Same attempt limits as vault sign-in; a locked username gets null (401) here.
+  const attempt = await verifyPinAttempt(env, request, {
+    username,
+    authHash,
+    storedHash: user?.auth_hash,
+    exists: Boolean(user)
+  });
+  if (!attempt.ok) return null;
 
   return { userId: username, email: username.includes('@') ? username : '', name: '', method: 'username' };
 }
