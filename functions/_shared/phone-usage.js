@@ -1,0 +1,288 @@
+import { phoneError } from './phone-guards.js';
+
+/**
+ * Per-subscriber usage caps and anti-abuse rate limits for private numbers.
+ *
+ * Caps are monthly (UTC calendar month) and configurable via env. Rate limits
+ * are rolling windows. Both live in D1 so Pages Functions stay stateless.
+ */
+
+export const DEFAULT_MONTHLY_SMS_CAP = 100;
+export const DEFAULT_MONTHLY_CALL_MINUTES_CAP = 60;
+export const DEFAULT_SMS_PER_MINUTE = 6;
+export const DEFAULT_SMS_PER_RECIPIENT_HOUR = 8;
+export const DEFAULT_SMS_UNIQUE_RECIPIENTS_DAY = 20;
+export const DEFAULT_CALLS_PER_MINUTE = 4;
+export const DEFAULT_INBOUND_RING_SECONDS = 30;
+
+function envInt(env, name, fallback, min = 0, max = 1_000_000) {
+  const raw = String(env?.[name] ?? '').trim();
+  if (!raw) return fallback;
+  const value = Number(raw);
+  if (!Number.isFinite(value)) return fallback;
+  return Math.min(max, Math.max(min, Math.trunc(value)));
+}
+
+export function phoneUsageCaps(env = {}) {
+  const smsCap = envInt(env, 'PHONE_MONTHLY_SMS_CAP', DEFAULT_MONTHLY_SMS_CAP, 1, 10_000);
+  const callMinutes = envInt(
+    env,
+    'PHONE_MONTHLY_CALL_MINUTES_CAP',
+    DEFAULT_MONTHLY_CALL_MINUTES_CAP,
+    1,
+    10_000
+  );
+  return {
+    smsCap,
+    callMinutesCap: callMinutes,
+    callSecondsCap: callMinutes * 60,
+    smsPerMinute: envInt(env, 'PHONE_SMS_PER_MINUTE', DEFAULT_SMS_PER_MINUTE, 1, 60),
+    smsPerRecipientHour: envInt(
+      env,
+      'PHONE_SMS_PER_RECIPIENT_HOUR',
+      DEFAULT_SMS_PER_RECIPIENT_HOUR,
+      1,
+      100
+    ),
+    smsUniqueRecipientsDay: envInt(
+      env,
+      'PHONE_SMS_UNIQUE_RECIPIENTS_DAY',
+      DEFAULT_SMS_UNIQUE_RECIPIENTS_DAY,
+      1,
+      500
+    ),
+    callsPerMinute: envInt(env, 'PHONE_CALLS_PER_MINUTE', DEFAULT_CALLS_PER_MINUTE, 1, 30),
+    inboundRingSeconds: envInt(env, 'PHONE_INBOUND_RING_SECONDS', DEFAULT_INBOUND_RING_SECONDS, 10, 60)
+  };
+}
+
+export function phonePeriodKey(date = new Date()) {
+  const year = date.getUTCFullYear();
+  const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+  return `${year}-${month}`;
+}
+
+function utcDayKey(date = new Date()) {
+  return date.toISOString().slice(0, 10);
+}
+
+function utcMinuteKey(date = new Date()) {
+  return date.toISOString().slice(0, 16);
+}
+
+function utcHourKey(date = new Date()) {
+  return date.toISOString().slice(0, 13);
+}
+
+export function publicUsageView(row, caps) {
+  const smsSent = Number(row?.outbound_sms || 0);
+  const callSeconds = Number(row?.call_seconds || 0);
+  return {
+    period: row?.period || phonePeriodKey(),
+    smsSent,
+    smsCap: caps.smsCap,
+    smsRemaining: Math.max(0, caps.smsCap - smsSent),
+    callSeconds,
+    callMinutes: Math.round((callSeconds / 60) * 10) / 10,
+    callMinutesCap: caps.callMinutesCap,
+    callSecondsRemaining: Math.max(0, caps.callSecondsCap - callSeconds)
+  };
+}
+
+export async function getPhoneUsage(env, userId, now = new Date()) {
+  const caps = phoneUsageCaps(env);
+  const period = phonePeriodKey(now);
+  const row = await env.DB.prepare(
+    `SELECT user_id, period, outbound_sms, call_seconds FROM phone_usage WHERE user_id = ? AND period = ?`
+  )
+    .bind(userId, period)
+    .first();
+  return publicUsageView(row ? row : { period, outbound_sms: 0, call_seconds: 0 }, caps);
+}
+
+async function bumpUsageRow(env, userId, period, nowIso) {
+  await env.DB.prepare(
+    `INSERT INTO phone_usage (user_id, period, outbound_sms, call_seconds, updated_at)
+     VALUES (?, ?, 0, 0, ?)
+     ON CONFLICT(user_id, period) DO NOTHING`
+  )
+    .bind(userId, period, nowIso)
+    .run();
+}
+
+/**
+ * Atomically consumes one outbound SMS against the monthly cap.
+ * Returns { ok: true, usage } or { ok: false, code, message, usage }.
+ */
+export async function consumeOutboundSms(env, userId, now = new Date()) {
+  const caps = phoneUsageCaps(env);
+  const period = phonePeriodKey(now);
+  const nowIso = now.toISOString();
+  await bumpUsageRow(env, userId, period, nowIso);
+  const result = await env.DB.prepare(
+    `UPDATE phone_usage SET outbound_sms = outbound_sms + 1, updated_at = ?
+     WHERE user_id = ? AND period = ? AND outbound_sms < ?`
+  )
+    .bind(nowIso, userId, period, caps.smsCap)
+    .run();
+  const usage = await getPhoneUsage(env, userId, now);
+  if (!Number(result?.meta?.changes || 0)) {
+    return {
+      ok: false,
+      code: 'sms_cap',
+      message: `You’ve used this month’s ${caps.smsCap} outbound texts. Sending unlocks again next month.`,
+      usage
+    };
+  }
+  return { ok: true, usage };
+}
+
+export async function refundOutboundSms(env, userId, now = new Date()) {
+  const period = phonePeriodKey(now);
+  await env.DB.prepare(
+    `UPDATE phone_usage SET outbound_sms = MAX(outbound_sms - 1, 0), updated_at = ?
+     WHERE user_id = ? AND period = ?`
+  )
+    .bind(now.toISOString(), userId, period)
+    .run();
+}
+
+export async function addCallSeconds(env, userId, seconds, now = new Date()) {
+  const billed = Math.max(0, Math.trunc(Number(seconds) || 0));
+  if (!billed) return getPhoneUsage(env, userId, now);
+  const period = phonePeriodKey(now);
+  const nowIso = now.toISOString();
+  await bumpUsageRow(env, userId, period, nowIso);
+  await env.DB.prepare(
+    `UPDATE phone_usage SET call_seconds = call_seconds + ?, updated_at = ?
+     WHERE user_id = ? AND period = ?`
+  )
+    .bind(billed, nowIso, userId, period)
+    .run();
+  return getPhoneUsage(env, userId, now);
+}
+
+export function assertCallMinutesAvailable(usage, caps) {
+  if (usage.callSecondsRemaining < 60) {
+    throw phoneError(
+      `You’ve used this month’s ${caps.callMinutesCap} call minutes. Calling unlocks again next month.`,
+      429,
+      'call_cap'
+    );
+  }
+}
+
+async function bumpRate(env, userId, bucket, windowStart, cap, nowIso) {
+  await env.DB.prepare(
+    `INSERT INTO phone_rate_limits (user_id, bucket, window_start, count)
+     VALUES (?, ?, ?, 0)
+     ON CONFLICT(user_id, bucket, window_start) DO NOTHING`
+  )
+    .bind(userId, bucket, windowStart)
+    .run();
+  const result = await env.DB.prepare(
+    `UPDATE phone_rate_limits SET count = count + 1
+     WHERE user_id = ? AND bucket = ? AND window_start = ? AND count < ?`
+  )
+    .bind(userId, bucket, windowStart, cap)
+    .run();
+  return Number(result?.meta?.changes || 0) > 0;
+}
+
+/**
+ * Per-minute, per-recipient, and unique-recipient-per-day limits for SMS.
+ */
+export async function consumeSmsRateLimit(env, userId, peerNumber, now = new Date()) {
+  const caps = phoneUsageCaps(env);
+  const nowIso = now.toISOString();
+  const minuteOk = await bumpRate(env, userId, 'sms', utcMinuteKey(now), caps.smsPerMinute, nowIso);
+  if (!minuteOk) {
+    return {
+      ok: false,
+      code: 'sms_rate',
+      message: 'Slow down — you can only send a few texts per minute from this number.'
+    };
+  }
+  const hourOk = await bumpRate(
+    env,
+    userId,
+    `sms-peer:${peerNumber}`,
+    utcHourKey(now),
+    caps.smsPerRecipientHour,
+    nowIso
+  );
+  if (!hourOk) {
+    return {
+      ok: false,
+      code: 'sms_peer_rate',
+      message: 'You’ve texted that number too many times in the last hour. Try again later.'
+    };
+  }
+
+  const day = utcDayKey(now);
+  const existing = await env.DB.prepare(
+    `SELECT peer_number FROM phone_sms_recipients WHERE user_id = ? AND day = ? AND peer_number = ?`
+  )
+    .bind(userId, day, peerNumber)
+    .first();
+  if (!existing) {
+    const uniqueRow = await env.DB.prepare(
+      `SELECT COUNT(*) AS total FROM phone_sms_recipients WHERE user_id = ? AND day = ?`
+    )
+      .bind(userId, day)
+      .first();
+    if (Number(uniqueRow?.total || 0) >= caps.smsUniqueRecipientsDay) {
+      return {
+        ok: false,
+        code: 'sms_bulk_blocked',
+        message: 'This number is for person-to-person texts, not bulk sending. Try fewer recipients today.'
+      };
+    }
+    await env.DB.prepare(
+      `INSERT OR IGNORE INTO phone_sms_recipients (user_id, day, peer_number, first_at) VALUES (?, ?, ?, ?)`
+    )
+      .bind(userId, day, peerNumber, nowIso)
+      .run();
+  }
+  return { ok: true };
+}
+
+export async function consumeCallRateLimit(env, userId, now = new Date()) {
+  const caps = phoneUsageCaps(env);
+  const ok = await bumpRate(env, userId, 'call', utcMinuteKey(now), caps.callsPerMinute, now.toISOString());
+  if (!ok) {
+    return {
+      ok: false,
+      code: 'call_rate',
+      message: 'Slow down — you can only start a few calls per minute from this number.'
+    };
+  }
+  return { ok: true };
+}
+
+export async function isOptedOut(env, lineId, peerNumber) {
+  const row = await env.DB.prepare(
+    `SELECT peer_number FROM phone_opt_outs WHERE line_id = ? AND peer_number = ?`
+  )
+    .bind(lineId, peerNumber)
+    .first();
+  return Boolean(row);
+}
+
+export async function recordOptOut(env, lineId, peerNumber, source = 'stop') {
+  if (!lineId || !peerNumber) return;
+  await env.DB.prepare(
+    `INSERT INTO phone_opt_outs (line_id, peer_number, opted_out_at, source)
+     VALUES (?, ?, ?, ?)
+     ON CONFLICT(line_id, peer_number) DO UPDATE SET opted_out_at = excluded.opted_out_at, source = excluded.source`
+  )
+    .bind(lineId, peerNumber, new Date().toISOString(), source)
+    .run();
+}
+
+export async function clearOptOut(env, lineId, peerNumber) {
+  if (!lineId || !peerNumber) return;
+  await env.DB.prepare(`DELETE FROM phone_opt_outs WHERE line_id = ? AND peer_number = ?`)
+    .bind(lineId, peerNumber)
+    .run();
+}
