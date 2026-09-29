@@ -84,10 +84,12 @@ test('purge keeps expired free inboxes for the adoption grace period', async () 
   };
   const before = Date.now();
   await purgeExpiredTempMail(env);
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 3);
+  // Vault-owned inboxes are reserved for their owner before they are deleted; free ones are not.
+  assert.match(calls[0].sql, /INSERT OR IGNORE INTO temp_mail_released[\s\S]*user_id NOT LIKE 'free:%'/);
   for (const call of calls) {
     assert.match(call.sql, /user_id NOT LIKE 'free:%' OR expires_at < \?/);
-    const cutoff = Date.parse(call.args[1]);
+    const cutoff = Date.parse(call.args.at(-1));
     assert.ok(Math.abs(before - FREE_TEMP_MAIL_ADOPT_GRACE_MS - cutoff) < 5000);
   }
 });

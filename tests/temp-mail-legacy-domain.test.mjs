@@ -350,7 +350,7 @@ test('Open temp mail passes the saved address through and does not swap domains'
     'async function startSession'
   );
   assert.match(reopenPreferred, /tempMailApi\('claim',\s*\{\s*address\s*\}\)/);
-  const refreshInbox = sliceBetween(screen, 'async function refreshInbox', 'async function createAddress');
+  const refreshInbox = sliceBetween(screen, 'async function refreshInbox', 'function createAddress');
   assert.match(refreshInbox, /address:\s*mailbox\?\.address \|\| preferredAddress \|\| undefined/);
   assert.doesNotMatch(startSession, /replace\(|loginscout\.com|privatesolution\.org/);
   assert.match(screen, /splitAddress\(box\.address\)/);

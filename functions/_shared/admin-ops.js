@@ -14,9 +14,11 @@ import {
   sanitizeProduct
 } from './fivesim.js';
 import {
+  addressConflict,
   decodeMimeEncodedWords,
   mailboxPublicView,
   normalizeRecipientAddress,
+  releaseAddressStatement,
   TEMP_MAIL_KEEP_TTL_MS
 } from './temp-mail.js';
 
@@ -322,6 +324,13 @@ export async function createPermanentMailbox(env, { localPart, displayName, user
   }
   const address = `${local}@loginscout.com`;
   const owner = await requireExistingMailboxOwner(env, userId);
+  // Don't hand admins an address a user gave up or a look-alike of a user's inbox.
+  const existing = await env.DB.prepare('SELECT 1 AS found FROM temp_mailboxes WHERE address = ?')
+    .bind(address)
+    .first();
+  if (existing) fail('This mailbox already exists.', 409);
+  const conflict = await addressConflict(env, owner, address);
+  if (conflict) fail(`${conflict.error} Choose another address.`, 409);
   const label = String(displayName || '').trim().slice(0, 80) || local;
   const created = nowIso();
 
@@ -341,7 +350,7 @@ export async function deletePermanentMailbox(env, address) {
   const normalized = normalizeRecipientAddress(address);
   if (!normalized) fail('Inbox address is required.');
   const row = await env.DB.prepare(
-    'SELECT address FROM temp_mailboxes WHERE address = ? AND COALESCE(permanent, 0) = 1'
+    'SELECT address, user_id FROM temp_mailboxes WHERE address = ? AND COALESCE(permanent, 0) = 1'
   ).bind(normalized).first();
   if (!row) fail('Permanent mailbox not found.', 404);
 
@@ -351,6 +360,8 @@ export async function deletePermanentMailbox(env, address) {
   if (protectedAddresses.has(normalized)) fail('This is a required system mailbox and cannot be deleted.', 403);
 
   await env.DB.batch([
+    // Nobody else may pick the address up later and receive mail meant for it.
+    releaseAddressStatement(env, normalized, row.user_id),
     env.DB.prepare('DELETE FROM temp_mail_messages WHERE address = ?').bind(normalized),
     env.DB.prepare('DELETE FROM temp_mailboxes WHERE address = ? AND COALESCE(permanent, 0) = 1')
       .bind(normalized)

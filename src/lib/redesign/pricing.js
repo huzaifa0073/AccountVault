@@ -97,7 +97,7 @@ export const pricingPlans = [
       { label: 'Everything in Free' },
       { label: 'Up to 100 accounts', highlight: true },
       { label: 'Encrypted cloud sync' },
-      { label: 'Private temp mailbox' },
+      { label: 'Private temp mailbox', detail: 'custom addresses' },
       { label: 'Quick links' },
       { label: 'Burner SMS numbers', detail: 'monthly quota' }
     ]
@@ -115,6 +115,7 @@ export const comparisonRows = [
   { label: 'Notes and authenticator codes', free: true, premium: true },
   { label: 'Store recovery email on the card', free: true, premium: true },
   { label: 'Private temp mailbox', free: false, premium: true },
+  { label: 'Custom, pinned, and permanent addresses', free: false, premium: true },
   { label: 'Encrypted cloud sync', free: false, premium: true },
   { label: 'Quick links', free: false, premium: true },
   { label: 'Burner SMS numbers', free: false, premium: 'Monthly quota' },

@@ -78,6 +78,13 @@ export async function ensureTempMailTables(env) {
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS temp_mail_sequences (
       name TEXT PRIMARY KEY,
       next_value INTEGER NOT NULL
+    )`),
+    // Addresses a vault user deleted or let expire. Only that user may take them
+    // again, so nobody else can receive their password resets later.
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS temp_mail_released (
+      address TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      released_at TEXT NOT NULL
     )`)
   ]);
 
@@ -88,6 +95,7 @@ export async function ensureTempMailTables(env) {
     'ALTER TABLE temp_mailboxes ADD COLUMN label TEXT NOT NULL DEFAULT \'\'',
     'ALTER TABLE temp_mailboxes ADD COLUMN permanent INTEGER NOT NULL DEFAULT 0',
     'ALTER TABLE temp_mailboxes ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0',
+    'ALTER TABLE temp_mailboxes ADD COLUMN custom INTEGER NOT NULL DEFAULT 0',
     'ALTER TABLE temp_mail_messages ADD COLUMN body_html TEXT NOT NULL DEFAULT \'\'',
     'ALTER TABLE temp_mail_messages ADD COLUMN read_at TEXT',
     'ALTER TABLE temp_mail_messages ADD COLUMN attachments_json TEXT NOT NULL DEFAULT \'\''
@@ -146,6 +154,12 @@ export async function purgeExpiredTempMail(env) {
   const expired = `expires_at < ? AND COALESCE(kept, 0) = 0 AND COALESCE(permanent, 0) = 0
        AND (user_id NOT LIKE 'free:%' OR expires_at < ?)`;
   await env.DB.prepare(
+    `INSERT OR IGNORE INTO temp_mail_released (address, user_id, released_at)
+     SELECT address, user_id, ? FROM temp_mailboxes WHERE ${expired} AND user_id NOT LIKE 'free:%'`
+  )
+    .bind(now, now, freeCutoff)
+    .run();
+  await env.DB.prepare(
     `DELETE FROM temp_mail_messages
      WHERE address IN (SELECT address FROM temp_mailboxes WHERE ${expired})`
   )
@@ -158,6 +172,169 @@ export async function purgeExpiredTempMail(env) {
 
 export function uniqueConstraintFailed(error) {
   return /UNIQUE constraint failed/i.test(String(error?.message || error || ''));
+}
+
+export const CUSTOM_LOCAL_PART_MIN = 3;
+export const CUSTOM_LOCAL_PART_MAX = 32;
+/** Cap on custom-named inboxes per user so Premium can't hoard names. */
+export const DEFAULT_CUSTOM_MAILBOX_LIMIT = 25;
+
+/** Role and brand names nobody should be able to impersonate. */
+const RESERVED_LOCAL_PARTS = new Set([
+  'abuse', 'account', 'accounts', 'admin', 'administrator', 'alerts', 'api', 'billing',
+  'contact', 'dmarc', 'hello', 'help', 'helpdesk', 'hostmaster', 'info', 'legal', 'mail',
+  'mailerdaemon', 'marketing', 'noreply', 'notifications', 'official', 'owner', 'payments',
+  'postmaster', 'privacy', 'root', 'sales', 'security', 'staff', 'support', 'system', 'team',
+  'verify', 'webmaster', 'www'
+]);
+
+/**
+ * Shapes LoginScout itself hands out. Custom names can't use them, so nobody can
+ * pre-claim an address that was (or will be) issued to someone else.
+ */
+const SYSTEM_ADDRESS_PATTERNS = [
+  /^[a-z]{1,8}-\d+$/, // automatic inboxes, e.g. kf-3
+  /^scout-/, // free /free-temp-mail inboxes
+  /^[a-z0-9]+[1-9]\d{3}$/ // old "Generate a private email" helper, e.g. vault4302 (saved in vaults, never an inbox)
+];
+
+export function customMailboxLimit(env) {
+  const raw = Number.parseInt(String(env?.TEMP_MAIL_CUSTOM_LIMIT ?? ''), 10);
+  return Number.isFinite(raw) && raw >= 0 ? raw : DEFAULT_CUSTOM_MAILBOX_LIMIT;
+}
+
+/** Separators are ignored when comparing names, so `kim.arroach` and `kimarroach` count as the same. */
+export function canonicalLocalPart(value) {
+  return String(value || '')
+    .toLowerCase()
+    .replace(/[._-]/g, '');
+}
+
+/** Role, brand, and system mailbox names (compared without separators, so `sup.port` counts). */
+export function isReservedLocalPart(value, env = {}) {
+  const canonical = canonicalLocalPart(value);
+  const permanentLocals = String(env.PERMANENT_MAILBOX_LOCALS || 'main,huz')
+    .split(',')
+    .map((entry) => canonicalLocalPart(entry.trim()))
+    .filter(Boolean);
+  return (
+    RESERVED_LOCAL_PARTS.has(canonical) ||
+    permanentLocals.includes(canonical) ||
+    canonical.includes('loginscout')
+  );
+}
+
+/**
+ * Validate a user-chosen local part (the bit before @). Returns
+ * `{ localPart }` when usable, otherwise `{ error }` with a readable reason.
+ */
+export function validateCustomLocalPart(value, env = {}) {
+  const localPart = String(value || '')
+    .trim()
+    .toLowerCase()
+    .replace(/@.*$/, '');
+  if (localPart.length < CUSTOM_LOCAL_PART_MIN || localPart.length > CUSTOM_LOCAL_PART_MAX) {
+    return { error: `Use ${CUSTOM_LOCAL_PART_MIN}-${CUSTOM_LOCAL_PART_MAX} characters.` };
+  }
+  if (!/^[a-z0-9]+(?:[._-][a-z0-9]+)*$/.test(localPart)) {
+    return {
+      error: 'Use letters, numbers, and single dots, dashes, or underscores between them.'
+    };
+  }
+  if (isReservedLocalPart(localPart, env)) {
+    return { error: 'That name is reserved. Try another one.' };
+  }
+  if (SYSTEM_ADDRESS_PATTERNS.some((pattern) => pattern.test(localPart))) {
+    return {
+      error: 'That format is kept for automatic LoginScout addresses. Add a word, dot, or underscore (like steam_2024).'
+    };
+  }
+  return { localPart };
+}
+
+const SQL_LOCAL = `substr(address, 1, instr(address, '@') - 1)`;
+const SQL_DOMAIN = `substr(address, instr(address, '@') + 1)`;
+const SQL_CANONICAL = `replace(replace(replace(${SQL_LOCAL}, '.', ''), '-', ''), '_', '')`;
+
+/**
+ * Why `address` can't go to `userId`, or null when it's free for them. Blocks addresses that
+ * are live, released by someone else, still holding another user's mail, or a look-alike of
+ * another user's address.
+ */
+export async function addressConflict(env, userId, address) {
+  const taken = { yours: false, error: 'That address is taken.' };
+  const owner = await env.DB.prepare(
+    'SELECT user_id, COALESCE(permanent, 0) AS permanent FROM temp_mailboxes WHERE address = ?'
+  )
+    .bind(address)
+    .first();
+  if (owner) {
+    const yours = owner.user_id === userId && !Number(owner.permanent);
+    return yours ? { yours: true, error: 'You already have this address.' } : taken;
+  }
+
+  const released = await releasedAddressOwner(env, address);
+  if (released && released !== userId) return taken;
+
+  const foreignMail = await env.DB.prepare(
+    'SELECT 1 AS found FROM temp_mail_messages WHERE address = ? AND user_id != ? LIMIT 1'
+  )
+    .bind(address, userId)
+    .first();
+  if (foreignMail) return taken;
+
+  const at = address.lastIndexOf('@');
+  const canonical = canonicalLocalPart(address.slice(0, at));
+  const domain = address.slice(at + 1);
+  for (const table of ['temp_mailboxes', 'temp_mail_released']) {
+    const lookalike = await env.DB.prepare(
+      `SELECT 1 AS found FROM ${table}
+       WHERE user_id != ? AND ${SQL_DOMAIN} = ? AND ${SQL_CANONICAL} = ?
+       LIMIT 1`
+    )
+      .bind(userId, domain, canonical)
+      .first();
+    if (lookalike) {
+      return { yours: false, error: 'That is too close to an address someone else has. Try another name.' };
+    }
+  }
+  return null;
+}
+
+/** Can `userId` create `value` as a custom address on the temp-mail domain? */
+export async function customAddressAvailability(env, userId, value) {
+  const checked = validateCustomLocalPart(value, env);
+  if (checked.error) return { available: false, error: checked.error, code: 'invalid_address' };
+  const address = `${checked.localPart}@${tempMailDomain(env)}`;
+  const conflict = await addressConflict(env, userId, address);
+  if (conflict) {
+    return {
+      available: false,
+      address,
+      localPart: checked.localPart,
+      yours: conflict.yours,
+      error: conflict.error,
+      code: 'address_taken'
+    };
+  }
+  return { available: true, address, localPart: checked.localPart };
+}
+
+/** Who released this address, if anyone. */
+export async function releasedAddressOwner(env, address) {
+  const row = await env.DB.prepare('SELECT user_id FROM temp_mail_released WHERE address = ?')
+    .bind(address)
+    .first()
+    .catch(() => null);
+  return row?.user_id || '';
+}
+
+/** Prepared statement that reserves `address` for `userId` after they drop it. */
+export function releaseAddressStatement(env, address, userId) {
+  return env.DB.prepare(
+    `INSERT INTO temp_mail_released (address, user_id, released_at) VALUES (?, ?, ?)
+     ON CONFLICT(address) DO UPDATE SET user_id = excluded.user_id, released_at = excluded.released_at`
+  ).bind(address, userId, new Date().toISOString());
 }
 
 export const TEMP_MAIL_FALLBACK_PREFIX = 'user';
@@ -299,6 +476,7 @@ export async function allocateTempAddress(env, identity = {}) {
       .bind(address)
       .first();
     if (collision) continue;
+    if (await addressConflict(env, userId, address)) continue;
     return { localPart, address, domain, prefix };
   }
 
@@ -835,6 +1013,8 @@ export function mailboxPublicView(row, messages = []) {
     expiresAt: row.expires_at,
     active: Boolean(row.is_active),
     kept: Boolean(row.kept),
+    pinned: Boolean(row.pinned),
+    custom: Boolean(row.custom),
     label: row.label || '',
     latestCode: latestWithCode?.code || row.latest_code || null,
     messageCount: Math.max(
