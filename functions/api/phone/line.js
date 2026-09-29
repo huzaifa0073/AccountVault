@@ -42,7 +42,8 @@ import {
   getPhoneUsage,
   isOptedOut,
   phoneUsageCaps,
-  refundOutboundSms
+  refundOutboundSms,
+  refundSmsRateLimit
 } from '../../_shared/phone-usage.js';
 
 
@@ -230,7 +231,10 @@ export async function onRequestPost({ request, env }) {
       const rate = await consumeSmsRateLimit(env, user.userId, dest.e164);
       if (!rate.ok) return fail(rate.message, 429, rate.code);
       const cap = await consumeOutboundSms(env, user.userId);
-      if (!cap.ok) return fail(cap.message, 429, cap.code);
+      if (!cap.ok) {
+        await refundSmsRateLimit(env, user.userId, rate);
+        return fail(cap.message, 429, cap.code);
+      }
 
       try {
         const provider = getPhoneProvider(env);
@@ -252,6 +256,7 @@ export async function onRequestPost({ request, env }) {
         return json({ message: stored, usage: cap.usage }, 200, NO_STORE);
       } catch (error) {
         await refundOutboundSms(env, user.userId);
+        await refundSmsRateLimit(env, user.userId, rate);
         throw error;
       }
     }

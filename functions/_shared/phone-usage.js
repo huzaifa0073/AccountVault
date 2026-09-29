@@ -14,18 +14,21 @@ export const DEFAULT_SMS_PER_RECIPIENT_HOUR = 8;
 export const DEFAULT_SMS_UNIQUE_RECIPIENTS_DAY = 20;
 export const DEFAULT_CALLS_PER_MINUTE = 4;
 export const DEFAULT_INBOUND_RING_SECONDS = 30;
+export const MIN_INBOUND_RING_SECONDS = 10;
+export const MIN_DIAL_SECONDS = 60;
 export const MAX_BILLABLE_SECONDS_PER_EVENT = 4 * 60 * 60;
 
 /**
- * Parse a non-negative integer env cap. Empty → fallback. NaN or negative →
- * fallback (never clamp invalid values up to 1). 0 is kept so sending can be
- * disabled rather than silently enabled.
+ * Parse a non-negative integer env cap.
+ * Empty / unset → fallback (feature uses documented defaults).
+ * 0 → 0 (disable sending / that limit).
+ * Negative or NaN → 0 (fail closed: do not fall back to 100/60).
  */
 function envInt(env, name, fallback, max = 1_000_000) {
   const raw = String(env?.[name] ?? '').trim();
   if (!raw) return fallback;
   const value = Number(raw);
-  if (!Number.isFinite(value) || value < 0) return fallback;
+  if (!Number.isFinite(value) || value < 0) return 0;
   return Math.min(max, Math.trunc(value));
 }
 
@@ -37,7 +40,16 @@ export function phoneUsageCaps(env = {}) {
     DEFAULT_MONTHLY_CALL_MINUTES_CAP,
     10_000
   );
-  const ring = envInt(env, 'PHONE_INBOUND_RING_SECONDS', DEFAULT_INBOUND_RING_SECONDS, 60);
+  const ringRaw = String(env?.PHONE_INBOUND_RING_SECONDS ?? '').trim();
+  let inboundRingSeconds = DEFAULT_INBOUND_RING_SECONDS;
+  if (ringRaw) {
+    const ring = Number(ringRaw);
+    if (!Number.isFinite(ring) || ring < MIN_INBOUND_RING_SECONDS) {
+      inboundRingSeconds = MIN_INBOUND_RING_SECONDS;
+    } else {
+      inboundRingSeconds = Math.min(60, Math.trunc(ring));
+    }
+  }
   return {
     smsCap,
     callMinutesCap: callMinutes,
@@ -56,7 +68,7 @@ export function phoneUsageCaps(env = {}) {
       500
     ),
     callsPerMinute: envInt(env, 'PHONE_CALLS_PER_MINUTE', DEFAULT_CALLS_PER_MINUTE, 30),
-    inboundRingSeconds: ring < 10 ? DEFAULT_INBOUND_RING_SECONDS : ring
+    inboundRingSeconds
   };
 }
 
@@ -210,13 +222,20 @@ export async function billCallDuration(env, call, durationSeconds, now = new Dat
 }
 
 export function assertCallMinutesAvailable(usage, caps) {
-  if (usage.callSecondsRemaining < 60) {
+  if (usage.callSecondsRemaining < MIN_DIAL_SECONDS) {
     throw phoneError(
       `You’ve used this month’s ${caps.callMinutesCap} call minutes. Calling unlocks again next month.`,
       429,
       'call_cap'
     );
   }
+}
+
+/** Telnyx Dial timeLimit minimum is 60s. 0 means hang up instead of dialing. */
+export function remainingDialSeconds(usage, caps) {
+  const remaining = Math.max(0, Number(usage?.callSecondsRemaining || 0));
+  if (remaining < MIN_DIAL_SECONDS) return 0;
+  return Math.min(remaining, Number(caps?.callSecondsCap || remaining), 14400);
 }
 
 async function bumpRate(env, userId, bucket, windowStart, cap, nowIso) {
@@ -236,13 +255,34 @@ async function bumpRate(env, userId, bucket, windowStart, cap, nowIso) {
   return Number(result?.meta?.changes || 0) > 0;
 }
 
+async function dropRate(env, userId, bucket, windowStart) {
+  await env.DB.prepare(
+    `UPDATE phone_rate_limits SET count = MAX(count - 1, 0)
+     WHERE user_id = ? AND bucket = ? AND window_start = ?`
+  )
+    .bind(userId, bucket, windowStart)
+    .run();
+}
+
 /**
  * Per-minute, per-recipient, and unique-recipient-per-day limits for SMS.
+ * Returns a receipt so the caller can refund slots if the send does not go through.
  */
 export async function consumeSmsRateLimit(env, userId, peerNumber, now = new Date()) {
   const caps = phoneUsageCaps(env);
   const nowIso = now.toISOString();
-  const minuteOk = await bumpRate(env, userId, 'sms', utcMinuteKey(now), caps.smsPerMinute, nowIso);
+  const minuteWindow = utcMinuteKey(now);
+  const hourWindow = utcHourKey(now);
+  const day = utcDayKey(now);
+  const receipt = {
+    uniqueInserted: false,
+    day,
+    peerNumber,
+    minuteWindow,
+    hourWindow
+  };
+
+  const minuteOk = await bumpRate(env, userId, 'sms', minuteWindow, caps.smsPerMinute, nowIso);
   if (!minuteOk) {
     return {
       ok: false,
@@ -254,11 +294,12 @@ export async function consumeSmsRateLimit(env, userId, peerNumber, now = new Dat
     env,
     userId,
     `sms-peer:${peerNumber}`,
-    utcHourKey(now),
+    hourWindow,
     caps.smsPerRecipientHour,
     nowIso
   );
   if (!hourOk) {
+    await dropRate(env, userId, 'sms', minuteWindow);
     return {
       ok: false,
       code: 'sms_peer_rate',
@@ -266,7 +307,6 @@ export async function consumeSmsRateLimit(env, userId, peerNumber, now = new Dat
     };
   }
 
-  const day = utcDayKey(now);
   const unique = await env.DB.prepare(
     `INSERT INTO phone_sms_recipients (user_id, day, peer_number, first_at)
      SELECT ?, ?, ?, ?
@@ -290,19 +330,41 @@ export async function consumeSmsRateLimit(env, userId, peerNumber, now = new Dat
       caps.smsUniqueRecipientsDay
     )
     .run();
-  if (Number(unique?.meta?.changes || 0) > 0) return { ok: true };
+  if (Number(unique?.meta?.changes || 0) > 0) {
+    return { ok: true, ...receipt, uniqueInserted: true };
+  }
 
   const already = await env.DB.prepare(
     `SELECT peer_number FROM phone_sms_recipients WHERE user_id = ? AND day = ? AND peer_number = ?`
   )
     .bind(userId, day, peerNumber)
     .first();
-  if (already) return { ok: true };
+  if (already) return { ok: true, ...receipt, uniqueInserted: false };
+
+  await dropRate(env, userId, 'sms', minuteWindow);
+  await dropRate(env, userId, `sms-peer:${peerNumber}`, hourWindow);
   return {
     ok: false,
     code: 'sms_bulk_blocked',
     message: 'This number is for person-to-person texts, not bulk sending. Try fewer recipients today.'
   };
+}
+
+export async function refundSmsRateLimit(env, userId, receipt, now = new Date()) {
+  if (!receipt) return;
+  const peerNumber = String(receipt.peerNumber || '');
+  const minuteWindow = receipt.minuteWindow || utcMinuteKey(now);
+  const hourWindow = receipt.hourWindow || utcHourKey(now);
+  const day = receipt.day || utcDayKey(now);
+  await dropRate(env, userId, 'sms', minuteWindow);
+  if (peerNumber) await dropRate(env, userId, `sms-peer:${peerNumber}`, hourWindow);
+  if (receipt.uniqueInserted && peerNumber) {
+    await env.DB.prepare(
+      `DELETE FROM phone_sms_recipients WHERE user_id = ? AND day = ? AND peer_number = ?`
+    )
+      .bind(userId, day, peerNumber)
+      .run();
+  }
 }
 
 export async function consumeCallRateLimit(env, userId, now = new Date()) {

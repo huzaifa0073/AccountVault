@@ -1,9 +1,60 @@
 -- Private number second line: outbound SMS, browser voice, usage caps.
--- Additive only. Safe to run once against production D1:
+--
+-- PR #32 DATABASES ONLY. Run once.
 --   npx wrangler d1 execute account-vault-db --remote --file=./migrations/0001_phone_second_line.sql
--- Run the ALTERs (skipping duplicate-column errors) before CREATE INDEX on
--- peer_number. ensurePhoneLineTables does the same at runtime: PR #32 tables,
--- then ALTERs, then new tables/indexes. Never run a destructive DROP.
+--
+-- This file is not fully idempotent: SQLite cannot ADD COLUMN IF NOT EXISTS.
+-- A second run fails on duplicate-column ALTERs — skip those errors and
+-- continue, or rely on ensurePhoneLineTables (the runtime path), which
+-- ignores duplicate-column errors.
+--
+-- Empty databases: the PR #32 CREATE TABLE IF NOT EXISTS statements below
+-- create phone_messages / phone_lines first so the ALTERs have a table.
+-- Production already has those tables from PR #32; IF NOT EXISTS no-ops.
+-- Never run a destructive DROP.
+--
+-- Order matters: original tables → ALTERs → new tables/indexes.
+-- Creating idx_phone_messages_peer before peer_number exists rolls back
+-- the whole D1 batch.
+
+CREATE TABLE IF NOT EXISTS phone_number_subscriptions (
+  user_id TEXT PRIMARY KEY,
+  stripe_customer_id TEXT,
+  stripe_subscription_id TEXT UNIQUE,
+  status TEXT NOT NULL DEFAULT 'inactive',
+  current_period_end INTEGER,
+  cancel_at_period_end INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS phone_lines (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  phone_number TEXT NOT NULL,
+  provider TEXT NOT NULL,
+  provider_order_id TEXT NOT NULL DEFAULT '',
+  provider_status TEXT NOT NULL DEFAULT 'ordering',
+  status TEXT NOT NULL DEFAULT 'active',
+  lapsed_at TEXT,
+  release_after TEXT,
+  released_at TEXT,
+  last_alert_at TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS phone_messages (
+  id TEXT PRIMARY KEY,
+  line_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  from_number TEXT NOT NULL DEFAULT '',
+  body TEXT NOT NULL DEFAULT '',
+  code TEXT NOT NULL DEFAULT '',
+  kind TEXT NOT NULL DEFAULT 'sms',
+  media_count INTEGER NOT NULL DEFAULT 0,
+  received_at TEXT NOT NULL,
+  read_at TEXT
+);
 
 CREATE TABLE IF NOT EXISTS phone_usage (
   user_id TEXT NOT NULL,
@@ -55,6 +106,7 @@ CREATE TABLE IF NOT EXISTS phone_sms_recipients (
   PRIMARY KEY (user_id, day, peer_number)
 );
 
+-- Not idempotent. Skip duplicate-column errors on a re-run.
 ALTER TABLE phone_messages ADD COLUMN direction TEXT NOT NULL DEFAULT 'inbound';
 ALTER TABLE phone_messages ADD COLUMN to_number TEXT NOT NULL DEFAULT '';
 ALTER TABLE phone_messages ADD COLUMN peer_number TEXT NOT NULL DEFAULT '';

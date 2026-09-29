@@ -9,7 +9,7 @@ import {
   ensurePhoneLineTables
 } from '../../_shared/phone-line.js';
 import { getPhoneProvider, normalizeUsNumber, phoneProviderConfigured, voiceConfigured } from '../../_shared/phone-provider.js';
-import { billCallDuration, getPhoneUsage, phoneUsageCaps } from '../../_shared/phone-usage.js';
+import { billCallDuration, getPhoneUsage, phoneUsageCaps, remainingDialSeconds } from '../../_shared/phone-usage.js';
 import {
   verifyCallInstructionToken,
   verifyInboundInstructionToken
@@ -152,8 +152,8 @@ async function handleVoice({ request, env }) {
     if (!dest.ok) return xml(provider.buildHangupInstructions());
     const usage = await getPhoneUsage(env, line.user_id);
     const caps = phoneUsageCaps(env);
-    if (usage.callSecondsRemaining <= 0) return xml(provider.buildHangupInstructions());
-    const timeLimit = Math.max(1, Math.min(usage.callSecondsRemaining, caps.callSecondsCap, 14400));
+    const timeLimit = remainingDialSeconds(usage, caps);
+    if (!timeLimit) return xml(provider.buildHangupInstructions());
     const actionUrl = new URL(request.url);
     actionUrl.search = '';
     actionUrl.searchParams.set('phase', 'dial-status');
@@ -187,8 +187,8 @@ async function handleVoice({ request, env }) {
 
   const caps = phoneUsageCaps(env);
   const usage = await getPhoneUsage(env, line.user_id);
-  if (usage.callSecondsRemaining <= 0) return xml(provider.buildHangupInstructions());
-  const timeLimit = Math.max(1, Math.min(usage.callSecondsRemaining, caps.callSecondsCap, 14400));
+  const timeLimit = remainingDialSeconds(usage, caps);
+  if (!timeLimit) return xml(provider.buildHangupInstructions());
 
   const call = await insertPhoneCall(env, line, {
     direction: 'inbound',

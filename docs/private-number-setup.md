@@ -16,7 +16,7 @@ The feature stays gated **off** in production until `TELNYX_API_KEY` is set. The
 | Tables, add-on access, number lifecycle, messages, calls | `functions/_shared/phone-line.js` |
 | App API: profile, search, claim, threads, send, dial, voice token, release, checkout | `functions/api/phone/line.js` |
 | Inbound texts + delivery receipts (Ed25519 signature) | `functions/api/phone/inbound.js` |
-| TeXML + call status (Ed25519 signature) | `functions/api/phone/voice.js` |
+| TeXML instruction fetch (HMAC `vtok`) + call status (Ed25519) | `functions/api/phone/voice.js` |
 | Daily upkeep endpoint | `functions/api/phone/maintenance.js` |
 | Cron Worker that calls the upkeep endpoint | `workers/phone-maintenance/` |
 | New-text email alerts (never includes the message) | `functions/_shared/phone-notify.js` |
@@ -32,14 +32,14 @@ Rules built in:
 - Outbound SMS and call minutes are capped per subscriber per UTC month (defaults: **100 texts**, **60 minutes**). Hitting the cap returns a clear error.
 - Destinations are **US and Canada geographic NPAs only** (allowlist). 911/933/988, N11, short codes, premium-rate (900/976/…), **toll-free (800/888/…)**, Caribbean NANP (Bahamas +1242, Jamaica +1876, Dominican Republic +1809/829/849, Montserrat +1664, and other Caribbean codes), and international numbers are blocked. The UI says emergency calling is not supported. Toll-free is blocked on outbound texts **and** calls for now because of cost risk.
 - STOP / STOPALL / UNSUBSCRIBE / CANCEL / END / QUIT (and ARRÊT), including `STOP?`, opt a sender out of further outbound texts. START / YES / UNSTOP (including `START?`) restores them. The sender is stored as E.164 even if Telnyx omits `+`. Only the **recipient’s** START clears a STOP — the subscriber cannot opt them back in from the app.
-- Per-minute, per-recipient, and unique-recipient-per-day limits block bulk/marketing use. Unique-recipient inserts are a single atomic `INSERT … SELECT … WHERE count < cap`.
+- Per-minute, per-recipient, and unique-recipient-per-day limits block bulk/marketing use. Unique-recipient inserts are a single atomic `INSERT … SELECT … WHERE count < cap`. Rate-limit and unique-recipient slots are refunded if the monthly cap blocks the send or the provider fails.
 - The add-on uses its own Stripe subscription (metadata `kind=private_number`) and its own table (`phone_number_subscriptions`). Add-on events never change the user's Free/Premium plan.
 
 ## Voice design (why TeXML + WebRTC)
 
 Least complex approach that works on **Cloudflare Pages/Workers** (no Durable Objects, no media server):
 
-1. Each DID is attached to a **Telnyx TeXML Application**. Inbound PSTN hits `GET or POST /api/phone/voice?phase=inbound&vtok=…`. We look up that subscriber and return `<Dial timeLimit="…"><Sip>sip:{their-telephony-credential}@sip.telnyx.com</Sip></Dial>`. That is what makes multi-tenant routing work — a shared Credential Connection would ring every logged-in browser. `timeLimit` is the remaining monthly minutes so an answered inbound call cannot run for Telnyx’s 14400s default.
+1. Each DID is attached to a **Telnyx TeXML Application**. Inbound PSTN hits `GET or POST /api/phone/voice?phase=inbound&vtok=…`. We look up that subscriber and return `<Dial timeLimit="…"><Sip>sip:{their-telephony-credential}@sip.telnyx.com</Sip></Dial>`. That is what makes multi-tenant routing work — a shared Credential Connection would ring every logged-in browser. `timeLimit` is remaining monthly seconds, **at least 60** (Telnyx’s minimum); inbound hangs up when fewer than 60 seconds remain, same as outbound.
 2. Each line gets a **telephony credential** on a **Credential Connection**. The browser uses `@telnyx/webrtc` with a short-lived JWT from `POST /api/phone/line` action `voiceToken`. Incoming calls ring in the tab when LoginScout is open. If nobody answers before `PHONE_INBOUND_RING_SECONDS`, we log a **missed call**. No voicemail in this version (no recording storage).
 3. **Outbound PSTN is created by our Worker**, not by `TelnyxRTC.newCall()`. The Credential Connection must have **no outbound voice profile**, so a client cannot bypass monthly caps. Click-to-call: we start a TeXML call to the user's SIP URI; the SDK auto-answers when the From number is their own DID; TeXML then `<Dial><Number>{stored peer}</Number></Dial>`. The connect URL is HMAC-signed and bound to the stored `phone_calls` row — it does **not** dial `?to=` from the query string (Telnyx signs the body and timestamp on event webhooks, not the query string). Call minutes are recorded from TeXML status callbacks.
 
@@ -69,11 +69,15 @@ Do this in the Mission Control Portal (or via API). IDs go into Pages env vars; 
    - Copy the connection ID. It becomes `TELNYX_VOICE_CONNECTION_ID`.
 3. **Voice → TeXML Applications → Create.** Name it "LoginScout private numbers voice".
    - Voice URL / webhook: `https://loginscout.com/api/phone/voice?phase=inbound&vtok={INBOUND_TOKEN}`
-   - Method: **GET** (Telnyx default) or **POST**. Instruction fetching is documented as unsigned (CallSid/From/To as query or form fields). Authenticity is the HMAC `vtok` in the URL, not Ed25519. Compute the token with the API key:
+   - Method: **GET** (Telnyx default) or **POST**. Instruction fetching is documented as unsigned (CallSid/From/To as query or form fields). Authenticity is the HMAC `vtok` in the URL, not Ed25519. The token is versioned and windowed (7-day windows; current + previous window are valid) so a leaked URL expires. Rotate the Voice URL each window:
      ```bash
-     python3 -c "import hmac,hashlib,os; print(hmac.new(os.environ['TELNYX_API_KEY'].encode(), b'phone-voice-inbound', hashlib.sha256).hexdigest())"
+     python3 -c "import hmac,hashlib,os,time
+     secret=os.environ.get('PHONE_VOICE_HMAC_SECRET') or os.environ['TELNYX_API_KEY']
+     version=1; window=int(time.time())//(7*24*3600)
+     mac=hmac.new(secret.encode(), f'phone-voice-inbound:{version}:{window}'.encode(), hashlib.sha256).hexdigest()
+     print(f'{version}.{window}.{mac}')"
      ```
-     Optional override: set `PHONE_VOICE_HMAC_SECRET` and HMAC that value instead of the API key.
+     Optional override: set `PHONE_VOICE_HMAC_SECRET` and HMAC that value instead of the API key. Bump `INBOUND_TOKEN_VERSION` in code (or rotate the HMAC secret) to invalidate older tokens after the grace window.
    - Hangup / status callback: `https://loginscout.com/api/phone/voice?phase=status`
    - Status callbacks and Dial `action=` URLs **are** event webhooks: Telnyx signs them with Ed25519 (`Telnyx-Signature-Ed25519` over `{timestamp}|{rawBody}`). `/api/phone/voice` verifies those.
    - Attach the outbound voice profile from step 1 to this **TeXML application** (not the Credential Connection).
@@ -124,20 +128,22 @@ Optional (also fine as Pages **environment variables**, not secrets):
 |---|---|---|
 | `PHONE_PROVIDER` | `telnyx` | `telnyx` or `mock`. **Never `mock` in production.** |
 | `PHONE_WEBHOOK_BASE_URL` | request origin / `https://loginscout.com` | Absolute origin Telnyx should call back |
-| `PHONE_MONTHLY_SMS_CAP` | `100` | Outbound texts per subscriber per UTC month. `0` disables sending. Negative/NaN fall back to 100 (never clamp to 1). |
-| `PHONE_MONTHLY_CALL_MINUTES_CAP` | `60` | Billable call minutes (inbound answered + outbound) per month. Same fail-closed parsing as SMS. |
-| `PHONE_SMS_PER_MINUTE` | `6` | Outbound texts per rolling minute. `0` disables sending. |
-| `PHONE_SMS_PER_RECIPIENT_HOUR` | `8` | Outbound texts to one destination per hour |
-| `PHONE_SMS_UNIQUE_RECIPIENTS_DAY` | `20` | Distinct destinations per UTC day (anti-bulk) |
-| `PHONE_CALLS_PER_MINUTE` | `4` | New outbound call attempts per rolling minute |
-| `PHONE_INBOUND_RING_SECONDS` | `30` | How long inbound calls ring the browser before a missed-call log |
+| `PHONE_MONTHLY_SMS_CAP` | `100` | Outbound texts per subscriber per UTC month. Unset uses 100. `0` disables sending. Negative/NaN **disable sending** (fail closed; they do not fall back to 100). |
+| `PHONE_MONTHLY_CALL_MINUTES_CAP` | `60` | Billable call minutes (inbound answered + outbound) per month. Unset uses 60. `0` / negative / NaN disable calling. |
+| `PHONE_SMS_PER_MINUTE` | `6` | Outbound texts per rolling minute. `0` / negative / NaN disable sending. |
+| `PHONE_SMS_PER_RECIPIENT_HOUR` | `8` | Outbound texts to one destination per hour. Invalid values disable sending. |
+| `PHONE_SMS_UNIQUE_RECIPIENTS_DAY` | `20` | Distinct destinations per UTC day (anti-bulk). Invalid values disable new recipients. |
+| `PHONE_CALLS_PER_MINUTE` | `4` | New outbound call attempts per rolling minute. Invalid values disable calling. |
+| `PHONE_INBOUND_RING_SECONDS` | `30` | How long inbound calls ring the browser before a missed-call log. Invalid values use the safe minimum (10s). |
 | `PHONE_VOICE_HMAC_SECRET` | (API key) | HMAC secret for TeXML instruction-fetch `vtok`. Defaults to `TELNYX_API_KEY`. |
 | `PRIVATE_NUMBER_ALLOWLIST` | (empty) | Comma-separated usernames/emails that get a number without paying |
 | `PHONE_ALERT_FROM_EMAIL` | `LoginScout <alerts@loginscout.com>` | From-address for new-text alerts (`RESEND_API_KEY`) |
 
 ## 5. D1 migration
 
-Schema changes are additive. `ensurePhoneLineTables` first creates the original PR #32 tables (`CREATE TABLE IF NOT EXISTS` with that schema), then `ALTER TABLE ... ADD COLUMN` (duplicate-column errors ignored), then new tables and `idx_phone_messages_peer`. That order is required on a live PR #32 database: creating the peer index in the same D1 batch as `CREATE TABLE IF NOT EXISTS phone_messages` fails with `no such column: peer_number` and rolls back the whole batch.
+`migrations/0001_phone_second_line.sql` is for **existing PR #32 databases** and should be **run once**. SQLite cannot `ADD COLUMN IF NOT EXISTS`, so a re-run fails on duplicate-column `ALTER`s — skip those errors, or skip the file and let `ensurePhoneLineTables` apply the same changes (it ignores duplicate-column errors).
+
+The file starts with PR #32 `CREATE TABLE IF NOT EXISTS` so an empty database does not die on `ALTER TABLE phone_messages`. Then it `ALTER`s, then creates new tables/indexes. Creating `idx_phone_messages_peer` before `peer_number` exists rolls back the whole D1 batch.
 
 To apply explicitly on production D1:
 
@@ -145,7 +151,7 @@ To apply explicitly on production D1:
 npx wrangler d1 execute account-vault-db --remote --file=./migrations/0001_phone_second_line.sql
 ```
 
-If a column already exists, skip that `ALTER` error and continue. Never run a destructive `DROP`.
+If a column already exists, skip that `ALTER` error and continue. Never run a destructive `DROP`. Runtime `ensurePhoneLineTables` is the supported idempotent path.
 
 ## 6. Daily cleanup Worker
 
@@ -189,7 +195,9 @@ Replace `+14155551000` with the number you claimed.
 A fake inbound call (unsigned mock provider still requires the HMAC `vtok`):
 
 ```bash
-# mock secret is mock-phone-voice-hmac; purpose string is phone-voice-inbound
-VTOK=$(python3 -c "import hmac,hashlib; print(hmac.new(b'mock-phone-voice-hmac', b'phone-voice-inbound', hashlib.sha256).hexdigest())")
+VTOK=$(python3 -c "import hmac,hashlib,time
+secret=b'mock-phone-voice-hmac'; version=1; window=int(time.time())//(7*24*3600)
+mac=hmac.new(secret, f'phone-voice-inbound:{version}:{window}'.encode(), hashlib.sha256).hexdigest()
+print(f'{version}.{window}.{mac}')")
 curl -X GET "http://127.0.0.1:8788/api/phone/voice?phase=inbound&vtok=$VTOK&CallSid=test-call&From=+13125550001&To=+14155551000"
 ```

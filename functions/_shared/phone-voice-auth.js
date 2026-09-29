@@ -7,9 +7,9 @@
  * `${timestamp}|${rawBody}` — those stay on verifyInbound.
  *
  * Instruction URLs therefore carry an HMAC token:
- *   - inbound Voice URL: non-expiring app token (HMAC of a fixed purpose
- *     string with TELNYX_API_KEY), so unauthenticated callers cannot fetch
- *     Dial-Sip TeXML
+ *   - inbound Voice URL: versioned, windowed HMAC so a leaked URL expires.
+ *     Current and previous windows (and key versions) are accepted so the
+ *     Telnyx Voice URL can be rotated without a hard cutover.
  *   - outbound connect Url=: expiring token bound to the stored call id
  */
 
@@ -17,6 +17,11 @@ const encoder = new TextEncoder();
 const CONNECT_TTL_SECONDS = 15 * 60;
 const INBOUND_PURPOSE = 'phone-voice-inbound';
 const CONNECT_PURPOSE = 'phone-voice-connect';
+
+/** Bump to invalidate all outstanding inbound Voice URL tokens. */
+export const INBOUND_TOKEN_VERSION = 1;
+/** Seven-day windows. Current + previous are valid (rotation grace). */
+export const INBOUND_WINDOW_SECONDS = 7 * 24 * 60 * 60;
 
 function providerName(env) {
   return String(env?.PHONE_PROVIDER || 'telnyx').trim().toLowerCase();
@@ -50,17 +55,44 @@ async function hmacHex(secret, message) {
   return bytesToHex(new Uint8Array(signature));
 }
 
-/** Non-expiring token for the TeXML application's Voice URL. */
-export async function signInboundInstructionToken(env) {
-  const secret = voiceHmacSecret(env);
-  if (!secret) return '';
-  return hmacHex(secret, INBOUND_PURPOSE);
+export function inboundTokenWindow(now = Date.now()) {
+  return Math.floor(now / 1000 / INBOUND_WINDOW_SECONDS);
 }
 
-export async function verifyInboundInstructionToken(env, token) {
-  const expected = await signInboundInstructionToken(env);
-  if (!expected || !token) return false;
-  return timingSafeEqual(expected, String(token).trim());
+function inboundPayload(version, window) {
+  return `${INBOUND_PURPOSE}:${version}:${window}`;
+}
+
+/** Windowed token for the TeXML application's Voice URL. */
+export async function signInboundInstructionToken(env, now = Date.now()) {
+  return signInboundInstructionTokenAt(env, {
+    version: INBOUND_TOKEN_VERSION,
+    window: inboundTokenWindow(now)
+  });
+}
+
+export async function signInboundInstructionTokenAt(env, { version, window }) {
+  const secret = voiceHmacSecret(env);
+  if (!secret) return '';
+  const mac = await hmacHex(secret, inboundPayload(version, window));
+  return `${version}.${window}.${mac}`;
+}
+
+export async function verifyInboundInstructionToken(env, token, now = Date.now()) {
+  const secret = voiceHmacSecret(env);
+  const raw = String(token || '').trim();
+  if (!secret || !raw) return false;
+  const parts = raw.split('.');
+  if (parts.length !== 3) return false;
+  const version = Number(parts[0]);
+  const window = Number(parts[1]);
+  const mac = parts[2];
+  if (!Number.isInteger(version) || !Number.isInteger(window) || !mac) return false;
+  if (version !== INBOUND_TOKEN_VERSION && version !== INBOUND_TOKEN_VERSION - 1) return false;
+  const current = inboundTokenWindow(now);
+  if (window !== current && window !== current - 1) return false;
+  const expected = await hmacHex(secret, inboundPayload(version, window));
+  return timingSafeEqual(expected, mac);
 }
 
 /** Expiring token bound to a stored phone_calls.id for phase=connect. */

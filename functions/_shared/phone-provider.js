@@ -119,7 +119,7 @@ export function getPhoneProvider(env) {
   if (!phoneProviderConfigured(env)) {
     throw httpError('Private numbers are not configured yet.', 503);
   }
-  if (name === 'mock') return mockProvider();
+  if (name === 'mock') return mockProvider(env);
   return telnyxProvider(env);
 }
 
@@ -283,7 +283,7 @@ export function buildTelnyxInboundDialTexml({ sipUri, callerId, timeout = 30, ac
   const action = actionUrl ? ` action="${escapeXml(actionUrl)}" method="POST"` : '';
   const caller = callerId ? ` callerId="${escapeXml(callerId)}"` : '';
   const limitSecs = Math.trunc(Number(timeLimit) || 0);
-  const limit = limitSecs >= 1 ? ` timeLimit="${Math.min(14400, limitSecs)}"` : '';
+  const limit = limitSecs >= 60 ? ` timeLimit="${Math.min(14400, limitSecs)}"` : '';
   return `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
   <Dial timeout="${timeoutSecs}" answerOnBridge="true"${caller}${action}${limit}>
@@ -550,7 +550,7 @@ function telnyxProvider(env) {
 }
 
 /** Local-only provider: fake numbers, instant orders, Telnyx-shaped webhooks. */
-function mockProvider() {
+function mockProvider(env = {}) {
   return {
     name: 'mock',
 
@@ -581,6 +581,11 @@ function mockProvider() {
     },
 
     async sendSms() {
+      if (String(env?.PHONE_MOCK_FAIL_SMS || '').trim()) {
+        const error = new Error('The text could not be sent. Try again.');
+        error.status = 502;
+        throw error;
+      }
       return { id: `mock-sms-${crypto.randomUUID()}`, status: 'queued' };
     },
 
