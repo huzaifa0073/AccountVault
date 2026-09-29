@@ -39,7 +39,7 @@
 
   <main class="mx-auto max-w-3xl px-5 py-12 md:py-16">
     <p class="text-[12px] font-medium uppercase tracking-[0.14em] text-mute">Glossary</p>
-    <h1 class="mt-3 text-[clamp(2rem,4vw,3.2rem)] font-semibold tracking-[-0.05em]">Words we actually use</h1>
+    <h1 class="mt-3 text-[clamp(1.75rem,3vw,2.5rem)] font-semibold tracking-[-0.035em]">Words we actually use</h1>
     <p class="mt-4 text-[17px] text-mute">
       One page of definitions so we do not ship a thin URL for every synonym.
     </p>

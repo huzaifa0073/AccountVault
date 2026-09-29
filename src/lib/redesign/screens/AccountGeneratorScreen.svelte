@@ -175,7 +175,7 @@
 
   <section id="demo" class="scroll-mt-24 border-b border-[var(--color-line)] bg-[var(--color-paper-2)] py-16 md:py-20">
     <div class="mx-auto max-w-6xl px-5">
-      <h2 class="max-w-3xl text-[clamp(1.6rem,3vw,2.2rem)] font-semibold tracking-[-0.04em] text-ink">
+      <h2 class="max-w-3xl text-[clamp(1.45rem,2.4vw,1.85rem)] font-semibold tracking-[-0.03em] text-ink">
         Build an account
       </h2>
       <p class="mt-4 max-w-2xl text-[16px] leading-relaxed text-ink-2">
@@ -217,7 +217,7 @@
 
   <section class="border-t border-[var(--color-line)] bg-[var(--color-paper-2)] py-16 md:py-20">
     <div class="mx-auto max-w-6xl px-5">
-      <h2 class="max-w-3xl text-[clamp(1.6rem,3vw,2.2rem)] font-semibold tracking-[-0.04em] text-ink">
+      <h2 class="max-w-3xl text-[clamp(1.45rem,2.4vw,1.85rem)] font-semibold tracking-[-0.03em] text-ink">
         What LoginScout does and does not do
       </h2>
       <p class="mt-4 max-w-2xl text-[16px] leading-relaxed text-ink-2">
@@ -254,7 +254,7 @@
   {#each page.sections as section, index}
     <section class="border-t border-[var(--color-line)] py-16 md:py-20">
       <div class="mx-auto max-w-3xl px-5">
-        <h2 class="text-[clamp(1.6rem,3vw,2.2rem)] font-semibold tracking-[-0.04em] text-ink">{section.heading}</h2>
+        <h2 class="text-[clamp(1.45rem,2.4vw,1.85rem)] font-semibold tracking-[-0.03em] text-ink">{section.heading}</h2>
         <div class="mt-6 grid gap-4">
           {#if index === 0}
             <p class="text-[16px] leading-[1.75] text-ink-2">{page.lede}</p>

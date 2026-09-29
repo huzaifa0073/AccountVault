@@ -25,7 +25,7 @@
 
   <section class="mx-auto max-w-3xl px-5 pb-8 pt-10">
     <p class="text-[12px] font-medium uppercase tracking-[0.14em] text-mute">{page.kicker}</p>
-    <h1 class="mt-3 text-[clamp(2rem,4vw,3rem)] font-semibold tracking-[-0.05em]">{page.title}</h1>
+    <h1 class="mt-3 text-[clamp(1.7rem,3vw,2.4rem)] font-semibold tracking-[-0.035em]">{page.title}</h1>
     <p class="mt-4 text-[17px] leading-relaxed text-mute">{page.lede}</p>
   </section>
 

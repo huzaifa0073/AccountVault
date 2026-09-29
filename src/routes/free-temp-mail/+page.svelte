@@ -71,7 +71,7 @@
     <section class="border-b border-[var(--color-line)]">
       <div class="mx-auto max-w-3xl px-5 pb-14 pt-12 md:pb-20 md:pt-16">
         <p class="text-[12px] font-medium uppercase tracking-[0.14em] text-mute">Free temp mail</p>
-        <h1 class="mt-3 text-[clamp(2.1rem,5vw,3.4rem)] font-semibold leading-[1.05] tracking-[-0.05em] text-ink">
+        <h1 class="mt-3 text-[clamp(1.85rem,3.6vw,2.6rem)] font-semibold leading-[1.08] tracking-[-0.035em] text-ink">
           Free temp mail: a disposable inbox in one click
         </h1>
         <p class="mt-5 text-[18px] leading-relaxed text-mute">
@@ -86,7 +86,7 @@
 
     <section class="border-b border-[var(--color-line)] bg-[var(--color-paper-2)] py-16 md:py-20">
       <div class="mx-auto max-w-3xl px-5">
-        <h2 class="text-[clamp(1.6rem,3vw,2.2rem)] font-semibold tracking-[-0.04em] text-ink">Free inbox vs Premium</h2>
+        <h2 class="text-[clamp(1.45rem,2.4vw,1.85rem)] font-semibold tracking-[-0.03em] text-ink">Free inbox vs Premium</h2>
         <div class="mt-8 overflow-x-auto">
           <table class="w-full min-w-[480px] border-collapse text-left text-[14px]">
             <caption class="sr-only">Free temp mail compared with LoginScout Premium</caption>
@@ -117,7 +117,7 @@
 
     <section class="border-b border-[var(--color-line)] py-16 md:py-20">
       <div class="mx-auto grid max-w-3xl gap-4 px-5">
-        <h2 class="text-[clamp(1.6rem,3vw,2.2rem)] font-semibold tracking-[-0.04em] text-ink">When temp mail is a good idea</h2>
+        <h2 class="text-[clamp(1.45rem,2.4vw,1.85rem)] font-semibold tracking-[-0.03em] text-ink">When temp mail is a good idea</h2>
         <p class="text-[16px] leading-[1.75] text-ink-2">
           Temp mail is great for a free trial, a newsletter gate, a one-off download, or a game you only want to try.
           It keeps spam out of your real inbox and your main address out of another company’s database.
@@ -140,7 +140,7 @@
 
     <section class="bg-[var(--color-paper-2)] py-16 md:py-20">
       <div class="mx-auto max-w-3xl px-5">
-        <h2 class="text-[clamp(1.6rem,3vw,2.2rem)] font-semibold tracking-[-0.04em] text-ink">Free temp mail questions</h2>
+        <h2 class="text-[clamp(1.45rem,2.4vw,1.85rem)] font-semibold tracking-[-0.03em] text-ink">Free temp mail questions</h2>
         <dl class="mt-10 grid gap-8">
           {#each faqs as item}
             <div>
