@@ -57,7 +57,7 @@ No Lighthouse run in this pass (no Chrome DevTools MCP). Did not strip LogRocket
 - Real audit/SOC report **only if you have one**.
 - Named authors **only if they are real people**.
 - Homepage landing FAQ still says free includes temp mail; Help/Premium copy says otherwise. **Do not “fix” that in the Codex landing without an explicit product decision.**
-- Homepage testimonials include celebrity names; they are **not** in Review schema. Treat as a trust-risk until they are real or removed.
+- Celebrity testimonials (and their photos in `static/avatars/`) were removed on 2026-09-29. Only add testimonials from real customers who agreed to be quoted, and keep them out of Review schema.
 
 ## Manual actions
 

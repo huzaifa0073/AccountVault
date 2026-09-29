@@ -109,30 +109,6 @@ export const testimonials = [
     avatar: '/avatars/maya.jpg'
   },
   {
-    id: 't-ninja',
-    quote:
-      'When you’ve got alts across every battle pass season, you need one vault that actually finds the right login. This does.',
-    name: 'Ninja',
-    role: 'Streamer · Fortnite',
-    avatar: '/avatars/ninja.jpg'
-  },
-  {
-    id: 't-tfue',
-    quote:
-      'Temp mail for throwaway signups, MFA when it matters — keep the grind accounts separate without losing them.',
-    name: 'Tfue',
-    role: 'Competitor · content creator',
-    avatar: '/avatars/tfue.jpg'
-  },
-  {
-    id: 't-speed',
-    quote:
-      'BRO the codes land in the same place as the password. No more digging through Discord DMs for a 6-digit.',
-    name: 'Speed',
-    role: 'Streamer · IShowSpeed',
-    avatar: '/avatars/speed.jpg'
-  },
-  {
     id: 't2',
     quote:
       'Temp mail + MFA in the same vault is the combo. Sign up, grab the code, save the login — done in one place.',
@@ -141,36 +117,12 @@ export const testimonials = [
     avatar: '/avatars/jonas.jpg'
   },
   {
-    id: 't-pokimane',
-    quote:
-      'Clean enough that I don’t dread opening it. Themes, notes, and the library feel like one desk — not five apps.',
-    name: 'Pokimane',
-    role: 'Streamer · creator',
-    avatar: '/avatars/pokimane.jpg'
-  },
-  {
-    id: 't-shroud',
-    quote:
-      'I keep launcher logins, trackers, and recovery notes side by side. Less alt-tabbing between random tools.',
-    name: 'Shroud',
-    role: 'FPS · streamer',
-    avatar: '/avatars/shroud.jpg'
-  },
-  {
     id: 't3',
     quote:
       'Themes aren’t just skins. Glass + mint on a dark desk makes the vault feel intentional, not like another SaaS admin.',
     name: 'Priya S.',
     role: 'Indie studio ops',
     avatar: '/avatars/priya.jpg'
-  },
-  {
-    id: 't-xqc',
-    quote:
-      'Chat asked where I stash the 40th Battle.net alt. Here. Search it, copy it, move on with the stream.',
-    name: 'xQc',
-    role: 'Streamer · variety',
-    avatar: '/avatars/xqc.jpg'
   }
 ];
 
