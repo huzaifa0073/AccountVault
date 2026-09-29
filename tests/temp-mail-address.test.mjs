@@ -107,7 +107,7 @@ test('create path allocates from user identity and keeps the compact temp-mail U
   assert.match(ui, /messageCountLabel/);
   assert.match(ui, /class="tm-workspace"/);
   assert.match(ui, /class="tm-address-action" class:active=\{active\}/);
-  assert.match(ui, /aria-label=\{`Save mailbox \$\{box\.address\}`\}/);
+  assert.match(ui, /aria-label=\{`Keep mailbox \$\{box\.address\} permanently`\}/);
   assert.match(ui, /aria-label=\{`Remove mailbox \$\{box\.address\}`\}/);
   assert.doesNotMatch(ui, /class="tm-active-mailbox"/);
   assert.match(ui, /aria-label=\{mailView === 'sent' \? 'Search sent messages' : 'Search inbox'\}/);

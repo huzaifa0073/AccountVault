@@ -5,6 +5,7 @@
   import Button from '../components/Button.svelte';
   import Combobox from '../components/Combobox.svelte';
   import CopyButton from '../components/CopyButton.svelte';
+  import CustomAddressInput from '../components/CustomAddressInput.svelte';
   import Field from '../components/Field.svelte';
   import IconButton from '../components/IconButton.svelte';
   import Input from '../components/Input.svelte';
@@ -25,7 +26,7 @@
   import { canonicalPlatformUrl, resolvePlatform } from '../../../app/platform-registry.js';
   import { categoryOptions, linkedAccountTypes, quickLinkTypes, statusOptions } from '../demo-data.js';
   import { resolveLinkedAccount } from '../linked-account.js';
-  import { generateEmail, uid } from '../utils.js';
+  import { uid } from '../utils.js';
   import {
     builtinAccountLogo,
     requestWebsiteLogo,
@@ -94,6 +95,11 @@
   let tempMailError = '';
   /** @type {Record<string, any> | null} */
   let mailbox = null;
+  let customLocal = '';
+  let customStatus = { state: 'empty', message: '' };
+  /** Inboxes made in this form session; an empty one can be swapped for a new name. */
+  let createdHere = new Set();
+  let emailBeforeTemp = '';
   let pollTimer = null;
   let wasOpen = false;
 
@@ -239,6 +245,10 @@
     tempMailBusy = false;
     tempMailError = '';
     mailbox = null;
+    customLocal = '';
+    customStatus = { state: 'empty', message: '' };
+    createdHere = new Set();
+    emailBeforeTemp = '';
   }
 
   async function tempMailApi(action, payload = {}) {
@@ -283,7 +293,11 @@
     }
   }
 
-  async function provisionTempMail() {
+  $: customBlocked =
+    Boolean(customLocal) && ['invalid', 'taken', 'checking'].includes(customStatus.state);
+
+  /** Create the account's inbox: the typed name when there is one, otherwise a random address. */
+  async function provisionTempMail({ localPart = '' } = {}) {
     if (!paidPlan) {
       useTempMail = false;
       vault.openUpgrade?.();
@@ -292,26 +306,27 @@
     if (tempMailBusy) return;
     tempMailBusy = true;
     tempMailError = '';
+    const previous = mailbox;
     try {
+      // Account inboxes are kept permanently so sign-in codes keep arriving later.
       const created = await tempMailApi('create', {
-        displayName: ($state ?? {}).currentProfileName || ''
+        displayName: ($state ?? {}).currentProfileName || '',
+        localPart,
+        keep: true,
+        label: form.platform || form.title || 'Saved account'
       });
       mailbox = created.mailbox || null;
       if (!mailbox?.address) {
         throw new Error('Temporary mail did not return an address.');
       }
+      createdHere = new Set([...createdHere, mailbox.address]);
       form.email = mailbox.address;
+      customLocal = '';
+      customStatus = { state: 'empty', message: '' };
       touch();
-      try {
-        const kept = await tempMailApi('keep', {
-          address: mailbox.address,
-          label: form.platform || form.title || 'Saved account'
-        });
-        if (kept.mailbox) mailbox = kept.mailbox;
-      } catch {
-        // Keep is best-effort; create already succeeded and save will retry keep.
-      }
       startTempMailPolling();
+      // Regenerating replaces the last inbox instead of stranding a permanent empty one.
+      void discardIfUnused(previous);
     } catch (err) {
       if (err.code === 'premium_required') {
         useTempMail = false;
@@ -321,13 +336,48 @@
         vault.openUpgrade?.();
         return;
       }
-      tempMailError = err.message || 'Could not create temp mail.';
-      useTempMail = false;
+      if (localPart && (err.code === 'address_taken' || err.code === 'invalid_address')) {
+        customStatus = { state: err.code === 'address_taken' ? 'taken' : 'invalid', message: err.message };
+      } else {
+        tempMailError = err.message || 'Could not create temp mail.';
+      }
       mailbox = null;
       stopTempMailPolling();
     } finally {
       tempMailBusy = false;
     }
+  }
+
+  /** The ↻ button: switch to temp mail if needed and create a real random inbox. */
+  function generateTempAddress() {
+    if (!useTempMail) onTempMailChange(true);
+    if (useTempMail) void provisionTempMail();
+  }
+
+  function createFromSetup() {
+    if (customBlocked) return;
+    void provisionTempMail({ localPart: customLocal });
+  }
+
+  /** Remove an inbox this form made if nothing has arrived in it yet. */
+  async function discardIfUnused(box) {
+    if (!box?.address || !createdHere.has(box.address) || Number(box.messageCount)) return;
+    createdHere.delete(box.address);
+    try {
+      await tempMailApi('delete', { address: box.address });
+    } catch {
+      // Leaving an empty inbox in Temp mail is harmless.
+    }
+  }
+
+  /** Go back to naming. An empty inbox made here is removed instead of left behind. */
+  async function changeTempAddress() {
+    const current = mailbox;
+    stopTempMailPolling();
+    mailbox = null;
+    tempMailError = '';
+    form.email = '';
+    await discardIfUnused(current);
   }
 
   function onTempMailChange(enabled) {
@@ -337,13 +387,16 @@
       return;
     }
     useTempMail = enabled;
+    tempMailError = '';
     if (enabled) {
-      void provisionTempMail();
+      emailBeforeTemp = form.email;
+      form.email = '';
       return;
     }
+    // Nothing was created: put back whatever email was there before.
+    if (!mailbox?.address) form.email = emailBeforeTemp;
     stopTempMailPolling();
     mailbox = null;
-    tempMailError = '';
   }
 
   function openTempMailInbox() {
@@ -532,7 +585,7 @@
       error = 'Choose a game or platform first.';
       return;
     }
-    if (!form.email.trim()) {
+    if (!form.email.trim() || (useTempMail && !mailbox?.address)) {
       error = useTempMail ? 'Create a temp mail address first.' : 'Email is required.';
       return;
     }
@@ -655,31 +708,23 @@
         <Input
           id="rd-form-email"
           class="flex-1"
-          placeholder="account@gmail.com"
+          placeholder={useTempMail ? 'Your temp address appears here' : 'account@gmail.com'}
           bind:value={form.email}
           disabled={useTempMail}
           on:input={touch}
         />
-        <IconButton
-          label={useTempMail ? 'Create a new temp address' : 'Generate a private email'}
-          size="lg"
-          class="border border-[var(--color-line)]"
-          disabled={tempMailBusy}
-          on:click={() => {
-            if (useTempMail) {
-              if (!paidPlan) {
-                vault.openUpgrade?.();
-                return;
-              }
-              void provisionTempMail();
-              return;
-            }
-            form.email = generateEmail(form.username || form.platform);
-            touch();
-          }}
-        >
-          <IconRefresh size={16} stroke={1.7} />
-        </IconButton>
+        <!-- Only real inboxes: a made-up @loginscout.com address would never receive mail. -->
+        {#if paidPlan}
+          <IconButton
+            label={useTempMail ? 'Create a new temp address' : 'Create a random temp inbox'}
+            size="lg"
+            class="border border-[var(--color-line)]"
+            disabled={tempMailBusy}
+            on:click={generateTempAddress}
+          >
+            <IconRefresh size={16} stroke={1.7} />
+          </IconButton>
+        {/if}
       </div>
       <Toggle
         class="mt-2.5"
@@ -687,7 +732,7 @@
         disabled={tempMailBusy}
         label="Use a temp mail address"
         detail={paidPlan
-          ? 'Create a disposable inbox and save it with this account.'
+          ? 'Pick your own address or get a random one, saved with this account.'
           : 'Premium is required to issue a LoginScout disposable inbox.'}
         on:change={(e) => onTempMailChange(Boolean(e.detail))}
       />
@@ -700,6 +745,31 @@
               <IconMail size={15} stroke={1.7} />
               Creating disposable inbox…
             </p>
+          {:else if useTempMail && !mailbox?.address}
+            <label for="rd-form-temp-name" class="mb-1.5 block text-[12px] font-medium text-mute">
+              Choose an address
+            </label>
+            <CustomAddressInput
+              id="rd-form-temp-name"
+              optional
+              placeholder="e.g. steam-main"
+              {credentials}
+              bind:value={customLocal}
+              bind:status={customStatus}
+              on:submit={createFromSetup}
+            />
+            {#if tempMailError}
+              <p class="mt-1 flex items-start gap-2 text-[13px] text-danger" role="alert">
+                <IconAlertTriangle size={15} stroke={1.8} class="mt-0.5 shrink-0" />
+                {tempMailError}
+              </p>
+            {/if}
+            <div class="mt-2.5 flex flex-wrap gap-2">
+              <Button size="sm" disabled={customBlocked} on:click={createFromSetup}>
+                <IconPlus size={14} stroke={1.9} />
+                {customLocal ? 'Create this address' : 'Create random address'}
+              </Button>
+            </div>
           {:else if tempMailError}
             <p class="flex items-start gap-2 text-[13px] text-danger" role="alert">
               <IconAlertTriangle size={15} stroke={1.8} class="mt-0.5 shrink-0" />
@@ -708,7 +778,12 @@
           {:else}
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
-                <p class="text-[12px] font-medium text-mute">Temp inbox</p>
+                <p class="flex items-center gap-1.5 text-[12px] font-medium text-mute">
+                  Temp inbox
+                  {#if mailbox?.kept}
+                    <Badge tone="ok" class="!h-4 !min-w-0 !px-1.5 !text-[10px]">Permanent</Badge>
+                  {/if}
+                </p>
                 <p class="truncate text-[13px] text-ink">{mailbox?.address || form.email}</p>
               </div>
               <CopyButton value={mailbox?.address || form.email} label="Copy temp address" />
@@ -734,6 +809,9 @@
               <Button variant="ghost" size="sm" disabled={tempMailBusy} on:click={() => refreshTempMail()}>
                 <IconRefresh size={14} stroke={1.7} />
                 Refresh
+              </Button>
+              <Button variant="ghost" size="sm" disabled={tempMailBusy} on:click={changeTempAddress}>
+                Change address
               </Button>
             </div>
           {/if}

@@ -7,9 +7,11 @@
   import Badge from '../components/Badge.svelte';
   import Button from '../components/Button.svelte';
   import CopyButton from '../components/CopyButton.svelte';
+  import CustomAddressInput from '../components/CustomAddressInput.svelte';
   import EmptyState from '../components/EmptyState.svelte';
   import IconButton from '../components/IconButton.svelte';
   import Toast from '../components/Toast.svelte';
+  import Toggle from '../components/Toggle.svelte';
   import ImportVaultDialog from '../panels/ImportVaultDialog.svelte';
   import PaywallDialog from '../panels/PaywallDialog.svelte';
   import Modal from '../components/Modal.svelte';
@@ -24,6 +26,9 @@
     IconCornerUpLeft,
     IconMail,
     IconMenu2,
+    IconPinned,
+    IconPinnedFilled,
+    IconPinnedOff,
     IconPlus,
     IconSearch,
     IconRefresh,
@@ -66,6 +71,12 @@
   let lightboxImage = null;
   let composeOpen = false;
   let composeInitial = null;
+  let newAddressOpen = false;
+  let newLocal = '';
+  let newStatus = { state: 'empty', message: '' };
+  let newKeep = false;
+  let newPinned = false;
+  let newError = '';
 
   function openCompose(initial = null) {
     composeInitial = initial;
@@ -283,25 +294,64 @@
     }
   }
 
-  async function createAddress() {
+  function createAddress() {
     if (!paidPlan) {
       openUpgrade();
       return;
     }
+    newLocal = '';
+    newStatus = { state: 'empty', message: '' };
+    newKeep = false;
+    newPinned = false;
+    newError = '';
+    newAddressOpen = true;
+  }
+
+  $: newBlocked = Boolean(newLocal) && ['invalid', 'taken', 'checking'].includes(newStatus.state);
+
+  async function submitNewAddress() {
+    if (busy || newBlocked) return;
     busy = true;
     error = '';
-    selectedMessageId = '';
+    newError = '';
     try {
-      applyPayload(await tempMailApi('create', { displayName: userName }));
+      const data = await tempMailApi('create', {
+        displayName: userName,
+        localPart: newLocal,
+        keep: newKeep,
+        pinned: newPinned
+      });
+      selectedMessageId = '';
+      mailView = 'inbox';
+      mobileView = 'inbox';
+      applyPayload(data);
+      newAddressOpen = false;
       flash('New address created');
     } catch (err) {
       if (err.code === 'premium_required') {
-        error = '';
+        newAddressOpen = false;
         return;
       }
-      error = err.message || 'Could not create address.';
+      if (err.code === 'address_taken' || err.code === 'invalid_address') {
+        newStatus = { state: err.code === 'address_taken' ? 'taken' : 'invalid', message: err.message };
+      } else {
+        newError = err.message || 'Could not create address.';
+      }
     } finally {
       busy = false;
+    }
+  }
+
+  async function togglePin(box) {
+    if (!box?.address || busy) return;
+    const pinned = !box.pinned;
+    try {
+      const data = await tempMailApi('pin', { address: box.address, pinned });
+      if (Array.isArray(data.mailboxes)) mailboxes = data.mailboxes;
+      if (mailbox?.address === box.address) mailbox = { ...mailbox, pinned };
+      flash(pinned ? 'Pinned to top' : 'Unpinned');
+    } catch (err) {
+      if (err.code !== 'premium_required') error = err.message || 'Could not update pin.';
     }
   }
 
@@ -379,7 +429,7 @@
     try {
       await tempMailApi('keep', { address: mailbox.address, label: 'Saved inbox' });
       await refreshInbox({ silent: true });
-      flash('Address saved');
+      flash('Kept permanently');
     } catch (err) {
       error = err.message || 'Could not keep inbox.';
     } finally {
@@ -686,11 +736,16 @@
               <button type="button" class="tm-address-main" on:click={() => selectMailbox(box.address)}>
                 <span class="tm-mailbox-avatar" aria-hidden="true">{(parts.local || 'M').slice(0, 1).toUpperCase()}</span>
                 <span class="tm-address-copy">
-                  <span class="tm-address-local">{parts.local}</span>
+                  <span class="tm-address-local">
+                    {#if box.pinned}
+                      <span class="tm-address-pin" title="Pinned"><IconPinnedFilled size={11} /></span>
+                    {/if}
+                    {parts.local}
+                  </span>
                   <span class="tm-address-domain">{parts.domain}</span>
                   <span class="tm-address-meta">
                     {#if box.kept}
-                      <Badge tone="ok" class="!h-4 !min-w-0 !px-1.5 !text-[10px]">Saved</Badge>
+                      <Badge tone="ok" class="!h-4 !min-w-0 !px-1.5 !text-[10px]">Permanent</Badge>
                     {:else}
                       <Badge class="!h-4 !min-w-0 !px-1.5 !text-[10px]">Temp</Badge>
                     {/if}
@@ -707,8 +762,25 @@
               <div class="tm-address-action" class:active={active}>
                 <CopyButton value={box.address} label="Copy address" />
                 {#if active}
+                  {#if paidPlan}
+                    <button
+                      type="button"
+                      class="tm-address-icon-action"
+                      aria-pressed={Boolean(box.pinned)}
+                      aria-label={box.pinned ? `Unpin mailbox ${box.address}` : `Pin mailbox ${box.address} to the top`}
+                      title={box.pinned ? 'Unpin' : 'Pin to top'}
+                      disabled={busy}
+                      on:click={() => togglePin(box)}
+                    >
+                      {#if box.pinned}
+                        <IconPinnedOff size={15} stroke={1.7} />
+                      {:else}
+                        <IconPinned size={15} stroke={1.7} />
+                      {/if}
+                    </button>
+                  {/if}
                   {#if !box.kept}
-                    <button type="button" class="tm-address-icon-action" aria-label={`Save mailbox ${box.address}`} title="Save mailbox" disabled={busy} on:click={keepCurrent}>
+                    <button type="button" class="tm-address-icon-action" aria-label={`Keep mailbox ${box.address} permanently`} title="Keep permanently" disabled={busy} on:click={keepCurrent}>
                       <IconBookmark size={15} stroke={1.7} />
                     </button>
                   {/if}
@@ -1016,6 +1088,47 @@
 />
 
 <Modal
+  open={newAddressOpen}
+  title="New address"
+  subtitle="Choose your own name, or leave it blank for a random one."
+  width="max-w-md"
+  dismissible={!busy}
+  onclose={() => (newAddressOpen = false)}
+>
+  <label for="tm-new-address" class="mb-1.5 block text-[13px] font-medium text-ink">Address</label>
+  <CustomAddressInput
+    id="tm-new-address"
+    optional
+    placeholder="e.g. steam-main"
+    {credentials}
+    bind:value={newLocal}
+    bind:status={newStatus}
+    on:submit={submitNewAddress}
+  />
+  <div class="mt-3 grid gap-3 border-t border-[var(--color-line)] pt-3">
+    <Toggle
+      bind:checked={newKeep}
+      label="Keep permanently"
+      detail={newKeep ? 'Never expires. Keeps receiving codes and resets.' : 'Stops receiving 24 hours after you create it.'}
+    />
+    <Toggle bind:checked={newPinned} label="Pin to top" detail="Always listed first in your mailboxes." />
+  </div>
+  {#if newError}
+    <p class="mt-3 rounded-[var(--radius-md)] bg-[color-mix(in_oklab,var(--color-danger)_10%,transparent)] px-3 py-2 text-[12px] text-danger" role="alert">
+      {newError}
+    </p>
+  {/if}
+  <svelte:fragment slot="footer">
+    <div class="flex flex-wrap justify-end gap-2">
+      <Button variant="secondary" size="sm" disabled={busy} onclick={() => (newAddressOpen = false)}>Cancel</Button>
+      <Button size="sm" disabled={busy || newBlocked} onclick={submitNewAddress}>
+        {busy ? 'Creating…' : newLocal ? 'Create address' : 'Create random address'}
+      </Button>
+    </div>
+  </svelte:fragment>
+</Modal>
+
+<Modal
   open={Boolean(deleteMailboxTarget)}
   title="Remove mailbox?"
   subtitle="The address and every message in its inbox will be permanently deleted."
@@ -1181,6 +1294,13 @@
 
   .tm-address.active .tm-address-local {
     font-weight: 750;
+  }
+
+  .tm-address-pin {
+    display: inline-flex;
+    margin-right: 3px;
+    color: var(--color-accent);
+    vertical-align: -1px;
   }
 
   .tm-nav-badge {
