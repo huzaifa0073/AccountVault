@@ -1,14 +1,17 @@
 import { json } from '../../_shared/auth.js';
 import { resolveBillingUser } from '../../_shared/billing.js';
 import {
+  burnerOrderHasSms,
   claimBurnerPurchaseLock,
   consumeBurnerPurchase,
   currentBurnerOrderId,
   getBurnerAccess,
   getOwnedBurnerOrder,
+  isClosedUnusedBurnerOrder,
   publicQuotaView,
   reconcileBurnerOrder,
-  releaseBurnerPurchaseLock
+  releaseBurnerPurchaseLock,
+  unsettledBurnerOrderIds
 } from '../../_shared/burner-quota.js';
 import {
   fivesimFetch,
@@ -17,6 +20,7 @@ import {
   POPULAR_COUNTRIES,
   POPULAR_PRODUCTS,
   loadActivationOrder,
+  providerErrorCode,
   publicOrderView,
   sanitizeCountry,
   sanitizeOperator,
@@ -24,16 +28,44 @@ import {
   sanitizeProduct
 } from '../../_shared/fivesim.js';
 
+const NO_STORE = { 'cache-control': 'no-store' };
+const UNAVAILABLE = 'New numbers are temporarily unavailable. Try again in a few minutes.';
+
+const ACTION_FAILURES = {
+  check: 'Couldn’t check for a code right now. Try again.',
+  cancel: 'Couldn’t cancel this number. Try again.',
+  finish: 'Couldn’t finish this number. Try again.',
+  quota: 'Couldn’t refresh your balance. Try again.'
+};
+
+/** What a user sees for each known 5sim error. 5sim's own wording is never shown. */
+const PROVIDER_ERRORS = {
+  order_has_sms: [409, 'This number already got a code, so it can’t be canceled.'],
+  order_no_sms: [409, 'No code has arrived yet, so there’s nothing to finish. Cancel the number instead to get a refund.'],
+  order_closed: [409, 'This number has already closed.'],
+  no_numbers: [409, 'No numbers are available for this service in this country right now. Try another country, or another operator under Advanced options.'],
+  bad_selection: [400, 'This service isn’t offered in that country. Pick another country or service.'],
+  unsupported_order: [409, 'This number can’t be changed from LoginScout.'],
+  provider_unavailable: [503, UNAVAILABLE]
+};
+
 function errorResponse(err, action) {
+  const code = providerErrorCode(err);
+  if (code === 'provider_unavailable') console.error(`5sim unavailable during ${action}: ${err.message}`);
+  if (PROVIDER_ERRORS[code]) {
+    const [status, message] = PROVIDER_ERRORS[code];
+    return json({ error: message, code }, status, NO_STORE);
+  }
   const status = Number(err?.status) || 500;
-  const messages = {
-    check: 'Couldn’t check for SMS right now. Try again.',
-    cancel: 'Couldn’t cancel this number. Try again.',
-    finish: 'Couldn’t finish this number. Try again.',
-    quota: 'Couldn’t refresh your balance. Try again.'
-  };
-  return json({ error: status >= 500 ? (messages[action] || 'New numbers are temporarily unavailable. Try again.') : err?.message,
-    code: `${action}_failed` }, status, { 'cache-control': 'no-store' });
+  if (err?.provider || status >= 500) {
+    // An unexpected 5sim reply is our problem to fix, not the user's.
+    return json(
+      { error: ACTION_FAILURES[action] || UNAVAILABLE, code: `${action}_failed` },
+      status >= 500 ? status : 502,
+      NO_STORE
+    );
+  }
+  return json({ error: err?.message, code: `${action}_failed` }, status, NO_STORE);
 }
 
 function premiumRequired(access) {
@@ -61,7 +93,7 @@ function quotaExceeded(access) {
 function purchaseInProgress(access) {
   return json(
     {
-      error: 'A burner number purchase is already in progress. Please wait a moment.',
+      error: 'Your last number is still being set up. Wait a moment, then try again.',
       code: 'purchase_in_progress',
       quota: publicQuotaView(access)
     },
@@ -72,7 +104,7 @@ function purchaseInProgress(access) {
 async function requireOwnedOrder(env, userId, orderId) {
   const stored = await getOwnedBurnerOrder(env, userId, orderId);
   if (stored) return stored;
-  const error = new Error('Burner number not found.');
+  const error = new Error('We couldn’t find this number on your account.');
   error.status = 404;
   throw error;
 }
@@ -175,6 +207,25 @@ async function refreshedBurnerAccess(env, userId) {
   return { access, verifiedOrderId: '' };
 }
 
+/**
+ * Refunds this month's numbers that closed without a code while nobody was
+ * watching (timed out, or closed early by 5sim). Each one is confirmed with
+ * 5sim first, including its message history, so a late code still counts.
+ * A provider failure leaves the number for the next visit.
+ */
+async function refundClosedUnusedOrders(env, userId) {
+  const ids = await unsettledBurnerOrderIds(env, userId);
+  const outcomes = await Promise.allSettled(
+    ids.map(async (id) => {
+      const storedOrder = await getOwnedBurnerOrder(env, userId, id);
+      const publicOrder = mergeStoredSms(await loadProviderOrder(env, id), storedOrder);
+      const { refunded } = await reconcileBurnerOrder(env, userId, publicOrder);
+      return refunded ? { orderId: id, source: storedOrder?.spendSource || 'quota' } : null;
+    })
+  );
+  return outcomes.map((outcome) => (outcome.status === 'fulfilled' ? outcome.value : null)).filter(Boolean);
+}
+
 export async function onRequestPost({ request, env }) {
   let body = {};
   try {
@@ -190,6 +241,12 @@ export async function onRequestPost({ request, env }) {
 
   const action = String(body.action || 'profile').toLowerCase();
   try {
+    // Opening the page, refreshing the balance or buying first refunds numbers
+    // that closed without a code while nobody was watching.
+    const refunds = ['bootstrap', 'buy', 'quota', 'profile'].includes(action)
+      ? await refundClosedUnusedOrders(env, user.userId)
+      : [];
+    const refundNotice = refunds.length ? { refunds } : {};
     // Checking an activation must not trigger quota repair or another order's
     // provider lookup. Only purchasing and explicit quota refresh reconcile it.
     const refreshed = ['buy', 'quota', 'profile'].includes(action)
@@ -199,7 +256,7 @@ export async function onRequestPost({ request, env }) {
     let quota = publicQuotaView(access);
     if (action === 'quota' || action === 'profile') {
       // Never expose the shared 5sim wallet balance to end users.
-      return json({ ready: true, quota });
+      return json({ ready: true, quota, ...refundNotice });
     }
 
     if (!access.paid) {
@@ -265,13 +322,14 @@ export async function onRequestPost({ request, env }) {
             ready: true,
             order: publicOrder,
             quota: publicQuotaView(nextAccess),
-            warning: 'Monthly quota and extra credits were already used; this purchase still succeeded.'
+            warning: 'Number ready. Your balance was already used up, so this one wasn’t charged.'
           });
         }
 
         return json({
           ready: true,
-          order: publicOrder,
+          // spendSource lets the app say what a cancel would give back.
+          order: { ...publicOrder, spendSource: purchase.source },
           quota: publicQuotaView(nextAccess)
         });
       } finally {
@@ -283,10 +341,19 @@ export async function onRequestPost({ request, env }) {
       const id = sanitizeOrderId(body.id || body.orderId);
       const storedOrder = await requireOwnedOrder(env, user.userId, id);
       const publicOrder = mergeStoredSms(await loadProviderOrder(env, id), storedOrder);
-      await reconcileBurnerOrder(env, user.userId, publicOrder, { allowRefund: false });
+      // A check only refunds a number that closed without a code. That state
+      // comes from a fresh 5sim lookup that also searched its message history.
+      const outcome = await reconcileBurnerOrder(env, user.userId, publicOrder, {
+        allowRefund: isClosedUnusedBurnerOrder(publicOrder)
+      });
       access = await getBurnerAccess(env, user.userId);
       quota = publicQuotaView(access);
-      return json({ ready: true, order: publicOrder, quota });
+      return json({
+        ready: true,
+        order: { ...publicOrder, spendSource: storedOrder.spendSource || '' },
+        quota,
+        ...(outcome.refunded ? { refund: { refunded: true, source: storedOrder.spendSource || 'quota' } } : {})
+      });
     }
 
     if (action === 'cancel') {
@@ -294,9 +361,10 @@ export async function onRequestPost({ request, env }) {
       await requireOwnedOrder(env, user.userId, id);
       let providerStateWasVerified = refreshed.verifiedOrderId === id;
       if (!providerStateWasVerified) {
+        let checkedOrder = null;
         try {
           const storedOrder = await requireOwnedOrder(env, user.userId, id);
-          const checkedOrder = mergeStoredSms(
+          checkedOrder = mergeStoredSms(
             await loadProviderOrder(env, id),
             storedOrder
           );
@@ -306,16 +374,35 @@ export async function onRequestPost({ request, env }) {
           // A cancellation may still be recorded, but without a trustworthy
           // SMS state it must not return a quota credit yet.
         }
+        if (providerStateWasVerified && burnerOrderHasSms(checkedOrder)) {
+          // 5sim refuses to cancel once a code arrived. Say so and hand back
+          // the code instead of asking the provider anyway.
+          access = await getBurnerAccess(env, user.userId);
+          return json(
+            { error: PROVIDER_ERRORS.order_has_sms[1], code: 'order_has_sms', order: checkedOrder, quota: publicQuotaView(access) },
+            409,
+            NO_STORE
+          );
+        }
       }
       const order = await fivesimFetch(env, `/user/cancel/${id}`);
       const storedOrder = await requireOwnedOrder(env, user.userId, id);
       const publicOrder = mergeStoredSms(assertProviderOrder(publicOrderView(order), id), storedOrder);
-      await reconcileBurnerOrder(env, user.userId, publicOrder, {
+      const outcome = await reconcileBurnerOrder(env, user.userId, publicOrder, {
         allowRefund: providerStateWasVerified
       });
       access = await getBurnerAccess(env, user.userId);
       quota = publicQuotaView(access);
-      return json({ ready: true, order: publicOrder, quota });
+      return json({
+        ready: true,
+        order: publicOrder,
+        quota,
+        refund: {
+          refunded: outcome.refunded,
+          source: storedOrder.spendSource || 'quota',
+          pending: !providerStateWasVerified
+        }
+      });
     }
 
     if (action === 'finish') {
@@ -352,6 +439,7 @@ export async function onRequestPost({ request, env }) {
       return json({
         ready: true,
         premiumRequired: false,
+        ...refundNotice,
         quota,
         countries:
           countriesResult.status === 'fulfilled'
