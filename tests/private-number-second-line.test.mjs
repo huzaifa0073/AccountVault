@@ -23,11 +23,11 @@ import {
   consumeOutboundSms,
   consumeSmsRateLimit,
   getPhoneUsage,
-  phoneUsageCaps
+  phoneUsageCaps,
+  refundSmsRateLimit
 } from '../functions/_shared/phone-usage.js';
 import {
   INBOUND_TOKEN_VERSION,
-  INBOUND_WINDOW_SECONDS,
   signCallInstructionToken,
   signInboundInstructionToken,
   signInboundInstructionTokenAt,
@@ -389,6 +389,7 @@ test('voice webhooks require a valid signature when Telnyx is the provider', asy
     env
   });
   assert.equal(response.status, 401);
+  assert.match(await response.text(), /<Hangup/);
 });
 
 test('TeXML builders stay XML-escaped and parse form callbacks', () => {
@@ -396,7 +397,8 @@ test('TeXML builders stay XML-escaped and parse form callbacks', () => {
     sipUri: 'sip:gencred@sip.telnyx.com',
     callerId: '+13125550001',
     timeout: 30,
-    actionUrl: 'https://loginscout.com/api/phone/voice?phase=dial-status&line=a&call=b'
+    actionUrl: 'https://loginscout.com/api/phone/voice?phase=dial-status&line=a&call=b',
+    timeLimit: 180
   });
   assert.match(inboundXml, /sip:gencred@sip.telnyx.com/);
   const inboundLimited = buildTelnyxInboundDialTexml({
@@ -409,7 +411,14 @@ test('TeXML builders stay XML-escaped and parse form callbacks', () => {
     sipUri: 'sip:gencred@sip.telnyx.com',
     timeLimit: 30
   });
-  assert.doesNotMatch(inboundShort, /timeLimit=/);
+  assert.match(inboundShort, /<Hangup/);
+  assert.doesNotMatch(inboundShort, /<Dial /);
+  const connectShort = buildTelnyxConnectDestTexml({
+    destination: '+13125550001',
+    timeLimit: 45
+  });
+  assert.match(connectShort, /<Hangup/);
+  assert.doesNotMatch(connectShort, /<Dial /);
   const connectXml = buildTelnyxConnectDestTexml({
     destination: '+13125550001',
     callerId: '+14155551000',
@@ -595,6 +604,7 @@ test('connect TeXML ignores ?to=, rejects unknown and reused call ids, and requi
     env
   });
   assert.equal(unsigned.status, 401);
+  assert.match(await unsigned.text(), /<Hangup/);
 
   const unknownId = crypto.randomUUID();
   const unknownToken = await signCallInstructionToken(env, unknownId);
@@ -654,6 +664,7 @@ test('TeXML instruction fetch accepts GET with HMAC token; status events still n
     env
   });
   assert.equal(missing.status, 401);
+  assert.match(await missing.text(), /<Hangup/);
 
   const ok = await voiceGet({
     request: new Request(
@@ -776,34 +787,29 @@ test('concurrent status callbacks do not double-count call minutes', async () =>
   assert.ok(capped.callSeconds <= 10 * 60);
 });
 
-test('inbound vtok expires outside the current and previous window', async () => {
+test('inbound vtok is non-expiring per version and secret; other versions fail', async () => {
   const env = testEnv();
-  const now = Date.now();
-  const current = await signInboundInstructionToken(env, now);
-  assert.equal(await verifyInboundInstructionToken(env, current, now), true);
+  const current = await signInboundInstructionToken(env);
+  assert.match(current, /^1\.[0-9a-f]{64}$/);
+  assert.equal(await verifyInboundInstructionToken(env, current), true);
 
-  const prevWindow = Math.floor(now / 1000 / INBOUND_WINDOW_SECONDS) - 1;
-  const previous = await signInboundInstructionTokenAt(env, {
-    version: INBOUND_TOKEN_VERSION,
-    window: prevWindow
-  });
-  assert.equal(await verifyInboundInstructionToken(env, previous, now), true);
+  const otherVersion = await signInboundInstructionTokenAt(env, { version: INBOUND_TOKEN_VERSION + 1 });
+  assert.equal(await verifyInboundInstructionToken(env, otherVersion), false);
+  assert.equal(await verifyInboundInstructionToken(env, '1.deadbeef'), false);
+  assert.equal(await verifyInboundInstructionToken(env, 'deadbeef'), false);
 
-  const stale = await signInboundInstructionTokenAt(env, {
-    version: INBOUND_TOKEN_VERSION,
-    window: prevWindow - 1
-  });
-  assert.equal(await verifyInboundInstructionToken(env, stale, now), false);
-  assert.equal(await verifyInboundInstructionToken(env, 'deadbeef', now), false);
+  const rotated = testEnv({ PHONE_VOICE_HMAC_SECRET: 'other-secret' });
+  assert.equal(await verifyInboundInstructionToken(rotated, current), false);
 
   const phoneNumber = await claimNumber(env);
   const rejected = await voiceGet({
     request: new Request(
-      `https://vault.example/api/phone/voice?phase=inbound&vtok=${stale}&CallSid=CA-old&From=%2B13125550001&To=${encodeURIComponent(phoneNumber)}`
+      `https://vault.example/api/phone/voice?phase=inbound&vtok=${otherVersion}&CallSid=CA-old&From=%2B13125550001&To=${encodeURIComponent(phoneNumber)}`
     ),
     env
   });
   assert.equal(rejected.status, 401);
+  assert.match(await rejected.text(), /<Hangup/);
 });
 
 test('rate-limit and unique-recipient slots are refunded when send fails', async () => {
@@ -841,6 +847,33 @@ test('rate-limit and unique-recipient slots are refunded when send fails', async
   failEnv.PHONE_MOCK_FAIL_SMS = '';
   const recovered = await callLine(failEnv, 'send', { to: '+13125550001', text: 'ok' });
   assert.equal(recovered.status, 200);
+});
+
+test('unique-recipient refund keeps the slot when another send to the same recipient succeeded', async () => {
+  const env = testEnv({
+    PHONE_SMS_PER_MINUTE: '60',
+    PHONE_SMS_UNIQUE_RECIPIENTS_DAY: '1'
+  });
+  await claimNumber(env);
+  const peer = '+13125550001';
+  const overlapping = await consumeSmsRateLimit(env, USER, peer);
+  assert.equal(overlapping.ok, true);
+  assert.equal(overlapping.uniqueInserted, true);
+
+  const sent = await callLine(env, 'send', { to: peer, text: 'ok' });
+  assert.equal(sent.status, 200);
+
+  await refundSmsRateLimit(env, USER, overlapping);
+  const unique = await env.DB.prepare(
+    `SELECT COUNT(*) AS total FROM phone_sms_recipients WHERE user_id = ? AND peer_number = ?`
+  )
+    .bind(USER, peer)
+    .first();
+  assert.equal(Number(unique.total), 1);
+
+  const other = await consumeSmsRateLimit(env, USER, '+13125550002');
+  assert.equal(other.ok, false);
+  assert.equal(other.code, 'sms_bulk_blocked');
 });
 
 test('migration 0001 applies on an empty database', () => {

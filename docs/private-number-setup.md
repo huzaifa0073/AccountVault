@@ -32,7 +32,7 @@ Rules built in:
 - Outbound SMS and call minutes are capped per subscriber per UTC month (defaults: **100 texts**, **60 minutes**). Hitting the cap returns a clear error.
 - Destinations are **US and Canada geographic NPAs only** (allowlist). 911/933/988, N11, short codes, premium-rate (900/976/…), **toll-free (800/888/…)**, Caribbean NANP (Bahamas +1242, Jamaica +1876, Dominican Republic +1809/829/849, Montserrat +1664, and other Caribbean codes), and international numbers are blocked. The UI says emergency calling is not supported. Toll-free is blocked on outbound texts **and** calls for now because of cost risk.
 - STOP / STOPALL / UNSUBSCRIBE / CANCEL / END / QUIT (and ARRÊT), including `STOP?`, opt a sender out of further outbound texts. START / YES / UNSTOP (including `START?`) restores them. The sender is stored as E.164 even if Telnyx omits `+`. Only the **recipient’s** START clears a STOP — the subscriber cannot opt them back in from the app.
-- Per-minute, per-recipient, and unique-recipient-per-day limits block bulk/marketing use. Unique-recipient inserts are a single atomic `INSERT … SELECT … WHERE count < cap`. Rate-limit and unique-recipient slots are refunded if the monthly cap blocks the send or the provider fails.
+- Per-minute, per-recipient, and unique-recipient-per-day limits block bulk/marketing use. Unique-recipient inserts are a single atomic `INSERT … SELECT … WHERE count < cap`. Rate-limit and unique-recipient slots are refunded if the monthly cap blocks the send or the provider fails. A unique-recipient row is not deleted on failure if a successful outbound to that same recipient already exists that day (overlapping sends).
 - The add-on uses its own Stripe subscription (metadata `kind=private_number`) and its own table (`phone_number_subscriptions`). Add-on events never change the user's Free/Premium plan.
 
 ## Voice design (why TeXML + WebRTC)
@@ -69,15 +69,15 @@ Do this in the Mission Control Portal (or via API). IDs go into Pages env vars; 
    - Copy the connection ID. It becomes `TELNYX_VOICE_CONNECTION_ID`.
 3. **Voice → TeXML Applications → Create.** Name it "LoginScout private numbers voice".
    - Voice URL / webhook: `https://loginscout.com/api/phone/voice?phase=inbound&vtok={INBOUND_TOKEN}`
-   - Method: **GET** (Telnyx default) or **POST**. Instruction fetching is documented as unsigned (CallSid/From/To as query or form fields). Authenticity is the HMAC `vtok` in the URL, not Ed25519. The token is versioned and windowed (7-day windows; current + previous window are valid) so a leaked URL expires. Rotate the Voice URL each window:
+   - Method: **GET** (Telnyx default) or **POST**. Instruction fetching is documented as unsigned (CallSid/From/To as query or form fields). Authenticity is the HMAC `vtok` in the URL, not Ed25519. The inbound token is **versioned and non-expiring** (HMAC of `phone-voice-inbound:{version}`). Paste it into the Telnyx portal once; there is no remint path on a live call. Connect-phase `vtok`s stay short-lived and bound to a stored call id.
      ```bash
-     python3 -c "import hmac,hashlib,os,time
+     python3 -c "import hmac,hashlib,os
      secret=os.environ.get('PHONE_VOICE_HMAC_SECRET') or os.environ['TELNYX_API_KEY']
-     version=1; window=int(time.time())//(7*24*3600)
-     mac=hmac.new(secret.encode(), f'phone-voice-inbound:{version}:{window}'.encode(), hashlib.sha256).hexdigest()
-     print(f'{version}.{window}.{mac}')"
+     version=1
+     mac=hmac.new(secret.encode(), f'phone-voice-inbound:{version}'.encode(), hashlib.sha256).hexdigest()
+     print(f'{version}.{mac}')"
      ```
-     Optional override: set `PHONE_VOICE_HMAC_SECRET` and HMAC that value instead of the API key. Bump `INBOUND_TOKEN_VERSION` in code (or rotate the HMAC secret) to invalidate older tokens after the grace window.
+     Optional override: set `PHONE_VOICE_HMAC_SECRET` and HMAC that value instead of the API key. **Rotating `PHONE_VOICE_HMAC_SECRET` or bumping `INBOUND_TOKEN_VERSION` invalidates the portal URL.** Update the Telnyx Voice URL in the same change, or inbound calls fail until the URL is replaced.
    - Hangup / status callback: `https://loginscout.com/api/phone/voice?phase=status`
    - Status callbacks and Dial `action=` URLs **are** event webhooks: Telnyx signs them with Ed25519 (`Telnyx-Signature-Ed25519` over `{timestamp}|{rawBody}`). `/api/phone/voice` verifies those.
    - Attach the outbound voice profile from step 1 to this **TeXML application** (not the Credential Connection).
@@ -95,6 +95,7 @@ These were not confirmed live. Treat them as setup checks on first enable:
 - Telephony-credential **JWT TTL** returned by `POST /v2/telephony_credentials/{id}/token` (how often the browser must refresh `voiceToken`).
 - Whether **SIP URI from my connections** on the Credential Connection is enough for TeXML `<Dial><Sip>` to reach that credential.
 - Exact live TeXML form field names on Dial action / status callbacks (`DialCallStatus` vs `CallStatus`, duration field names). The parser accepts both the documented TeXML names and Call Control JSON.
+- Whether Telnyx executes a TeXML body on a non-2xx Voice URL response. Invalid inbound `vtok`s return **401 with a `<Hangup/>` body** so the PSTN leg still terminates if Telnyx reads the XML. If Telnyx ignores the body on 401, inbound would fail closed (no Dial) rather than ring.
 
 ## 3. Stripe
 
@@ -135,7 +136,7 @@ Optional (also fine as Pages **environment variables**, not secrets):
 | `PHONE_SMS_UNIQUE_RECIPIENTS_DAY` | `20` | Distinct destinations per UTC day (anti-bulk). Invalid values disable new recipients. |
 | `PHONE_CALLS_PER_MINUTE` | `4` | New outbound call attempts per rolling minute. Invalid values disable calling. |
 | `PHONE_INBOUND_RING_SECONDS` | `30` | How long inbound calls ring the browser before a missed-call log. Invalid values use the safe minimum (10s). |
-| `PHONE_VOICE_HMAC_SECRET` | (API key) | HMAC secret for TeXML instruction-fetch `vtok`. Defaults to `TELNYX_API_KEY`. |
+| `PHONE_VOICE_HMAC_SECRET` | (API key) | HMAC secret for TeXML instruction-fetch `vtok`. Defaults to `TELNYX_API_KEY`. Rotating this (or bumping `INBOUND_TOKEN_VERSION`) requires updating the Telnyx Voice URL in the same change. |
 | `PRIVATE_NUMBER_ALLOWLIST` | (empty) | Comma-separated usernames/emails that get a number without paying |
 | `PHONE_ALERT_FROM_EMAIL` | `LoginScout <alerts@loginscout.com>` | From-address for new-text alerts (`RESEND_API_KEY`) |
 
@@ -171,7 +172,7 @@ Feature remains **off** in production until you do this. Do not merge-deploy wit
 3. Complete 10DLC for the messaging profile if you will send SMS.
 4. Apply the D1 migration (or rely on the first API request).
 5. Create the Credential Connection, TeXML app, outbound voice profile (US/CA only), and set `TELNYX_VOICE_CONNECTION_ID`, `TELNYX_TEXML_APP_ID`, `TELNYX_ACCOUNT_SID`.
-6. Point TeXML Voice URL at `https://loginscout.com/api/phone/voice?phase=inbound&vtok={INBOUND_TOKEN}` (GET or POST). Confirm the Credential Connection has **no outbound voice profile**.
+6. Point TeXML Voice URL at `https://loginscout.com/api/phone/voice?phase=inbound&vtok={INBOUND_TOKEN}` (GET or POST). Confirm the Credential Connection has **no outbound voice profile**. Any later secret or version rotation must update this Voice URL in the same change.
 7. Claim a test number on an allowlisted account, send a text to a real US/CA phone, and call it from that phone with LoginScout open in the browser. Confirm a missed call appears if you let it ring out.
 8. Leave caps at the conservative defaults until you see real usage.
 
@@ -195,9 +196,9 @@ Replace `+14155551000` with the number you claimed.
 A fake inbound call (unsigned mock provider still requires the HMAC `vtok`):
 
 ```bash
-VTOK=$(python3 -c "import hmac,hashlib,time
-secret=b'mock-phone-voice-hmac'; version=1; window=int(time.time())//(7*24*3600)
-mac=hmac.new(secret, f'phone-voice-inbound:{version}:{window}'.encode(), hashlib.sha256).hexdigest()
-print(f'{version}.{window}.{mac}')")
+VTOK=$(python3 -c "import hmac,hashlib
+secret=b'mock-phone-voice-hmac'; version=1
+mac=hmac.new(secret, f'phone-voice-inbound:{version}'.encode(), hashlib.sha256).hexdigest()
+print(f'{version}.{mac}')")
 curl -X GET "http://127.0.0.1:8788/api/phone/voice?phase=inbound&vtok=$VTOK&CallSid=test-call&From=+13125550001&To=+14155551000"
 ```

@@ -278,12 +278,20 @@ export function parseTelnyxVoiceCallback(rawBody, contentType = '') {
   };
 }
 
+export function buildTelnyxHangupTexml() {
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<Response>
+  <Hangup />
+</Response>`;
+}
+
 export function buildTelnyxInboundDialTexml({ sipUri, callerId, timeout = 30, actionUrl = '', timeLimit = 0 }) {
   const timeoutSecs = Math.min(60, Math.max(10, Number(timeout) || 30));
   const action = actionUrl ? ` action="${escapeXml(actionUrl)}" method="POST"` : '';
   const caller = callerId ? ` callerId="${escapeXml(callerId)}"` : '';
   const limitSecs = Math.trunc(Number(timeLimit) || 0);
-  const limit = limitSecs >= 60 ? ` timeLimit="${Math.min(14400, limitSecs)}"` : '';
+  if (limitSecs < 60) return buildTelnyxHangupTexml();
+  const limit = ` timeLimit="${Math.min(14400, limitSecs)}"`;
   return `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
   <Dial timeout="${timeoutSecs}" answerOnBridge="true"${caller}${action}${limit}>
@@ -296,19 +304,14 @@ export function buildTelnyxConnectDestTexml({ destination, callerId, timeout = 3
   const timeoutSecs = Math.min(60, Math.max(10, Number(timeout) || 30));
   const action = actionUrl ? ` action="${escapeXml(actionUrl)}" method="POST"` : '';
   const caller = callerId ? ` callerId="${escapeXml(callerId)}"` : '';
-  const limit = Number(timeLimit) >= 60 ? ` timeLimit="${Math.min(14400, Math.trunc(Number(timeLimit)))}"` : '';
+  const limitSecs = Math.trunc(Number(timeLimit) || 0);
+  if (limitSecs < 60) return buildTelnyxHangupTexml();
+  const limit = ` timeLimit="${Math.min(14400, limitSecs)}"`;
   return `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
   <Dial timeout="${timeoutSecs}" answerOnBridge="true"${caller}${action}${limit}>
     <Number>${escapeXml(destination)}</Number>
   </Dial>
-</Response>`;
-}
-
-export function buildTelnyxHangupTexml() {
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<Response>
-  <Hangup />
 </Response>`;
 }
 

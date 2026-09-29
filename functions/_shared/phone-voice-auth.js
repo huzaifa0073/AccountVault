@@ -7,9 +7,11 @@
  * `${timestamp}|${rawBody}` — those stay on verifyInbound.
  *
  * Instruction URLs therefore carry an HMAC token:
- *   - inbound Voice URL: versioned, windowed HMAC so a leaked URL expires.
- *     Current and previous windows (and key versions) are accepted so the
- *     Telnyx Voice URL can be rotated without a hard cutover.
+ *   - inbound Voice URL: versioned HMAC with no short expiry. The operator
+ *     pastes this URL into the Telnyx portal once; there is no remint path.
+ *     Bump INBOUND_TOKEN_VERSION or rotate PHONE_VOICE_HMAC_SECRET to
+ *     invalidate a leaked URL, and update the Telnyx Voice URL in the same
+ *     change.
  *   - outbound connect Url=: expiring token bound to the stored call id
  */
 
@@ -20,8 +22,6 @@ const CONNECT_PURPOSE = 'phone-voice-connect';
 
 /** Bump to invalidate all outstanding inbound Voice URL tokens. */
 export const INBOUND_TOKEN_VERSION = 1;
-/** Seven-day windows. Current + previous are valid (rotation grace). */
-export const INBOUND_WINDOW_SECONDS = 7 * 24 * 60 * 60;
 
 function providerName(env) {
   return String(env?.PHONE_PROVIDER || 'telnyx').trim().toLowerCase();
@@ -55,43 +55,35 @@ async function hmacHex(secret, message) {
   return bytesToHex(new Uint8Array(signature));
 }
 
-export function inboundTokenWindow(now = Date.now()) {
-  return Math.floor(now / 1000 / INBOUND_WINDOW_SECONDS);
+function inboundPayload(version) {
+  return `${INBOUND_PURPOSE}:${version}`;
 }
 
-function inboundPayload(version, window) {
-  return `${INBOUND_PURPOSE}:${version}:${window}`;
+/** Non-expiring (per version/secret) token for the TeXML application's Voice URL. */
+export async function signInboundInstructionToken(env) {
+  return signInboundInstructionTokenAt(env, { version: INBOUND_TOKEN_VERSION });
 }
 
-/** Windowed token for the TeXML application's Voice URL. */
-export async function signInboundInstructionToken(env, now = Date.now()) {
-  return signInboundInstructionTokenAt(env, {
-    version: INBOUND_TOKEN_VERSION,
-    window: inboundTokenWindow(now)
-  });
-}
-
-export async function signInboundInstructionTokenAt(env, { version, window }) {
+export async function signInboundInstructionTokenAt(env, { version }) {
   const secret = voiceHmacSecret(env);
   if (!secret) return '';
-  const mac = await hmacHex(secret, inboundPayload(version, window));
-  return `${version}.${window}.${mac}`;
+  const ver = Number(version);
+  if (!Number.isInteger(ver)) return '';
+  const mac = await hmacHex(secret, inboundPayload(ver));
+  return `${ver}.${mac}`;
 }
 
-export async function verifyInboundInstructionToken(env, token, now = Date.now()) {
+export async function verifyInboundInstructionToken(env, token) {
   const secret = voiceHmacSecret(env);
   const raw = String(token || '').trim();
   if (!secret || !raw) return false;
-  const parts = raw.split('.');
-  if (parts.length !== 3) return false;
-  const version = Number(parts[0]);
-  const window = Number(parts[1]);
-  const mac = parts[2];
-  if (!Number.isInteger(version) || !Number.isInteger(window) || !mac) return false;
-  if (version !== INBOUND_TOKEN_VERSION && version !== INBOUND_TOKEN_VERSION - 1) return false;
-  const current = inboundTokenWindow(now);
-  if (window !== current && window !== current - 1) return false;
-  const expected = await hmacHex(secret, inboundPayload(version, window));
+  const dot = raw.indexOf('.');
+  if (dot <= 0) return false;
+  const version = Number(raw.slice(0, dot));
+  const mac = raw.slice(dot + 1);
+  if (!Number.isInteger(version) || !mac || raw.includes('.', dot + 1)) return false;
+  if (version !== INBOUND_TOKEN_VERSION) return false;
+  const expected = await hmacHex(secret, inboundPayload(version));
   return timingSafeEqual(expected, mac);
 }
 

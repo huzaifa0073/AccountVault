@@ -17,8 +17,8 @@ import {
 
 const XML_HEADERS = { 'content-type': 'text/xml; charset=utf-8', 'cache-control': 'no-store' };
 
-function xml(body) {
-  return new Response(body, { status: 200, headers: XML_HEADERS });
+function xml(body, status = 200) {
+  return new Response(body, { status, headers: XML_HEADERS });
 }
 
 function voiceUrl(request) {
@@ -94,6 +94,7 @@ function isEventPhase(phase) {
  *
  * Instruction fetching (Telnyx docs: GET or POST, CallSid/From/To as query or
  * form fields; no Ed25519 listed) is authenticated with an HMAC vtok.
+ * Invalid inbound/connect tokens return 401 with a TeXML Hangup body.
  * Event webhooks keep Telnyx-Signature-Ed25519 verification.
  */
 async function handleVoice({ request, env }) {
@@ -142,7 +143,7 @@ async function handleVoice({ request, env }) {
 
   if (params.phase === 'connect') {
     if (!(await verifyCallInstructionToken(env, params.callId, params.vtok))) {
-      return json({ error: 'Invalid voice token.' }, 401);
+      return xml(provider.buildHangupInstructions(), 401);
     }
     const call = await claimOutboundConnect(env, params.callId);
     if (!call) return xml(provider.buildHangupInstructions());
@@ -172,7 +173,7 @@ async function handleVoice({ request, env }) {
   }
 
   if (!(await verifyInboundInstructionToken(env, params.vtok))) {
-    return json({ error: 'Invalid voice token.' }, 401);
+    return xml(provider.buildHangupInstructions(), 401);
   }
 
   const called = normalizeUsNumber(fields.to) || normalizeUsNumber(params.to);

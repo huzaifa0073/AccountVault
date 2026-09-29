@@ -350,6 +350,12 @@ export async function consumeSmsRateLimit(env, userId, peerNumber, now = new Dat
   };
 }
 
+/**
+ * Refunds per-minute / per-recipient counters. The unique-recipient row is
+ * dropped only when this attempt inserted it *and* no successful outbound
+ * to that peer exists for the day (overlapping sends must not wipe a slot
+ * that another send already used).
+ */
 export async function refundSmsRateLimit(env, userId, receipt, now = new Date()) {
   if (!receipt) return;
   const peerNumber = String(receipt.peerNumber || '');
@@ -360,9 +366,18 @@ export async function refundSmsRateLimit(env, userId, receipt, now = new Date())
   if (peerNumber) await dropRate(env, userId, `sms-peer:${peerNumber}`, hourWindow);
   if (receipt.uniqueInserted && peerNumber) {
     await env.DB.prepare(
-      `DELETE FROM phone_sms_recipients WHERE user_id = ? AND day = ? AND peer_number = ?`
+      `DELETE FROM phone_sms_recipients
+       WHERE user_id = ? AND day = ? AND peer_number = ?
+         AND NOT EXISTS (
+           SELECT 1 FROM phone_messages
+           WHERE user_id = ?
+             AND peer_number = ?
+             AND direction = 'outbound'
+             AND status != 'failed'
+             AND substr(received_at, 1, 10) = ?
+         )`
     )
-      .bind(userId, day, peerNumber)
+      .bind(userId, day, peerNumber, userId, peerNumber, day)
       .run();
   }
 }
