@@ -102,12 +102,13 @@
       ]
     },
     {
-      title: 'Temp mail and SMS',
+      title: 'Free tools',
       links: [
-        { href: '/temporary-email', label: 'Permanent temp mail' },
-        { href: '/free-temp-mail', label: 'Free temp mail (no signup)' },
-        { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' },
-        { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' }
+        { href: '/password-generator', label: 'Password generator' },
+        { href: '/password-strength-checker', label: 'Password strength checker' },
+        { href: '/2fa-code-generator', label: '2FA code generator' },
+        { href: '/username-generator', label: 'AI username generator' },
+        { href: '/free-temp-mail', label: 'Free temp mail (no signup)' }
       ]
     },
     {
@@ -120,11 +121,13 @@
       ]
     },
     {
-      title: 'Account help',
+      title: 'Signups and account help',
       links: [
         { href: '/guides/organize-gaming-alt-accounts', label: 'Organize gaming alt accounts' },
-        { href: '/how-to-recover-a-hacked-epic-games-account', label: 'Recover a hacked Fortnite account' },
-        { href: '/help', label: 'Help center' }
+        { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' },
+        { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' },
+        { href: '/temporary-email', label: 'Permanent temp mail' },
+        { href: '/how-to-recover-a-hacked-epic-games-account', label: 'Recover a hacked Fortnite account' }
       ]
     }
   ];

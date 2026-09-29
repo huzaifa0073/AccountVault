@@ -1,9 +1,10 @@
 import { editorialGuideLinks, guidePages } from './redesign/guide-pages.js';
+import { FREE_TOOLS_HUB, toolPages } from './free-tools/tool-pages.js';
 import { blogPosts } from './redesign/landing-content.js';
 import { gameAccountHowTos, keywordPages } from './redesign/seo-pages.js';
 
 /** Fallback lastmod for evergreen marketing URLs. Bump when those pages change. */
-const TODAY = '2026-09-21';
+const TODAY = '2026-09-25';
 
 /**
  * Indexable public URLs. Vault, app, admin, redesign, and auth are excluded.
@@ -54,7 +55,9 @@ export const publicCatalog = [
   { path: '/privacy', lastmod: TODAY, changefreq: 'yearly', priority: 0.3 },
   { path: '/terms', lastmod: TODAY, changefreq: 'yearly', priority: 0.3 },
   { path: '/blog', lastmod: latestBlog, changefreq: 'weekly', priority: 0.8 },
-  { path: '/free-temp-mail', lastmod: '2026-09-24', changefreq: 'weekly', priority: 0.9 },
+  { path: '/free-temp-mail', lastmod: '2026-09-25', changefreq: 'weekly', priority: 0.9 },
+  { path: FREE_TOOLS_HUB.path, lastmod: FREE_TOOLS_HUB.lastmod, changefreq: 'weekly', priority: 0.8 },
+  ...toolPages.map((tool) => ({ path: tool.path, lastmod: tool.lastmod, changefreq: 'monthly', priority: 0.8 })),
   ...Object.values(keywordPages).map((page) => ({
     path: page.path,
     lastmod: TODAY,

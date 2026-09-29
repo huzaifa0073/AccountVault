@@ -5,6 +5,7 @@
   import Seo from '$redesign/components/Seo.svelte';
   import { blogPosts } from '$redesign/landing-content.js';
   import { itemListJsonLd, organizationJsonLd } from '$lib/seo.js';
+  import { FREE_TOOLS_HUB, allFreeTools } from '$lib/free-tools/tool-pages.js';
 
   const crumbs = [
     { href: '/', name: 'Home' },
@@ -39,6 +40,13 @@
         { href: '/account-storage', label: 'Account storage' },
         { href: '/use-cases', label: 'Use cases' },
         { href: '/integrations', label: 'Integrations' }
+      ]
+    },
+    {
+      title: 'Free tools',
+      links: [
+        { href: FREE_TOOLS_HUB.path, label: 'All free tools' },
+        ...allFreeTools.map((tool) => ({ href: tool.path, label: tool.name }))
       ]
     },
     {

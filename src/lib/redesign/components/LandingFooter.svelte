@@ -4,7 +4,7 @@
 </script>
 
 <footer class="border-t border-[var(--color-line)] bg-[var(--color-paper)] px-5 py-12">
-  <div class="mx-auto grid max-w-6xl gap-10 md:grid-cols-[1.45fr_repeat(3,minmax(0,1fr))]">
+  <div class="mx-auto grid max-w-6xl gap-10 sm:grid-cols-2 md:grid-cols-[1.45fr_repeat(4,minmax(0,1fr))]">
     <div>
       <a href="/" class="inline-flex items-center gap-2.5 text-ink" aria-label="LoginScout home">
         <LogoMark size={26} />

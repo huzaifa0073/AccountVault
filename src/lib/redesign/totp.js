@@ -30,11 +30,23 @@ function bufferToBytes(buffer) {
   return new Uint8Array(buffer);
 }
 
+export const TOTP_ALGORITHMS = /** @type {const} */ (['SHA-1', 'SHA-256', 'SHA-512']);
+
+/** Accepts SHA1, sha-256, etc. from otpauth URIs. @param {string} [value] */
+export function normalizeAlgorithm(value) {
+  const compact = String(value || 'SHA1').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (compact === 'SHA256') return 'SHA-256';
+  if (compact === 'SHA512') return 'SHA-512';
+  return 'SHA-1';
+}
+
 /**
  * @param {Uint8Array} key
  * @param {number} counter
+ * @param {number} [digits]
+ * @param {string} [algorithm]
  */
-async function hotp(key, counter) {
+async function hotp(key, counter, digits = 6, algorithm = 'SHA-1') {
   const data = new ArrayBuffer(8);
   const view = new DataView(data);
   // JS bitwise is 32-bit; write as two uint32
@@ -46,7 +58,7 @@ async function hotp(key, counter) {
   const cryptoKey = await crypto.subtle.importKey(
     'raw',
     key,
-    { name: 'HMAC', hash: 'SHA-1' },
+    { name: 'HMAC', hash: normalizeAlgorithm(algorithm) },
     false,
     ['sign']
   );
@@ -57,7 +69,29 @@ async function hotp(key, counter) {
     ((sig[offset + 1] & 0xff) << 16) |
     ((sig[offset + 2] & 0xff) << 8) |
     (sig[offset + 3] & 0xff);
-  return (code % 1_000_000).toString().padStart(6, '0');
+  return (code % 10 ** digits).toString().padStart(digits, '0');
+}
+
+/**
+ * TOTP with the full otpauth option set (digits, algorithm, period).
+ * @param {{ secret: string, nowMs?: number, period?: number, digits?: number, algorithm?: string }} options
+ * @returns {Promise<string>} the code, or '' when the secret is not valid Base32
+ */
+export async function generateTotp({ secret, nowMs = Date.now(), period = 30, digits = 6, algorithm = 'SHA-1' }) {
+  const key = base32Decode(secret);
+  if (!key.length) return '';
+  const safeDigits = digits === 8 ? 8 : digits === 7 ? 7 : 6;
+  const safePeriod = Number.isFinite(period) && period > 0 ? period : 30;
+  return hotp(key, Math.floor(nowMs / 1000 / safePeriod), safeDigits, algorithm);
+}
+
+/** True when the text decodes to a usable Base32 secret (at least 80 bits). @param {string} input */
+export function isValidBase32Secret(input) {
+  const cleaned = String(input || '')
+    .toUpperCase()
+    .replace(/[\s-]/g, '')
+    .replace(/=+$/g, '');
+  return /^[A-Z2-7]+$/.test(cleaned) && base32Decode(cleaned).length >= 10;
 }
 
 /**
@@ -83,7 +117,7 @@ export function totpRemaining(nowMs = Date.now(), period = 30) {
 
 /**
  * @param {string} uri
- * @returns {{ issuer: string, label: string, secret: string } | null}
+ * @returns {{ issuer: string, label: string, secret: string, algorithm: string, digits: number, period: number } | null}
  */
 export function parseOtpAuthUri(uri) {
   const raw = String(uri || '').trim();
@@ -100,7 +134,16 @@ export function parseOtpAuthUri(uri) {
       if (!issuer) issuer = left;
       label = rest.join(':') || left;
     }
-    return { issuer: issuer || 'MFA', label: label || 'Account', secret };
+    const digits = Number(url.searchParams.get('digits')) || 6;
+    const period = Number(url.searchParams.get('period')) || 30;
+    return {
+      issuer: issuer || 'MFA',
+      label: label || 'Account',
+      secret,
+      algorithm: normalizeAlgorithm(url.searchParams.get('algorithm') || 'SHA1'),
+      digits,
+      period
+    };
   } catch {
     return null;
   }

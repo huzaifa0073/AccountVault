@@ -199,6 +199,29 @@ export function organizationJsonLd() {
 }
 
 /**
+ * Free in-browser tool (password generator, 2FA codes, ...). No ratings:
+ * we do not publish reviews we have not collected.
+ * @param {{ path: string, name: string, description: string, category?: string }} tool
+ */
+export function webApplicationJsonLd({ path, name, description, category = 'UtilitiesApplication' }) {
+  const url = canonicalUrl(path);
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    '@id': `${url}#tool`,
+    name,
+    url,
+    description,
+    applicationCategory: category,
+    operatingSystem: 'Any',
+    browserRequirements: 'Requires JavaScript. Runs in the browser.',
+    isAccessibleForFree: true,
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+    provider: { '@id': ORG_ID }
+  };
+}
+
+/**
  * @param {{ path: string, title: string, description: string, type?: string }} page
  */
 export function webPageJsonLd({ path, title, description, type = 'WebPage' }) {
