@@ -15,6 +15,7 @@ export const headerLinks = [
   { href: '/features', label: 'Features' },
   { href: '/how-it-works', label: 'How it works' },
   { href: '/pricing', label: 'Pricing' },
+  { href: '/free-tools', label: 'Free tools' },
   { href: '/resources', label: 'Resources' }
 ];
 
@@ -45,6 +46,20 @@ export const footerGroups = [
       { href: '/help', label: 'Help center' },
       { href: '/compare', label: 'Compare' },
       { href: '/compare/loginscout-vs-temp-mail', label: 'vs public temp-mail' }
+    ]
+  },
+  {
+    heading: 'Free tools',
+    links: [
+      { href: '/free-tools', label: 'All free tools' },
+      { href: '/password-generator', label: 'Password generator' },
+      { href: '/password-strength-checker', label: 'Password strength checker' },
+      { href: '/2fa-code-generator', label: '2FA code generator' },
+      { href: '/username-generator', label: 'AI username generator' },
+      { href: '/roblox-username-generator', label: 'Roblox username generator' },
+      { href: '/fortnite-name-generator', label: 'Fortnite name generator' },
+      { href: '/gamertag-generator', label: 'AI gamertag generator' },
+      { href: '/free-temp-mail', label: 'Free temp mail' }
     ]
   },
   {

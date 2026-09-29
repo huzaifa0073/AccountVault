@@ -18,7 +18,7 @@
 <MarketingDocScreen
   kicker="Company"
   title="Privacy Policy"
-  lede="Last updated August 19, 2026. LoginScout is built to keep logins private. This page explains what we collect and why."
+  lede="Last updated September 25, 2026. LoginScout is built to keep logins private. This page explains what we collect and why."
   breadcrumbs={crumbs}
 >
   <h2 class="text-[18px] font-semibold tracking-[-0.03em] text-ink">Vault contents</h2>
@@ -34,6 +34,14 @@
   <h2 class="text-[18px] font-semibold tracking-[-0.03em] text-ink">Optional tools</h2>
   <p>
     Temp mail stores messages sent to addresses we issue on your behalf. Burner numbers are purchased through 5sim; we keep order identifiers so we can show SMS codes and enforce quota. Do not use these tools for abuse or to evade the law.
+  </p>
+
+  <h2 class="text-[18px] font-semibold tracking-[-0.03em] text-ink">Free tools</h2>
+  <p>
+    The password generator, password strength checker, and 2FA code generator run in your browser. What you type into them is not sent to us. The optional leak check sends only the first five characters of a SHA-1 hash of the password to Have I Been Pwned, which cannot recover the password from it.
+  </p>
+  <p>
+    When you press Generate with AI in the username generator, the description, platform, style, and optional name you entered are sent to our AI service, which runs Google’s Gemma model on Cloudflare Workers AI, to create name ideas. We do not store or log that text. Your IP address is used briefly to rate limit requests.
   </p>
 
   <h2 class="text-[18px] font-semibold tracking-[-0.03em] text-ink">Cookies and device data</h2>
