@@ -33,7 +33,7 @@
           <p class="text-[12px] uppercase tracking-[0.1em] text-mute">Redesign lab</p>
         </div>
       </div>
-      <h1 class="mt-8 text-[clamp(2rem,5vw,3rem)] font-semibold tracking-[-0.05em] leading-[1.05]">
+      <h1 class="mt-8 text-[clamp(1.7rem,3.6vw,2.4rem)] font-semibold tracking-[-0.035em] leading-[1.08]">
         Flat, black & white.<br />Dumb UI only.
       </h1>
       <p class="mt-4 max-w-xl text-[15px] leading-relaxed text-mute">

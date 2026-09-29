@@ -23,7 +23,7 @@
         <p class="text-[12px] font-medium uppercase tracking-[0.14em] text-mute">{kicker}</p>
       {/if}
       <h1
-        class="mt-3 text-[clamp(2.15rem,5vw,3.7rem)] font-semibold leading-[1.04] tracking-[-0.05em] text-ink"
+        class="mt-3 text-[clamp(1.85rem,3.6vw,2.75rem)] font-semibold leading-[1.08] tracking-[-0.035em] text-ink"
       >
         {title}
       </h1>

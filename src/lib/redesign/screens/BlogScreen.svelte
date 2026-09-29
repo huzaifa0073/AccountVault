@@ -13,7 +13,7 @@
 
   <main class="mx-auto max-w-6xl px-5 py-14 md:py-20">
     <p class="text-[12px] font-medium uppercase tracking-[0.14em] text-mute">Blog</p>
-    <h1 class="mt-3 text-[clamp(2rem,4vw,3.2rem)] font-semibold tracking-[-0.05em] text-ink">
+    <h1 class="mt-3 text-[clamp(1.75rem,3vw,2.5rem)] font-semibold tracking-[-0.035em] text-ink">
       Notes from the vault
     </h1>
     <p class="mt-3 max-w-xl text-[16px] leading-relaxed text-mute">

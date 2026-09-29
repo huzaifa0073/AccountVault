@@ -1,13 +1,4 @@
-import { normalizeUsername } from './auth.js';
-
-function parseAllowlist(value) {
-  return new Set(
-    String(value || '')
-      .split(',')
-      .map((entry) => normalizeUsername(entry))
-      .filter(Boolean)
-  );
-}
+import { identityMatchesAllowlist, normalizeUsername, parseAllowlist } from './auth.js';
 import { stripeRequest } from './billing.js';
 import {
   fivesimFetch,
@@ -37,12 +28,7 @@ export function ownerAllowlist(env) {
 }
 
 export function isOwnerIdentity(env, userId) {
-  const id = normalizeUsername(userId);
-  if (!id) return false;
-  const allowlist = ownerAllowlist(env);
-  if (allowlist.has(id)) return true;
-  const local = id.includes('@') ? id.split('@')[0] : '';
-  return Boolean(local && allowlist.has(local));
+  return identityMatchesAllowlist(ownerAllowlist(env), userId);
 }
 
 export function adminEmailsList(env) {

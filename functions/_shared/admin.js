@@ -1,14 +1,12 @@
-import { json, normalizeUsername, readSession } from './auth.js';
+import {
+  identityMatchesAllowlist,
+  json,
+  normalizeUsername,
+  parseAllowlist,
+  readSession
+} from './auth.js';
 
-/** Parse comma-separated allowlists (emails or usernames). */
-export function parseAllowlist(value) {
-  return new Set(
-    String(value || '')
-      .split(',')
-      .map((entry) => normalizeUsername(entry))
-      .filter(Boolean)
-  );
-}
+export { identityMatchesAllowlist, parseAllowlist };
 
 export function adminAllowlist(env) {
   return parseAllowlist(env?.ADMIN_EMAILS || env?.ADMIN_USERNAMES || '');
@@ -16,14 +14,6 @@ export function adminAllowlist(env) {
 
 export function freePremiumAllowlist(env) {
   return parseAllowlist(env?.FREE_PREMIUM_ALLOWLIST || env?.COMPED_USERS || '');
-}
-
-export function identityMatchesAllowlist(allowlist, userId) {
-  const id = normalizeUsername(userId);
-  if (!id || !allowlist?.size) return false;
-  if (allowlist.has(id)) return true;
-  const local = id.includes('@') ? id.split('@')[0] : '';
-  return Boolean(local && allowlist.has(local));
 }
 
 export function isAdminIdentity(env, userId) {

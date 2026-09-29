@@ -18,7 +18,7 @@
     {#if kicker}
       <p class="text-[12px] font-medium uppercase tracking-[0.14em] text-mute">{kicker}</p>
     {/if}
-    <h1 class="mt-3 text-[clamp(2rem,4vw,3rem)] font-semibold tracking-[-0.05em] text-ink">{title}</h1>
+    <h1 class="mt-3 text-[clamp(1.7rem,3vw,2.4rem)] font-semibold tracking-[-0.035em] text-ink">{title}</h1>
     {#if lede}
       <p class="mt-4 text-[16px] leading-relaxed text-mute">{lede}</p>
     {/if}

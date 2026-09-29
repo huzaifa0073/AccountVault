@@ -1,5 +1,20 @@
 import { json, normalizeUsername, readSession } from '../_shared/auth.js';
 import { canStoreAccountCount, recordVaultUsage } from '../_shared/billing.js';
+import { pinLockedMessage, verifyPinAttempt } from '../_shared/pin-guard.js';
+
+/** Returns an error response when the PIN is wrong or guessing is locked, else null. */
+async function denyPin(request, env, username, authHash, storedHash, exists = true) {
+  const result = await verifyPinAttempt(env, request, { username, authHash, storedHash, exists });
+  if (result.ok) return null;
+  if (result.locked) {
+    return json(
+      { error: pinLockedMessage(result.retryAfterSeconds), code: 'pin_locked', retryAfter: result.retryAfterSeconds },
+      429,
+      { 'retry-after': String(result.retryAfterSeconds) }
+    );
+  }
+  return json({ error: 'Invalid username or PIN.' }, 401);
+}
 
 function isValidUserKey(username) {
   return /^[a-z0-9._-]{3,64}$/.test(username) || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(username);
@@ -240,6 +255,18 @@ export async function onRequestPost({ request, env }) {
     if (!googleUser && !/^[a-f0-9]{64}$/.test(authHash)) {
       return json({ error: 'Invalid PIN verifier.' }, 400);
     }
+    // An email address is only ever a Google identity. A PIN username shaped
+    // like an email would share that address's billing, credits and burner
+    // numbers, and nobody verifies that the PIN user owns the address.
+    if (!googleUser && username.includes('@')) {
+      return json(
+        {
+          error: 'Choose a username without “@”. To use your email address, continue with Google.',
+          code: 'email_username'
+        },
+        400
+      );
+    }
 
     const accountCount = requestedAccountCount(body);
     const storageCheck = await canStoreAccountCount(env, username, accountCount);
@@ -278,10 +305,17 @@ export async function onRequestPost({ request, env }) {
       .first();
 
     if (!user) {
+      // Unknown names still count against the caller's address, so guessing
+      // usernames is limited too.
+      if (!googleUser) {
+        const denied = await denyPin(request, env, username, authHash, null, false);
+        if (denied?.status === 429) return denied;
+      }
       return json({ error: 'No cloud vault was found for this account.' }, 404);
     }
-    if (!googleUser && (!/^[a-f0-9]{64}$/.test(authHash) || user.auth_hash !== authHash)) {
-      return json({ error: 'Invalid username or PIN.' }, 401);
+    if (!googleUser) {
+      const denied = await denyPin(request, env, username, authHash, user.auth_hash);
+      if (denied) return denied;
     }
 
     return json({ ok: true, vault: JSON.parse(user.vault_json), revision: user.updated_at });
@@ -297,8 +331,9 @@ export async function onRequestPost({ request, env }) {
       .first();
 
     if (!user) return json({ error: 'No cloud vault was found for this account.' }, 404);
-    if (!googleUser && (!/^[a-f0-9]{64}$/.test(authHash) || user.auth_hash !== authHash)) {
-      return json({ error: 'Invalid username or PIN.' }, 401);
+    if (!googleUser) {
+      const denied = await denyPin(request, env, username, authHash, user.auth_hash);
+      if (denied) return denied;
     }
 
     const accountCount = requestedAccountCount(body);
@@ -365,9 +400,9 @@ export async function onRequestPost({ request, env }) {
       .bind(username)
       .first();
 
-    if (!user || user.auth_hash !== authHash) {
-      return json({ error: 'Invalid username or PIN.' }, 401);
-    }
+    if (!user) return json({ error: 'Invalid username or PIN.' }, 401);
+    const denied = await denyPin(request, env, username, authHash, user.auth_hash);
+    if (denied) return denied;
 
     const revision = nextRevision();
     await env.DB.prepare('UPDATE vault_users SET auth_hash = ?, vault_json = ?, updated_at = ? WHERE username = ?')

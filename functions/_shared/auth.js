@@ -15,6 +15,35 @@ export function normalizeUsername(username) {
   return String(username ?? '').trim().toLowerCase();
 }
 
+/** Parse comma-separated allowlists (emails or usernames). */
+export function parseAllowlist(value) {
+  return new Set(
+    String(value || '')
+      .split(',')
+      .map((entry) => normalizeUsername(entry))
+      .filter(Boolean)
+  );
+}
+
+const GMAIL_DOMAINS = new Set(['gmail.com', 'googlemail.com']);
+
+/**
+ * Matches an identity against an allowlist of usernames and emails.
+ *
+ * A bare entry ("hatchenberg") also covers that exact Gmail address, because a
+ * Gmail local part belongs to one Google account. It never covers any other
+ * domain: anyone can register "hatchenberg@their-domain" as a username, or
+ * verify that address on a Google account.
+ */
+export function identityMatchesAllowlist(allowlist, userId) {
+  const id = normalizeUsername(userId);
+  if (!id || !allowlist?.size) return false;
+  if (allowlist.has(id)) return true;
+  const at = id.lastIndexOf('@');
+  if (at <= 0) return false;
+  return GMAIL_DOMAINS.has(id.slice(at + 1)) && allowlist.has(id.slice(0, at));
+}
+
 export function parseCookies(request) {
   return Object.fromEntries(
     (request.headers.get('cookie') ?? '')
