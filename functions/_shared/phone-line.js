@@ -1,4 +1,4 @@
-import { normalizeUsername } from './auth.js';
+import { identityMatchesAllowlist, parseAllowlist } from './auth.js';
 import { extractCodeFromText } from './fivesim.js';
 import { formatUsNumber } from './phone-provider.js';
 
@@ -81,17 +81,7 @@ export async function ensurePhoneLineTables(env) {
 
 /** Test accounts that get a private number without a Stripe subscription. */
 export function isPrivateNumberAllowlisted(env, userId) {
-  const id = normalizeUsername(userId);
-  if (!id) return false;
-  const allowed = new Set(
-    String(env?.PRIVATE_NUMBER_ALLOWLIST || '')
-      .split(',')
-      .map((value) => normalizeUsername(value))
-      .filter(Boolean)
-  );
-  if (allowed.has(id)) return true;
-  const localPart = id.includes('@') ? id.split('@')[0] : '';
-  return Boolean(localPart && allowed.has(localPart));
+  return identityMatchesAllowlist(parseAllowlist(env?.PRIVATE_NUMBER_ALLOWLIST || ''), userId);
 }
 
 export async function upsertPrivateNumberSubscription(env, values) {

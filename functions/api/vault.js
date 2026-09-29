@@ -240,6 +240,18 @@ export async function onRequestPost({ request, env }) {
     if (!googleUser && !/^[a-f0-9]{64}$/.test(authHash)) {
       return json({ error: 'Invalid PIN verifier.' }, 400);
     }
+    // An email address is only ever a Google identity. A PIN username shaped
+    // like an email would share that address's billing, credits and burner
+    // numbers, and nobody verifies that the PIN user owns the address.
+    if (!googleUser && username.includes('@')) {
+      return json(
+        {
+          error: 'Choose a username without “@”. To use your email address, continue with Google.',
+          code: 'email_username'
+        },
+        400
+      );
+    }
 
     const accountCount = requestedAccountCount(body);
     const storageCheck = await canStoreAccountCount(env, username, accountCount);

@@ -1,4 +1,10 @@
-import { json, normalizeUsername, readSession } from './auth.js';
+import {
+  identityMatchesAllowlist,
+  json,
+  normalizeUsername,
+  parseAllowlist,
+  readSession
+} from './auth.js';
 
 export const PLAN_LIMITS = Object.freeze({
   free: 5,
@@ -15,22 +21,29 @@ const ACTIVE_STATUSES = new Set(['active', 'trialing']);
 
 /** Automatic complimentary Premium via FREE_PREMIUM_ALLOWLIST / COMPED_USERS. */
 function isFreePremiumIdentity(env, userId) {
-  const id = normalizeUsername(userId);
-  if (!id) return false;
-  const allowlist = new Set(
-    String(env?.FREE_PREMIUM_ALLOWLIST || env?.COMPED_USERS || '')
-      .split(',')
-      .map((entry) => normalizeUsername(entry))
-      .filter(Boolean)
+  return identityMatchesAllowlist(
+    parseAllowlist(env?.FREE_PREMIUM_ALLOWLIST || env?.COMPED_USERS || ''),
+    userId
   );
-  if (allowlist.has(id)) return true;
-  const local = id.includes('@') ? id.split('@')[0] : '';
-  return Boolean(local && allowlist.has(local));
 }
+
+// Schema setup runs once per D1 binding instead of on every entitlement read.
+const billingSchemaReady = new WeakMap();
 
 export async function ensureBillingTables(env) {
   if (!env.DB) throw new Error('D1 database binding DB is not configured.');
+  let ready = billingSchemaReady.get(env.DB);
+  if (!ready) {
+    ready = createBillingTables(env).catch((error) => {
+      billingSchemaReady.delete(env.DB);
+      throw error;
+    });
+    billingSchemaReady.set(env.DB, ready);
+  }
+  await ready;
+}
 
+async function createBillingTables(env) {
   await env.DB.batch([
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS vault_subscriptions (
       user_id TEXT PRIMARY KEY,
