@@ -40,7 +40,7 @@
           >
         </div>
         <h1
-          class="mt-4 max-w-3xl text-[clamp(1.9rem,4vw,2.9rem)] font-semibold leading-[1.08] tracking-[-0.045em] text-ink"
+          class="mt-4 max-w-3xl text-[clamp(1.7rem,3vw,2.3rem)] font-semibold leading-[1.1] tracking-[-0.03em] text-ink"
         >
           {post.title}
         </h1>

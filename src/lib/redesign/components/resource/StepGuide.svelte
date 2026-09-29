@@ -8,7 +8,7 @@
 
 <section {id} class="scroll-mt-24 border-b border-[var(--color-line)] py-16 md:py-20">
   <div class="mx-auto max-w-6xl px-5">
-    <h2 class="text-[clamp(1.6rem,3vw,2.2rem)] font-semibold tracking-[-0.04em] text-ink">{heading}</h2>
+    <h2 class="text-[clamp(1.45rem,2.4vw,1.85rem)] font-semibold tracking-[-0.03em] text-ink">{heading}</h2>
     <ol class={stacked ? 'mx-auto mt-10 grid max-w-3xl gap-4' : 'mt-10 grid gap-4 md:grid-cols-3'}>
       {#each steps as step, i}
         <li

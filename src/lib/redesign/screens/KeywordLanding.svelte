@@ -80,7 +80,7 @@
   {#if page.checklist?.length}
     <section id="checklist" class="scroll-mt-24 border-t border-[var(--color-line)] bg-[var(--color-paper-2)] py-16 md:py-20">
       <div class="mx-auto max-w-3xl px-5">
-        <h2 class="text-[clamp(1.6rem,3vw,2.2rem)] font-semibold tracking-[-0.04em] text-ink">
+        <h2 class="text-[clamp(1.45rem,2.4vw,1.85rem)] font-semibold tracking-[-0.03em] text-ink">
           {page.checklistHeading || 'Checklist'}
         </h2>
         {#if page.checklistIntro}
@@ -121,7 +121,7 @@
   {#if page.contrasts?.length}
     <section class="border-t border-[var(--color-line)] py-16 md:py-20">
       <div class="mx-auto max-w-6xl px-5">
-        <h2 class="text-[clamp(1.6rem,3vw,2.2rem)] font-semibold tracking-[-0.04em] text-ink">
+        <h2 class="text-[clamp(1.45rem,2.4vw,1.85rem)] font-semibold tracking-[-0.03em] text-ink">
           {page.contrastsHeading || 'How it compares'}
         </h2>
         <div class="mt-8 overflow-x-auto">
@@ -152,7 +152,7 @@
   {#each page.sections as section}
     <section class="border-t border-[var(--color-line)] py-16 md:py-20">
       <div class="mx-auto max-w-3xl px-5">
-        <h2 class="text-[clamp(1.6rem,3vw,2.2rem)] font-semibold tracking-[-0.04em] text-ink">
+        <h2 class="text-[clamp(1.45rem,2.4vw,1.85rem)] font-semibold tracking-[-0.03em] text-ink">
           {section.heading}
         </h2>
         <div class="mt-6 grid gap-4">

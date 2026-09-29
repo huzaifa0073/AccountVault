@@ -48,8 +48,8 @@ export const showcaseFeatures = [
     label: 'Library',
     title: 'Every login in one flat library',
     body: 'Search, filter by platform, and open accounts without digging through folders.',
-    image: '/product-previews/library.webp?v=20260824',
-    animation: '/product-previews/library-animated.webp?v=20260824',
+    image: '/product-previews/library.webp?v=20260928',
+    animation: '/product-previews/library-animated.webp?v=20260928',
     path: '/app'
   },
   {
@@ -66,8 +66,8 @@ export const showcaseFeatures = [
     label: 'MFA',
     title: 'Authenticator codes that refresh live',
     body: 'Import secrets, export backups, and copy 6-digit codes as they rotate.',
-    image: '/product-previews/mfa.webp?v=20260824',
-    animation: '/product-previews/mfa-animated.webp?v=20260824',
+    image: '/product-previews/mfa.webp?v=20260928',
+    animation: '/product-previews/mfa-animated.webp?v=20260928',
     path: '/app/mfa'
   },
   {
@@ -75,8 +75,8 @@ export const showcaseFeatures = [
     label: 'Notes',
     title: 'Sticky pads beside your vault',
     body: 'Color-coded notes for recovery steps, PINs you trust, and setup reminders.',
-    image: '/product-previews/notes.webp?v=20260824',
-    animation: '/product-previews/notes-animated.webp?v=20260824',
+    image: '/product-previews/notes.webp?v=20260928',
+    animation: '/product-previews/notes-animated.webp?v=20260928',
     path: '/app/notes'
   },
   {

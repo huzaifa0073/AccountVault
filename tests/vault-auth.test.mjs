@@ -322,6 +322,48 @@ test('Username registration still requires a PIN verifier', async () => {
   assert.equal(response.status, 400);
 });
 
+test('PIN registration rejects email-shaped usernames and accepts plain ones', async () => {
+  const pinVault = { salt: 'c2FsdA==', iv: 'aXY=', ciphertext: 'Ym9i' };
+  const db = new TestDatabase();
+  const env = { DB: db, SESSION_SECRET: 'test-secret' };
+
+  for (const username of ['bob@example.com', 'hatchenberg@gmail.com', 'support@company.co']) {
+    const rejected = await onRequestPost({
+      request: request({ action: 'register', username, authHash: 'a'.repeat(64), vault: pinVault }),
+      env
+    });
+    assert.equal(rejected.status, 400, username);
+    assert.equal((await responseBody(rejected)).code, 'email_username');
+    assert.equal(db.users.has(username), false);
+  }
+
+  const accepted = await onRequestPost({
+    request: request({ action: 'register', username: 'bob', authHash: 'a'.repeat(64), vault: pinVault }),
+    env
+  });
+  assert.equal(accepted.status, 200);
+  assert.equal(db.users.has('bob'), true);
+});
+
+test('Existing PIN accounts with an email-shaped username can still sign in', async () => {
+  const pinHash = 'a'.repeat(64);
+  const env = {
+    DB: new TestDatabase({
+      'old@example.com': {
+        auth_hash: pinHash,
+        vault_json: JSON.stringify({ salt: 'c2FsdA==', iv: 'aXY=', ciphertext: 'b2xk' }),
+        updated_at: 'rev-1'
+      }
+    }),
+    SESSION_SECRET: 'test-secret'
+  };
+  const ok = await onRequestPost({
+    request: request({ action: 'login', username: 'old@example.com', authHash: pinHash }),
+    env
+  });
+  assert.equal(ok.status, 200);
+});
+
 test('Username PIN login succeeds for the owner and rejects a wrong PIN', async () => {
   const pinHash = 'a'.repeat(64);
   const pinVault = { salt: 'c2FsdA==', iv: 'aXY=', ciphertext: 'YWxpY2U=' };

@@ -31,7 +31,7 @@
 <section aria-labelledby="value-comparison-title" class="rounded-[20px] border border-[var(--color-line)] bg-[var(--color-paper-2)] p-5 md:p-8">
   <div class="flex flex-wrap items-end justify-between gap-5">
     <div class="max-w-2xl">
-      <h2 id="value-comparison-title" class="text-[clamp(1.55rem,3vw,2.15rem)] font-semibold leading-[1.1] tracking-[-0.045em] text-ink">
+      <h2 id="value-comparison-title" class="text-[clamp(1.4rem,2.4vw,1.8rem)] font-semibold leading-[1.12] tracking-[-0.03em] text-ink">
         One place for the gaming account workflow.
       </h2>
       <p class="mt-3 text-[15px] leading-relaxed text-mute">
