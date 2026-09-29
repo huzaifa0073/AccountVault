@@ -278,13 +278,15 @@ export function parseTelnyxVoiceCallback(rawBody, contentType = '') {
   };
 }
 
-export function buildTelnyxInboundDialTexml({ sipUri, callerId, timeout = 30, actionUrl = '' }) {
+export function buildTelnyxInboundDialTexml({ sipUri, callerId, timeout = 30, actionUrl = '', timeLimit = 0 }) {
   const timeoutSecs = Math.min(60, Math.max(10, Number(timeout) || 30));
   const action = actionUrl ? ` action="${escapeXml(actionUrl)}" method="POST"` : '';
   const caller = callerId ? ` callerId="${escapeXml(callerId)}"` : '';
+  const limitSecs = Math.trunc(Number(timeLimit) || 0);
+  const limit = limitSecs >= 1 ? ` timeLimit="${Math.min(14400, limitSecs)}"` : '';
   return `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
-  <Dial timeout="${timeoutSecs}" answerOnBridge="true"${caller}${action}>
+  <Dial timeout="${timeoutSecs}" answerOnBridge="true"${caller}${action}${limit}>
     <Sip>${escapeXml(sipUri)}</Sip>
   </Dial>
 </Response>`;

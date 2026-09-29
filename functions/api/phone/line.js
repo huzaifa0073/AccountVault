@@ -1,6 +1,7 @@
 import { json } from '../../_shared/auth.js';
 import { ensureBillingTables, resolveBillingUser, stripeRequest } from '../../_shared/billing.js';
 import { classifyDestination, sanitizeSmsBody } from '../../_shared/phone-guards.js';
+import { signCallInstructionToken } from '../../_shared/phone-voice-auth.js';
 import {
   countRecentClaims,
   countUnread,
@@ -35,7 +36,6 @@ import {
 } from '../../_shared/phone-provider.js';
 import {
   assertCallMinutesAvailable,
-  clearOptOut,
   consumeCallRateLimit,
   consumeOutboundSms,
   consumeSmsRateLimit,
@@ -44,6 +44,7 @@ import {
   phoneUsageCaps,
   refundOutboundSms
 } from '../../_shared/phone-usage.js';
+
 
 const NO_STORE = { 'cache-control': 'no-store' };
 
@@ -171,8 +172,9 @@ export async function onRequestPost({ request, env }) {
           limits: {
             smsCap: caps.smsCap,
             callMinutesCap: caps.callMinutesCap,
-            destinations: 'US and Canada only',
-            emergency: false
+            destinations: 'US and Canada only (no toll-free)',
+            emergency: false,
+            tollFree: false
           }
         },
         200,
@@ -304,7 +306,8 @@ export async function onRequestPost({ request, env }) {
         peerNumber: dest.e164,
         status: 'ringing'
       });
-      const connectUrl = `${origin}/api/phone/voice?phase=connect&line=${encodeURIComponent(line.id)}&call=${encodeURIComponent(callRow.id)}&to=${encodeURIComponent(dest.e164)}`;
+      const connectToken = await signCallInstructionToken(env, callRow.id);
+      const connectUrl = `${origin}/api/phone/voice?phase=connect&call=${encodeURIComponent(callRow.id)}&vtok=${encodeURIComponent(connectToken)}`;
       const statusUrl = `${origin}/api/phone/voice?phase=status&line=${encodeURIComponent(line.id)}&call=${encodeURIComponent(callRow.id)}&dir=out`;
       const created = await provider.createOutboundCall({
         from: line.phone_number,
@@ -384,12 +387,11 @@ export async function onRequestPost({ request, env }) {
     }
 
     if (action === 'optin') {
-      const blocked = requireActiveLine(line, access);
-      if (blocked) return blocked;
-      const peer = normalizeUsNumber(body.peer);
-      if (!peer) return fail('Choose a number.', 400, 'invalid_number');
-      await clearOptOut(env, line.id, peer);
-      return json({ optedOut: false }, 200, NO_STORE);
+      return fail(
+        'Only the other person can turn texts back on by sending START to this number.',
+        403,
+        'opt_in_forbidden'
+      );
     }
 
     return fail(`Unknown action: ${action}`, 400, 'unknown_action');

@@ -1,5 +1,5 @@
 import { json } from '../../_shared/auth.js';
-import { isStartKeyword, isStopKeyword } from '../../_shared/phone-guards.js';
+import { isStartKeyword, isStopKeyword, toE164Nanp } from '../../_shared/phone-guards.js';
 import { findLineByNumber, storeInboundMessage, updateMessageStatus } from '../../_shared/phone-line.js';
 import { notifyNewText } from '../../_shared/phone-notify.js';
 import { formatUsNumber, getPhoneProvider, phoneProviderConfigured } from '../../_shared/phone-provider.js';
@@ -27,9 +27,9 @@ export async function onRequestPost({ request, env, waitUntil }) {
     for (const to of message.to) {
       const line = await findLineByNumber(env, to);
       if (!line) continue;
-      if (!(await storeInboundMessage(env, line, message))) continue;
+      const from = toE164Nanp(message.from) || String(message.from || '').slice(0, 32);
+      if (!(await storeInboundMessage(env, line, { ...message, from }))) continue;
       stored += 1;
-      const from = String(message.from || '');
       if (from && isStopKeyword(message.text)) await recordOptOut(env, line.id, from, 'stop');
       else if (from && isStartKeyword(message.text)) await clearOptOut(env, line.id, from);
       const alert = notifyNewText(env, line, message, formatUsNumber(line.phone_number)).catch(() => null);

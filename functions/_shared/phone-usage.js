@@ -14,45 +14,49 @@ export const DEFAULT_SMS_PER_RECIPIENT_HOUR = 8;
 export const DEFAULT_SMS_UNIQUE_RECIPIENTS_DAY = 20;
 export const DEFAULT_CALLS_PER_MINUTE = 4;
 export const DEFAULT_INBOUND_RING_SECONDS = 30;
+export const MAX_BILLABLE_SECONDS_PER_EVENT = 4 * 60 * 60;
 
-function envInt(env, name, fallback, min = 0, max = 1_000_000) {
+/**
+ * Parse a non-negative integer env cap. Empty → fallback. NaN or negative →
+ * fallback (never clamp invalid values up to 1). 0 is kept so sending can be
+ * disabled rather than silently enabled.
+ */
+function envInt(env, name, fallback, max = 1_000_000) {
   const raw = String(env?.[name] ?? '').trim();
   if (!raw) return fallback;
   const value = Number(raw);
-  if (!Number.isFinite(value)) return fallback;
-  return Math.min(max, Math.max(min, Math.trunc(value)));
+  if (!Number.isFinite(value) || value < 0) return fallback;
+  return Math.min(max, Math.trunc(value));
 }
 
 export function phoneUsageCaps(env = {}) {
-  const smsCap = envInt(env, 'PHONE_MONTHLY_SMS_CAP', DEFAULT_MONTHLY_SMS_CAP, 1, 10_000);
+  const smsCap = envInt(env, 'PHONE_MONTHLY_SMS_CAP', DEFAULT_MONTHLY_SMS_CAP, 10_000);
   const callMinutes = envInt(
     env,
     'PHONE_MONTHLY_CALL_MINUTES_CAP',
     DEFAULT_MONTHLY_CALL_MINUTES_CAP,
-    1,
     10_000
   );
+  const ring = envInt(env, 'PHONE_INBOUND_RING_SECONDS', DEFAULT_INBOUND_RING_SECONDS, 60);
   return {
     smsCap,
     callMinutesCap: callMinutes,
     callSecondsCap: callMinutes * 60,
-    smsPerMinute: envInt(env, 'PHONE_SMS_PER_MINUTE', DEFAULT_SMS_PER_MINUTE, 1, 60),
+    smsPerMinute: envInt(env, 'PHONE_SMS_PER_MINUTE', DEFAULT_SMS_PER_MINUTE, 60),
     smsPerRecipientHour: envInt(
       env,
       'PHONE_SMS_PER_RECIPIENT_HOUR',
       DEFAULT_SMS_PER_RECIPIENT_HOUR,
-      1,
       100
     ),
     smsUniqueRecipientsDay: envInt(
       env,
       'PHONE_SMS_UNIQUE_RECIPIENTS_DAY',
       DEFAULT_SMS_UNIQUE_RECIPIENTS_DAY,
-      1,
       500
     ),
-    callsPerMinute: envInt(env, 'PHONE_CALLS_PER_MINUTE', DEFAULT_CALLS_PER_MINUTE, 1, 30),
-    inboundRingSeconds: envInt(env, 'PHONE_INBOUND_RING_SECONDS', DEFAULT_INBOUND_RING_SECONDS, 10, 60)
+    callsPerMinute: envInt(env, 'PHONE_CALLS_PER_MINUTE', DEFAULT_CALLS_PER_MINUTE, 30),
+    inboundRingSeconds: ring < 10 ? DEFAULT_INBOUND_RING_SECONDS : ring
   };
 }
 
@@ -148,7 +152,12 @@ export async function refundOutboundSms(env, userId, now = new Date()) {
 }
 
 export async function addCallSeconds(env, userId, seconds, now = new Date()) {
-  const billed = Math.max(0, Math.trunc(Number(seconds) || 0));
+  const caps = phoneUsageCaps(env);
+  const billed = Math.min(
+    MAX_BILLABLE_SECONDS_PER_EVENT,
+    caps.callSecondsCap,
+    Math.max(0, Math.trunc(Number(seconds) || 0))
+  );
   if (!billed) return getPhoneUsage(env, userId, now);
   const period = phonePeriodKey(now);
   const nowIso = now.toISOString();
@@ -160,6 +169,44 @@ export async function addCallSeconds(env, userId, seconds, now = new Date()) {
     .bind(billed, nowIso, userId, period)
     .run();
   return getPhoneUsage(env, userId, now);
+}
+
+/**
+ * Atomically bills a call's reported duration. Concurrent status callbacks
+ * for the same call cannot double-count: usage is incremented by
+ * max(0, target - billed_seconds) in the same D1 batch that raises billed_seconds.
+ */
+export async function billCallDuration(env, call, durationSeconds, now = new Date()) {
+  if (!call?.id || !call.user_id) return { billedDelta: 0 };
+  const caps = phoneUsageCaps(env);
+  const reported = Math.max(0, Math.trunc(Number(durationSeconds) || 0));
+  const target = Math.min(reported, MAX_BILLABLE_SECONDS_PER_EVENT, caps.callSecondsCap);
+  const period = phonePeriodKey(now);
+  const nowIso = now.toISOString();
+  await bumpUsageRow(env, call.user_id, period, nowIso);
+  if (target > 0) {
+    await env.DB.batch([
+      env.DB.prepare(
+        `UPDATE phone_usage SET call_seconds = call_seconds + (
+           SELECT MAX(0, ? - billed_seconds) FROM phone_calls WHERE id = ?
+         ), updated_at = ?
+         WHERE user_id = ? AND period = ?`
+      ).bind(target, call.id, nowIso, call.user_id, period),
+      env.DB.prepare(
+        `UPDATE phone_calls
+         SET billed_seconds = MAX(billed_seconds, ?),
+             duration_seconds = MAX(duration_seconds, ?)
+         WHERE id = ?`
+      ).bind(target, reported, call.id)
+    ]);
+  } else if (reported > 0) {
+    await env.DB.prepare(
+      `UPDATE phone_calls SET duration_seconds = MAX(duration_seconds, ?) WHERE id = ?`
+    )
+      .bind(reported, call.id)
+      .run();
+  }
+  return getPhoneUsage(env, call.user_id, now);
 }
 
 export function assertCallMinutesAvailable(usage, caps) {
@@ -220,31 +267,42 @@ export async function consumeSmsRateLimit(env, userId, peerNumber, now = new Dat
   }
 
   const day = utcDayKey(now);
-  const existing = await env.DB.prepare(
+  const unique = await env.DB.prepare(
+    `INSERT INTO phone_sms_recipients (user_id, day, peer_number, first_at)
+     SELECT ?, ?, ?, ?
+     WHERE EXISTS (
+       SELECT 1 FROM phone_sms_recipients WHERE user_id = ? AND day = ? AND peer_number = ?
+     ) OR (
+       SELECT COUNT(*) FROM phone_sms_recipients WHERE user_id = ? AND day = ?
+     ) < ?
+     ON CONFLICT(user_id, day, peer_number) DO NOTHING`
+  )
+    .bind(
+      userId,
+      day,
+      peerNumber,
+      nowIso,
+      userId,
+      day,
+      peerNumber,
+      userId,
+      day,
+      caps.smsUniqueRecipientsDay
+    )
+    .run();
+  if (Number(unique?.meta?.changes || 0) > 0) return { ok: true };
+
+  const already = await env.DB.prepare(
     `SELECT peer_number FROM phone_sms_recipients WHERE user_id = ? AND day = ? AND peer_number = ?`
   )
     .bind(userId, day, peerNumber)
     .first();
-  if (!existing) {
-    const uniqueRow = await env.DB.prepare(
-      `SELECT COUNT(*) AS total FROM phone_sms_recipients WHERE user_id = ? AND day = ?`
-    )
-      .bind(userId, day)
-      .first();
-    if (Number(uniqueRow?.total || 0) >= caps.smsUniqueRecipientsDay) {
-      return {
-        ok: false,
-        code: 'sms_bulk_blocked',
-        message: 'This number is for person-to-person texts, not bulk sending. Try fewer recipients today.'
-      };
-    }
-    await env.DB.prepare(
-      `INSERT OR IGNORE INTO phone_sms_recipients (user_id, day, peer_number, first_at) VALUES (?, ?, ?, ?)`
-    )
-      .bind(userId, day, peerNumber, nowIso)
-      .run();
-  }
-  return { ok: true };
+  if (already) return { ok: true };
+  return {
+    ok: false,
+    code: 'sms_bulk_blocked',
+    message: 'This number is for person-to-person texts, not bulk sending. Try fewer recipients today.'
+  };
 }
 
 export async function consumeCallRateLimit(env, userId, now = new Date()) {

@@ -1,8 +1,9 @@
 -- Private number second line: outbound SMS, browser voice, usage caps.
 -- Additive only. Safe to run once against production D1:
 --   npx wrangler d1 execute account-vault-db --remote --file=./migrations/0001_phone_second_line.sql
--- Column adds are also applied at runtime by ensurePhoneLineTables (try/catch),
--- so a duplicate-column error here means the app already applied them.
+-- Run the ALTERs (skipping duplicate-column errors) before CREATE INDEX on
+-- peer_number. ensurePhoneLineTables does the same at runtime: PR #32 tables,
+-- then ALTERs, then new tables/indexes. Never run a destructive DROP.
 
 CREATE TABLE IF NOT EXISTS phone_usage (
   user_id TEXT NOT NULL,

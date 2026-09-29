@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { onRequestPost as inbound } from '../functions/api/phone/inbound.js';
 import { onRequestPost as lineApi } from '../functions/api/phone/line.js';
-import { onRequestPost as voice } from '../functions/api/phone/voice.js';
+import { onRequestGet as voiceGet, onRequestPost as voice } from '../functions/api/phone/voice.js';
 import {
   classifyDestination,
   isEmergencyNumber,
@@ -17,11 +17,19 @@ import {
   parseTelnyxMessageStatus,
   parseTelnyxVoiceCallback
 } from '../functions/_shared/phone-provider.js';
-import { consumeOutboundSms, getPhoneUsage, phoneUsageCaps } from '../functions/_shared/phone-usage.js';
+import {
+  billCallDuration,
+  consumeOutboundSms,
+  consumeSmsRateLimit,
+  getPhoneUsage,
+  phoneUsageCaps
+} from '../functions/_shared/phone-usage.js';
+import { signCallInstructionToken, signInboundInstructionToken } from '../functions/_shared/phone-voice-auth.js';
 
 class D1TestDatabase {
   constructor() {
     this.database = new DatabaseSync(':memory:');
+    this._batchQueue = Promise.resolve();
   }
 
   exec(sql) {
@@ -50,16 +58,27 @@ class D1TestDatabase {
   }
 
   async batch(statements) {
-    this.database.exec('BEGIN');
-    try {
-      const results = [];
-      for (const statement of statements) results.push(await statement.run());
-      this.database.exec('COMMIT');
-      return results;
-    } catch (error) {
-      this.database.exec('ROLLBACK');
-      throw error;
-    }
+    const run = this._batchQueue.then(async () => {
+      this.database.exec('BEGIN');
+      try {
+        const results = [];
+        for (const statement of statements) results.push(await statement.run());
+        this.database.exec('COMMIT');
+        return results;
+      } catch (error) {
+        try {
+          this.database.exec('ROLLBACK');
+        } catch {
+          // already rolled back
+        }
+        throw error;
+      }
+    });
+    this._batchQueue = run.then(
+      () => undefined,
+      () => undefined
+    );
+    return run;
   }
 }
 
@@ -132,7 +151,7 @@ async function claimNumber(env) {
   return phoneNumber;
 }
 
-test('destination guards block 911, short codes, premium, and international numbers', () => {
+test('destination guards block 911, short codes, premium, Caribbean NANP, and toll-free', () => {
   assert.equal(isEmergencyNumber('911'), true);
   assert.equal(isEmergencyNumber('933'), true);
   assert.equal(classifyDestination('911', { kind: 'call' }).code, 'emergency_blocked');
@@ -141,10 +160,21 @@ test('destination guards block 911, short codes, premium, and international numb
   assert.equal(classifyDestination('24242').code, 'short_code_blocked');
   assert.equal(classifyDestination('+19005551212').code, 'premium_blocked');
   assert.equal(classifyDestination('+44 20 7946 0958').code, 'international_blocked');
+  assert.equal(classifyDestination('+12425550100').code, 'international_blocked');
+  assert.equal(classifyDestination('+18765550100').code, 'international_blocked');
+  assert.equal(classifyDestination('+18095550100').code, 'international_blocked');
+  assert.equal(classifyDestination('+18295550100').code, 'international_blocked');
+  assert.equal(classifyDestination('+18495550100').code, 'international_blocked');
+  assert.equal(classifyDestination('+16645550100').code, 'international_blocked');
+  assert.equal(classifyDestination('+18005551212').code, 'toll_free_blocked');
+  assert.equal(classifyDestination('+18885551212', { kind: 'call' }).code, 'toll_free_blocked');
   assert.equal(classifyDestination('(312) 555-0001').e164, '+13125550001');
+  assert.equal(classifyDestination('+14165550100').e164, '+14165550100');
   assert.equal(isStopKeyword('STOP'), true);
   assert.equal(isStopKeyword('stop!'), true);
+  assert.equal(isStopKeyword('STOP?'), true);
   assert.equal(isStartKeyword('START'), true);
+  assert.equal(isStartKeyword('start?'), true);
   assert.equal(isStopKeyword('please stop texting'), false);
 });
 
@@ -214,6 +244,10 @@ test('outbound SMS and calls reject 911 and non-US/CA destinations', async () =>
   assert.equal((await callLine(env, 'dial', { to: '911' })).body.code, 'emergency_blocked');
   assert.equal((await callLine(env, 'send', { to: '+442079460958', text: 'hi' })).body.code, 'international_blocked');
   assert.equal((await callLine(env, 'dial', { to: '24242' })).body.code, 'short_code_blocked');
+  assert.equal((await callLine(env, 'send', { to: '+12425550100', text: 'hi' })).body.code, 'international_blocked');
+  assert.equal((await callLine(env, 'dial', { to: '+18765550100' })).body.code, 'international_blocked');
+  assert.equal((await callLine(env, 'send', { to: '+18005551212', text: 'hi' })).body.code, 'toll_free_blocked');
+  assert.equal((await callLine(env, 'dial', { to: '+18885551212' })).body.code, 'toll_free_blocked');
 });
 
 test('delivery status webhooks update outbound messages', async () => {
@@ -253,8 +287,9 @@ test('voice TeXML rings the subscriber SIP URI and logs a missed inbound call', 
   assert.equal(token.status, 200);
   assert.ok(token.body.token);
 
+  const vtok = await signInboundInstructionToken(env);
   const inboundCall = await voice({
-    request: new Request(`https://vault.example/api/phone/voice?phase=inbound`, {
+    request: new Request(`https://vault.example/api/phone/voice?phase=inbound&vtok=${vtok}`, {
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
       body: `CallSid=CA-in-1&From=%2B13125550001&To=${encodeURIComponent(phoneNumber)}`
@@ -266,6 +301,7 @@ test('voice TeXML rings the subscriber SIP URI and logs a missed inbound call', 
   assert.match(xml, /<Dial /);
   assert.match(xml, /<Sip>/);
   assert.match(xml, /sip:mock-sip-/);
+  assert.match(xml, /timeLimit="/);
 
   const line = await env.DB.prepare('SELECT id FROM phone_lines WHERE phone_number = ?').bind(phoneNumber).first();
   const call = await env.DB.prepare('SELECT * FROM phone_calls WHERE line_id = ?').bind(line.id).first();
@@ -308,9 +344,10 @@ test('outbound dial is capped, creates a click-to-call, and connect TeXML dials 
   assert.equal(dialed.body.call.direction, 'outbound');
   assert.equal(dialed.body.call.peer, '+13125550001');
 
+  const connectToken = await signCallInstructionToken(fresh, dialed.body.call.id);
   const connect = await voice({
     request: new Request(
-      `https://vault.example/api/phone/voice?phase=connect&line=${dialed.body.call.id}&call=${dialed.body.call.id}&to=%2B13125550001`,
+      `https://vault.example/api/phone/voice?phase=connect&call=${dialed.body.call.id}&vtok=${encodeURIComponent(connectToken)}&to=%2B12425550100`,
       {
         method: 'POST',
         headers: { 'content-type': 'application/x-www-form-urlencoded' },
@@ -322,6 +359,7 @@ test('outbound dial is capped, creates a click-to-call, and connect TeXML dials 
   const connectXml = await connect.text();
   assert.match(connectXml, /<Number>\+13125550001<\/Number>/);
   assert.match(connectXml, /callerId=/);
+  assert.doesNotMatch(connectXml, /\+12425550100/);
 });
 
 test('voice webhooks require a valid signature when Telnyx is the provider', async () => {
@@ -353,6 +391,12 @@ test('TeXML builders stay XML-escaped and parse form callbacks', () => {
     actionUrl: 'https://loginscout.com/api/phone/voice?phase=dial-status&line=a&call=b'
   });
   assert.match(inboundXml, /sip:gencred@sip.telnyx.com/);
+  const inboundLimited = buildTelnyxInboundDialTexml({
+    sipUri: 'sip:gencred@sip.telnyx.com',
+    timeout: 30,
+    timeLimit: 180
+  });
+  assert.match(inboundLimited, /timeLimit="180"/);
   const connectXml = buildTelnyxConnectDestTexml({
     destination: '+13125550001',
     callerId: '+14155551000',
@@ -394,3 +438,301 @@ test('lapsed subscribers can still read texts but cannot send or call', async ()
   await postInbound(env, inboundEvent({ id: 'grace-1', to: phoneNumber }));
   assert.equal((await callLine(env, 'messages')).body.messages.length, 1);
 });
+
+test('ensurePhoneLineTables upgrades a PR #32-shaped database without rolling back', async () => {
+  const env = testEnv();
+  env.DB.exec(`
+    CREATE TABLE phone_number_subscriptions (
+      user_id TEXT PRIMARY KEY,
+      stripe_customer_id TEXT,
+      stripe_subscription_id TEXT UNIQUE,
+      status TEXT NOT NULL DEFAULT 'inactive',
+      current_period_end INTEGER,
+      cancel_at_period_end INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL
+    );
+    CREATE TABLE phone_lines (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      phone_number TEXT NOT NULL,
+      provider TEXT NOT NULL,
+      provider_order_id TEXT NOT NULL DEFAULT '',
+      provider_status TEXT NOT NULL DEFAULT 'ordering',
+      status TEXT NOT NULL DEFAULT 'active',
+      lapsed_at TEXT,
+      release_after TEXT,
+      released_at TEXT,
+      last_alert_at TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE TABLE phone_messages (
+      id TEXT PRIMARY KEY,
+      line_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      from_number TEXT NOT NULL DEFAULT '',
+      body TEXT NOT NULL DEFAULT '',
+      code TEXT NOT NULL DEFAULT '',
+      kind TEXT NOT NULL DEFAULT 'sms',
+      media_count INTEGER NOT NULL DEFAULT 0,
+      received_at TEXT NOT NULL,
+      read_at TEXT
+    );
+    CREATE INDEX idx_phone_messages_line ON phone_messages(line_id, received_at DESC);
+    INSERT INTO phone_messages (id, line_id, user_id, from_number, body, received_at)
+    VALUES ('old-msg', 'line-1', '${USER}', '+13125550001', 'hello', '2026-01-01T00:00:00.000Z');
+  `);
+
+  await ensurePhoneLineTables(env);
+
+  const usageInsert = await env.DB.prepare(
+    `INSERT INTO phone_usage (user_id, period, outbound_sms, call_seconds, updated_at) VALUES (?, '2026-01', 0, 0, ?)`
+  )
+    .bind(USER, new Date().toISOString())
+    .run();
+  assert.equal(Number(usageInsert.meta.changes), 1);
+
+  const cols = await env.DB.prepare(`PRAGMA table_info(phone_messages)`).all();
+  const names = (cols.results || []).map((col) => col.name);
+  assert.ok(names.includes('peer_number'));
+  assert.ok(names.includes('to_number'));
+  assert.ok(names.includes('direction'));
+
+  const msg = await env.DB.prepare(`SELECT peer_number FROM phone_messages WHERE id = 'old-msg'`).first();
+  assert.equal(msg.peer_number, '+13125550001');
+
+  const idx = await env.DB.prepare(
+    `SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_phone_messages_peer'`
+  ).first();
+  assert.equal(idx?.name, 'idx_phone_messages_peer');
+
+  const lineCols = await env.DB.prepare(`PRAGMA table_info(phone_lines)`).all();
+  const lineNames = (lineCols.results || []).map((col) => col.name);
+  assert.ok(lineNames.includes('voice_sip_username'));
+});
+
+test('env caps fail closed on 0, negative, and NaN', async () => {
+  assert.equal(phoneUsageCaps({ PHONE_MONTHLY_SMS_CAP: '0' }).smsCap, 0);
+  assert.equal(phoneUsageCaps({ PHONE_MONTHLY_SMS_CAP: '-3' }).smsCap, 100);
+  assert.equal(phoneUsageCaps({ PHONE_MONTHLY_SMS_CAP: 'nope' }).smsCap, 100);
+  assert.equal(phoneUsageCaps({ PHONE_MONTHLY_CALL_MINUTES_CAP: '0' }).callMinutesCap, 0);
+  assert.equal(phoneUsageCaps({ PHONE_SMS_PER_MINUTE: '0' }).smsPerMinute, 0);
+  assert.equal(phoneUsageCaps({ PHONE_INBOUND_RING_SECONDS: '0' }).inboundRingSeconds, 30);
+
+  const env = testEnv({ PHONE_MONTHLY_SMS_CAP: '0' });
+  await ensurePhoneLineTables(env);
+  const blocked = await consumeOutboundSms(env, USER);
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.code, 'sms_cap');
+});
+
+test('STOP without + and STOP? opt out; subscriber optin cannot clear it', async () => {
+  const env = testEnv();
+  const phoneNumber = await claimNumber(env);
+  const peer = '+13125550001';
+
+  await postInbound(env, inboundEvent({ id: 'stop-q', to: phoneNumber, from: '3125550001', text: 'STOP?' }));
+  const denied = await callLine(env, 'send', { to: peer, text: 'Hi again' });
+  assert.equal(denied.status, 403);
+  assert.equal(denied.body.code, 'opted_out');
+
+  const optin = await callLine(env, 'optin', { peer });
+  assert.equal(optin.status, 403);
+  assert.equal(optin.body.code, 'opt_in_forbidden');
+  const stillDenied = await callLine(env, 'send', { to: peer, text: 'still blocked' });
+  assert.equal(stillDenied.status, 403);
+
+  await postInbound(env, inboundEvent({ id: 'start-q', to: phoneNumber, from: '13125550001', text: 'START?' }));
+  const allowed = await callLine(env, 'send', { to: peer, text: 'Welcome back' });
+  assert.equal(allowed.status, 200);
+});
+
+test('unique-recipient cap is atomic under concurrent sends', async () => {
+  const env = testEnv({
+    PHONE_SMS_UNIQUE_RECIPIENTS_DAY: '3',
+    PHONE_SMS_PER_MINUTE: '60',
+    PHONE_MONTHLY_SMS_CAP: '100'
+  });
+  await ensurePhoneLineTables(env);
+  const results = await Promise.all(
+    Array.from({ length: 12 }, (_, i) => consumeSmsRateLimit(env, USER, `+1312555${String(1000 + i).slice(-4)}`))
+  );
+  assert.equal(results.filter((row) => row.ok).length, 3);
+  assert.equal(results.filter((row) => row.code === 'sms_bulk_blocked').length, 9);
+});
+
+test('connect TeXML ignores ?to=, rejects unknown and reused call ids, and requires vtok', async () => {
+  const env = testEnv();
+  await claimNumber(env);
+  const dialed = await callLine(env, 'dial', { to: '+13125550001' });
+  const callId = dialed.body.call.id;
+
+  const unsigned = await voice({
+    request: new Request(`https://vault.example/api/phone/voice?phase=connect&call=${callId}&to=%2B12425550100`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: 'CallSid=CA-x&From=%2B14155551000&To=sip%3Amock@sip.example.test'
+    }),
+    env
+  });
+  assert.equal(unsigned.status, 401);
+
+  const unknownId = crypto.randomUUID();
+  const unknownToken = await signCallInstructionToken(env, unknownId);
+  const unknown = await voice({
+    request: new Request(
+      `https://vault.example/api/phone/voice?phase=connect&call=${unknownId}&vtok=${encodeURIComponent(unknownToken)}`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: 'CallSid=CA-x&From=%2B14155551000&To=sip%3Amock@sip.example.test'
+      }
+    ),
+    env
+  });
+  assert.equal(unknown.status, 200);
+  assert.match(await unknown.text(), /<Hangup/);
+
+  const token = await signCallInstructionToken(env, callId);
+  const first = await voice({
+    request: new Request(
+      `https://vault.example/api/phone/voice?phase=connect&call=${callId}&vtok=${encodeURIComponent(token)}&to=%2B18005551212`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: 'CallSid=CA-x&From=%2B14155551000&To=sip%3Amock@sip.example.test'
+      }
+    ),
+    env
+  });
+  const firstXml = await first.text();
+  assert.match(firstXml, /<Number>\+13125550001<\/Number>/);
+  assert.doesNotMatch(firstXml, /8005551212/);
+
+  const replay = await voice({
+    request: new Request(
+      `https://vault.example/api/phone/voice?phase=connect&call=${callId}&vtok=${encodeURIComponent(token)}`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: 'CallSid=CA-x&From=%2B14155551000&To=sip%3Amock@sip.example.test'
+      }
+    ),
+    env
+  });
+  assert.match(await replay.text(), /<Hangup/);
+});
+
+test('TeXML instruction fetch accepts GET with HMAC token; status events still need a signature', async () => {
+  const env = testEnv();
+  const phoneNumber = await claimNumber(env);
+  const vtok = await signInboundInstructionToken(env);
+
+  const missing = await voiceGet({
+    request: new Request(
+      `https://vault.example/api/phone/voice?phase=inbound&CallSid=CA-get&From=%2B13125550001&To=${encodeURIComponent(phoneNumber)}`
+    ),
+    env
+  });
+  assert.equal(missing.status, 401);
+
+  const ok = await voiceGet({
+    request: new Request(
+      `https://vault.example/api/phone/voice?phase=inbound&vtok=${vtok}&CallSid=CA-get&From=%2B13125550001&To=${encodeURIComponent(phoneNumber)}`
+    ),
+    env
+  });
+  assert.equal(ok.status, 200);
+  assert.match(await ok.text(), /<Sip>/);
+
+  const telnyx = testEnv({
+    PHONE_PROVIDER: 'telnyx',
+    TELNYX_API_KEY: 'key',
+    TELNYX_MESSAGING_PROFILE_ID: 'profile',
+    TELNYX_PUBLIC_KEY: 'not-a-real-key',
+    TELNYX_VOICE_CONNECTION_ID: 'conn',
+    TELNYX_TEXML_APP_ID: 'texml',
+    TELNYX_ACCOUNT_SID: 'acct',
+    PHONE_VOICE_HMAC_SECRET: 'voice-secret'
+  });
+  const inboundTok = await signInboundInstructionToken(telnyx);
+  const unsignedStatus = await voice({
+    request: new Request('https://vault.example/api/phone/voice?phase=status', {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: 'CallSid=CA1&CallStatus=completed&CallDuration=12'
+    }),
+    env: telnyx
+  });
+  assert.equal(unsignedStatus.status, 401);
+
+  const inboundWithTok = await voiceGet({
+    request: new Request(`https://vault.example/api/phone/voice?phase=inbound&vtok=${inboundTok}&CallSid=CA-in&From=%2B13125550001&To=%2B14155551000`),
+    env: telnyx
+  });
+  assert.equal(inboundWithTok.status, 200);
+  assert.match(await inboundWithTok.text(), /<Hangup/);
+});
+
+test('inbound hangup when monthly call minutes are spent, and timeLimit matches remaining', async () => {
+  const env = testEnv({ PHONE_MONTHLY_CALL_MINUTES_CAP: '1' });
+  const phoneNumber = await claimNumber(env);
+  await env.DB.prepare(
+    `INSERT INTO phone_usage (user_id, period, outbound_sms, call_seconds, updated_at)
+     VALUES (?, strftime('%Y-%m', 'now'), 0, 60, ?)`
+  )
+    .bind(USER, new Date().toISOString())
+    .run();
+  const vtok = await signInboundInstructionToken(env);
+  const refused = await voice({
+    request: new Request(`https://vault.example/api/phone/voice?phase=inbound&vtok=${vtok}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: `CallSid=CA-cap&From=%2B13125550001&To=${encodeURIComponent(phoneNumber)}`
+    }),
+    env
+  });
+  assert.match(await refused.text(), /<Hangup/);
+
+  const fresh = testEnv({ PHONE_MONTHLY_CALL_MINUTES_CAP: '2' });
+  const freshNumber = await claimNumber(fresh);
+  await fresh.DB.prepare(
+    `INSERT INTO phone_usage (user_id, period, outbound_sms, call_seconds, updated_at)
+     VALUES (?, strftime('%Y-%m', 'now'), 0, 60, ?)`
+  )
+    .bind(USER, new Date().toISOString())
+    .run();
+  const freshTok = await signInboundInstructionToken(fresh);
+  const limited = await voice({
+    request: new Request(`https://vault.example/api/phone/voice?phase=inbound&vtok=${freshTok}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: `CallSid=CA-lim&From=%2B13125550001&To=${encodeURIComponent(freshNumber)}`
+    }),
+    env: fresh
+  });
+  assert.match(await limited.text(), /timeLimit="60"/);
+});
+
+test('concurrent status callbacks do not double-count call minutes', async () => {
+  const env = testEnv({ PHONE_MONTHLY_CALL_MINUTES_CAP: '10' });
+  const phoneNumber = await claimNumber(env);
+  const line = await env.DB.prepare('SELECT * FROM phone_lines WHERE phone_number = ?').bind(phoneNumber).first();
+  await env.DB.prepare(
+    `INSERT INTO phone_calls (id, line_id, user_id, direction, peer_number, status, provider_call_id, started_at, billed_seconds, duration_seconds)
+     VALUES ('call-bill', ?, ?, 'inbound', '+13125550001', 'ringing', 'CA-bill', ?, 0, 0)`
+  )
+    .bind(line.id, USER, new Date().toISOString())
+    .run();
+  const call = await env.DB.prepare(`SELECT * FROM phone_calls WHERE id = 'call-bill'`).first();
+  await Promise.all([billCallDuration(env, call, 90), billCallDuration(env, call, 90)]);
+  const usage = await getPhoneUsage(env, USER);
+  assert.equal(usage.callSeconds, 90);
+  const billed = await env.DB.prepare(`SELECT billed_seconds FROM phone_calls WHERE id = 'call-bill'`).first();
+  assert.equal(billed.billed_seconds, 90);
+
+  await billCallDuration(env, { ...call, billed_seconds: 90 }, 20_000);
+  const capped = await getPhoneUsage(env, USER);
+  assert.ok(capped.callSeconds <= 10 * 60);
+});
+

@@ -24,6 +24,12 @@ const ENTITLED_STATUSES = new Set(['active', 'trialing']);
 export async function ensurePhoneLineTables(env) {
   if (!env.DB) throw new Error('D1 database binding DB is not configured.');
 
+  // PR #32 schema first. CREATE TABLE IF NOT EXISTS must match that original
+  // shape: on a live database the CREATE is skipped, so a newer CREATE that
+  // already includes peer_number never adds the column. Putting
+  // idx_phone_messages_peer in the same D1 batch as that CREATE made the
+  // index fail with "no such column: peer_number" and rolled back the whole
+  // batch (phone_usage, phone_calls, … never got created).
   await env.DB.batch([
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS phone_number_subscriptions (
       user_id TEXT PRIMARY KEY,
@@ -46,8 +52,6 @@ export async function ensurePhoneLineTables(env) {
       release_after TEXT,
       released_at TEXT,
       last_alert_at TEXT,
-      voice_credential_id TEXT NOT NULL DEFAULT '',
-      voice_sip_username TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     )`),
@@ -65,23 +69,44 @@ export async function ensurePhoneLineTables(env) {
       line_id TEXT NOT NULL,
       user_id TEXT NOT NULL,
       from_number TEXT NOT NULL DEFAULT '',
-      to_number TEXT NOT NULL DEFAULT '',
-      peer_number TEXT NOT NULL DEFAULT '',
       body TEXT NOT NULL DEFAULT '',
       code TEXT NOT NULL DEFAULT '',
       kind TEXT NOT NULL DEFAULT 'sms',
       media_count INTEGER NOT NULL DEFAULT 0,
-      direction TEXT NOT NULL DEFAULT 'inbound',
-      status TEXT NOT NULL DEFAULT 'received',
       received_at TEXT NOT NULL,
       read_at TEXT
     )`),
     env.DB.prepare(
       `CREATE INDEX IF NOT EXISTS idx_phone_messages_line ON phone_messages(line_id, received_at DESC)`
-    ),
-    env.DB.prepare(
-      `CREATE INDEX IF NOT EXISTS idx_phone_messages_peer ON phone_messages(line_id, peer_number, received_at)`
-    ),
+    )
+  ]);
+
+  const columnAdds = [
+    `ALTER TABLE phone_messages ADD COLUMN to_number TEXT NOT NULL DEFAULT ''`,
+    `ALTER TABLE phone_messages ADD COLUMN peer_number TEXT NOT NULL DEFAULT ''`,
+    `ALTER TABLE phone_messages ADD COLUMN direction TEXT NOT NULL DEFAULT 'inbound'`,
+    `ALTER TABLE phone_messages ADD COLUMN status TEXT NOT NULL DEFAULT 'received'`,
+    `ALTER TABLE phone_lines ADD COLUMN voice_credential_id TEXT NOT NULL DEFAULT ''`,
+    `ALTER TABLE phone_lines ADD COLUMN voice_sip_username TEXT NOT NULL DEFAULT ''`
+  ];
+  for (const sql of columnAdds) {
+    try {
+      await env.DB.prepare(sql).run();
+    } catch {
+      // Duplicate-column errors on databases that already have the new columns.
+    }
+  }
+
+  try {
+    await env.DB.prepare(
+      `UPDATE phone_messages SET peer_number = from_number
+       WHERE (peer_number IS NULL OR peer_number = '') AND from_number != ''`
+    ).run();
+  } catch {
+    // Ignore on databases that already populate peer_number.
+  }
+
+  await env.DB.batch([
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS phone_usage (
       user_id TEXT NOT NULL,
       period TEXT NOT NULL,
@@ -125,33 +150,11 @@ export async function ensurePhoneLineTables(env) {
       peer_number TEXT NOT NULL,
       first_at TEXT NOT NULL,
       PRIMARY KEY (user_id, day, peer_number)
-    )`)
+    )`),
+    env.DB.prepare(
+      `CREATE INDEX IF NOT EXISTS idx_phone_messages_peer ON phone_messages(line_id, peer_number, received_at)`
+    )
   ]);
-
-  const columnAdds = [
-    `ALTER TABLE phone_messages ADD COLUMN to_number TEXT NOT NULL DEFAULT ''`,
-    `ALTER TABLE phone_messages ADD COLUMN peer_number TEXT NOT NULL DEFAULT ''`,
-    `ALTER TABLE phone_messages ADD COLUMN direction TEXT NOT NULL DEFAULT 'inbound'`,
-    `ALTER TABLE phone_messages ADD COLUMN status TEXT NOT NULL DEFAULT 'received'`,
-    `ALTER TABLE phone_lines ADD COLUMN voice_credential_id TEXT NOT NULL DEFAULT ''`,
-    `ALTER TABLE phone_lines ADD COLUMN voice_sip_username TEXT NOT NULL DEFAULT ''`
-  ];
-  for (const sql of columnAdds) {
-    try {
-      await env.DB.prepare(sql).run();
-    } catch {
-      // Column already exists on newer databases.
-    }
-  }
-
-  try {
-    await env.DB.prepare(
-      `UPDATE phone_messages SET peer_number = from_number
-       WHERE (peer_number IS NULL OR peer_number = '') AND from_number != ''`
-    ).run();
-  } catch {
-    // Ignore on fresh databases that already populate peer_number.
-  }
 }
 
 // ---------------------------------------------------------------------------
@@ -609,7 +612,29 @@ export async function findCallByProviderId(env, providerCallId) {
 }
 
 export async function findCallById(env, callId, lineId) {
-  return env.DB.prepare(`SELECT * FROM phone_calls WHERE id = ? AND line_id = ?`).bind(callId, lineId).first();
+  const id = String(callId || '').trim();
+  if (!id) return null;
+  if (lineId) {
+    return env.DB.prepare(`SELECT * FROM phone_calls WHERE id = ? AND line_id = ?`).bind(id, lineId).first();
+  }
+  return env.DB.prepare(`SELECT * FROM phone_calls WHERE id = ?`).bind(id).first();
+}
+
+/**
+ * One-time claim of an outbound connect instruction fetch. Unknown ids and
+ * already-used rows return null so a replay cannot dial a new destination.
+ */
+export async function claimOutboundConnect(env, callId) {
+  const id = String(callId || '').trim();
+  if (!id) return null;
+  const result = await env.DB.prepare(
+    `UPDATE phone_calls SET status = 'connecting'
+     WHERE id = ? AND direction = 'outbound' AND status = 'ringing'`
+  )
+    .bind(id)
+    .run();
+  if (!Number(result?.meta?.changes || 0)) return null;
+  return env.DB.prepare('SELECT * FROM phone_calls WHERE id = ?').bind(id).first();
 }
 
 export async function updatePhoneCall(env, callId, values) {

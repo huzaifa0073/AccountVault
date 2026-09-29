@@ -30,18 +30,18 @@ Rules built in:
 - When the add-on stops, the number keeps **receiving** for a **30-day grace period**, then the daily job releases it and deletes texts/calls. Sending and calling require an active add-on.
 - Each number keeps its newest 200 texts.
 - Outbound SMS and call minutes are capped per subscriber per UTC month (defaults: **100 texts**, **60 minutes**). Hitting the cap returns a clear error.
-- Destinations are US/Canada NANP only. 911/933/988, N11, short codes, premium-rate (900/976/…), and international numbers are blocked. The UI says emergency calling is not supported.
-- STOP / STOPALL / UNSUBSCRIBE / CANCEL / END / QUIT (and ARRÊT) opt a sender out of further outbound texts. START / YES / UNSTOP restores them.
-- Per-minute, per-recipient, and unique-recipient-per-day limits block bulk/marketing use.
+- Destinations are **US and Canada geographic NPAs only** (allowlist). 911/933/988, N11, short codes, premium-rate (900/976/…), **toll-free (800/888/…)**, Caribbean NANP (Bahamas +1242, Jamaica +1876, Dominican Republic +1809/829/849, Montserrat +1664, and other Caribbean codes), and international numbers are blocked. The UI says emergency calling is not supported. Toll-free is blocked on outbound texts **and** calls for now because of cost risk.
+- STOP / STOPALL / UNSUBSCRIBE / CANCEL / END / QUIT (and ARRÊT), including `STOP?`, opt a sender out of further outbound texts. START / YES / UNSTOP (including `START?`) restores them. The sender is stored as E.164 even if Telnyx omits `+`. Only the **recipient’s** START clears a STOP — the subscriber cannot opt them back in from the app.
+- Per-minute, per-recipient, and unique-recipient-per-day limits block bulk/marketing use. Unique-recipient inserts are a single atomic `INSERT … SELECT … WHERE count < cap`.
 - The add-on uses its own Stripe subscription (metadata `kind=private_number`) and its own table (`phone_number_subscriptions`). Add-on events never change the user's Free/Premium plan.
 
 ## Voice design (why TeXML + WebRTC)
 
 Least complex approach that works on **Cloudflare Pages/Workers** (no Durable Objects, no media server):
 
-1. Each DID is attached to a **Telnyx TeXML Application**. Inbound PSTN hits `POST /api/phone/voice?phase=inbound`. We look up that subscriber and return `<Dial><Sip>sip:{their-telephony-credential}@sip.telnyx.com</Sip></Dial>`. That is what makes multi-tenant routing work — a shared Credential Connection would ring every logged-in browser.
+1. Each DID is attached to a **Telnyx TeXML Application**. Inbound PSTN hits `GET or POST /api/phone/voice?phase=inbound&vtok=…`. We look up that subscriber and return `<Dial timeLimit="…"><Sip>sip:{their-telephony-credential}@sip.telnyx.com</Sip></Dial>`. That is what makes multi-tenant routing work — a shared Credential Connection would ring every logged-in browser. `timeLimit` is the remaining monthly minutes so an answered inbound call cannot run for Telnyx’s 14400s default.
 2. Each line gets a **telephony credential** on a **Credential Connection**. The browser uses `@telnyx/webrtc` with a short-lived JWT from `POST /api/phone/line` action `voiceToken`. Incoming calls ring in the tab when LoginScout is open. If nobody answers before `PHONE_INBOUND_RING_SECONDS`, we log a **missed call**. No voicemail in this version (no recording storage).
-3. **Outbound PSTN is created by our Worker**, not by `TelnyxRTC.newCall()`. The Credential Connection should **not** have an outbound voice profile, so a client cannot bypass monthly caps. Click-to-call: we start a TeXML call to the user's SIP URI; the SDK auto-answers when the From number is their own DID; TeXML then `<Dial><Number>{destination}</Number></Dial>`. Call minutes are recorded from TeXML status callbacks.
+3. **Outbound PSTN is created by our Worker**, not by `TelnyxRTC.newCall()`. The Credential Connection must have **no outbound voice profile**, so a client cannot bypass monthly caps. Click-to-call: we start a TeXML call to the user's SIP URI; the SDK auto-answers when the From number is their own DID; TeXML then `<Dial><Number>{stored peer}</Number></Dial>`. The connect URL is HMAC-signed and bound to the stored `phone_calls` row — it does **not** dial `?to=` from the query string (Telnyx signs the body and timestamp on event webhooks, not the query string). Call minutes are recorded from TeXML status callbacks.
 
 Sinch can still be added later: guards, caps, and the line API talk to `getPhoneProvider(env)` only.
 
@@ -64,20 +64,33 @@ Do this in the Mission Control Portal (or via API). IDs go into Pages env vars; 
 1. **Voice → Outbound Voice Profiles → Add profile.** Name it "LoginScout private numbers". Allow **US** and **CA** only. Attach this profile to the **TeXML application** (step 3), **not** to the WebRTC Credential Connection, so browsers cannot place PSTN calls behind our caps.
 2. **Voice → SIP Connections → Credential Connection.** Name it "LoginScout WebRTC".
    - Enable WebRTC.
-   - Inbound: receive SIP URI calls from **your connections** (so TeXML can Dial the telephony credentials).
-   - Do **not** attach the outbound voice profile (or outbound will bypass the Worker).
+   - Inbound: receive SIP URI calls from **your connections** (so TeXML can Dial the telephony credentials). **Unverified without a live account:** whether “SIP URI from my connections” is sufficient for `<Dial><Sip>sip:{credential}@sip.telnyx.com</Sip></Dial>`.
+   - Do **not** attach an outbound voice profile. This connection must have **no outbound voice profile**. If it does, the browser SDK can place PSTN calls and bypass monthly caps.
    - Copy the connection ID. It becomes `TELNYX_VOICE_CONNECTION_ID`.
 3. **Voice → TeXML Applications → Create.** Name it "LoginScout private numbers voice".
-   - Voice URL / webhook: `https://loginscout.com/api/phone/voice?phase=inbound`
-   - Method: **POST** (GET is rejected in production because it cannot carry the Telnyx signature).
+   - Voice URL / webhook: `https://loginscout.com/api/phone/voice?phase=inbound&vtok={INBOUND_TOKEN}`
+   - Method: **GET** (Telnyx default) or **POST**. Instruction fetching is documented as unsigned (CallSid/From/To as query or form fields). Authenticity is the HMAC `vtok` in the URL, not Ed25519. Compute the token with the API key:
+     ```bash
+     python3 -c "import hmac,hashlib,os; print(hmac.new(os.environ['TELNYX_API_KEY'].encode(), b'phone-voice-inbound', hashlib.sha256).hexdigest())"
+     ```
+     Optional override: set `PHONE_VOICE_HMAC_SECRET` and HMAC that value instead of the API key.
    - Hangup / status callback: `https://loginscout.com/api/phone/voice?phase=status`
-   - Attach the outbound voice profile from step 1.
+   - Status callbacks and Dial `action=` URLs **are** event webhooks: Telnyx signs them with Ed25519 (`Telnyx-Signature-Ed25519` over `{timestamp}|{rawBody}`). `/api/phone/voice` verifies those.
+   - Attach the outbound voice profile from step 1 to this **TeXML application** (not the Credential Connection).
    - Copy the application ID. It becomes `TELNYX_TEXML_APP_ID`.
 4. **Account SID** (Mission Control account settings). It becomes `TELNYX_ACCOUNT_SID`. Used to start outbound TeXML calls (`POST /v2/texml/Accounts/{sid}/Calls`).
 5. **Assign numbers:** new claims set `connection_id` to the TeXML app when `TELNYX_TEXML_APP_ID` is present, and keep the messaging profile. Existing numbers can be patched in the portal: Voice connection = the TeXML application, Messaging profile = the profile from section 1.
 6. Telephony credentials are created automatically per line on first `voiceToken` / `dial`. They are deleted when the number is released.
 
-Webhook URLs must be HTTPS on `loginscout.com` (no `www`). Telnyx signs every POST; `/api/phone/inbound` and `/api/phone/voice` reject invalid signatures.
+Webhook URLs must be HTTPS on `loginscout.com` (no `www`). Messaging webhooks and TeXML **status** callbacks require a valid Ed25519 signature. TeXML **instruction fetches** (Voice URL / outbound `Url=`) are authenticated with the HMAC `vtok` described above.
+
+### Unverified without a funded Telnyx account
+
+These were not confirmed live. Treat them as setup checks on first enable:
+
+- Telephony-credential **JWT TTL** returned by `POST /v2/telephony_credentials/{id}/token` (how often the browser must refresh `voiceToken`).
+- Whether **SIP URI from my connections** on the Credential Connection is enough for TeXML `<Dial><Sip>` to reach that credential.
+- Exact live TeXML form field names on Dial action / status callbacks (`DialCallStatus` vs `CallStatus`, duration field names). The parser accepts both the documented TeXML names and Call Control JSON.
 
 ## 3. Stripe
 
@@ -111,19 +124,20 @@ Optional (also fine as Pages **environment variables**, not secrets):
 |---|---|---|
 | `PHONE_PROVIDER` | `telnyx` | `telnyx` or `mock`. **Never `mock` in production.** |
 | `PHONE_WEBHOOK_BASE_URL` | request origin / `https://loginscout.com` | Absolute origin Telnyx should call back |
-| `PHONE_MONTHLY_SMS_CAP` | `100` | Outbound texts per subscriber per UTC month |
-| `PHONE_MONTHLY_CALL_MINUTES_CAP` | `60` | Billable call minutes (inbound answered + outbound) per month |
-| `PHONE_SMS_PER_MINUTE` | `6` | Outbound texts per rolling minute |
+| `PHONE_MONTHLY_SMS_CAP` | `100` | Outbound texts per subscriber per UTC month. `0` disables sending. Negative/NaN fall back to 100 (never clamp to 1). |
+| `PHONE_MONTHLY_CALL_MINUTES_CAP` | `60` | Billable call minutes (inbound answered + outbound) per month. Same fail-closed parsing as SMS. |
+| `PHONE_SMS_PER_MINUTE` | `6` | Outbound texts per rolling minute. `0` disables sending. |
 | `PHONE_SMS_PER_RECIPIENT_HOUR` | `8` | Outbound texts to one destination per hour |
 | `PHONE_SMS_UNIQUE_RECIPIENTS_DAY` | `20` | Distinct destinations per UTC day (anti-bulk) |
 | `PHONE_CALLS_PER_MINUTE` | `4` | New outbound call attempts per rolling minute |
 | `PHONE_INBOUND_RING_SECONDS` | `30` | How long inbound calls ring the browser before a missed-call log |
+| `PHONE_VOICE_HMAC_SECRET` | (API key) | HMAC secret for TeXML instruction-fetch `vtok`. Defaults to `TELNYX_API_KEY`. |
 | `PRIVATE_NUMBER_ALLOWLIST` | (empty) | Comma-separated usernames/emails that get a number without paying |
 | `PHONE_ALERT_FROM_EMAIL` | `LoginScout <alerts@loginscout.com>` | From-address for new-text alerts (`RESEND_API_KEY`) |
 
 ## 5. D1 migration
 
-Schema changes are additive. `ensurePhoneLineTables` applies `CREATE TABLE IF NOT EXISTS` and `ALTER TABLE ... ADD COLUMN` on first request (duplicate-column errors are ignored).
+Schema changes are additive. `ensurePhoneLineTables` first creates the original PR #32 tables (`CREATE TABLE IF NOT EXISTS` with that schema), then `ALTER TABLE ... ADD COLUMN` (duplicate-column errors ignored), then new tables and `idx_phone_messages_peer`. That order is required on a live PR #32 database: creating the peer index in the same D1 batch as `CREATE TABLE IF NOT EXISTS phone_messages` fails with `no such column: peer_number` and rolls back the whole batch.
 
 To apply explicitly on production D1:
 
@@ -151,7 +165,7 @@ Feature remains **off** in production until you do this. Do not merge-deploy wit
 3. Complete 10DLC for the messaging profile if you will send SMS.
 4. Apply the D1 migration (or rely on the first API request).
 5. Create the Credential Connection, TeXML app, outbound voice profile (US/CA only), and set `TELNYX_VOICE_CONNECTION_ID`, `TELNYX_TEXML_APP_ID`, `TELNYX_ACCOUNT_SID`.
-6. Point TeXML Voice URL at `https://loginscout.com/api/phone/voice?phase=inbound` (POST).
+6. Point TeXML Voice URL at `https://loginscout.com/api/phone/voice?phase=inbound&vtok={INBOUND_TOKEN}` (GET or POST). Confirm the Credential Connection has **no outbound voice profile**.
 7. Claim a test number on an allowlisted account, send a text to a real US/CA phone, and call it from that phone with LoginScout open in the browser. Confirm a missed call appears if you let it ring out.
 8. Leave caps at the conservative defaults until you see real usage.
 
@@ -172,8 +186,10 @@ curl -X POST http://127.0.0.1:8788/api/phone/inbound -H 'content-type: applicati
 
 Replace `+14155551000` with the number you claimed.
 
-A fake inbound call (unsigned, mock only):
+A fake inbound call (unsigned mock provider still requires the HMAC `vtok`):
 
 ```bash
-curl -X POST 'http://127.0.0.1:8788/api/phone/voice?phase=inbound' -H 'content-type: application/x-www-form-urlencoded' -d 'CallSid=test-call&From=+13125550001&To=+14155551000'
+# mock secret is mock-phone-voice-hmac; purpose string is phone-voice-inbound
+VTOK=$(python3 -c "import hmac,hashlib; print(hmac.new(b'mock-phone-voice-hmac', b'phone-voice-inbound', hashlib.sha256).hexdigest())")
+curl -X GET "http://127.0.0.1:8788/api/phone/voice?phase=inbound&vtok=$VTOK&CallSid=test-call&From=+13125550001&To=+14155551000"
 ```

@@ -15,6 +15,7 @@
   import PaywallDialog from '../panels/PaywallDialog.svelte';
   import { appNav, categoryGroups, platformGroups } from '../nav.js';
   import { formatMoney, PRIVATE_NUMBER_MONTHLY_PRICE } from '../pricing.js';
+  import { classifyDestination } from '$lib/phone-destination.js';
   import { connectPrivateNumberVoice } from '$lib/private-number-voice.js';
   import {
     IconAlertTriangle,
@@ -293,16 +294,20 @@
 
   async function sendText() {
     if (sending || !canSend) return;
-    const to = activePeer || lastTenDigits(composeTo);
+    const dest = classifyDestination(activePeer || composeTo, { kind: 'sms' });
     const text = composeText;
-    if (!to || !String(text || '').trim()) {
+    if (!dest.ok) {
+      sendError = dest.message;
+      return;
+    }
+    if (!String(text || '').trim()) {
       sendError = 'Enter a number and a message.';
       return;
     }
     sending = true;
     sendError = '';
     try {
-      const data = await api('send', { to: activePeer || composeTo, text });
+      const data = await api('send', { to: dest.e164, text });
       composeText = '';
       composeTo = '';
       if (data.message?.peer) {
@@ -321,18 +326,18 @@
 
   async function startCall(number) {
     if (dialing || !canSend) return;
-    const to = number || dialInput;
-    if (!to) {
-      dialError = 'Enter a US or Canadian number.';
+    const dest = classifyDestination(number || dialInput, { kind: 'call' });
+    if (!dest.ok) {
+      dialError = dest.message;
       return;
     }
     dialing = true;
     dialError = '';
     try {
-      const data = await api('dial', { to });
+      const data = await api('dial', { to: dest.e164 });
       onCall = true;
       incoming = null;
-      flash(`Calling ${displayNumber(data.call?.peer || to)}…`);
+      flash(`Calling ${displayNumber(data.call?.peer || dest.e164)}…`);
       if (profile && data.usage) profile = { ...profile, usage: data.usage };
       await loadCalls({ silent: true });
       tab = 'calls';
@@ -631,7 +636,7 @@
           <p class="meta">Yours since {formatDate(line.createdAt)}{#if usage} · {usageLabel()}{/if}</p>
           <p class="notice warn emergency" role="note">
             <IconAlertTriangle size={18} stroke={1.8} />
-            <span>Emergency calling is not supported. This number cannot call 911. Use your regular phone for emergencies. Texts and calls are US and Canada only.</span>
+            <span>Emergency calling is not supported. This number cannot call 911. Use your regular phone for emergencies. Texts and calls are US and Canada geographic numbers only — Caribbean NANP and toll-free (800, 888, …) are blocked.</span>
           </p>
           {#if lineState === 'activating'}
             <p class="notice"><span class="waiting-dot"></span>Setting up your number. This usually takes less than a minute.</p>
@@ -698,13 +703,19 @@
                 <h2>Texts</h2>
                 <Button variant="ghost" size="sm" on:click={() => loadThreads()}><IconRefresh size={16} stroke={1.7} />Refresh</Button>
               </div>
-              <form class="compose new-thread" on:submit|preventDefault={() => { if (composeTo) openThread(composeTo); }}>
+              <form class="compose new-thread" on:submit|preventDefault={() => {
+                const dest = classifyDestination(composeTo, { kind: 'sms' });
+                if (!dest.ok) { sendError = dest.message; return; }
+                sendError = '';
+                openThread(dest.e164);
+              }}>
                 <div class="to-field">
                   <Label forId="sms-to">To</Label>
                   <Input id="sms-to" type="tel" bind:value={composeTo} placeholder="US or Canadian number" autocomplete="off" />
                 </div>
                 <Button type="submit" variant="secondary" disabled={!composeTo}>Open</Button>
               </form>
+              {#if sendError}<p class="inline-error" role="alert">{sendError}</p>{/if}
               {#if threads.length}
                 <ul class="thread-list">
                   {#each threads as thread (thread.peer)}
@@ -821,7 +832,7 @@
             <Button disabled={checkoutBusy} on:click={startCheckout}>{checkoutBusy ? 'Opening checkout…' : `Get my number · ${priceLabel}/mo`}</Button>
           {/if}
           {#if checkoutError}<p class="inline-error" role="alert">{checkoutError}</p>{/if}
-          <p class="fine">US and Canada only. Emergency calling (911) is not supported. Monthly limits apply (about {limits?.smsCap || 100} outbound texts and {limits?.callMinutesCap || 60} call minutes). Some apps don’t accept internet-based numbers; for those, use a <a href="/app/burner">burner number</a>.</p>
+          <p class="fine">US and Canada geographic numbers only. Emergency calling (911) is not supported. Toll-free (800, 888, and similar) is blocked on outbound texts and calls. Monthly limits apply (about {limits?.smsCap || 100} outbound texts and {limits?.callMinutesCap || 60} call minutes). Some apps don’t accept internet-based numbers; for those, use a <a href="/app/burner">burner number</a>.</p>
         </section>
       {/if}
     </div>
@@ -877,13 +888,6 @@
   @keyframes pulse { 50% { opacity:.35; } }
   .section-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; }
   .section-heading h2, .panel-title { font-size:15px; font-weight:600; color:var(--color-ink); }
-  .messages { list-style:none; padding:0; margin-top:8px; }
-  .messages li { border-top:1px solid var(--color-line); padding:14px 0 4px 12px; margin-left:-12px; position:relative; }
-  .messages li:first-child { border-top:0; }
-  .messages li.unread::before { content:''; position:absolute; left:0; top:21px; width:6px; height:6px; border-radius:50%; background:var(--color-ok); }
-  .message-meta { display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px; font-size:12px; color:var(--color-mute); }
-  .message-meta strong { color:var(--color-ink); font-weight:600; font-variant-numeric:tabular-nums; }
-  .messages p { font-size:14px; line-height:1.6; color:var(--color-ink); margin-top:6px; overflow-wrap:anywhere; white-space:pre-wrap; }
   .code-row { display:flex; align-items:center; gap:6px; margin-top:8px; }
   .code { font-family:var(--font-mono,monospace); font-size:22px; font-weight:600; letter-spacing:.1em; color:var(--color-ink); }
   .empty-inbox { display:flex; align-items:flex-start; gap:10px; padding:18px 0 4px; color:var(--color-mute); font-size:13px; line-height:1.6; }

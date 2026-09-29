@@ -1,6 +1,7 @@
 import { json } from '../../_shared/auth.js';
-import { classifyDestination } from '../../_shared/phone-guards.js';
+import { classifyDestination, toE164Nanp } from '../../_shared/phone-guards.js';
 import {
+  claimOutboundConnect,
   findCallById,
   findLineByNumber,
   insertPhoneCall,
@@ -8,7 +9,11 @@ import {
   ensurePhoneLineTables
 } from '../../_shared/phone-line.js';
 import { getPhoneProvider, normalizeUsNumber, phoneProviderConfigured, voiceConfigured } from '../../_shared/phone-provider.js';
-import { addCallSeconds, getPhoneUsage, phoneUsageCaps } from '../../_shared/phone-usage.js';
+import { billCallDuration, getPhoneUsage, phoneUsageCaps } from '../../_shared/phone-usage.js';
+import {
+  verifyCallInstructionToken,
+  verifyInboundInstructionToken
+} from '../../_shared/phone-voice-auth.js';
 
 const XML_HEADERS = { 'content-type': 'text/xml; charset=utf-8', 'cache-control': 'no-store' };
 
@@ -23,7 +28,26 @@ function voiceUrl(request) {
     lineId: String(url.searchParams.get('line') || '').trim(),
     callId: String(url.searchParams.get('call') || '').trim(),
     to: String(url.searchParams.get('to') || '').trim(),
-    dir: String(url.searchParams.get('dir') || '').toLowerCase()
+    dir: String(url.searchParams.get('dir') || '').toLowerCase(),
+    vtok: String(url.searchParams.get('vtok') || '').trim()
+  };
+}
+
+function instructionFields(request, rawBody, contentType, provider) {
+  const url = new URL(request.url);
+  const fromQuery = {
+    callId: String(url.searchParams.get('CallSid') || url.searchParams.get('call') || '').trim(),
+    from: String(url.searchParams.get('From') || '').trim(),
+    to: String(url.searchParams.get('To') || '').trim()
+  };
+  if (request.method === 'GET' || !rawBody) return fromQuery;
+  const event = provider.parseVoiceCallback(rawBody, contentType) || {};
+  return {
+    callId: String(event.callId || fromQuery.callId),
+    from: String(event.from || fromQuery.from),
+    to: String(event.to || fromQuery.to),
+    status: event.status,
+    durationSeconds: event.durationSeconds
   };
 }
 
@@ -41,73 +65,56 @@ async function loadLine(env, { lineId, calledNumber }) {
 async function applyCallEvent(env, call, event) {
   if (!call || !event) return call;
   const duration = Math.max(Number(event.durationSeconds) || 0, 0);
-  const already = Number(call.billed_seconds || 0);
-  const newlyBilled = Math.max(0, duration - already);
   let status = event.status || call.status;
-  if (status === 'answered' || status === 'ringing') {
+  if (status === 'answered' || status === 'ringing' || status === 'connecting') {
     if (duration > 0) status = 'completed';
   }
   if (status === 'completed' && duration === 0 && call.direction === 'inbound') status = 'missed';
   const ended = ['completed', 'missed', 'busy', 'failed'].includes(status);
+  await billCallDuration(env, call, duration);
   const updated = await updatePhoneCall(env, call.id, {
     status,
-    durationSeconds: Math.max(duration, Number(call.duration_seconds || 0)),
-    billedSeconds: already + newlyBilled,
     endedAt: ended ? call.ended_at || new Date().toISOString() : call.ended_at,
     providerCallId: event.callId || call.provider_call_id
   });
-  if (newlyBilled > 0) await addCallSeconds(env, call.user_id, newlyBilled);
   return updated;
 }
 
+function isInstructionPhase(phase) {
+  return phase === 'inbound' || phase === 'connect';
+}
+
+function isEventPhase(phase) {
+  return phase === 'dial-status' || phase === 'status';
+}
+
 /**
- * TeXML + call-status webhook. Point the TeXML application's Voice URL at
- * https://loginscout.com/api/phone/voice?phase=inbound (POST). Signature
- * verification is required except for the local mock provider.
+ * TeXML instruction fetch (inbound Voice URL and outbound Url=) plus signed
+ * call-status / Dial-action webhooks.
+ *
+ * Instruction fetching (Telnyx docs: GET or POST, CallSid/From/To as query or
+ * form fields; no Ed25519 listed) is authenticated with an HMAC vtok.
+ * Event webhooks keep Telnyx-Signature-Ed25519 verification.
  */
-export async function onRequestPost({ request, env }) {
+async function handleVoice({ request, env }) {
   if (!phoneProviderConfigured(env)) return json({ error: 'Not configured.' }, 503);
   if (!voiceConfigured(env) && String(env.PHONE_PROVIDER || '').toLowerCase() !== 'mock') {
     return json({ error: 'Voice is not configured.' }, 503);
   }
 
-  const rawBody = await request.text();
-  const provider = getPhoneProvider(env);
-  if (!(await provider.verifyInbound(request, rawBody))) {
-    return json({ error: 'Invalid signature.' }, 401);
-  }
-
   const params = voiceUrl(request);
-  const event = provider.parseVoiceCallback(rawBody, request.headers.get('content-type') || '') || {};
-  const formFrom = event.from || '';
-  const formTo = event.to || '';
+  const provider = getPhoneProvider(env);
+  const contentType = request.headers.get('content-type') || '';
 
-  if (params.phase === 'connect') {
-    const dest = classifyDestination(params.to, { kind: 'call' });
-    if (!dest.ok) return xml(provider.buildHangupInstructions());
-    const line = await loadLine(env, { lineId: params.lineId, calledNumber: formFrom });
-    if (!line) return xml(provider.buildHangupInstructions());
-    const usage = await getPhoneUsage(env, line.user_id);
-    const caps = phoneUsageCaps(env);
-    const timeLimit = Math.max(60, Math.min(usage.callSecondsRemaining || caps.callSecondsCap, caps.callSecondsCap));
-    const actionUrl = new URL(request.url);
-    actionUrl.search = '';
-    actionUrl.searchParams.set('phase', 'dial-status');
-    actionUrl.searchParams.set('line', line.id);
-    actionUrl.searchParams.set('call', params.callId);
-    actionUrl.searchParams.set('dir', 'out');
-    return xml(
-      provider.buildOutboundConnectInstructions({
-        destination: dest.e164,
-        callerId: line.phone_number,
-        timeout: 30,
-        actionUrl: actionUrl.toString(),
-        timeLimit
-      })
-    );
-  }
-
-  if (params.phase === 'dial-status' || params.phase === 'status') {
+  if (isEventPhase(params.phase)) {
+    if (request.method !== 'POST') return json({ error: 'Use POST for voice status webhooks.' }, 405);
+    const rawBody = await request.text();
+    if (!(await provider.verifyInbound(request, rawBody))) {
+      return json({ error: 'Invalid signature.' }, 401);
+    }
+    const event = provider.parseVoiceCallback(rawBody, contentType) || {};
+    const formFrom = event.from || '';
+    const formTo = event.to || '';
     const line = await loadLine(env, { lineId: params.lineId, calledNumber: formTo || formFrom });
     if (!line) return xml(provider.buildHangupInstructions());
     let call = params.callId ? await findCallById(env, params.callId, line.id) : null;
@@ -122,24 +129,74 @@ export async function onRequestPost({ request, env }) {
     return xml(provider.buildHangupInstructions());
   }
 
-  // Inbound PSTN: ring the subscriber's browser WebRTC client.
-  const called = normalizeUsNumber(formTo) || normalizeUsNumber(params.to);
-  const caller = String(formFrom || '').trim();
-  const destCheck = caller ? classifyDestination(caller, { kind: 'call' }) : { ok: true };
+  if (!isInstructionPhase(params.phase)) {
+    return json({ error: 'Unknown voice phase.' }, 400);
+  }
+
+  if (request.method !== 'GET' && request.method !== 'POST') {
+    return json({ error: 'Use GET or POST for TeXML instruction fetches.' }, 405);
+  }
+
+  const rawBody = request.method === 'POST' ? await request.text() : '';
+  const fields = instructionFields(request, rawBody, contentType, provider);
+
+  if (params.phase === 'connect') {
+    if (!(await verifyCallInstructionToken(env, params.callId, params.vtok))) {
+      return json({ error: 'Invalid voice token.' }, 401);
+    }
+    const call = await claimOutboundConnect(env, params.callId);
+    if (!call) return xml(provider.buildHangupInstructions());
+    const line = await loadLine(env, { lineId: call.line_id });
+    if (!line) return xml(provider.buildHangupInstructions());
+    const dest = classifyDestination(call.peer_number, { kind: 'call' });
+    if (!dest.ok) return xml(provider.buildHangupInstructions());
+    const usage = await getPhoneUsage(env, line.user_id);
+    const caps = phoneUsageCaps(env);
+    if (usage.callSecondsRemaining <= 0) return xml(provider.buildHangupInstructions());
+    const timeLimit = Math.max(1, Math.min(usage.callSecondsRemaining, caps.callSecondsCap, 14400));
+    const actionUrl = new URL(request.url);
+    actionUrl.search = '';
+    actionUrl.searchParams.set('phase', 'dial-status');
+    actionUrl.searchParams.set('line', line.id);
+    actionUrl.searchParams.set('call', call.id);
+    actionUrl.searchParams.set('dir', 'out');
+    return xml(
+      provider.buildOutboundConnectInstructions({
+        destination: dest.e164,
+        callerId: line.phone_number,
+        timeout: 30,
+        actionUrl: actionUrl.toString(),
+        timeLimit
+      })
+    );
+  }
+
+  if (!(await verifyInboundInstructionToken(env, params.vtok))) {
+    return json({ error: 'Invalid voice token.' }, 401);
+  }
+
+  const called = normalizeUsNumber(fields.to) || normalizeUsNumber(params.to);
+  const callerRaw = String(fields.from || '').trim();
+  const callerE164 = toE164Nanp(callerRaw) || callerRaw;
+  const destCheck = callerE164 ? classifyDestination(callerE164, { kind: 'call' }) : { ok: true };
   const line = await loadLine(env, { lineId: params.lineId, calledNumber: called });
   if (!line || line.provider_status !== 'success') return xml(provider.buildHangupInstructions());
 
   const sipUser = String(line.voice_sip_username || '').trim();
   if (!sipUser) return xml(provider.buildHangupInstructions());
 
-  let call = await insertPhoneCall(env, line, {
+  const caps = phoneUsageCaps(env);
+  const usage = await getPhoneUsage(env, line.user_id);
+  if (usage.callSecondsRemaining <= 0) return xml(provider.buildHangupInstructions());
+  const timeLimit = Math.max(1, Math.min(usage.callSecondsRemaining, caps.callSecondsCap, 14400));
+
+  const call = await insertPhoneCall(env, line, {
     direction: 'inbound',
-    peerNumber: destCheck.ok && destCheck.e164 ? destCheck.e164 : caller.slice(0, 32),
+    peerNumber: destCheck.ok && destCheck.e164 ? destCheck.e164 : callerE164.slice(0, 32),
     status: 'ringing',
-    providerCallId: event.callId || ''
+    providerCallId: fields.callId || ''
   });
 
-  const caps = phoneUsageCaps(env);
   const actionUrl = new URL(request.url);
   actionUrl.search = '';
   actionUrl.searchParams.set('phase', 'dial-status');
@@ -150,20 +207,18 @@ export async function onRequestPost({ request, env }) {
   return xml(
     provider.buildInboundCallInstructions({
       sipUri: provider.sipUri(sipUser),
-      callerId: destCheck.ok && destCheck.e164 ? destCheck.e164 : caller,
+      callerId: destCheck.ok && destCheck.e164 ? destCheck.e164 : callerE164,
       timeout: caps.inboundRingSeconds,
-      actionUrl: actionUrl.toString()
+      actionUrl: actionUrl.toString(),
+      timeLimit
     })
   );
 }
 
-export async function onRequestGet({ request, env }) {
-  // TeXML apps can be set to GET; GET cannot carry a Telnyx signature.
-  if (String(env.PHONE_PROVIDER || '').toLowerCase() !== 'mock') {
-    return json({ error: 'Use POST for voice webhooks.' }, 405);
-  }
-  return onRequestPost({
-    request: new Request(request.url, { method: 'POST', headers: request.headers, body: '' }),
-    env
-  });
+export async function onRequestPost(context) {
+  return handleVoice(context);
+}
+
+export async function onRequestGet(context) {
+  return handleVoice(context);
 }
