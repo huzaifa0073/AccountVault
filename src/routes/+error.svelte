@@ -20,7 +20,7 @@
   <LandingHeader />
   <main class="mx-auto max-w-2xl px-5 py-20">
     <p class="text-[12px] font-medium uppercase tracking-[0.14em] text-mute">{status}</p>
-    <h1 class="mt-3 text-[clamp(2rem,4vw,3rem)] font-semibold tracking-[-0.05em]">Page not found</h1>
+    <h1 class="mt-3 text-[clamp(1.7rem,3vw,2.4rem)] font-semibold tracking-[-0.035em]">Page not found</h1>
     <p class="mt-4 text-[16px] text-mute">{message}</p>
     <div class="mt-8 flex flex-wrap gap-3">
       <Button href="/">Home</Button>
