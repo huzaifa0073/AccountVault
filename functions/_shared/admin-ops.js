@@ -15,6 +15,7 @@ import {
 } from './fivesim.js';
 import {
   decodeMimeEncodedWords,
+  repairMojibake,
   mailboxPublicView,
   normalizeRecipientAddress,
   TEMP_MAIL_KEEP_TTL_MS
@@ -180,7 +181,7 @@ export async function listPermanentMailboxes(env) {
       label: row.label || address.split('@')[0],
       protected: protectedAddresses.has(address),
       messageCount: Number(row.message_count || 0),
-      latestSubject: decodeMimeEncodedWords(row.latest_subject || '') || 'No messages yet',
+      latestSubject: repairMojibake(decodeMimeEncodedWords(row.latest_subject || '')) || 'No messages yet',
       latestReceivedAt: row.latest_received_at || null,
       latestCode: row.latest_code || null
     };

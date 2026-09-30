@@ -1,5 +1,5 @@
 <script>
-  import { onDestroy } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
 
   export let html = '';
   export let text = '';
@@ -21,8 +21,14 @@
   }
   $: syncSrcdoc(showRemoteImages ? revealRemoteImages(html) : html);
 
+  // A server-rendered frame can finish loading before this component hydrates; size it now.
+  onMount(() => {
+    if (frame?.contentDocument?.readyState === 'complete') onFrameLoad();
+  });
+
   onDestroy(() => {
     if (resizeTimer) window.clearTimeout(resizeTimer);
+    observer?.disconnect();
   });
 
   function countRemoteImages(value) {
@@ -37,7 +43,8 @@
         if (!remote) return tag;
         const src = remote.replace(/&amp;/g, '&').replace(/&quot;/g, '"');
         if (!/^https?:\/\//i.test(src)) return tag;
-        return `<img src="${src.replace(/"/g, '')}" alt="" />`;
+        const alt = attrs.match(/\balt\s*=\s*"([^"]*)"/i)?.[1] || '';
+        return `<img src="${src.replace(/"/g, '')}" alt="${alt}" />`;
       }
     );
   }
@@ -46,7 +53,8 @@
     const next = String(value || '');
     if (next === lastHtml) return;
     lastHtml = next;
-    srcdoc = next ? wrapEmailHtml(next) : '';
+    // Hidden images drop their empty src so browsers show the alt text, not a broken-image icon.
+    srcdoc = next ? wrapEmailHtml(next.replace(/<img\b([^>]*?)\bsrc=""([^>]*)>/gi, '<img$1$2>')) : '';
   }
 
   function wrapEmailHtml(value) {
@@ -56,6 +64,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data: ${showRemoteImages ? 'https: http:' : ''}; font-src data:" />
   <base target="_blank" />
   <style>
     :root { color-scheme: light; }
@@ -75,6 +84,13 @@
       max-width: 100%;
       height: auto;
     }
+    img { border: 0; vertical-align: middle; }
+    /* Blocked remote images stay out of the layout (no broken-image icon) until "Load images". */
+    img[data-hidden-image] { display: none !important; }
+    blockquote { margin: 0 0 0 4px; padding-left: 12px; border-left: 3px solid #d1d5db; color: #4b5563; }
+    p { margin: 0 0 0.9em; }
+    h1, h2, h3 { line-height: 1.25; }
+    hr { border: 0; border-top: 1px solid #e5e7eb; }
     table {
       max-width: 100% !important;
     }
@@ -104,6 +120,27 @@
       .filter(Boolean);
   }
 
+  let observer = null;
+  function watchFrame() {
+    observer?.disconnect();
+    try {
+      const doc = frame?.contentDocument;
+      if (doc?.body && typeof ResizeObserver === 'function') {
+        observer = new ResizeObserver(() => resizeFrame());
+        observer.observe(doc.body);
+      }
+    } catch {
+      /* Cross-origin frames cannot be observed; the load handler still sizes them once. */
+    }
+  }
+
+  function onFrameLoad() {
+    resizeFrame();
+    watchFrame();
+    // Web fonts and slow images settle after load; measure again so nothing is clipped.
+    for (const delay of [250, 900, 2500]) window.setTimeout(resizeFrame, delay);
+  }
+
   function resizeFrame() {
     if (!frame) return;
     if (resizeTimer) window.clearTimeout(resizeTimer);
@@ -114,12 +151,11 @@
           frame.style.height = '320px';
           return;
         }
-        const next = Math.min(
-          Math.max(doc.body.scrollHeight || doc.documentElement?.scrollHeight || 200, 200) + 12,
-          1200
-        );
+        // The reader pane scrolls, so the frame grows to fit the whole message instead of scrolling inside itself.
+        const content = Math.max(doc.documentElement?.scrollHeight || 0, doc.body.scrollHeight || 0, 200);
+        const next = Math.min(content + 4, 30000);
         const current = Number.parseInt(frame.style.height || '0', 10) || 0;
-        if (Math.abs(current - next) < 8) return;
+        if (Math.abs(current - next) < 2) return;
         frame.style.height = `${next}px`;
       } catch {
         frame.style.height = '320px';
@@ -143,7 +179,7 @@
     referrerpolicy="no-referrer"
     bind:this={frame}
     {srcdoc}
-    on:load={resizeFrame}
+    on:load={onFrameLoad}
   ></iframe>
 {:else if plainParagraphs.length}
   <div class="temp-mail-plain-body">
@@ -186,8 +222,7 @@
   .temp-mail-html-frame {
     display: block;
     width: 100%;
-    min-height: 220px;
-    max-height: 1200px;
+    min-height: 120px;
     border: 0;
     background: #ffffff;
   }

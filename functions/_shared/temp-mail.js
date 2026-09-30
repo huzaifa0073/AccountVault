@@ -340,14 +340,36 @@ export function isTempMailAddress(address, env) {
 }
 
 export function decodeMimeEncodedWords(value) {
-  return String(value || '').replace(/=\?([^?]+)\?([bqBQ])\?([^?]+)\?=/g, (match, _charset, encoding, data) => {
-    try {
-      if (String(encoding).toUpperCase() === 'B') {
-        return decodeBase64Text(String(data || '').replace(/\s+/g, ''));
+  return String(value || '')
+    // Whitespace between two encoded words is not part of the text (RFC 2047).
+    .replace(/(=\?[^?\s]+\?[bqBQ]\?[^?\s]*\?=)\s+(?==\?[^?\s]+\?[bqBQ]\?)/g, '$1')
+    .replace(/=\?([^?]+)\?([bqBQ])\?([^?]*)\?=/g, (match, charset, encoding, data) => {
+      try {
+        const label = String(charset || '').split('*')[0];
+        if (String(encoding).toUpperCase() === 'B') {
+          return decodeBase64Text(String(data || '').replace(/\s+/g, ''), label);
+        }
+        return decodeQuotedPrintable(String(data || '').replace(/_/g, ' '), label);
+      } catch {
+        return match;
       }
-      return decodeQuotedPrintable(String(data || '').replace(/_/g, ' '));
+    });
+}
+
+/**
+ * Text saved by older versions of the parser has UTF-8 bytes read as Latin-1
+ * (an apostrophe becomes "â" plus two control characters). Turn every run that
+ * is valid UTF-8 back into the real characters; genuine Latin-1 text is left alone.
+ */
+export function repairMojibake(value) {
+  const input = String(value ?? '');
+  if (!/[\u0080-ÿ]{2}/.test(input)) return input;
+  return input.replace(/[\u0080-ÿ]{2,}/g, (run) => {
+    try {
+      const bytes = Uint8Array.from(run, (char) => char.charCodeAt(0));
+      return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
     } catch {
-      return match;
+      return run;
     }
   });
 }
@@ -373,10 +395,37 @@ function isMimeBoundaryLine(line) {
   return /^--[A-Za-z0-9'+=\-._]+(?:--)?$/.test(String(line || '').trim());
 }
 
-function decodeQuotedPrintable(value) {
-  return normalizeNewlines(value)
-    .replace(/=\n/g, '')
-    .replace(/=([0-9A-Fa-f]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+function charsetFromContentType(contentType = '') {
+  const match = String(contentType || '').match(/charset\s*=\s*"?([^";\s]+)"?/i);
+  return match?.[1] || 'utf-8';
+}
+
+function bytesToText(bytes, charset = 'utf-8') {
+  const label = String(charset || 'utf-8').trim().toLowerCase() || 'utf-8';
+  try {
+    return new TextDecoder(label, { fatal: false }).decode(bytes);
+  } catch {
+    return new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+  }
+}
+
+/** Quoted-printable escapes are bytes; decode them in the message charset, not one char per byte. */
+function decodeQuotedPrintable(value, charset = 'utf-8') {
+  const text = normalizeNewlines(value).replace(/[ \t]+\n/g, '\n').replace(/=\n/g, '');
+  const encoder = new TextEncoder();
+  const bytes = [];
+  for (let i = 0; i < text.length; i += 1) {
+    const hex = text[i] === '=' ? text.slice(i + 1, i + 3) : '';
+    if (/^[0-9A-Fa-f]{2}$/.test(hex)) {
+      bytes.push(parseInt(hex, 16));
+      i += 2;
+    } else {
+      const code = text.codePointAt(i);
+      if (code > 0xffff) i += 1;
+      bytes.push(...encoder.encode(String.fromCodePoint(code)));
+    }
+  }
+  return bytesToText(Uint8Array.from(bytes), charset);
 }
 
 function decodeBase64Binary(value) {
@@ -390,23 +439,21 @@ function decodeBase64Binary(value) {
   }
 }
 
-function decodeBase64Text(value) {
+function decodeBase64Text(value, charset = 'utf-8') {
   try {
     const bytes = decodeBase64Binary(value);
     if (!bytes) return String(value || '');
-    if (typeof TextDecoder === 'function') {
-      return new TextDecoder('utf-8', { fatal: false }).decode(bytes);
-    }
-    return Array.from(bytes, (byte) => String.fromCharCode(byte)).join('');
+    return bytesToText(bytes, charset);
   } catch {
     return String(value || '');
   }
 }
 
-function decodeTransferEncoding(value, encoding = '') {
+function decodeTransferEncoding(value, encoding = '', contentType = '') {
   const kind = String(encoding || '').trim().toLowerCase();
-  if (kind === 'base64') return decodeBase64Text(value);
-  if (kind === 'quoted-printable') return decodeQuotedPrintable(value);
+  const charset = charsetFromContentType(contentType);
+  if (kind === 'base64') return decodeBase64Text(value, charset);
+  if (kind === 'quoted-printable') return decodeQuotedPrintable(value, charset);
   return normalizeNewlines(value);
 }
 
@@ -688,10 +735,10 @@ export function extractEmailContent(raw, { code = null, maxTextLength = 8000, ma
 
   for (const part of parts) {
     if (/text\/plain/i.test(part.mimeType || part.contentType)) {
-      const decoded = decodeTransferEncoding(part.body, part.encoding).trim();
+      const decoded = decodeTransferEncoding(part.body, part.encoding, part.contentType).trim();
       if (decoded && !isMimeBoundaryLine(decoded)) plain.push(decoded);
     } else if (/text\/html/i.test(part.mimeType || part.contentType)) {
-      const decoded = decodeTransferEncoding(part.body, part.encoding).trim();
+      const decoded = decodeTransferEncoding(part.body, part.encoding, part.contentType).trim();
       if (decoded) htmlParts.push(decoded);
     }
   }
@@ -781,9 +828,9 @@ export function mailboxPublicView(row, messages = []) {
   const latest = messages[0] || null;
 
   function publicMessage(message) {
-    const storedHtml = sanitizeEmailHtml(message.body_html || '').slice(0, 120000);
+    const storedHtml = sanitizeEmailHtml(repairMojibake(message.body_html || '')).slice(0, 120000);
     const body = message.body_text
-      ? String(message.body_text).slice(0, 4000)
+      ? repairMojibake(String(message.body_text)).slice(0, 4000)
       : extractReadableEmailBody(stripHtml(storedHtml), { maxLength: 4000 });
     // Recompute on read so older false positives (like years in reply quotes) clear up.
     const code = extractVerificationCode(message.subject, body);
@@ -818,7 +865,7 @@ export function mailboxPublicView(row, messages = []) {
     return {
       id: message.id,
       from: message.from_addr,
-      subject: decodeMimeEncodedWords(message.subject),
+      subject: repairMojibake(decodeMimeEncodedWords(message.subject)),
       code: code == null ? null : String(code),
       receivedAt: message.received_at,
       preview: body.slice(0, 220),
