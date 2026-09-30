@@ -1,5 +1,5 @@
 <script>
-  import { createEventDispatcher } from 'svelte';
+  import { createEventDispatcher, onDestroy } from 'svelte';
   import IconButton from './IconButton.svelte';
   import { brandForPlatform, brandMarkStyle } from '../admin-shared-brand.js';
   import {
@@ -15,7 +15,7 @@
 
   /** @type {any} */
   export let account = {};
-  /** @type {(value: string, label: string) => void} */
+  /** @type {(value: string, label: string) => Promise<boolean | void> | boolean | void} */
   export let onCopy = () => {};
   export let editDisabled = false;
   export let deleteDisabled = false;
@@ -25,11 +25,22 @@
   let revealed = false;
   let copiedKey = '';
   let copyTimer;
+  let copyError = '';
+  let copyRequest = 0;
 
   $: brand = brandForPlatform(account.platform);
   $: mark = brandMarkStyle(brand);
   $: title = account.title || account.platform || 'Untitled login';
-  $: identity = account.email || account.username || '';
+  $: credentials = [
+    { key: 'username', label: 'Username', value: account.username },
+    { key: 'email', label: 'Email', value: account.email },
+    { key: 'password', label: 'Password', value: account.password }
+  ].filter((field) => field.value);
+
+  onDestroy(() => {
+    copyRequest += 1;
+    clearTimeout(copyTimer);
+  });
 
   function maskSecret(value) {
     const text = String(value || '');
@@ -40,12 +51,19 @@
   async function copyValue(key, value, label) {
     const text = String(value || '');
     if (!text) return;
-    copiedKey = key;
+    const request = ++copyRequest;
+    copiedKey = '';
+    copyError = '';
     clearTimeout(copyTimer);
-    copyTimer = setTimeout(() => {
-      if (copiedKey === key) copiedKey = '';
-    }, 1400);
-    onCopy(text, label);
+    try {
+      const success = await onCopy(text, `${label} copied`);
+      if (request !== copyRequest) return;
+      if (success === false) throw new Error('Copy failed');
+      copiedKey = key;
+      copyTimer = setTimeout(() => (copiedKey = ''), 1600);
+    } catch {
+      if (request === copyRequest) copyError = `Could not copy ${label.toLowerCase()}. Try again.`;
+    }
   }
 </script>
 
@@ -72,7 +90,7 @@
 
     <div class="shared-heading">
       <div class="shared-title-row">
-        <h3 class="shared-title">{title}</h3>
+        <h3 class="shared-title" title={title}>{title}</h3>
         {#if account.url}
           <a class="shared-link" href={account.url} target="_blank" rel="noreferrer" aria-label="Open login page">
             <IconExternalLink size={14} stroke={1.8} />
@@ -99,86 +117,71 @@
   </div>
 
   <div class="shared-fields">
-    {#if account.username}
-      <div class="shared-field">
-        <span class="shared-label">Username</span>
-        <p class="shared-value">{account.username}</p>
-        <IconButton
-          label={copiedKey === 'username' ? 'Username copied' : 'Copy username'}
-          size="sm"
-          on:click={() => copyValue('username', account.username, `Copied ${account.username}`)}
+    {#each credentials as field (field.key)}
+      <div class="shared-field" class:has-reveal={field.key === 'password'}>
+        <button
+          type="button"
+          class="shared-copy"
+          class:is-copied={copiedKey === field.key}
+          aria-label={`Copy ${field.label.toLowerCase()} for ${title}`}
+          on:click={() => copyValue(field.key, field.value, field.label)}
         >
-          {#if copiedKey === 'username'}
-            <IconCheck size={14} stroke={1.8} class="text-ok" />
-          {:else}
-            <IconCopy size={14} stroke={1.7} />
-          {/if}
-        </IconButton>
+          <span class="shared-label">{field.label}</span>
+          <span class="shared-value" class:shared-secret={field.key === 'password'}>
+            {field.key === 'password' && !revealed ? maskSecret(field.value) : field.value}
+          </span>
+          <span class="shared-copy-action" aria-hidden="true">
+            {#if copiedKey === field.key}
+              <IconCheck size={16} stroke={1.8} />
+              Copied
+            {:else}
+              <IconCopy size={16} stroke={1.7} />
+              Copy
+            {/if}
+          </span>
+        </button>
+        {#if field.key === 'password'}
+          <button
+            type="button"
+            class="shared-reveal"
+            aria-label={`${revealed ? 'Hide' : 'Show'} password for ${title}`}
+            aria-pressed={revealed}
+            on:click={() => (revealed = !revealed)}
+          >
+            {#if revealed}
+              <IconEyeOff size={17} stroke={1.7} />
+            {:else}
+              <IconEye size={17} stroke={1.7} />
+            {/if}
+          </button>
+        {/if}
       </div>
-    {/if}
+    {/each}
 
-    {#if account.email}
-      <div class="shared-field">
-        <span class="shared-label">Email</span>
-        <p class="shared-value">{account.email}</p>
-        <IconButton
-          label={copiedKey === 'email' ? 'Email copied' : 'Copy email'}
-          size="sm"
-          on:click={() => copyValue('email', account.email, `Copied ${account.email}`)}
-        >
-          {#if copiedKey === 'email'}
-            <IconCheck size={14} stroke={1.8} class="text-ok" />
-          {:else}
-            <IconCopy size={14} stroke={1.7} />
-          {/if}
-        </IconButton>
-      </div>
-    {/if}
-
-    {#if account.password}
-      <div class="shared-field">
-        <span class="shared-label">Password</span>
-        <p class="shared-value shared-secret">{revealed ? account.password : maskSecret(account.password)}</p>
-        <IconButton
-          label={revealed ? 'Hide password' : 'Show password'}
-          size="sm"
-          on:click={() => (revealed = !revealed)}
-        >
-          {#if revealed}
-            <IconEyeOff size={14} stroke={1.7} />
-          {:else}
-            <IconEye size={14} stroke={1.7} />
-          {/if}
-        </IconButton>
-        <IconButton
-          label={copiedKey === 'password' ? 'Password copied' : 'Copy password'}
-          size="sm"
-          on:click={() => copyValue('password', account.password, 'Copied password')}
-        >
-          {#if copiedKey === 'password'}
-            <IconCheck size={14} stroke={1.8} class="text-ok" />
-          {:else}
-            <IconCopy size={14} stroke={1.7} />
-          {/if}
-        </IconButton>
-      </div>
-    {/if}
-
-    {#if !account.username && !account.email && !account.password}
-      <p class="shared-empty-fields">{identity || 'No credentials saved for this login.'}</p>
+    {#if !credentials.length}
+      <p class="shared-empty-fields">No credentials saved for this login.</p>
     {/if}
   </div>
 
   {#if account.notes}
-    <p class="shared-notes">{account.notes}</p>
+    <details class="shared-notes">
+      <summary>Notes</summary>
+      <p>{account.notes}</p>
+    </details>
+  {/if}
+  <span class="sr-only" role="status">{copiedKey ? `${copiedKey} copied` : ''}</span>
+  {#if copyError}
+    <p class="text-[12px] text-danger" role="alert">{copyError}</p>
   {/if}
 </article>
 
 <style>
   .shared-card {
-    display: grid;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
     gap: 10px;
-    padding: 12px 12px 12px 12px;
+    padding: 12px;
     border: 1px solid var(--color-line);
     border-radius: 16px;
     background: var(--color-paper);
@@ -199,8 +202,8 @@
 
   .shared-brand {
     display: inline-flex;
-    height: 40px;
-    width: 40px;
+    height: 34px;
+    width: 34px;
     flex-shrink: 0;
     align-items: center;
     justify-content: center;
@@ -274,16 +277,69 @@
 
   .shared-fields {
     display: grid;
-    gap: 4px;
+    gap: 6px;
   }
 
   .shared-field {
     display: grid;
-    grid-template-columns: 76px minmax(0, 1fr) auto auto;
+    min-width: 0;
+    gap: 4px;
+  }
+
+  .shared-field.has-reveal {
+    grid-template-columns: minmax(0, 1fr) 44px;
+  }
+
+  .shared-copy,
+  .shared-reveal {
+    min-height: 44px;
+    border: 1px solid var(--color-line);
+    border-radius: 9px;
+    background: var(--color-paper-2);
+    color: var(--color-ink);
+    cursor: pointer;
+  }
+
+  .shared-copy {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 10px;
     align-items: center;
-    min-height: 32px;
-    padding: 0 2px 0 4px;
-    border-radius: 10px;
+    min-width: 0;
+    padding: 6px 10px;
+    text-align: left;
+  }
+
+  .shared-copy-action {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 60px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .shared-reveal {
+    display: grid;
+    place-items: center;
+  }
+
+  .shared-copy:hover,
+  .shared-reveal:hover {
+    border-color: var(--color-accent);
+    background: var(--color-paper-3);
+  }
+
+  .shared-copy:focus-visible,
+  .shared-reveal:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  .shared-copy.is-copied .shared-copy-action {
+    color: var(--color-ok);
   }
 
   .shared-label {
@@ -292,6 +348,7 @@
     font-weight: 650;
     letter-spacing: 0.06em;
     text-transform: uppercase;
+    line-height: 1.2;
   }
 
   .shared-value {
@@ -318,24 +375,29 @@
   }
 
   .shared-notes {
-    display: -webkit-box;
-    overflow: hidden;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
+    border-top: 1px solid var(--color-line);
+    padding-top: 7px;
+  }
+
+  .shared-notes summary {
+    cursor: pointer;
+    font-size: 11px;
+  }
+
+  .shared-notes summary:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  .shared-notes p {
+    margin-top: 6px;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
   }
 
   @media (max-width: 639px) {
-    .shared-card-top {
-      grid-template-columns: auto minmax(0, 1fr);
-    }
-
     .shared-actions {
-      grid-column: 1 / -1;
-      justify-content: flex-end;
-    }
-
-    .shared-field {
-      grid-template-columns: 72px minmax(0, 1fr) auto auto;
+      gap: 0;
     }
   }
 </style>

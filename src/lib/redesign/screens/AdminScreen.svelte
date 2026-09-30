@@ -80,7 +80,14 @@
 
   /** @type {any[]} */
   let sharedAccounts = [];
+  let accountSearch = '';
+  $: accountSearchTerm = accountSearch.trim().toLowerCase();
+  $: visibleSharedAccounts = sharedAccounts.filter((account) =>
+    !accountSearchTerm || [account.title, account.platform, account.category, account.username, account.email]
+      .some((value) => String(value || '').toLowerCase().includes(accountSearchTerm))
+  );
   let editorOpen = false;
+  let editorDetailsOpen = false;
   let editorBusy = false;
   let editingId = '';
   let formTitle = '';
@@ -248,8 +255,10 @@
       await navigator.clipboard.writeText(String(value || ''));
       notice = label;
       error = '';
+      return true;
     } catch {
       error = 'Could not copy.';
+      return false;
     }
   }
 
@@ -644,15 +653,27 @@
     formPassword = '';
     formUrl = '';
     formNotes = '';
+    editorDetailsOpen = false;
     confirmDeleteId = '';
   }
 
   function openNewAccount() {
     resetEditor();
+    error = '';
     editorOpen = true;
   }
 
+  function focusSharedEditor(node) {
+    const focus = () => {
+      node.querySelector('input')?.focus({ preventScroll: true });
+      node.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    };
+    focus();
+    return { update: focus };
+  }
+
   function openEditAccount(account) {
+    error = '';
     editingId = account.id;
     formTitle = account.title || '';
     const known = platformOptions.some((option) => option.value === account.platform);
@@ -664,6 +685,7 @@
     formPassword = account.password || '';
     formUrl = account.url || '';
     formNotes = account.notes || '';
+    editorDetailsOpen = Boolean(formUrl || formNotes);
     confirmDeleteId = '';
     editorOpen = true;
   }
@@ -673,6 +695,7 @@
   }
 
   async function saveAccount() {
+    if (editorBusy) return;
     const platform = platformValue();
     if (formPlatform === 'Other' && (!formCustomPlatform || !String(formCustomPlatform).trim())) {
       error = 'Enter a custom platform name, or pick Google / Gmail from the list.';
@@ -700,6 +723,7 @@
         : `Saved ${data.account?.title || 'account'}.`;
       resetEditor();
       editorOpen = false;
+      accountSearch = '';
       await loadSharedAccounts();
     } catch (err) {
       error = err?.message || 'Could not save account.';
@@ -1206,22 +1230,25 @@
         </div>
       </Modal>
 
-      <section class="rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)] p-4 sm:p-5">
+      <section class="shared-accounts-section rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)] p-4 sm:p-5" aria-labelledby="shared-accounts-heading">
         <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
           <div class="flex min-w-0 items-start gap-2.5">
             <span class="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-2)] text-ink">
               <IconKey size={15} stroke={1.7} />
             </span>
             <div class="min-w-0">
-              <h2 class="text-[15px] font-semibold tracking-[-0.01em]">LoginScout accounts</h2>
+              <h2 id="shared-accounts-heading" class="text-[15px] font-semibold tracking-[-0.01em]">LoginScout accounts <span class="ml-1 text-[12px] font-normal text-mute">{sharedAccounts.length}</span></h2>
               <p class="mt-0.5 text-[12px] leading-snug text-mute">
-                Shared logins for the team — Instagram, Discord, Gmail, and anything else LoginScout uses.
+                Shared team logins. Click any credential to copy it.
               </p>
             </div>
           </div>
           <button
             type="button"
-            class="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-[var(--color-ink)] px-3 text-[13px] font-semibold text-[var(--color-paper)] transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)]"
+            class="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl bg-[var(--color-ink)] px-4 text-[13px] font-semibold text-[var(--color-paper)] transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)]"
+            disabled={editorBusy}
+            aria-expanded={editorOpen}
+            aria-controls="shared-account-editor"
             on:click={openNewAccount}
           >
             <IconPlus size={15} stroke={1.8} />
@@ -1229,41 +1256,63 @@
           </button>
         </div>
 
+        <div class="shared-account-toolbar">
+          <div class="relative w-full sm:max-w-sm">
+            <IconSearch size={16} stroke={1.7} class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-mute" />
+            <input
+              type="search"
+              aria-label="Search shared accounts"
+              placeholder="Find a login, platform, or email"
+              bind:value={accountSearch}
+              class="h-10 w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-2)] pl-9 pr-3 text-[13px] text-ink placeholder:text-mute focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)]"
+            />
+          </div>
+          <p class="text-[12px] text-mute" role="status">{visibleSharedAccounts.length} of {sharedAccounts.length} logins</p>
+        </div>
+
+        <div class="shared-workspace" class:with-editor={editorOpen}>
         {#if editorOpen}
-          <div class="mb-4 rounded-2xl border border-[var(--color-line)] bg-[var(--color-paper-2)] p-4">
+          <form id="shared-account-editor" use:focusSharedEditor={editingId} class="shared-editor rounded-2xl border border-[var(--color-line)] bg-[var(--color-paper-2)] p-4" on:submit|preventDefault={saveAccount}>
             <div class="mb-3 flex items-center justify-between gap-2">
-              <p class="text-[13px] font-semibold text-ink">{editingId ? 'Edit login' : 'New shared login'}</p>
+              <h3 class="text-[14px] font-semibold text-ink">{editingId ? 'Edit login' : 'New shared login'}</h3>
             </div>
-            <div class="grid gap-3 sm:grid-cols-2">
-              <Field label="Title" bind:value={formTitle} placeholder="LoginScout Instagram" />
-              <div>
-                <p class="mb-1.5 text-[12px] font-medium text-mute">Platform</p>
-                <Select options={platformOptions} bind:value={formPlatform} searchable searchPlaceholder="Search platform" />
+            <div class="grid gap-3">
+              <Field id="shared-title" label="Title (optional)" bind:value={formTitle} placeholder="LoginScout Instagram" />
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <p class="mb-1.5 text-[12px] font-medium text-mute">Platform</p>
+                  <Select options={platformOptions} bind:value={formPlatform} searchable searchPlaceholder="Search platform" ariaLabel="Shared login platform" />
+                </div>
+                <div>
+                  <p class="mb-1.5 text-[12px] font-medium text-mute">Category</p>
+                  <Select options={categoryOptions} bind:value={formCategory} ariaLabel="Shared login category" />
+                </div>
               </div>
               {#if formPlatform === 'Other'}
-                <Field label="Custom platform" bind:value={formCustomPlatform} placeholder="LinkedIn" />
+                <Field id="shared-custom-platform" label="Custom platform" bind:value={formCustomPlatform} placeholder="LinkedIn" />
               {/if}
+              <Field id="shared-username" label="Username" bind:value={formUsername} placeholder="@loginscout" />
+              <Field id="shared-email" label="Email" bind:value={formEmail} placeholder="main@loginscout.com" />
               <div>
-                <p class="mb-1.5 text-[12px] font-medium text-mute">Category</p>
-                <Select options={categoryOptions} bind:value={formCategory} />
+                <Label forId="shared-password">Password</Label>
+                <PasswordField id="shared-password" bind:value={formPassword} placeholder="Password" />
               </div>
-              <Field label="Username" bind:value={formUsername} placeholder="@loginscout" />
-              <Field label="Email" bind:value={formEmail} placeholder="main@loginscout.com" />
-              <div class="sm:col-span-2">
-                <Label>Password</Label>
-                <PasswordField bind:value={formPassword} placeholder="Password" />
-              </div>
-              <Field label="Profile / login URL" bind:value={formUrl} placeholder="https://instagram.com/loginscout" />
-              <div class="sm:col-span-2">
-                <Label>Notes</Label>
-                <Textarea rows={3} placeholder="2FA, recovery, who owns this…" bind:value={formNotes} />
-              </div>
+              <details class="shared-editor-details" bind:open={editorDetailsOpen}>
+                <summary class="text-[12px] font-medium text-mute">Link and notes (optional)</summary>
+                <div class="mt-3 grid gap-3">
+                  <Field id="shared-url" label="Profile / login URL" bind:value={formUrl} placeholder="https://instagram.com/loginscout" />
+                  <div>
+                    <Label forId="shared-notes">Notes</Label>
+                    <Textarea id="shared-notes" rows={2} placeholder="2FA, recovery, who owns this…" bind:value={formNotes} />
+                  </div>
+                </div>
+              </details>
             </div>
             {#if error}
               <p class="mt-3 text-[13px] text-danger" role="alert">{error}</p>
             {/if}
             <div class="mt-4 flex flex-wrap gap-2">
-              <Button disabled={editorBusy} on:click={saveAccount}>
+              <Button type="submit" disabled={editorBusy}>
                 {editorBusy ? 'Saving…' : editingId ? 'Update login' : 'Save login'}
               </Button>
               <Button variant="secondary" disabled={editorBusy} on:click={() => (editorOpen = false)}>Cancel</Button>
@@ -1279,12 +1328,12 @@
                 {/if}
               {/if}
             </div>
-          </div>
+          </form>
         {/if}
 
-        {#if sharedAccounts.length}
-          <div class="grid max-h-[min(72vh,44rem)] gap-2 overflow-y-auto pr-0.5">
-            {#each sharedAccounts as account (account.id)}
+        {#if visibleSharedAccounts.length}
+          <div class="shared-account-grid">
+            {#each visibleSharedAccounts as account (account.id)}
               <AdminSharedAccountCard
                 {account}
                 onCopy={copyText}
@@ -1296,11 +1345,15 @@
             {/each}
           </div>
         {:else}
-          <div class="rounded-2xl border border-dashed border-[var(--color-line)] px-4 py-10 text-center">
-            <p class="text-[13px] font-medium text-ink">No shared accounts yet</p>
-            <p class="mt-1 text-[12px] text-mute">Save Instagram, Discord, Gmail, or any LoginScout login here.</p>
+          <div class="shared-account-empty rounded-2xl border border-dashed border-[var(--color-line)] px-4 py-10 text-center">
+            <p class="text-[13px] font-medium text-ink">{sharedAccounts.length ? 'No matching logins' : 'No shared accounts yet'}</p>
+            <p class="mt-1 text-[12px] text-mute">{sharedAccounts.length ? 'Try a different name, platform, or email.' : 'Add your first team login to get started.'}</p>
+            {#if accountSearch}
+              <Button size="sm" variant="secondary" class="mt-3" on:click={() => (accountSearch = '')}>Clear search</Button>
+            {/if}
           </div>
         {/if}
+        </div>
       </section>
 
       <section class="rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)] p-4 sm:p-5">
@@ -1481,6 +1534,60 @@
 </main>
 
 <style>
+  .shared-account-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .shared-workspace {
+    display: grid;
+    align-items: start;
+    gap: 14px;
+  }
+
+  .shared-account-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+    align-items: start;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .shared-editor {
+    min-width: 0;
+    margin: 0;
+  }
+
+  .shared-editor-details summary {
+    cursor: pointer;
+  }
+
+  .shared-editor-details summary:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 3px;
+  }
+
+  @media (min-width: 1100px) {
+    .shared-workspace.with-editor {
+      grid-template-columns: minmax(0, 1fr) 340px;
+    }
+
+    .with-editor .shared-editor {
+      grid-column: 2;
+      grid-row: 1;
+    }
+
+    .with-editor .shared-account-grid,
+    .with-editor .shared-account-empty {
+      grid-column: 1;
+      grid-row: 1;
+    }
+  }
+
   .admin-canvas {
     position: relative;
     isolation: isolate;
