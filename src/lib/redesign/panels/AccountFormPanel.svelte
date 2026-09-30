@@ -18,8 +18,9 @@
   import Toggle from '../components/Toggle.svelte';
   import {
     buildCustomGameCatalog,
+    displayPlatformLogo,
     isFortniteName,
-    isFullBleedLogo,
+    platformLogoTileClass,
     platformOptions as catalogPlatforms
   } from '../../../app/catalog.js';
   import { canonicalPlatformUrl, resolvePlatform } from '../../../app/platform-registry.js';
@@ -209,7 +210,6 @@
     !form.logo &&
     !builtinAccountLogo(form.platform) &&
     !websiteOriginFromUrl(form.websiteUrl).ok;
-  $: isFullBleed = isFullBleedLogo(form.logo, form.platform || form.title);
   $: heading = mode === 'edit' ? form.title || 'Edit account' : 'Add account';
   $: saveLabel =
     saveState === 'saving'
@@ -586,12 +586,12 @@
         <div class="mt-2 flex min-w-0 items-center gap-2.5" aria-live="polite">
           <span
             class="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-[8px] border border-[var(--color-line)] {form.logo
-              ? (isFullBleed ? 'bg-[#2b72e6]' : 'bg-[var(--color-logo-tile)]')
+              ? platformLogoTileClass(form.logo, form.platform)
               : 'bg-[var(--color-paper-2)]'}"
             aria-hidden="true"
           >
             {#if form.logo}
-              <img src={form.logo} alt="" class={isFullBleed ? 'size-full object-cover' : 'size-5 object-contain'} />
+              <img src={displayPlatformLogo(form.logo, form.platform)} alt="" class="size-full object-contain" />
             {:else}
               <span class="text-[12px] font-semibold text-ink">{detectedPlatform.name.slice(0, 1)}</span>
             {/if}
@@ -611,15 +611,15 @@
       <div class="flex items-center gap-2.5">
         <div
           class="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-line)] {form.logo
-            ? (isFullBleed ? 'bg-[#2b72e6]' : 'bg-[var(--color-logo-tile)]')
+            ? platformLogoTileClass(form.logo, form.platform)
             : 'bg-[var(--color-paper-2)]'}"
           aria-hidden="true"
         >
           {#if form.logo}
             <img
-              src={form.logo}
+              src={displayPlatformLogo(form.logo, form.platform)}
               alt=""
-              class="{isFullBleed ? 'size-full object-cover' : 'size-7 object-contain'}"
+              class="size-full object-contain"
             />
           {:else}
             <span class="text-[15px] font-semibold text-ink">

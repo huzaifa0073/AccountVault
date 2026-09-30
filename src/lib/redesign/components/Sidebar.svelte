@@ -17,7 +17,7 @@
   import ProgressBar from './ProgressBar.svelte';
   import ThemeToggle from './ThemeToggle.svelte';
   import { getRedesignTheme } from '../theme.js';
-  import { isFullBleedLogo } from '../../../app/catalog.js';
+  import { displayPlatformLogo, platformLogoTileClass } from '../../../app/catalog.js';
   import {
     IconArchive,
     IconCategory,
@@ -318,14 +318,13 @@
                 on:click={() => toggleFilter('platform', item.id)}
               >
                 {#if item.logo}
-                  {@const fullBleed = isFullBleedLogo(item.logo, item.label)}
                   <span
-                    class="flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden rounded-[4px] {fullBleed ? 'bg-[#2b72e6]' : 'bg-[var(--color-logo-tile)]'}"
+                    class="flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden rounded-[4px] {platformLogoTileClass(item.logo, item.label)}"
                   >
                     <img
-                      src={item.logo}
+                      src={displayPlatformLogo(item.logo, item.label)}
                       alt=""
-                      class="{fullBleed ? 'h-full w-full object-cover' : 'h-3.5 w-3.5 object-contain'}"
+                      class="h-full w-full object-contain"
                     />
                   </span>
                 {:else}

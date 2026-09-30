@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { automaticLogoRules, buildCustomGameCatalog, builtinAccountLogo } from '../src/app/catalog.js';
+import { automaticLogoRules, buildCustomGameCatalog, builtinAccountLogo, displayPlatformLogo } from '../src/app/catalog.js';
 import { canonicalPlatformUrl, PLATFORMS, resolvePlatform } from '../src/app/platform-registry.js';
 import { websiteUrlOnPlatformChange } from '../src/app/website-logo-client.js';
 
@@ -66,9 +66,14 @@ test('registry entries are unique and well formed', () => {
 test('logo priority: local asset, then simple-icons, else the official website icon', () => {
   assert.equal(builtinAccountLogo('microsoft'), '/brands/microsoft.svg');
   assert.equal(builtinAccountLogo('Office'), '/brands/microsoft.svg');
-  assert.equal(builtinAccountLogo('Steam'), '/brands/steam.png');
-  assert.match(builtinAccountLogo('discord'), /^data:image\/svg\+xml/);
-  assert.match(builtinAccountLogo('Discord alt'), /^data:image\/svg\+xml/);
+  assert.equal(builtinAccountLogo('Steam'), '/brands/marks/steam.webp');
+  assert.equal(builtinAccountLogo('discord'), '/brands/discord-symbol.svg');
+  assert.equal(builtinAccountLogo('Discord alt'), '/brands/discord-symbol.svg');
+  assert.equal(builtinAccountLogo('Minecraft'), '/brands/minecraft-icon.png');
+  assert.equal(builtinAccountLogo('Valorant'), '/brands/valorant-icon.png');
+  assert.equal(displayPlatformLogo('/brands/steam.png', 'Steam'), '/brands/marks/steam.webp');
+  assert.equal(displayPlatformLogo('/brands/overwatch.png', 'Overwatch'), '/brands/marks/overwatch.webp');
+  assert.equal(displayPlatformLogo('/custom-icon.png', 'Custom service'), '/custom-icon.png');
   for (const name of ['outlook', 'hotmail', 'slack', 'chatgpt', 'openai', 'amazon']) {
     assert.equal(builtinAccountLogo(name), '', `${name} uses its website icon`);
     assert.ok(canonicalPlatformUrl(name), `${name} has a canonical website`);

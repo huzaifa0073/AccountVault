@@ -29,6 +29,48 @@ export const platformOptions = [
 
 export const popularGames = platformOptions.map((platform) => platform.name);
 
+const compactGameMarks = new Set([
+  'apex-legends', 'assassins-creed', 'battle-net', 'battlefield', 'call-of-duty',
+  'csgo', 'cyberpunk-2077', 'dead-by-daylight', 'diablo-3', 'dota-2', 'elden-ring',
+  'fifa', 'genshin-impact', 'halo', 'nintendo', 'overwatch', 'playstation', 'pokemon',
+  'pubg', 'rainbow-six-siege', 'roblox', 'rocket-league', 'runescape', 'steam',
+  'super-mario', 'terraria', 'warframe', 'world-of-warcraft', 'xbox'
+]);
+
+/** Display curated icon artwork without changing a saved account's logo field. */
+export function displayPlatformLogo(url = '', name = '') {
+  const platform = resolvePlatform(name)?.name;
+  const icons = {
+    Discord: '/brands/discord-symbol.svg',
+    Minecraft: '/brands/minecraft-icon.png',
+    Valorant: '/brands/valorant-icon.png',
+    Steam: '/brands/marks/steam.webp',
+    Fortnite: FORTNITE_LOGO_URL
+  };
+  if (icons[platform]) return icons[platform];
+  const match = String(url).match(/^\/brands\/([a-z0-9-]+)\.png$/);
+  return match && compactGameMarks.has(match[1])
+    ? `/brands/marks/${match[1]}.webp`
+    : url;
+}
+
+/** Colored icon marks need no white tile behind their transparent edges. */
+export function platformLogoTileClass(url = '', name = '') {
+  if (isFullBleedLogo(url, name)) return 'bg-[#2b72e6]';
+  if (['Discord', 'Minecraft', 'Valorant', 'Steam'].includes(resolvePlatform(name)?.name)) {
+    return 'bg-transparent';
+  }
+  if (String(url).startsWith('data:image/svg+xml,')) {
+    try {
+      const fill = decodeURIComponent(String(url).split(',').slice(1).join(',')).match(/fill="(#[a-f0-9]{6})"/i)?.[1];
+      if (fill && !/^#(?:000000|111827|ffffff)$/i.test(fill)) return 'bg-transparent';
+    } catch {
+      // A malformed saved data URL still gets the normal fallback tile.
+    }
+  }
+  return 'bg-[var(--color-logo-tile)]';
+}
+
 /**
  * Derived from the central platform registry (platform-registry.js) so logos,
  * suggestions, and the chat parser share one list. Ambiguous everyday-word
@@ -43,8 +85,8 @@ export const automaticLogoRules = PLATFORMS.map((entry) => ({
 }));
 
 function ruleLogo(rule) {
-  if (rule.logoUrl) return rule.logoUrl;
-  if (rule.icon) return simpleIconDataUrl(rule.icon, rule.color);
+  if (rule.logoUrl) return displayPlatformLogo(rule.logoUrl, rule.label);
+  if (rule.icon) return displayPlatformLogo(simpleIconDataUrl(rule.icon, rule.color), rule.label);
   return '';
 }
 
@@ -142,9 +184,9 @@ export function isFullBleedLogo(url = '', name = '') {
 export function defaultGameIcon(value) {
   const game = value?.trim().toLowerCase();
   const platformMatch = platformOptions.find((platform) => platform.name.toLowerCase() === game)?.logoUrl;
-  if (platformMatch) return platformMatch;
+  if (platformMatch) return displayPlatformLogo(platformMatch, value);
 
-  return gameLogoForText(value)?.logoUrl ?? '';
+  return displayPlatformLogo(gameLogoForText(value)?.logoUrl ?? '', value);
 }
 
 /** Built-in LoginScout / catalog logo for a platform or game name. */
@@ -251,7 +293,7 @@ export function buildCustomGameCatalog(existingAccounts = []) {
     };
 
     current.name = displayName;
-    if (!current.logoUrl && logoUrl) current.logoUrl = logoUrl;
+    if (!current.logoUrl && logoUrl) current.logoUrl = displayPlatformLogo(logoUrl, displayName);
 
     for (const alias of [displayName, name, ...aliases]) {
       const normalizedAlias = normalizeLogoText(alias);
@@ -270,7 +312,8 @@ export function buildCustomGameCatalog(existingAccounts = []) {
   }
 
   for (const rule of GAME_LOGO_RULES) {
-    addSuggestion(rule.aliases[0] || rule.slug.replace(/-/g, ' '), rule.aliases, rule.logoUrl);
+    const name = rule.aliases[0] || rule.slug.replace(/-/g, ' ');
+    addSuggestion(name, rule.aliases, displayPlatformLogo(rule.logoUrl, name));
   }
 
   for (const account of existingAccounts) {
