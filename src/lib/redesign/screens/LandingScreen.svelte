@@ -33,8 +33,8 @@
   let billingInterval = DEFAULT_BILLING_INTERVAL;
 
   $: auth = $marketingAuth;
+  // Signed-out buttons render in the prerendered HTML; a known session swaps them.
   $: heroButtons = heroAuthButtons(auth.authenticated);
-  $: authPending = !auth.resolved && !auth.authenticated;
 
   onMount(() => {
     void ensureMarketingAuth();
@@ -165,12 +165,12 @@
           <p class="mt-6 max-w-[35rem] text-[17px] leading-relaxed text-mute md:text-[18px]">
             The gaming password manager for every alt. Keep each Steam, Epic, Roblox, and Riot login with its 2FA codes and recovery notes, all in one library encrypted on your device.
           </p>
-          <div class="mt-8 flex min-h-12 flex-wrap items-center gap-3" class:auth-ctas-pending={authPending} aria-hidden={authPending}>
+          <div class="mt-8 flex min-h-12 flex-wrap items-center gap-3">
             {#each heroButtons as cta (cta.label)}
               <Button size="lg" variant={cta.variant} href={cta.href}>{cta.label}</Button>
             {/each}
           </div>
-          {#if auth.resolved && !auth.authenticated}
+          {#if !auth.authenticated}
             <ul class="hero-assurances" aria-label="What you get">
               <li><IconCheck size={15} stroke={2.2} aria-hidden="true" />Free forever for 5 accounts</li>
               <li><IconCheck size={15} stroke={2.2} aria-hidden="true" />No card required</li>
@@ -456,10 +456,6 @@
     --lp-frame-shadow: var(--lp-shadow-lg);
     background: var(--color-paper);
     transition: background-color 200ms ease, color 200ms ease;
-  }
-
-  .auth-ctas-pending {
-    visibility: hidden;
   }
 
   :global(:root[data-theme='light'] .rd-root:not(.dark)) .lp-root {

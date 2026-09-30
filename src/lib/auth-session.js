@@ -75,7 +75,7 @@ export function heroAuthButtons(authenticated) {
   ];
 }
 
-/** Hero and header CTAs stay hidden until this answers, so a stalled request must give up. */
+/** A stalled session check gives up after this; signed-out CTAs are shown meanwhile. */
 export const AUTH_SESSION_TIMEOUT_MS = 3500;
 
 export async function fetchAuthSession(fetcher = fetch) {

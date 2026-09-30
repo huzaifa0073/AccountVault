@@ -20,7 +20,7 @@ export async function onRequestPost({ request, env }) {
     const origin = new URL(request.url).origin;
     const portal = await stripeRequest(env, 'billing_portal/sessions', {
       customer: customerId,
-      return_url: body.returnTo === 'number' ? `${origin}/app/number` : `${origin}/#settings`
+      return_url: body.returnTo === 'number' ? `${origin}/app/number` : `${origin}/app/settings`
     });
     return json({ url: portal.url });
   } catch (error) {

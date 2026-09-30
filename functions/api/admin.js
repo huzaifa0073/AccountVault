@@ -4,6 +4,7 @@ import {
   isComplimentarySubscriptionId,
   requireAdmin
 } from '../_shared/admin.js';
+import { summarizeSignupSources } from '../_shared/signup-sources.js';
 import {
   adminEmailsList,
   assignPermanentMailbox,
@@ -343,6 +344,11 @@ export async function onRequestPost({ request, env }) {
 
     if (action === 'stats') {
       return json({ ok: true, stats: await loadStats(env) });
+    }
+
+    // Signups per channel and campaign, from first-touch UTM tags recorded at registration.
+    if (action === 'signupSources') {
+      return json({ ok: true, ...(await summarizeSignupSources(env, { days: body.days })) });
     }
 
     if (action === 'listUsers') {

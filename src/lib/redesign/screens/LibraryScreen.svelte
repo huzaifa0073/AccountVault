@@ -25,6 +25,7 @@
   import PaywallDialog from '../panels/PaywallDialog.svelte';
   import { toAddForm, toUiAccount, toVaultFields } from '../account-adapter.js';
   import { handoffFormFields, takeHandoff } from '../first-account-handoff.js';
+  import { clearCheckoutIntent, readCheckoutIntent } from '../pricing.js';
   import { replaceState } from '$app/navigation';
   import {
     accountNeedsBuiltinLogo,
@@ -175,10 +176,26 @@
     }, PANEL_MS);
   }
 
-  // Arriving from a free tool, or from an "add your first account" link (?add=1 or #add-entry):
-  // open the add form once, filled with anything the visitor made before signing up.
+  // Runs once, when the vault first opens on this page. Deferred past this update because the
+  // rail block above only reacts to formOpen changes made outside reactive statements.
   $: if (browser && !arrivalChecked && snap.isUnlocked) {
     arrivalChecked = true;
+    void tick().then(handleArrival);
+  }
+
+  function handleArrival() {
+    // Picked Premium or the free trial before signing up: continue straight to that checkout.
+    const intent = readCheckoutIntent();
+    if (intent) {
+      clearCheckoutIntent();
+      const plan = snap.billing?.plan;
+      if (plan !== 'premium' && plan !== 'pro') {
+        void vault.beginCheckout('premium', intent.interval);
+        return; // a free-tool draft waits in its tab until the visitor comes back
+      }
+    }
+    // Arriving from a free tool, or from an "add your first account" link (?add=1 or #add-entry):
+    // open the add form, filled with anything the visitor made before signing up.
     const url = new URL(window.location.href);
     const askedToAdd = url.searchParams.get('add') === '1' || url.hash === '#add-entry';
     const draft = handoffFormFields(takeHandoff());
@@ -190,8 +207,7 @@
         /* router not ready yet; the flag just stays in the address bar */
       }
     }
-    // Open after this update: the rail block above only reacts to formOpen changes made outside it.
-    if (draft || askedToAdd) void tick().then(() => openAdd(draft));
+    if (draft || askedToAdd) openAdd(draft);
   }
 
   function closePanels() {

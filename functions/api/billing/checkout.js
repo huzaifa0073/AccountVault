@@ -31,12 +31,13 @@ export async function onRequestPost({ request, env }) {
       mode: 'subscription',
       'line_items[0][price]': priceId,
       'line_items[0][quantity]': '1',
+      // Back into the vault (not the marketing homepage), where ?billing= shows the result.
       success_url: returnToOnboarding
         ? `${origin}/onboarding?step=6&billing=success`
-        : `${origin}/?billing=success#settings`,
+        : `${origin}/app/settings?billing=success`,
       cancel_url: returnToOnboarding
         ? `${origin}/onboarding?step=6&billing=cancelled`
-        : `${origin}/?billing=cancelled#settings`,
+        : `${origin}/app/settings?billing=cancelled`,
       client_reference_id: user.userId,
       allow_promotion_codes: 'true',
       'metadata[user_id]': user.userId,

@@ -8,6 +8,7 @@
   import LandingFooter from '../components/LandingFooter.svelte';
   import LandingHeader from '../components/LandingHeader.svelte';
   import PasswordField from '../components/PasswordField.svelte';
+  import { isBillingInterval, readCheckoutIntent, saveCheckoutIntent } from '../pricing.js';
   import {
     IconAlertTriangle,
     IconArrowRight,
@@ -63,6 +64,8 @@
 
   let pinOpen = false;
   let reducedMotion = false;
+  /** 'yearly' | 'monthly' when the visitor picked Premium or the trial before signing up. */
+  let premiumIntent = '';
   /** @type {string[]} */
   let extraProviders = [];
   let pendingProvider = '';
@@ -81,7 +84,11 @@
       ? 'Enter the old 4-digit PIN once to move this vault to Google.'
       : 'Continue to open your encrypted vault.'
     : isSignup
-      ? 'Free for 5 accounts. No card needed.'
+      ? premiumIntent === 'yearly'
+        ? 'Create your vault, then start your 3-day free trial.'
+        : premiumIntent === 'monthly'
+          ? 'Create your vault, then finish upgrading to Premium.'
+          : 'Free for 5 accounts. No card needed.'
       : 'Sign in to open your vault.';
   $: submitLabel = busy
     ? migrating
@@ -118,6 +125,13 @@
   onMount(() => {
     reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (readMethod() === 'pin') pinOpen = true;
+    // A direct /signup?plan=premium link (ads, emails) counts as picking Premium on /pricing.
+    const params = new URLSearchParams(window.location.search);
+    if (isSignup && params.get('plan') === 'premium') {
+      const interval = params.get('interval');
+      saveCheckoutIntent({ plan: 'premium', interval: isBillingInterval(interval) ? interval : 'yearly' });
+    }
+    premiumIntent = isSignup ? readCheckoutIntent()?.interval || '' : '';
     fetch('/api/auth/providers')
       .then((response) => (response.ok ? response.json() : { providers: [] }))
       .then((data) => {
@@ -313,7 +327,13 @@
             >
               <div class="auth-divider"><span>or with username & PIN</span></div>
 
-              <Field id="rd-auth-username" label="Username" placeholder="your-name" bind:value={username} />
+              <Field
+                id="rd-auth-username"
+                label="Username"
+                hint={isSignup ? '3+ characters: a–z, 0–9, dot, dash or underscore' : ''}
+                placeholder="your-name"
+                bind:value={username}
+              />
 
               <div class="auth-pin-row" class:is-signup={isSignup}>
                 <div>

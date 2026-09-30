@@ -38,6 +38,7 @@ import {
   mergeConflictingVaults
 } from '../sync.js';
 import { identifyVaultUser, resetLogRocketSession } from '../../lib/logrocket.js';
+import { readFirstTouch } from '../../lib/attribution.js';
 import { forgetTrustedDevice } from '../../lib/trustedDevice.js';
 
 function createInitialSession() {
@@ -206,7 +207,8 @@ export function createVaultSession(hooks = {}) {
       );
       const registration = await vaultApi('register', {
         vault: encryptedVault,
-        accountCount: initialAccounts.length
+        accountCount: initialAccounts.length,
+        attribution: readFirstTouch()
       });
       profile.set(initialProfile);
       cacheProfile(initialProfile);
@@ -372,7 +374,8 @@ export function createVaultSession(hooks = {}) {
         username,
         authHash,
         vault: encryptedVault,
-        accountCount: initialAccounts.length
+        accountCount: initialAccounts.length,
+        attribution: readFirstTouch()
       });
       localStorage.setItem(STORAGE_KEY, JSON.stringify(encryptedVault));
       clearPendingCloudSync();
@@ -951,7 +954,8 @@ export function createVaultSession(hooks = {}) {
             username,
             authHash,
             vault: encryptedVault,
-            accountCount
+            accountCount,
+            attribution: readFirstTouch()
           });
           patch({
             cloudRevision: registration.revision ?? '',
