@@ -642,7 +642,8 @@
 
   .mail-shell {
     display: grid;
-    min-height: min(74vh, 720px);
+    /* Fixed height: the inbox, list and reader scroll inside it instead of growing the page. */
+    height: min(78vh, 760px);
     overflow: hidden;
     border: 1px solid var(--color-line);
     border-radius: 16px;
@@ -1160,7 +1161,7 @@
 
   @media (max-width: 1099px) {
     .mail-shell {
-      min-height: min(70vh, 640px);
+      height: min(78vh, 640px);
       grid-template-columns: 1fr;
     }
 
@@ -1169,7 +1170,7 @@
     .mail-shell[data-pane='messages'] .mail-list,
     .mail-shell[data-pane='reader'] .mail-reader {
       display: flex;
-      min-height: min(70vh, 640px);
+      min-height: 0;
     }
 
     .mail-back { display: inline-flex; }
