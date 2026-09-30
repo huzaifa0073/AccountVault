@@ -11,6 +11,7 @@
   import Select from '../components/Select.svelte';
   import Textarea from '../components/Textarea.svelte';
   import AdminNumbers from '../components/AdminNumbers.svelte';
+  import AdminUserList from '../components/AdminUserList.svelte';
   import AdminSharedAccountCard from '../components/AdminSharedAccountCard.svelte';
   import AdminMailbox from '../components/AdminMailbox.svelte';
   import TempMailComposeModal from '../components/TempMailComposeModal.svelte';
@@ -51,6 +52,29 @@
   /** @type {any[]} */
   let users = [];
   let total = 0;
+  let userOffset = 0;
+  let userView = 'active';
+  let userPlanFilter = '';
+
+  async function loadUserPage(offset = 0) {
+    userOffset = offset;
+    await reload();
+  }
+
+  async function archiveUsers(userIds, archived) {
+    busy = true;
+    error = '';
+    try {
+      const result = await adminApi('archiveUsers', { userIds, archived });
+      notice = `${result.count} users ${archived ? 'archived' : 'restored'}. No account data was deleted.`;
+      userOffset = 0;
+      await reload();
+      return true;
+    } catch (err) {
+      error = err?.message || 'Could not update the user list.';
+      return false;
+    } finally { busy = false; }
+  }
 
   /** @type {any[]} */
   let permanentMailboxes = [];
@@ -313,7 +337,7 @@
     busy = true;
     error = '';
     try {
-      const data = await adminApi('listUsers', { query, limit: 200, offset: 0 });
+      const data = await adminApi('listUsers', { query, limit: 50, offset: userOffset, view: userView, planFilter: userPlanFilter });
       users = data.users || [];
       total = Number(data.total || 0);
       stats = data.stats || null;
@@ -1445,90 +1469,8 @@
         />
       </section>
 
-      <section class="rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)] p-4">
-        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 class="text-[15px] font-semibold">Users · {total}</h2>
-          <div class="flex flex-wrap items-center gap-2">
-            <div class="relative">
-              <IconSearch
-                size={15}
-                stroke={1.7}
-                class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-mute"
-              />
-              <input
-                class="h-9 w-[220px] rounded-full border border-[var(--color-line)] bg-[var(--color-paper-2)] pl-9 pr-3 text-[13px] outline-none focus:border-[var(--color-mute-2)]"
-                placeholder="Search users"
-                bind:value={query}
-                on:keydown={(e) => e.key === 'Enter' && reload()}
-              />
-            </div>
-            <Button size="sm" variant="secondary" disabled={busy} on:click={reload}>
-              <IconRefresh size={15} stroke={1.7} />
-              Refresh
-            </Button>
-          </div>
-        </div>
-        <div class="overflow-x-auto">
-          <table class="w-full min-w-[860px] border-separate border-spacing-0 text-left text-[13px]">
-            <thead class="text-[11px] uppercase tracking-[0.06em] text-mute">
-              <tr>
-                <th class="border-b border-[var(--color-line)] px-2 py-2 font-medium">User</th>
-                <th class="border-b border-[var(--color-line)] px-2 py-2 font-medium">Plan</th>
-                <th class="border-b border-[var(--color-line)] px-2 py-2 font-medium">Accounts</th>
-                <th class="border-b border-[var(--color-line)] px-2 py-2 font-medium">Burner</th>
-                <th class="border-b border-[var(--color-line)] px-2 py-2 font-medium">Mail</th>
-                <th class="border-b border-[var(--color-line)] px-2 py-2 font-medium">Joined</th>
-                <th class="border-b border-[var(--color-line)] px-2 py-2 font-medium">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {#each users as user (user.userId)}
-                <tr class="align-top hover:bg-[var(--color-paper-2)]">
-                  <td class="border-b border-[var(--color-line)] px-2 py-3">
-                    <p class="font-medium text-ink">{user.userId}</p>
-                    <p class="text-[11px] text-mute">{user.authKind}</p>
-                  </td>
-                  <td class="border-b border-[var(--color-line)] px-2 py-3">
-                    <div class="flex flex-wrap items-center gap-1.5">
-                      <Badge tone={planTone(user)}>{user.paid ? user.plan : 'free'}</Badge>
-                      {#if user.complimentary}
-                        <Badge tone="warn">comp</Badge>
-                      {/if}
-                    </div>
-                    <p class="mt-1 text-[11px] text-mute">{user.status}</p>
-                  </td>
-                  <td class="border-b border-[var(--color-line)] px-2 py-3">
-                    {user.accountCount} / {formatLimit(user.accountLimit)}
-                  </td>
-                  <td class="border-b border-[var(--color-line)] px-2 py-3">{user.burnerBuysThisMonth}</td>
-                  <td class="border-b border-[var(--color-line)] px-2 py-3">{user.mailboxCount}</td>
-                  <td class="border-b border-[var(--color-line)] px-2 py-3 text-mute">{formatDate(user.createdAt)}</td>
-                  <td class="border-b border-[var(--color-line)] px-2 py-3">
-                    <div class="flex flex-wrap gap-1.5">
-                      {#if user.paid}
-                        <Button size="sm" variant="secondary" disabled={busy} on:click={() => revoke(user.userId)}
-                          >Revoke</Button
-                        >
-                      {:else}
-                        <Button size="sm" variant="secondary" disabled={busy} on:click={() => grant(user.userId, 'premium')}
-                          >Premium</Button
-                        >
-                        <Button size="sm" variant="ghost" disabled={busy} on:click={() => grant(user.userId, 'pro')}
-                          >Pro</Button
-                        >
-                      {/if}
-                    </div>
-                  </td>
-                </tr>
-              {:else}
-                <tr>
-                  <td colspan="7" class="px-2 py-8 text-center text-mute">No users found.</td>
-                </tr>
-              {/each}
-            </tbody>
-          </table>
-        </div>
-      </section>
+      <AdminUserList {users} {total} {busy} offset={userOffset} bind:query bind:view={userView} bind:planFilter={userPlanFilter}
+        onreload={reload} onpage={loadUserPage} onarchive={archiveUsers} ongrant={grant} onrevoke={revoke} />
     {/if}
   </div>
 </main>

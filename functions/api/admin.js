@@ -5,6 +5,7 @@ import {
   requireAdmin
 } from '../_shared/admin.js';
 import { summarizeSignupSources } from '../_shared/signup-sources.js';
+import { ensureUserArchive, setUserArchive } from '../_shared/admin-user-list.js';
 import {
   adminEmailsList,
   assignPermanentMailbox,
@@ -118,22 +119,32 @@ async function loadStats(env) {
   };
 }
 
-async function listUsers(env, { query = '', limit = 100, offset = 0 } = {}) {
+export async function listUsers(env, { query = '', limit = 50, offset = 0, view = 'active', planFilter = '' } = {}) {
+  await ensureUserArchive(env);
   const q = String(query || '').trim().toLowerCase();
   const take = Math.min(Math.max(Number(limit) || 100, 1), 250);
   const skip = Math.max(Number(offset) || 0, 0);
   const period = burnerPeriodKey();
 
   const params = [];
-  let where = '';
+  const conditions = [];
+  const archived = `EXISTS (SELECT 1 FROM admin_user_archive a WHERE a.user_id = u.username)`;
+  if (view !== 'all') conditions.push(view === 'archived' ? archived : `NOT ${archived}`);
   if (q) {
-    where = 'WHERE lower(u.username) LIKE ?';
+    conditions.push('lower(u.username) LIKE ?');
     params.push(`%${q}%`);
   }
+  if (['free', 'premium', 'pro'].includes(planFilter)) {
+    conditions.push(`COALESCE((SELECT CASE WHEN status IN ('active', 'trialing') THEN plan ELSE 'free' END
+      FROM vault_subscriptions WHERE user_id = u.username), 'free') = ?`);
+    params.push(planFilter);
+  }
+  const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
 
   const rows = await env.DB.prepare(
     `SELECT
         u.username AS user_id,
+        ${archived} AS archived,
         u.auth_hash AS auth_hash,
         u.created_at AS created_at,
         u.updated_at AS updated_at,
@@ -180,6 +191,7 @@ async function listUsers(env, { query = '', limit = 100, offset = 0 } = {}) {
         : 'username';
       return {
         userId: row.user_id,
+        archived: Boolean(row.archived),
         authKind,
         createdAt: row.created_at,
         updatedAt: row.updated_at,
@@ -355,10 +367,16 @@ export async function onRequestPost({ request, env }) {
       const listing = await listUsers(env, {
         query: body.query,
         limit: body.limit,
-        offset: body.offset
+        offset: body.offset,
+        view: body.view,
+        planFilter: body.planFilter
       });
       const stats = await loadStats(env);
       return json({ ok: true, stats, ...listing });
+    }
+
+    if (action === 'archiveUsers') {
+      return json({ ok: true, ...(await setUserArchive(env, admin, body)) });
     }
 
     if (action === 'grant') {
