@@ -67,10 +67,10 @@ test('logo priority: local asset, then simple-icons, else the official website i
   assert.equal(builtinAccountLogo('microsoft'), '/brands/microsoft.svg');
   assert.equal(builtinAccountLogo('Office'), '/brands/microsoft.svg');
   assert.equal(builtinAccountLogo('Steam'), '/brands/marks/steam.webp');
-  assert.equal(builtinAccountLogo('discord'), '/brands/discord-symbol.svg');
-  assert.equal(builtinAccountLogo('Discord alt'), '/brands/discord-symbol.svg');
-  assert.equal(builtinAccountLogo('Minecraft'), '/brands/minecraft-icon.png');
-  assert.equal(builtinAccountLogo('Valorant'), '/brands/valorant-icon.png');
+  assert.equal(builtinAccountLogo('discord'), '/brands/discord-symbol.svg?v=20260930');
+  assert.equal(builtinAccountLogo('Discord alt'), '/brands/discord-symbol.svg?v=20260930');
+  assert.equal(builtinAccountLogo('Minecraft'), '/brands/minecraft-icon.png?v=20260930');
+  assert.equal(builtinAccountLogo('Valorant'), '/brands/valorant-icon.png?v=20260930');
   assert.equal(displayPlatformLogo('/brands/steam.png', 'Steam'), '/brands/marks/steam.webp');
   assert.equal(displayPlatformLogo('/brands/overwatch.png', 'Overwatch'), '/brands/marks/overwatch.webp');
   assert.equal(displayPlatformLogo('/custom-icon.png', 'Custom service'), '/custom-icon.png');

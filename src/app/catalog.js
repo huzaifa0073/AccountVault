@@ -41,9 +41,9 @@ const compactGameMarks = new Set([
 export function displayPlatformLogo(url = '', name = '') {
   const platform = resolvePlatform(name)?.name;
   const icons = {
-    Discord: '/brands/discord-symbol.svg',
-    Minecraft: '/brands/minecraft-icon.png',
-    Valorant: '/brands/valorant-icon.png',
+    Discord: '/brands/discord-symbol.svg?v=20260930',
+    Minecraft: '/brands/minecraft-icon.png?v=20260930',
+    Valorant: '/brands/valorant-icon.png?v=20260930',
     Steam: '/brands/marks/steam.webp',
     Fortnite: FORTNITE_LOGO_URL
   };
