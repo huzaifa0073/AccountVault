@@ -44,6 +44,8 @@ test('shared Button still uses one DOM event syntax and the dual-API helper', ()
 test('Add Account still uses the shared Button on:click contract', () => {
   const source = readFileSync(join(root, 'src/lib/redesign/screens/LibraryScreen.svelte'), 'utf8');
   assert.match(source, /<Button on:click=\{openAdd\}/);
-  assert.match(source, /function openAdd\(\)/);
+  // openAdd may take optional prefill values (a free-tool handoff); the click passes an event, which it ignores.
+  assert.match(source, /function openAdd\((prefill = null)?\)/);
+  assert.match(source, /!\(prefill instanceof Event\)/);
   assert.match(source, /formOpen = true/);
 });

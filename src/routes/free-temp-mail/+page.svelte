@@ -15,19 +15,19 @@
   ];
 
   const compare = [
-    { label: 'Inboxes', free: '1 per day', premium: 'Unlimited' },
+    { label: 'Inboxes', free: '1 per day', premium: 'A new address when you need one' },
     { label: 'How long it receives', free: '15 minutes', premium: 'Kept as long as you want' },
     { label: 'Emails you can read', free: 'The first one', premium: 'Every email' },
     { label: 'Keep the address', free: 'No', premium: 'Yes, saved next to the login' },
     { label: 'Send and reply', free: 'No', premium: 'Yes' },
-    { label: 'Burner SMS numbers', free: 'No', premium: 'Included' }
+    { label: 'Burner SMS numbers', free: 'No', premium: '1 a month' }
   ];
 
   const faqs = [
     {
       question: 'Is this temp mail really free?',
       answer:
-        'Yes. You get one free inbox per day with no signup. It receives email for 15 minutes and shows the first message in full. Premium removes every limit.'
+        'Yes. You get one free inbox per day with no signup. It receives email for 15 minutes and shows the first message in full. Premium keeps the address in your vault and shows every email it gets.'
     },
     {
       question: 'Why can I only read the first email?',

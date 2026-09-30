@@ -2,7 +2,7 @@
   import { browser } from '$app/environment';
   import { afterNavigate } from '$app/navigation';
   import { page } from '$app/stores';
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy, onMount, tick } from 'svelte';
   import { get } from 'svelte/store';
   import { flip } from 'svelte/animate';
   import { fade, fly } from 'svelte/transition';
@@ -24,6 +24,8 @@
   import ImportVaultDialog from '../panels/ImportVaultDialog.svelte';
   import PaywallDialog from '../panels/PaywallDialog.svelte';
   import { toAddForm, toUiAccount, toVaultFields } from '../account-adapter.js';
+  import { handoffFormFields, takeHandoff } from '../first-account-handoff.js';
+  import { replaceState } from '$app/navigation';
   import {
     accountNeedsBuiltinLogo,
     accountNeedsWebsiteLogo,
@@ -55,6 +57,9 @@
   let formMode = 'add';
   let formAccount = null;
   let formOpen = false;
+  /** Starting values for a new card handed over from a free tool. */
+  let formPrefill = null;
+  let arrivalChecked = false;
   let deleteTarget = null;
   let paywallOpen = false;
   let importOpen = false;
@@ -170,6 +175,25 @@
     }, PANEL_MS);
   }
 
+  // Arriving from a free tool, or from an "add your first account" link (?add=1 or #add-entry):
+  // open the add form once, filled with anything the visitor made before signing up.
+  $: if (browser && !arrivalChecked && snap.isUnlocked) {
+    arrivalChecked = true;
+    const url = new URL(window.location.href);
+    const askedToAdd = url.searchParams.get('add') === '1' || url.hash === '#add-entry';
+    const draft = handoffFormFields(takeHandoff());
+    if (askedToAdd) {
+      url.searchParams.delete('add');
+      try {
+        replaceState(`${url.pathname}${url.search}`, {});
+      } catch {
+        /* router not ready yet; the flag just stays in the address bar */
+      }
+    }
+    // Open after this update: the rail block above only reacts to formOpen changes made outside it.
+    if (draft || askedToAdd) void tick().then(() => openAdd(draft));
+  }
+
   function closePanels() {
     detailAccount = null;
     formOpen = false;
@@ -254,7 +278,7 @@
     sortMenuOpen = false;
   }
 
-  function openAdd() {
+  function openAdd(prefill = null) {
     if (atLimit) {
       vault.openUpgrade();
       paywallOpen = true;
@@ -262,6 +286,7 @@
     }
     formMode = 'add';
     formAccount = null;
+    formPrefill = prefill && typeof prefill === 'object' && !(prefill instanceof Event) ? prefill : null;
     detailAccount = null;
     formOpen = true;
   }
@@ -278,6 +303,7 @@
 
   function openEdit(account) {
     detailAccount = null;
+    formPrefill = null;
     formMode = 'edit';
     formAccount = account;
     formOpen = true;
@@ -494,6 +520,7 @@
               open={formOpen || shellFormOpen}
               mode={shellFormMode}
               account={shellFormAccount}
+              prefill={formPrefill}
               slideMode="docked"
               on:close={() => (formOpen = false)}
               on:save={onSaved}
@@ -526,6 +553,7 @@
           bind:open={formOpen}
           mode={formMode}
           account={formAccount}
+          prefill={formPrefill}
           backdrop
           slideMode="overlay"
           on:close={closeMobileOverlay}

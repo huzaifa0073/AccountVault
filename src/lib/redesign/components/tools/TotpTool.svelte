@@ -5,6 +5,17 @@
   import Segmented from '../Segmented.svelte';
   import { IconClock, IconShieldLock } from '../../icons.js';
   import { generateTotp, isValidBase32Secret, normalizeAlgorithm, parseOtpAuthUri } from '$lib/redesign/totp.js';
+  import { saveHandoff } from '$lib/redesign/first-account-handoff.js';
+
+  /** Carry a valid setup key into the first vault card's notes, where it is encrypted with the vault. */
+  function saveKeyToVault() {
+    if (!valid) return;
+    saveHandoff({
+      platform: issuer,
+      notes: `2FA setup key: ${secret}\n${Number(digits)} digits, every ${Number(period)} seconds, ${algorithm}.`,
+      source: '2fa-code-generator'
+    });
+  }
 
   let input = '';
   let digits = '6';
@@ -151,7 +162,7 @@
   {/if}
 
   <div class="mt-6 flex flex-wrap gap-3 border-t border-[var(--color-line)] pt-5">
-    <Button size="sm" href="/signup">Keep this key in a free vault</Button>
+    <Button size="sm" href="/signup" on:click={saveKeyToVault}>Keep this key in a free vault</Button>
     <Button size="sm" variant="secondary" href="/authenticator">How the vault authenticator works</Button>
   </div>
 </div>

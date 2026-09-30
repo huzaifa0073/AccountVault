@@ -5,6 +5,7 @@
   import CopyButton from './CopyButton.svelte';
   import PaywallDialog from '../panels/PaywallDialog.svelte';
   import { saveCheckoutIntent, signupHrefFor } from '../pricing.js';
+  import { saveHandoff } from '../first-account-handoff.js';
   import { IconClock, IconLock, IconMail } from '../icons.js';
   import {
     clearFreeTempMail,
@@ -15,10 +16,10 @@
 
   const POLL_MS = 5000;
   const PAYWALL_FEATURES = [
-    'Unlimited private inboxes that never expire',
+    'A private inbox that stays in your vault',
     'Read every email, then send and reply',
     'Keep this address next to the login it belongs to',
-    'Burner SMS numbers for verification codes'
+    'One burner SMS number a month for verification codes'
   ];
 
   let mailbox = null;
@@ -121,9 +122,19 @@
   function keepPermanent() {
     openPaywall(
       mailbox
-        ? `Keep ${mailbox.address} forever, read every email, and get unlimited private inboxes with Premium.`
-        : 'Get permanent private inboxes that never expire with Premium.'
+        ? `Keep ${mailbox.address} in your vault and read every email it gets with Premium.`
+        : 'Keep a private inbox in your vault with Premium.'
     );
+  }
+
+  /** Free path: save the account this inbox was used for in a free vault. */
+  function saveAccountToVault() {
+    if (!mailbox) return;
+    saveHandoff({
+      email: mailbox.address,
+      notes: 'Signed up with a free LoginScout temp inbox. Free inboxes stop receiving mail after 15 minutes, so change the email on this account if you plan to keep it.',
+      source: 'free-temp-mail'
+    });
   }
 
   function checkout(event) {
@@ -225,6 +236,15 @@
             <p class="mt-3 whitespace-pre-line break-words text-[14px] leading-relaxed text-ink-2" style="overflow-wrap: anywhere">{message.text}</p>
           </article>
         {/each}
+
+        {#if readable.length && !$marketingAuth.authenticated}
+          <div class="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[var(--color-line)] bg-[var(--color-paper-2)] p-4">
+            <p class="min-w-0 text-[14px] text-ink">
+              Made an account? Save its login in a free vault so you can find it later. Free for 5 accounts, no card.
+            </p>
+            <Button size="sm" href="/signup" on:click={saveAccountToVault}>Save it free</Button>
+          </div>
+        {/if}
 
         {#each locked as message (message.id)}
           <button

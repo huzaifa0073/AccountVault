@@ -60,6 +60,9 @@
   export let slideMode = 'overlay';
   /** @type {Record<string, any>} */
   export let account = null;
+  /** Starting values for a new card, e.g. a password made in a free tool before signup. */
+  /** @type {Record<string, string> | null} */
+  export let prefill = null;
 
   const dispatch = createEventDispatcher();
   const vault = getVaultContext();
@@ -165,7 +168,7 @@
           websiteUrl: account.websiteUrl || websiteUrlFromAccount(account),
           logoManual: Boolean(account.logoManual)
         }
-      : { ...emptyForm };
+      : { ...emptyForm, ...(prefill || {}) };
     detail = 'simple';
     linkedOpen = Boolean(form.linkedAccounts.length);
     saveState = 'clean';

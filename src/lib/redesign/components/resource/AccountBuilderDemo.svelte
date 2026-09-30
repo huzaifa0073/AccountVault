@@ -6,6 +6,7 @@
   import Select from '../Select.svelte';
   import SavedAccountPreview from './SavedAccountPreview.svelte';
   import { generateEmail } from '../../utils.js';
+  import { saveHandoff } from '../../first-account-handoff.js';
 
   const platforms = [
     { value: 'Fortnite', label: 'Fortnite', logo: '/brands/fortnite-f-lettermark.png' },
@@ -24,6 +25,11 @@
 
   function makeEmail() {
     email = generateEmail(username || platform);
+  }
+
+  // The sample email is not a real inbox, so only the platform, username and password carry over.
+  function saveDemo() {
+    if (username.trim() || password) saveHandoff({ platform, username, password, source: 'account-builder' });
   }
 </script>
 
@@ -72,7 +78,7 @@
       tempMailHref={email ? '/temporary-email' : ''}
     />
     <div class="mt-4">
-      <Button href="/signup" class="w-full sm:w-auto">Create free vault</Button>
+      <Button href="/signup" class="w-full sm:w-auto" on:click={saveDemo}>Create free vault</Button>
     </div>
   </div>
 </div>

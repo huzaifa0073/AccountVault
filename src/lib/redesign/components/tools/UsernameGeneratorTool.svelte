@@ -6,6 +6,23 @@
   import { IconCheck, IconRefresh, IconSparkles } from '../../icons.js';
   import { PLATFORMS, VIBES, explainName, generateUsernames } from '$lib/free-tools/usernames.js';
   import { AI_MODEL_LABEL, PROMPT_MAX, requestAiNames } from '$lib/free-tools/ai-usernames.js';
+  import { saveHandoff } from '$lib/redesign/first-account-handoff.js';
+
+  /** Vault platform names for the generator's platform ids. */
+  const VAULT_PLATFORM = {
+    roblox: 'Roblox',
+    fortnite: 'Fortnite',
+    xbox: 'Xbox',
+    playstation: 'PlayStation',
+    discord: 'Discord',
+    minecraft: 'Minecraft',
+    twitch: 'Twitch'
+  };
+
+  /** Carry a chosen name into the first vault card after signup. */
+  function saveName(name) {
+    saveHandoff({ username: name, platform: VAULT_PLATFORM[platform] || '', source: 'username-generator' });
+  }
 
   /** Platform ids to offer, in order. */
   export let platformIds = ['any', 'roblox', 'fortnite', 'xbox', 'playstation', 'discord', 'minecraft', 'twitch'];
@@ -184,6 +201,12 @@
           <span class="flex shrink-0 items-center gap-1">
             <span class="text-[11px] text-mute">{name.length}</span>
             <CopyButton value={name} label="Copy {name}" />
+            <a
+              href="/signup"
+              class="rounded-full px-2.5 py-1 text-[12px] font-semibold text-ink hover:bg-[var(--color-paper-3)] focus-visible:outline-2 focus-visible:outline-[var(--color-focus)]"
+              aria-label="Save {name} to a free vault"
+              on:click={() => saveName(name)}>Save</a
+            >
           </span>
         </li>
       {/each}
@@ -195,6 +218,12 @@
       {/each}
     {/if}
   </ul>
+  {#if names.length}
+    <div class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[var(--color-line)] bg-[var(--color-paper-2)] px-4 py-3">
+      <p class="text-[13px] text-ink">Found one you like? Claim it, then tap <b>Save</b> to keep the login in a free vault.</p>
+      <Button size="sm" href="/signup">Create free vault</Button>
+    </div>
+  {/if}
 
   <div class="mt-6 rounded-[16px] border border-[var(--color-line)] bg-[var(--color-paper)] p-4">
     <p class="text-[13px] font-medium text-ink">{current.label} name rules</p>

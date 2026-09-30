@@ -20,6 +20,12 @@
     secondsToCrack
   } from '$lib/free-tools/password.js';
   import StrengthMeter from './StrengthMeter.svelte';
+  import { saveHandoff } from '$lib/redesign/first-account-handoff.js';
+
+  /** Carry this password into the first vault card after signup. */
+  function saveToVault() {
+    saveHandoff({ password: value, source: 'password-generator' });
+  }
 
   const LENGTH_CHIPS = [8, 12, 15, 16, 20, 32];
   const SEPARATORS = [
@@ -173,7 +179,7 @@
     Made in your browser with a cryptographically secure random generator. Nothing is sent to LoginScout or saved.
   </p>
   <div class="mt-4 flex flex-wrap gap-3">
-    <Button size="sm" href="/signup">Save it in a free vault</Button>
+    <Button size="sm" href="/signup" on:click={saveToVault}>Save it in a free vault</Button>
     <Button size="sm" variant="secondary" href="/password-strength-checker">Check a password you already use</Button>
   </div>
 </div>
