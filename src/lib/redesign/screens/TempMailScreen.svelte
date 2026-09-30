@@ -1001,11 +1001,12 @@
   bind:open={paywallOpen}
   reason="Private disposable inboxes are included with Premium."
   busy={snap.billingBusy}
+  message={snap.billingMessage}
   on:close={() => {
     paywallOpen = false;
     vault.closeUpgrade();
   }}
-  on:checkout={(e) => vault.beginCheckout(e.detail)}
+  on:checkout={(e) => vault.beginCheckout('premium', e.detail)}
 />
 
 <ImportVaultDialog

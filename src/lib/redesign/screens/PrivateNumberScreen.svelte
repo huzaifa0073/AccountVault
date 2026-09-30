@@ -856,11 +856,12 @@
   bind:open={paywallOpen}
   reason="Upgrade to Premium for more accounts, cloud sync and burner numbers."
   busy={snap.billingBusy}
+  message={snap.billingMessage}
   on:close={() => {
     paywallOpen = false;
     vault.closeUpgrade();
   }}
-  on:checkout={(e) => vault.beginCheckout(e.detail)}
+  on:checkout={(e) => vault.beginCheckout('premium', e.detail)}
 />
 <ImportVaultDialog bind:open={importOpen} />
 <Toast message={toast} />

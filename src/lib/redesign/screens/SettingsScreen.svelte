@@ -610,11 +610,12 @@
   bind:open={paywallOpen}
   reason="Unlock 100 accounts and encrypted cloud sync."
   busy={snap.billingBusy}
+  message={snap.billingMessage}
   on:close={() => {
     paywallOpen = false;
     vault.closeUpgrade();
   }}
-  on:checkout={(e) => vault.beginCheckout(e.detail)}
+  on:checkout={(e) => vault.beginCheckout('premium', e.detail)}
 />
 
 <ImportVaultDialog

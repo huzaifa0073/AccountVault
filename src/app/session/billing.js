@@ -2,6 +2,17 @@ import { writable, get } from 'svelte/store';
 import { PLAN_DETAILS, SESSION_AUTH_KEY } from '../constants.js';
 import { createBillingClient } from '../billing-service.js';
 
+/**
+ * Normalize checkout arguments. Paywalls dispatch only the interval ('yearly' | 'monthly');
+ * treat that as Premium so an interval passed as the plan can never reach the API as a plan.
+ * @param {string} plan
+ * @param {string} interval
+ */
+export function checkoutArgs(plan, interval) {
+  if (plan === 'yearly' || plan === 'monthly') return { plan: 'premium', interval: plan };
+  return { plan: plan === 'pro' ? 'pro' : 'premium', interval: interval === 'monthly' ? 'monthly' : 'yearly' };
+}
+
 function initialBilling() {
   return {
     plan: 'free',
@@ -57,7 +68,8 @@ export function createBillingController({ getCredentials, getReturnTo = () => 's
     if (!get(billingBusy)) upgradeOpen.set(false);
   }
 
-  async function beginCheckout(plan, interval = get(billingInterval)) {
+  async function beginCheckout(requestedPlan, requestedInterval = get(billingInterval)) {
+    const { plan, interval } = checkoutArgs(requestedPlan, requestedInterval);
     billingInterval.set(interval);
     billingBusy.set(plan);
     billingMessage.set('');

@@ -8,6 +8,8 @@
   export let open = false;
   export let selected = 'yearly';
   export let busy = false;
+  /** Checkout error from the billing API, shown above the button. */
+  export let message = '';
   export let reason = 'You have reached the 5 account limit on the Free plan.';
   /** Optional context-specific benefit list; defaults to the general Premium list. */
   export let features = paywallFeatures;
@@ -16,12 +18,9 @@
 
   $: checkoutLabel = selected === 'yearly' ? 'Start 3-day free trial' : 'Continue to checkout';
 
+  // The detail is the billing interval; the plan is always Premium.
   function checkout() {
-    busy = true;
-    setTimeout(() => {
-      busy = false;
-      dispatch('checkout', selected);
-    }, 900);
+    dispatch('checkout', selected);
   }
 </script>
 
@@ -67,6 +66,9 @@
   </ul>
 
   <svelte:fragment slot="footer">
+    {#if message}
+      <p class="mb-2.5 text-center text-[12.5px] text-danger" role="alert">{message}</p>
+    {/if}
     <Button block size="lg" disabled={busy} on:click={checkout}>
       {#if busy}
         Opening secure checkout…

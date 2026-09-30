@@ -802,11 +802,12 @@
   bind:open={paywallOpen}
   reason="Unlock real burner numbers with Premium."
   busy={snap.billingBusy}
+  message={snap.billingMessage}
   on:close={() => {
     paywallOpen = false;
     vault.closeUpgrade();
   }}
-  on:checkout={(e) => vault.beginCheckout(e.detail)}
+  on:checkout={(e) => vault.beginCheckout('premium', e.detail)}
 />
 <ImportVaultDialog bind:open={importOpen} />
 <Toast message={toast} tone={toastTone} />

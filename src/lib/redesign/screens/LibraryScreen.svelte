@@ -550,11 +550,12 @@
   bind:open={paywallOpen}
   reason="You have reached the {accountLimit} account limit on the {planName} plan."
   busy={snap.billingBusy}
+  message={snap.billingMessage}
   on:close={() => {
     paywallOpen = false;
     vault.closeUpgrade();
   }}
-  on:checkout={(e) => vault.beginCheckout(e.detail)}
+  on:checkout={(e) => vault.beginCheckout('premium', e.detail)}
 />
 
 <ImportVaultDialog
