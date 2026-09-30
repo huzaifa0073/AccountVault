@@ -1002,10 +1002,10 @@
   <title>Admin · LoginScout</title>
 </svelte:head>
 
-<main class="rd-root min-h-[100dvh] bg-[var(--color-paper-2)] text-ink">
-  <div class="mx-auto flex w-full max-w-[1500px] flex-col gap-5 px-4 py-6 sm:px-6">
+<main class="admin-canvas rd-root min-h-[100dvh] text-ink">
+  <div class="admin-content mx-auto flex w-full max-w-[1500px] flex-col gap-5 px-4 py-6 sm:px-6">
     <header
-      class="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)] px-4 py-4"
+      class="admin-surface flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)] px-4 py-4"
     >
       <div class="flex min-w-0 items-center gap-3">
         <LogoMark size={34} />
@@ -1479,3 +1479,61 @@
     {/if}
   </div>
 </main>
+
+<style>
+  .admin-canvas {
+    position: relative;
+    isolation: isolate;
+    background-color: var(--color-paper-2);
+    background-image:
+      radial-gradient(
+        circle at 8% 2%,
+        color-mix(in oklab, var(--color-accent) 10%, transparent) 0,
+        transparent 30rem
+      ),
+      radial-gradient(
+        circle at 94% 22%,
+        color-mix(in oklab, var(--color-ok) 7%, transparent) 0,
+        transparent 34rem
+      ),
+      linear-gradient(color-mix(in oklab, var(--color-line) 40%, transparent) 1px, transparent 1px),
+      linear-gradient(90deg, color-mix(in oklab, var(--color-line) 32%, transparent) 1px, transparent 1px);
+    background-size: auto, auto, 48px 48px, 48px 48px;
+  }
+
+  .admin-content {
+    position: relative;
+    z-index: 1;
+  }
+
+  .admin-surface,
+  .admin-content > :global(section) {
+    box-shadow:
+      0 18px 48px color-mix(in oklab, var(--color-ink) 6%, transparent),
+      inset 0 1px 0 color-mix(in oklab, var(--color-paper) 72%, transparent);
+  }
+
+  @media (max-width: 640px) {
+    .admin-canvas {
+      background-size: auto, auto, 36px 36px, 36px 36px;
+    }
+
+    .admin-surface,
+    .admin-content > :global(section) {
+      box-shadow:
+        0 12px 32px color-mix(in oklab, var(--color-ink) 5%, transparent),
+        inset 0 1px 0 color-mix(in oklab, var(--color-paper) 68%, transparent);
+    }
+  }
+
+  @media print {
+    .admin-canvas {
+      background: var(--color-paper-2);
+    }
+
+    .admin-surface,
+    .admin-content > :global(section) {
+      box-shadow: none;
+    }
+  }
+</style>
