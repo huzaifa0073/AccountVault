@@ -67,6 +67,9 @@ export function clearFlowCookie(name, { crossSitePost = false } = {}) {
 
 const FLOW_COOKIES = ['av_oauth_state', 'av_oauth_next', 'av_oauth_nonce'];
 
+/** Where a finished sign-in lands when no `next` was asked for: the vault, which creates itself on first visit. */
+export const SIGNED_IN_HOME = '/app';
+
 /** Redirect to the provider with fresh state (and nonce) cookies. */
 export function startFlow(request, authorizeUrl, { state, nonce = '', crossSitePost = false }) {
   const next = safeNextPath(new URL(request.url).searchParams.get('next'));
@@ -98,7 +101,7 @@ export function readFlowCookies(request) {
   return {
     state: String(cookies.av_oauth_state || ''),
     nonce: String(cookies.av_oauth_nonce || ''),
-    next: safeNextPath(cookies.av_oauth_next) || '/'
+    next: safeNextPath(cookies.av_oauth_next) || SIGNED_IN_HOME
   };
 }
 
@@ -113,13 +116,13 @@ export function sameToken(a, b) {
 }
 
 /** Mint the LoginScout session for a verified email and continue to `next`. */
-export async function finishFlow(request, env, identity, { next = '/', crossSitePost = false } = {}) {
+export async function finishFlow(request, env, identity, { next = SIGNED_IN_HOME, crossSitePost = false } = {}) {
   const session = await createSessionCookie(identity.email, env.SESSION_SECRET, {
     name: identity.name,
     picture: identity.picture,
     provider: identity.provider
   });
-  const headers = new Headers({ location: next || '/' });
+  const headers = new Headers({ location: next || SIGNED_IN_HOME });
   headers.append('set-cookie', sessionCookieHeader(session));
   clearFlow(headers, crossSitePost);
   return new Response(null, { status: 303, headers });

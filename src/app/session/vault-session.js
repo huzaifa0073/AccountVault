@@ -646,10 +646,14 @@ export function createVaultSession(hooks = {}) {
     }
   }
 
-  /** @param {'google' | 'apple' | 'discord' | 'microsoft'} provider */
+  /**
+   * Leave for the provider's sign-in page. Afterwards the visitor lands in the vault (/app),
+   * which creates a new vault on first visit, instead of on the marketing homepage.
+   * @param {'google' | 'apple' | 'discord' | 'microsoft'} provider
+   */
   function signInWith(provider = 'google') {
     patch({ authError: '', googleLoginBusy: true });
-    window.location.assign(`/api/auth/${encodeURIComponent(provider)}/start`);
+    window.location.assign(`/api/auth/${encodeURIComponent(provider)}/start?next=${encodeURIComponent('/app')}`);
   }
 
   function signInWithGoogle() {
