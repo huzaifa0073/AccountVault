@@ -266,6 +266,10 @@ test('www and trailing-slash marketing URLs 301 to apex without a slash in one h
   assert.equal(alreadyApex, null);
   const preview = marketingApexRedirect(new URL('https://preview.pages.dev/blog/'), { previewHost: true });
   assert.equal(preview?.href, 'https://preview.pages.dev/blog');
+  // Real http traffic still upgrades; local dev (wrangler pages dev) must not loop.
+  assert.equal(marketingApexRedirect(new URL('http://loginscout.com/blog'))?.href, 'https://loginscout.com/blog');
+  assert.equal(marketingApexRedirect(new URL('http://127.0.0.1:8790/api/auth/session')), null);
+  assert.equal(marketingApexRedirect(new URL('http://localhost:8788/blog/'))?.href, 'http://localhost:8788/blog');
 });
 
 test('marketing HTML gets a Link rel=canonical header on the apex URL', async () => {

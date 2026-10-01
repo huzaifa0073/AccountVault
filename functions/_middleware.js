@@ -40,8 +40,11 @@ function requestPathname(request) {
 export function marketingApexRedirect(incoming, opts = {}) {
   const dest = new URL(incoming.toString());
   let changed = false;
+  // Local `wrangler pages dev` serves plain http and rewrites redirects back to
+  // it, so upgrading there loops forever. Production is always https.
+  const localHost = ['localhost', '127.0.0.1', '[::1]'].includes(dest.hostname);
 
-  if (dest.protocol === 'http:') {
+  if (dest.protocol === 'http:' && !localHost) {
     dest.protocol = 'https:';
     changed = true;
   }

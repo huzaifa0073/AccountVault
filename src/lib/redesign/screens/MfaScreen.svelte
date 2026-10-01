@@ -12,7 +12,7 @@
   import ImportVaultDialog from '../panels/ImportVaultDialog.svelte';
   import PaywallDialog from '../panels/PaywallDialog.svelte';
   import { appNav, categoryGroups, platformGroups } from '../nav.js';
-  import { parseOtpAuthUri, toOtpAuthUri, totpCode, totpRemaining } from '../totp.js';
+  import { isValidBase32Secret, parseOtpAuthUri, toOtpAuthUri, totpCode, totpRemaining } from '../totp.js';
   import { readToolStore, writeToolStore } from '../tool-storage.js';
   import {
     IconDownload,
@@ -114,6 +114,11 @@
       if (!silent) flash('Secret is required');
       return false;
     }
+    if (!isValidBase32Secret(next.secret)) {
+      if (!silent) flash('That secret key is not valid. Use the letters A–Z and digits 2–7 from your service.');
+      return false;
+    }
+    next.secret = next.secret.replace(/-/g, '');
     entries = [next, ...entries];
     persist();
     void refreshCodes();

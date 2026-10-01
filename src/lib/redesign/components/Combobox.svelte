@@ -53,8 +53,8 @@
       if (alias === q || compactAlias === compactQ) best = Math.max(best, 100);
       else if (alias.startsWith(q) || compactAlias.startsWith(compactQ)) best = Math.max(best, 90);
       else if (alias.includes(` ${q}`) || alias.includes(q)) best = Math.max(best, 70);
-      else if (compactAlias.includes(compactQ) && compactQ.length >= 2) best = Math.max(best, 55);
       else if (q.length >= 3 && alias.split(' ').some((part) => part.startsWith(q))) best = Math.max(best, 65);
+      // No "anywhere in the squashed alias" rule: it matched across words ("ms teams" → "steam").
     }
 
     return best;
@@ -76,6 +76,35 @@
   })();
   $: caption = query.trim() ? 'Matching results' : 'Popular platforms';
   $: exactMatch = options.some((o) => normalize(o.name) === normalize(query));
+  $: showCustom = allowCustom && Boolean(query.trim()) && !exactMatch;
+  /** Every pickable row, in display order (for arrow keys / Enter). */
+  $: rows = [...matches.map((option) => option.name), ...(showCustom ? [query.trim()] : [])];
+  let activeIndex = 0;
+  // New results: highlight the top row again.
+  $: query, open, (activeIndex = 0);
+  $: activeName = open ? rows[Math.min(activeIndex, rows.length - 1)] : undefined;
+
+  const listId = `rd-combobox-${Math.random().toString(36).slice(2, 8)}`;
+
+  function onKeydown(event) {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      open = true;
+      if (!rows.length) return;
+      const step = event.key === 'ArrowDown' ? 1 : -1;
+      activeIndex = (activeIndex + step + rows.length) % rows.length;
+      document.getElementById(`${listId}-${activeIndex}`)?.scrollIntoView({ block: 'nearest' });
+    } else if (event.key === 'Enter') {
+      // Never submit the surrounding form from the search box.
+      event.preventDefault();
+      if (open && activeName) pick(activeName);
+    } else if (event.key === 'Escape' && open) {
+      event.preventDefault();
+      event.stopPropagation();
+      open = false;
+      query = '';
+    }
+  }
 
   function pick(name) {
     value = name;
@@ -125,11 +154,17 @@
       bind:value={query}
       {placeholder}
       aria-label={ariaLabel}
+      role="combobox"
+      aria-expanded={open}
+      aria-controls={listId}
+      aria-autocomplete="list"
+      aria-activedescendant={open && rows.length ? `${listId}-${Math.min(activeIndex, rows.length - 1)}` : undefined}
       autocomplete="off"
       class="h-11 w-full rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-paper-2)] pl-10 pr-10 text-sm text-ink placeholder:text-mute-2 transition-colors duration-150 focus:border-[var(--color-ink)] focus:outline-none"
       class:invisible={showChip}
       on:focus={() => (open = true)}
       on:input={() => (open = true)}
+      on:keydown={onKeydown}
     />
     {#if value && !showChip}
       <span class="absolute inset-y-0 right-0 z-10 flex items-center pr-1.5">
@@ -148,6 +183,7 @@
           class="flex min-w-0 flex-1 items-center gap-2 py-1 text-left"
           aria-label="Change game or platform"
           on:mousedown={openSearch}
+          on:click={openSearch}
         >
           {#if selected?.logo}
             <span
@@ -176,13 +212,19 @@
       transition:fly={{ y: -6, duration: 160, easing: cubicOut }}
     >
       <p class="px-3 py-1.5 text-[11px] font-medium uppercase tracking-[0.08em] text-mute-2">{caption}</p>
-      <div class="max-h-[280px] overflow-y-auto">
-        {#each matches as option (option.name)}
+      <div class="max-h-[280px] overflow-y-auto" id={listId} role="listbox" aria-label={ariaLabel}>
+        {#each matches as option, i (option.name)}
+          <!-- mousedown only keeps focus in the input; click (mouse or keyboard) picks. -->
           <button
             type="button"
+            id="{listId}-{i}"
+            role="option"
+            aria-selected={activeName === option.name}
             class="flex w-full items-center gap-2.5 px-3 py-2 text-left text-[13px] text-ink transition-colors duration-150 hover:bg-[var(--color-paper-3)]"
-            class:bg-[var(--color-paper-3)]={option.name === value}
-            on:mousedown|preventDefault={() => pick(option.name)}
+            class:bg-[var(--color-paper-3)]={option.name === value || activeName === option.name}
+            on:mousedown={(event) => event.preventDefault()}
+            on:mouseenter={() => (activeIndex = i)}
+            on:click={() => pick(option.name)}
           >
             {#if option.logo}
               <span
@@ -210,11 +252,17 @@
           </button>
         {/each}
 
-        {#if allowCustom && query.trim() && !exactMatch}
+        {#if showCustom}
           <button
             type="button"
+            id="{listId}-{matches.length}"
+            role="option"
+            aria-selected={activeName === query.trim() && activeIndex === matches.length}
             class="flex w-full items-center gap-2.5 border-t border-[var(--color-line)] px-3 py-2 text-left text-[13px] text-ink transition-colors duration-150 hover:bg-[var(--color-paper-3)]"
-            on:mousedown|preventDefault={() => pick(query.trim())}
+            class:bg-[var(--color-paper-3)]={activeIndex === matches.length}
+            on:mousedown={(event) => event.preventDefault()}
+            on:mouseenter={() => (activeIndex = matches.length)}
+            on:click={() => pick(query.trim())}
           >
             <span class="min-w-0 flex-1">
               <span class="block truncate">Use "{query.trim()}"</span>
@@ -227,7 +275,7 @@
           <p class="px-3 py-3 text-[13px] text-mute">Start typing to search platforms</p>
         {/if}
 
-        {#if !matches.length && query.trim() && !(allowCustom && !exactMatch)}
+        {#if !matches.length && query.trim() && !showCustom}
           <p class="px-3 py-3 text-[13px] text-mute">No matching platforms</p>
         {/if}
       </div>

@@ -40,6 +40,7 @@ import {
 import { identifyVaultUser, resetLogRocketSession } from '../../lib/logrocket.js';
 import { readFirstTouch } from '../../lib/attribution.js';
 import { forgetTrustedDevice } from '../../lib/trustedDevice.js';
+import { cachedVaultForUser, mayOpenCachedVault } from './local-vault-owner.js';
 
 function createInitialSession() {
   return {
@@ -439,7 +440,8 @@ export function createVaultSession(hooks = {}) {
         return;
       }
       const authHash = await authHashFor(username, pinToUse);
-      const localStored = readStoredVault();
+      const localOwner = localStorage.getItem(USERNAME_KEY) ?? '';
+      const localStored = cachedVaultForUser(readStoredVault(), localOwner, username);
       const pendingLocalSave = hasPendingCloudSync(username) ? localStored : null;
       let stored = null;
       let decryptedVault = null;
@@ -478,6 +480,7 @@ export function createVaultSession(hooks = {}) {
 
       if (!decryptedVault) {
         if (!localStored) throw cloudLoginError ?? new Error('No saved vault was found.');
+        if (!mayOpenCachedVault(cloudLoginError, localOwner)) throw cloudLoginError;
         stored = localStored;
         const localSalt = base64ToBytes(stored.salt);
         try {
@@ -526,7 +529,9 @@ export function createVaultSession(hooks = {}) {
         authError:
           error.status === 401
             ? 'That PIN does not match this account. Check the username and try your original 4-digit PIN.'
-            : error.status
+            : error.status === 404
+              ? "We couldn't find a vault with that username. Check the spelling, or create a free vault."
+              : error.status
               ? error.message
               : 'Could not open your account library. Check your 4-digit PIN and internet connection, then try again.',
         vaultKey: null
