@@ -9,6 +9,7 @@
   import LandingHeader from '../components/LandingHeader.svelte';
   import PasswordField from '../components/PasswordField.svelte';
   import { isBillingInterval, readCheckoutIntent, saveCheckoutIntent } from '../pricing.js';
+  import { usernameProblem } from '../../username-rules.js';
   import {
     IconAlertTriangle,
     IconArrowRight,
@@ -188,6 +189,14 @@
     if (!username.trim()) {
       error = 'Enter the username that finds your vault.';
       return;
+    }
+    // Sign-in stays permissive so older local-only vaults can still open offline.
+    if (isSignup) {
+      const problem = usernameProblem(username);
+      if (problem) {
+        error = problem;
+        return;
+      }
     }
     if (password.length !== 4) {
       error = 'Enter your 4-digit PIN.';

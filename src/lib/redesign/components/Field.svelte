@@ -1,3 +1,7 @@
+<script context="module">
+  let fieldCount = 0;
+</script>
+
 <script>
   import Label from './Label.svelte';
   import Input from './Input.svelte';
@@ -11,14 +15,19 @@
   export let placeholder = '';
   export let mono = false;
   export let disabled = false;
+
+  // Without an id the <label for> points nowhere and screen readers announce
+  // an unnamed text box, so every field gets one.
+  const autoId = `rd-field-${++fieldCount}`;
+  $: inputId = id || autoId;
 </script>
 
 <div class="w-full {$$props.class || ''}">
   {#if label}
-    <Label forId={id} {hint}>{label}</Label>
+    <Label forId={inputId} {hint}>{label}</Label>
   {/if}
   <Input
-    {id}
+    id={inputId}
     bind:value
     {type}
     {placeholder}

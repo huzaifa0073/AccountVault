@@ -9,6 +9,7 @@
  * Free inboxes live in the normal temp_mailboxes table with a `free:<hash>`
  * owner, so the existing inbound mail pipeline delivers to them unchanged.
  */
+import { splitStoredSender } from './mail-sender.js';
 
 export const FREE_TEMP_MAIL_TTL_MS = 1000 * 60 * 15; // 15 minutes of receiving
 /** Expired free inboxes stay adoptable (not receiving) for a day after expiry. */
@@ -72,10 +73,12 @@ export function freeMessagesView(rows = [], readable = FREE_TEMP_MAIL_READABLE_M
   const sorted = [...rows].sort((a, b) => String(a.received_at).localeCompare(String(b.received_at)));
   return sorted.map((row, index) => {
     if (index < readable) {
+      const sender = splitStoredSender(row.from_addr);
       return {
         id: row.id,
         locked: false,
-        from: row.from_addr,
+        from: sender.address,
+        fromName: sender.name,
         subject: row.subject,
         text: String(row.body_text || '').slice(0, FREE_TEMP_MAIL_TEXT_LIMIT),
         code: row.code || null,

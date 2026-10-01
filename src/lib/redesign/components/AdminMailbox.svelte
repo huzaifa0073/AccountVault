@@ -388,7 +388,7 @@
               <div class="mail-row" class:active class:unread class:read={!unread}>
                 <button type="button" class="mail-row-main" on:click={() => selectMessage(message.id)}>
                   <span class="mail-dot" class:on={unread} aria-hidden="true"></span>
-                  <span class="mail-sender">{senderName(message.from)}</span>
+                  <span class="mail-sender">{message.fromName || senderName(message.from)}</span>
                   <span class="mail-time">{formatListDate(message.receivedAt)}</span>
                   <span class="mail-subject">{message.subject || '(no subject)'}</span>
                   <span class="mail-snippet">{previewText(message) || 'No preview'}</span>
@@ -501,7 +501,7 @@
           </div>
           <h3>{selectedMessage.subject || '(no subject)'}</h3>
           <p class="mail-reader-meta">
-            <strong>{senderName(selectedMessage.from)}</strong>
+            <strong>{selectedMessage.fromName || senderName(selectedMessage.from)}</strong>
             <span class="mail-reader-from">{selectedMessage.from || 'unknown'}</span>
             <span>{formatDateTime(selectedMessage.receivedAt)}</span>
           </p>

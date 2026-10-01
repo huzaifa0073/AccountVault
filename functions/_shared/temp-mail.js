@@ -1,4 +1,5 @@
 import { FREE_TEMP_MAIL_ADOPT_GRACE_MS } from './free-temp-mail.js';
+import { cleanSenderName, splitStoredSender } from './mail-sender.js';
 
 export const TEMP_MAIL_TTL_MS = 1000 * 60 * 60 * 24; // 24h default
 export const TEMP_MAIL_KEEP_TTL_MS = 1000 * 60 * 60 * 24 * 90; // 90d for kept/account inboxes
@@ -554,6 +555,23 @@ function headerField(headers, name) {
   return match?.[1]?.trim() || '';
 }
 
+/**
+ * The sender's display name from a raw message's From header, decoded
+ * ("=?UTF-8?Q?Epic_Games?= <a@b.com>" → "Epic Games"), or '' when absent.
+ * @param {string} raw full MIME message
+ * @param {string} [fallback] a From value to use when there is no raw header
+ */
+export function senderNameFromMessage(raw, fallback = '') {
+  const { headers } = splitHeadersAndBody(String(raw || '').slice(0, 64000));
+  const from = (raw ? headerField(headers, 'from') : '') || String(fallback || '');
+  const decoded = repairMojibake(decodeMimeEncodedWords(from)).trim();
+  const angled = decoded.match(/^([\s\S]*?)\s*<[^<>]*>\s*$/);
+  if (angled) return cleanSenderName(angled[1]);
+  // RFC 5322 also allows the older "address (Name)" form.
+  const comment = decoded.match(/^\S+@\S+\s*\(([^()]*)\)\s*$/);
+  return comment ? cleanSenderName(comment[1]) : '';
+}
+
 function attachmentName(headers, contentType) {
   const disposition = headerField(headers, 'Content-Disposition');
   const named =
@@ -862,9 +880,11 @@ export function mailboxPublicView(row, messages = []) {
     } catch {
       attachments = [];
     }
+    const sender = splitStoredSender(message.from_addr);
     return {
       id: message.id,
-      from: message.from_addr,
+      from: sender.address,
+      fromName: sender.name,
       subject: repairMojibake(decodeMimeEncodedWords(message.subject)),
       code: code == null ? null : String(code),
       receivedAt: message.received_at,

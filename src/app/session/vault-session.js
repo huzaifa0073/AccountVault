@@ -41,6 +41,7 @@ import { identifyVaultUser, resetLogRocketSession } from '../../lib/logrocket.js
 import { readFirstTouch } from '../../lib/attribution.js';
 import { forgetTrustedDevice } from '../../lib/trustedDevice.js';
 import { cachedVaultForUser, mayOpenCachedVault } from './local-vault-owner.js';
+import { clearVaultCreatedThisSession, markVaultCreatedThisSession } from './new-vault-greeting.js';
 
 function createInitialSession() {
   return {
@@ -214,6 +215,7 @@ export function createVaultSession(hooks = {}) {
       profile.set(initialProfile);
       cacheProfile(initialProfile);
       localStorage.removeItem(LEGACY_STORAGE_KEY);
+      markVaultCreatedThisSession();
       finishVaultUnlock(
         currentVaultPayload(initialAccounts, initialProfile),
         encryptedVault,
@@ -386,6 +388,7 @@ export function createVaultSession(hooks = {}) {
       sessionStorage.setItem(SESSION_PIN_KEY, pinCode);
       sessionStorage.setItem(SESSION_AUTH_KEY, authHash);
       localStorage.setItem(USERNAME_KEY, username);
+      markVaultCreatedThisSession();
       accounts.set(initialAccounts);
       selectedId.set(initialAccounts[0]?.id ?? null);
       patch({
@@ -544,6 +547,7 @@ export function createVaultSession(hooks = {}) {
   function lockVault() {
     sessionStorage.removeItem(SESSION_PIN_KEY);
     sessionStorage.removeItem(SESSION_AUTH_KEY);
+    clearVaultCreatedThisSession();
     accounts.set([]);
     profile.set(blankProfile());
     selectedId.set(null);

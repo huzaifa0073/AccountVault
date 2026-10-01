@@ -225,7 +225,9 @@
 
         {#each readable as message (message.id)}
           <article class="min-w-0 rounded-[14px] border border-[var(--color-line)] bg-[var(--color-paper)] p-4">
-            <p class="text-[13px] text-mute">{message.from}</p>
+            <p class="text-[13px] text-mute">
+              {#if message.fromName}<span class="font-medium text-ink-2">{message.fromName}</span> · {/if}{message.from}
+            </p>
             <h3 class="mt-1 text-[16px] font-semibold tracking-[-0.02em] text-ink">{message.subject}</h3>
             {#if message.code}
               <p class="mt-3 flex flex-wrap items-center gap-2 text-[14px] text-ink-2">

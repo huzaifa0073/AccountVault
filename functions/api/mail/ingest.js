@@ -5,9 +5,11 @@ import {
   extractVerificationCode,
   normalizeRecipientAddress,
   sanitizeEmailHtml,
+  senderNameFromMessage,
   serializeAttachments,
   stripHtml
 } from '../../_shared/temp-mail.js';
+import { formatStoredSender } from '../../_shared/mail-sender.js';
 
 function ingestSecret(env) {
   return String(env.MAIL_INGEST_SECRET || '').trim();
@@ -76,13 +78,16 @@ export async function onRequestPost({ request, env }) {
   }
 
   const subject = String(body.subject || '(no subject)').slice(0, 300);
-  const fromAddr =
+  const raw = String(body.raw || '');
+  const fromAddress =
     normalizeRecipientAddress(body.from || body.fromAddr || '') || 'unknown';
+  // The bridge sends a bare address; the display name lives in the raw From header.
+  const fromName = senderNameFromMessage(raw, body.from || body.fromAddr || '');
+  const fromAddr = formatStoredSender(fromName, fromAddress);
 
   let bodyText = '';
   let bodyHtml = '';
   let attachments = [];
-  const raw = String(body.raw || '');
   if (raw) {
     const extracted = extractEmailContent(raw, { maxTextLength: 8000, maxHtmlLength: 180000 });
     bodyText = extracted.text;

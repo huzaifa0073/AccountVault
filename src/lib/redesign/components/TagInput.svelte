@@ -1,3 +1,7 @@
+<script context="module">
+  let tagInputCount = 0;
+</script>
+
 <script>
   import { MAX_ACCOUNT_TAGS, MAX_TAG_LENGTH, validateAccountTag } from '../../../app/tags.js';
   import { IconX } from '../icons.js';
@@ -7,6 +11,10 @@
   export let placeholder = 'Add a tag…';
   export let max = MAX_ACCOUNT_TAGS;
   export let hint = '';
+  /** Accessible name for the text box; the placeholder alone is not a label. */
+  export let label = 'Add a tag';
+
+  const helpId = `rd-tag-input-help-${++tagInputCount}`;
 
   let draft = '';
   let error = '';
@@ -65,14 +73,15 @@
       bind:value={draft}
       placeholder={atLimit ? 'Tag limit reached' : tags.length ? 'Add another…' : placeholder}
       disabled={atLimit}
+      aria-label={label}
       aria-invalid={Boolean(error)}
-      aria-describedby="rd-tag-input-help"
+      aria-describedby={helpId}
       class="h-8 min-w-[120px] flex-1 border-0 bg-transparent px-1.5 text-sm text-ink placeholder:text-mute-2 focus:outline-none"
       on:keydown={onKeydown}
       on:input={() => (error = '')}
     />
   </div>
-  <p id="rd-tag-input-help" class="mt-1.5 flex items-center justify-between gap-2 text-[12px] {atLimit ? 'text-danger' : 'text-mute'}">
+  <p id={helpId} class="mt-1.5 flex items-center justify-between gap-2 text-[12px] {atLimit ? 'text-danger' : 'text-mute'}">
     <span>{atLimit ? `Limit reached. Remove a tag to add another.` : hint || `Up to ${max} tags, ${MAX_TAG_LENGTH} characters each. Press Enter to add.`}</span>
     <span class="shrink-0">{tags.length}/{max}</span>
   </p>

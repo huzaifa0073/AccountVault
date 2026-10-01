@@ -18,6 +18,7 @@
   import ThemeToggle from './ThemeToggle.svelte';
   import { getRedesignTheme } from '../theme.js';
   import { displayPlatformLogo, platformLogoTileClass } from '../../../app/catalog.js';
+  import { sidebarGreeting, vaultCreatedThisSession } from '../../../app/session/new-vault-greeting.js';
   import {
     IconArchive,
     IconCategory,
@@ -113,6 +114,14 @@
   $: activeNavId = navIdFromUrl($page.url);
   $: planLabel = `${planName} plan · ${accountCount} of ${accountLimit}`;
   $: nearLimit = accountLimit > 0 && accountCount / accountLimit >= 0.8;
+  // Paid members manage their plan instead of being asked to upgrade again.
+  $: paidPlan = String(planName || 'Free').trim().toLowerCase() !== 'free';
+
+  let newVault = false;
+  onMount(() => {
+    newVault = vaultCreatedThisSession();
+  });
+  $: greeting = sidebarGreeting(newVault);
 
   function onNavClick(item) {
     if (item?.id === 'all' || item?.id === 'favorites') {
@@ -234,7 +243,7 @@
 
     {#if !collapsed}
       <p class="px-4 pb-3 text-[12px] text-mute">
-        Welcome back, <span class="font-medium text-ink">{userName}</span>
+        {greeting}, <span class="font-medium text-ink">{userName}</span>
       </p>
     {/if}
 
@@ -390,14 +399,25 @@
               label="Vault capacity"
               caption="{accountCount} of {accountLimit}"
             />
-            <button
-              type="button"
-              class="rd-btn-primary mt-3 flex w-full items-center justify-center gap-1.5 rounded-full px-3 py-2 text-[13px] font-medium transition-colors duration-150"
-              on:click={() => dispatch('upgrade')}
-            >
-              <IconSparkles size={15} stroke={1.8} />
-              Upgrade plan
-            </button>
+            {#if paidPlan}
+              <a
+                href="/app/settings?tab=plan"
+                class="mt-3 flex w-full items-center justify-center gap-1.5 rounded-full border border-[var(--color-line)] px-3 py-2 text-[13px] font-medium text-ink transition-colors duration-150 hover:bg-[var(--color-paper-2)]"
+                on:click={() => (mobileOpen = false)}
+              >
+                <IconCrown size={15} stroke={1.8} />
+                Manage plan
+              </a>
+            {:else}
+              <button
+                type="button"
+                class="rd-btn-primary mt-3 flex w-full items-center justify-center gap-1.5 rounded-full px-3 py-2 text-[13px] font-medium transition-colors duration-150"
+                on:click={() => dispatch('upgrade')}
+              >
+                <IconSparkles size={15} stroke={1.8} />
+                Upgrade plan
+              </button>
+            {/if}
           </div>
         </div>
       </div>
@@ -448,15 +468,21 @@
         <MenuItem href="/app/settings" label="Settings" on:click={() => (userMenuOpen = false)}>
           <svelte:fragment slot="icon"><IconSettings size={15} stroke={1.7} /></svelte:fragment>
         </MenuItem>
-        <MenuItem
-          label="Upgrade plan"
-          on:click={() => {
-            userMenuOpen = false;
-            dispatch('upgrade');
-          }}
-        >
-          <svelte:fragment slot="icon"><IconCrown size={15} stroke={1.7} /></svelte:fragment>
-        </MenuItem>
+        {#if paidPlan}
+          <MenuItem href="/app/settings?tab=plan" label="Manage plan" on:click={() => (userMenuOpen = false)}>
+            <svelte:fragment slot="icon"><IconCrown size={15} stroke={1.7} /></svelte:fragment>
+          </MenuItem>
+        {:else}
+          <MenuItem
+            label="Upgrade plan"
+            on:click={() => {
+              userMenuOpen = false;
+              dispatch('upgrade');
+            }}
+          >
+            <svelte:fragment slot="icon"><IconCrown size={15} stroke={1.7} /></svelte:fragment>
+          </MenuItem>
+        {/if}
         <MenuItem
           label="Lock vault"
           on:click={() => {

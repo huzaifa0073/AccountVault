@@ -105,6 +105,7 @@
   $: accountCount = vaultAccounts.length;
   $: accountLimit = Number.isFinite(snap.accountLimit) ? snap.accountLimit : 100;
   $: planName = snap.currentPlan?.name || 'Free';
+  $: paidPlan = String(planName || 'Free').trim().toLowerCase() !== 'free';
   $: userName = snap.currentProfileName || 'Vault';
   $: userAvatar = avatarPreview || avatarUrl || snap.currentProfileAvatar || '';
   $: hasUploadedAvatar = Boolean(avatarPreview) || isDataAvatar(snap.currentProfileAvatar);
@@ -440,7 +441,11 @@
                 </div>
               {:else if activeTab === 'plan'}
                 <p class="mt-1 text-[13px] text-mute">
-                  You are on the {planName} plan. Upgrade for 100 accounts and encrypted cloud sync.
+                  {#if paidPlan}
+                    You are on the {planName} plan, with room for {accountLimit} accounts and encrypted cloud sync.
+                  {:else}
+                    You are on the {planName} plan. Upgrade for 100 accounts and encrypted cloud sync.
+                  {/if}
                 </p>
 
                 <div class="mt-5 rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)] p-5">
@@ -469,15 +474,17 @@
                   </div>
 
                   <div class="mt-4 flex flex-wrap gap-2">
-                    <Button
-                      on:click={() => {
-                        vault.openUpgrade();
-                        paywallOpen = true;
-                      }}
-                    >
-                      <IconSparkles size={16} stroke={1.8} />
-                      Upgrade plan
-                    </Button>
+                    {#if !paidPlan}
+                      <Button
+                        on:click={() => {
+                          vault.openUpgrade();
+                          paywallOpen = true;
+                        }}
+                      >
+                        <IconSparkles size={16} stroke={1.8} />
+                        Upgrade plan
+                      </Button>
+                    {/if}
                     <Button variant="secondary" on:click={() => vault.openBillingPortal()}>
                       Manage billing
                     </Button>

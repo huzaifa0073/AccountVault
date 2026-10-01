@@ -2,6 +2,7 @@ import { json, normalizeUsername, readSession } from '../_shared/auth.js';
 import { canStoreAccountCount, recordVaultUsage } from '../_shared/billing.js';
 import { pinLockedMessage, verifyPinAttempt } from '../_shared/pin-guard.js';
 import { recordSignupSource } from '../_shared/signup-sources.js';
+import { isValidVaultUsername, usernameProblem } from '../../src/lib/username-rules.js';
 
 /** Returns an error response when the PIN is wrong or guessing is locked, else null. */
 async function denyPin(request, env, username, authHash, storedHash, exists = true) {
@@ -18,7 +19,7 @@ async function denyPin(request, env, username, authHash, storedHash, exists = tr
 }
 
 function isValidUserKey(username) {
-  return /^[a-z0-9._-]{3,64}$/.test(username) || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(username);
+  return isValidVaultUsername(username);
 }
 
 function isValidVault(vault) {
@@ -134,7 +135,7 @@ export async function onRequestPost({ request, env }) {
   }
 
   if (!isValidUserKey(username)) {
-    return json({ error: 'Use a valid username or sign in with Google.' }, 400);
+    return json({ error: usernameProblem(username), code: 'invalid_username' }, 400);
   }
 
   if (googleUser && !isSameOriginRequest(request)) {

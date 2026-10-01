@@ -108,14 +108,14 @@
   }
   $: messages = mailbox?.messages || [];
   $: selectedMessage = (mailView === 'sent' ? sentMessages : messages).find((m) => m.id === selectedMessageId) || null;
-  $: selectedSender = senderParts(selectedMessage?.from || '');
+  $: selectedSender = senderParts(selectedMessage?.from || '', selectedMessage?.fromName);
   $: unreadMessages = messages.filter((message) => message.unread).length;
   $: listMessages = mailView === 'sent' ? sentMessages : messages;
   $: visibleMessages = listMessages.filter((message) => {
     if (mailView === 'inbox' && messageFilter === 'unread' && !message.unread) return false;
     const query = messageQuery.trim().toLowerCase();
     if (!query) return true;
-    return [message.subject, message.from, message.to, message.cc, message.bcc, message.preview, message.body]
+    return [message.subject, message.from, message.to, message.cc, message.bcc, message.fromName, message.preview, message.body]
       .some((value) => String(value || '').toLowerCase().includes(query));
   });
   $: if (snap.upgradeOpen) paywallOpen = true;
@@ -506,8 +506,11 @@
     return String(value || '').split(',')[0].trim();
   }
 
-  function senderParts(value) {
+  function senderParts(value, displayName = '') {
     const raw = String(value || '').trim();
+    // The API sends the sender's own display name when the email had one.
+    const name = String(displayName || '').trim();
+    if (name && raw.includes('@') && !raw.includes('<')) return { name, address: raw };
     const match = raw.match(/^(.*?)\s*<([^<>]+)>$/);
     if (match) {
       return {
@@ -783,7 +786,7 @@
             <ul class="tm-message-list">
               {#each visibleMessages as message (message.id)}
                 {@const recipient = firstRecipient(message.to)}
-                {@const sender = mailView === 'sent' ? senderParts(recipient) : senderParts(message.from)}
+                {@const sender = mailView === 'sent' ? senderParts(recipient) : senderParts(message.from, message.fromName)}
                 <li>
                   <button
                     type="button"
