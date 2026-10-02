@@ -14,6 +14,7 @@ export {
   IconBrandInstagram,
   IconCalendar,
   IconCategory,
+  IconChartBar,
   IconCheck,
   IconChevronDown,
   IconChevronLeft,

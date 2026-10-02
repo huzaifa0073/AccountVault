@@ -7,8 +7,7 @@ import {
 } from '../_shared/admin.js';
 import { createAdminLogin, listAdminLogins, revokeAdminLogin } from '../_shared/admin-password.js';
 
-const ADMIN_LOGIN_ACTIONS = new Set(['listAdminLogins', 'createAdminLogin', 'revokeAdminLogin']);
-import { summarizeSignupSources } from '../_shared/signup-sources.js';
+import { growthReport, summarizeSignupSources } from '../_shared/signup-sources.js';
 import { ensureUserArchive, setUserArchive } from '../_shared/admin-user-list.js';
 import {
   adminEmailsList,
@@ -70,6 +69,8 @@ import {
   setTicketStatus
 } from '../_shared/support.js';
 
+const ADMIN_LOGIN_ACTIONS = new Set(['listAdminLogins', 'createAdminLogin', 'revokeAdminLogin']);
+
 /** Support desk actions. Returns null for non-support actions. */
 async function handleSupportAction(env, admin, action, body) {
   if (action === 'supportUnread') return { ok: true, unreadCount: await adminUnreadCount(env) };
@@ -104,6 +105,8 @@ function adminReadCacheKey(action, body, email) {
       return `admin:me:${email}`;
     case 'stats':
       return 'admin:stats';
+    case 'growth':
+      return `admin:growth:${body.days || ''}`;
     case 'signupSources':
       return `admin:signups:${body.days || ''}`;
     case 'listUsers':
@@ -136,7 +139,7 @@ function adminReadCacheKey(action, body, email) {
 }
 
 function adminReadTtl(action) {
-  if (action === 'stats' || action === 'signupSources' || action === 'listSharedAccounts') return ADMIN_STATS_TTL_MS;
+  if (action === 'stats' || action === 'growth' || action === 'signupSources' || action === 'listSharedAccounts') return ADMIN_STATS_TTL_MS;
   if (action === 'supportUnread' || action === 'supportTickets' || action === 'supportTicket') return ADMIN_STATS_TTL_MS;
   return ADMIN_LIST_TTL_MS;
 }
@@ -160,6 +163,7 @@ async function computeAdminRead(env, admin, action, body) {
   const ownerBypass = !admin.delegated && isOwnerIdentity(env, admin.email);
 
   if (action === 'stats') return { ok: true, stats: await loadStats(env) };
+  if (action === 'growth') return { ok: true, ...(await growthReport(env, { days: body.days })) };
   if (action === 'signupSources') return { ok: true, ...(await summarizeSignupSources(env, { days: body.days })) };
   if (action === 'listUsers') {
     const listing = await listUsers(env, {

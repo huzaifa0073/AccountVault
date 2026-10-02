@@ -15,6 +15,7 @@ export const SUPPORT_D1_READS_PER_MINUTE = 8;
 export const ADMIN_READ_ACTIONS = new Set([
   'me',
   'stats',
+  'growth',
   'signupSources',
   'listUsers',
   'listPermanentMailboxes',

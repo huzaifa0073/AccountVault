@@ -18,6 +18,7 @@
   import AdminSupportSummary from '../components/support/AdminSupportSummary.svelte';
   import AdminPasswordSignIn from '../components/AdminPasswordSignIn.svelte';
   import AdminEmergencyLogins from '../components/AdminEmergencyLogins.svelte';
+  import AdminGrowth from '../components/AdminGrowth.svelte';
   import ThemeToggle from '../components/ThemeToggle.svelte';
   import { getRedesignTheme } from '../theme.js';
   import { adminSupportUnread } from '$lib/support-client.js';
@@ -1211,6 +1212,8 @@
           <p class="mt-1 text-[11px] text-mute">Temp mailboxes: {stats?.tempMailboxes ?? '—'}</p>
         </div>
       </section>
+
+      <AdminGrowth />
 
       <AdminSupportSummary />
 
