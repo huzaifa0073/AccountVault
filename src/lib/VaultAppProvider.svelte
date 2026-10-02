@@ -498,6 +498,7 @@
       rememberedPin: launch.rememberedPin,
       loadCloudIdentity,
       loadBillingStatus,
+      billingResult: launch.billingResult,
       normalizedCloudUsername,
       sessionStore,
       setupGoogleVault: () => vaultSession.setupGoogleVault(),

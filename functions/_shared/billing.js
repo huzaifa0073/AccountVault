@@ -20,6 +20,30 @@ export function isPaidPlan(plan) {
 
 const ACTIVE_STATUSES = new Set(['active', 'trialing']);
 
+/** Stripe statuses that unlock Premium / Pro in getEntitlement. */
+export function isEntitledBillingStatus(status) {
+  return ACTIVE_STATUSES.has(status);
+}
+
+/**
+ * True when the vault already has a real Stripe subscription (not an admin
+ * complimentary `comp:` row). Used to skip a second Premium yearly trial.
+ */
+export function hasRealStripeSubscription(subscription) {
+  const id = String(subscription?.stripe_subscription_id || '').trim();
+  return Boolean(id) && !id.startsWith('comp:');
+}
+
+/**
+ * Checkout Session `payment_status` is not a subscription status.
+ * Trial checkouts complete with `no_payment_required`, not `paid`.
+ */
+export function statusFromCheckoutPayment(paymentStatus) {
+  if (paymentStatus === 'paid') return 'active';
+  if (paymentStatus === 'no_payment_required') return 'trialing';
+  return 'incomplete';
+}
+
 /** Automatic complimentary Premium via FREE_PREMIUM_ALLOWLIST / COMPED_USERS. */
 function isFreePremiumIdentity(env, userId) {
   return identityMatchesAllowlist(
@@ -125,7 +149,7 @@ export async function getEntitlement(env, userId) {
       .first()
   ]);
 
-  const paid = subscription && ACTIVE_STATUSES.has(subscription.status);
+  const paid = subscription && isEntitledBillingStatus(subscription.status);
   let plan = paid && (subscription.plan === 'premium' || subscription.plan === 'pro')
     ? subscription.plan
     : 'free';
@@ -227,8 +251,13 @@ export async function upsertSubscription(env, values) {
       stripe_customer_id = COALESCE(excluded.stripe_customer_id, vault_subscriptions.stripe_customer_id),
       stripe_subscription_id = COALESCE(excluded.stripe_subscription_id, vault_subscriptions.stripe_subscription_id),
       plan = excluded.plan,
-      status = excluded.status,
-      current_period_end = excluded.current_period_end,
+      status = CASE
+        WHEN vault_subscriptions.status IN ('active', 'trialing')
+         AND excluded.status IN ('incomplete', 'inactive')
+        THEN vault_subscriptions.status
+        ELSE excluded.status
+      END,
+      current_period_end = COALESCE(excluded.current_period_end, vault_subscriptions.current_period_end),
       cancel_at_period_end = excluded.cancel_at_period_end,
       updated_at = excluded.updated_at`)
     .bind(
@@ -242,4 +271,39 @@ export async function upsertSubscription(env, values) {
       new Date().toISOString()
     )
     .run();
+}
+
+/**
+ * Apply a Checkout Session to vault_subscriptions without clobbering a
+ * later (or earlier) `customer.subscription.*` event that already entitled
+ * the user. Checkout objects have no period end and used to write
+ * `incomplete` for trial (`no_payment_required`) sessions.
+ */
+export async function upsertCheckoutSubscription(env, values) {
+  await ensureBillingTables(env);
+  const existing = await env.DB.prepare(
+    `SELECT status FROM vault_subscriptions WHERE user_id = ?`
+  )
+    .bind(values.userId)
+    .first();
+
+  if (existing && isEntitledBillingStatus(existing.status)) {
+    await env.DB.prepare(
+      `UPDATE vault_subscriptions
+       SET stripe_customer_id = COALESCE(?, stripe_customer_id),
+           stripe_subscription_id = COALESCE(?, stripe_subscription_id),
+           updated_at = ?
+       WHERE user_id = ?`
+    )
+      .bind(
+        values.customerId || null,
+        values.subscriptionId || null,
+        new Date().toISOString(),
+        values.userId
+      )
+      .run();
+    return;
+  }
+
+  await upsertSubscription(env, values);
 }

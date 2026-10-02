@@ -243,16 +243,33 @@ test('crawler-critical fallbacks for robots and IndexNow stay 200', async () => 
   assert.equal(isValidSitemapXml(wrapped.body), true);
 });
 
-test('middleware still 301s www vault URLs to the apex homepage', async () => {
-  const response = await middlewareOnRequest(
+test('middleware 301s www app/admin URLs to the apex homepage, but keeps signup query', async () => {
+  const app = await middlewareOnRequest(
     mockContext({
       host: 'www.loginscout.com',
-      pathname: '/login',
+      pathname: '/app',
       next: async () => new Response('nope', { status: 500 })
     })
   );
-  assert.equal(response.status, 301);
-  assert.equal(response.headers.get('location'), 'https://loginscout.com/');
+  assert.equal(app.status, 301);
+  assert.equal(app.headers.get('location'), 'https://loginscout.com/');
+
+  const signup = marketingApexRedirect(
+    new URL('https://www.loginscout.com/signup?utm_source=tiktok&plan=premium')
+  );
+  assert.equal(signup?.href, 'https://loginscout.com/signup?utm_source=tiktok&plan=premium');
+  assert.equal(
+    marketingApexRedirect(new URL('https://www.loginscout.com/login'))?.href,
+    'https://loginscout.com/login'
+  );
+  assert.equal(
+    marketingApexRedirect(new URL('https://www.loginscout.com/password-generator?utm=x'))?.href,
+    'https://loginscout.com/password-generator?utm=x'
+  );
+  assert.equal(
+    marketingApexRedirect(new URL('https://www.loginscout.com/guides/burner-sms-for-game-signups'))?.href,
+    'https://loginscout.com/guides/burner-sms-for-game-signups'
+  );
 });
 
 test('www and trailing-slash marketing URLs 301 to apex without a slash in one hop', () => {
