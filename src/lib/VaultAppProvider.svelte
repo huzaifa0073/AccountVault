@@ -201,10 +201,12 @@
   const {
     billing: billingStore,
     billingLoading: billingLoadingStore,
+    billingReady: billingReadyStore,
     billingBusy: billingBusyStore,
     billingMessage: billingMessageStore,
     upgradeOpen: upgradeOpenStore,
     loadBillingStatus,
+    resetBilling,
     openUpgrade,
     closeUpgrade,
     beginCheckout,
@@ -418,6 +420,7 @@
   $: sidePanelActive = $sidePanelActiveStore;
   $: billing = $billingStore;
   $: billingLoading = $billingLoadingStore;
+  $: billingReady = $billingReadyStore;
   $: billingBusy = $billingBusyStore;
   $: billingMessage = $billingMessageStore;
   $: upgradeOpen = $upgradeOpenStore;
@@ -445,6 +448,7 @@
   } = $sessionStore);
 
   function resetUiAfterLock() {
+    resetBilling();
     form = blankForm();
     platformQuery = '';
     platformFieldError = '';
@@ -498,6 +502,7 @@
       rememberedPin: launch.rememberedPin,
       loadCloudIdentity,
       loadBillingStatus,
+      billingResult: launch.billingResult,
       normalizedCloudUsername,
       sessionStore,
       setupGoogleVault: () => vaultSession.setupGoogleVault(),
@@ -1038,6 +1043,7 @@
     sidePanelActive,
     billing,
     billingLoading,
+    billingReady,
     billingBusy,
     billingMessage,
     upgradeOpen,

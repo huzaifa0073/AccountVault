@@ -32,6 +32,7 @@ function initialBilling() {
 export function createBillingController({ getCredentials, getReturnTo = () => 'settings' }) {
   const billing = writable(initialBilling());
   const billingLoading = writable(false);
+  const billingReady = writable(false);
   const billingBusy = writable('');
   const billingMessage = writable('');
   const upgradeOpen = writable(false);
@@ -48,15 +49,24 @@ export function createBillingController({ getCredentials, getReturnTo = () => 's
       if (message.includes('Payment received') && next.plan !== 'free') {
         billingMessage.set(`${PLAN_DETAILS[next.plan]?.name || 'Paid'} is active.`);
       }
+      return next;
     } catch (error) {
       billingMessage.set(
         error.status === 503
           ? 'Billing setup is not finished yet. Your vault remains on the Free plan.'
           : 'Could not refresh your plan. Try again shortly.'
       );
+      return get(billing);
     } finally {
       billingLoading.set(false);
+      billingReady.set(true);
     }
+  }
+
+  function resetBilling() {
+    billing.set(initialBilling());
+    billingReady.set(false);
+    billingLoading.set(false);
   }
 
   function openUpgrade() {
@@ -79,10 +89,17 @@ export function createBillingController({ getCredentials, getReturnTo = () => 's
         interval,
         returnTo: getReturnTo()
       });
+      if (!checkout?.url) {
+        billingMessage.set('Checkout could not start. Try again.');
+        billingBusy.set('');
+        return false;
+      }
       window.location.assign(checkout.url);
+      return true;
     } catch (error) {
       billingMessage.set(error.message);
       billingBusy.set('');
+      return false;
     }
   }
 
@@ -105,11 +122,13 @@ export function createBillingController({ getCredentials, getReturnTo = () => 's
   return {
     billing,
     billingLoading,
+    billingReady,
     billingBusy,
     billingMessage,
     upgradeOpen,
     billingInterval,
     loadBillingStatus,
+    resetBilling,
     openUpgrade,
     closeUpgrade,
     beginCheckout,

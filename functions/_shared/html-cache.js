@@ -18,6 +18,22 @@ export function isVaultPath(pathname) {
 }
 
 /**
+ * www → apex still collapses these app shells to `/` so Google is not sent
+ * onto a noindex vault URL. Signup, login, onboarding, and public marketing
+ * pages keep their path and query (ads land on `/signup?plan=premium`).
+ * @param {string} pathname
+ */
+export function isCollapsedWwwPath(pathname) {
+  const path = String(pathname || '').split('?')[0];
+  return (
+    path === '/app' ||
+    path.startsWith('/app/') ||
+    path === '/admin' ||
+    path.startsWith('/admin/')
+  );
+}
+
+/**
  * X-Robots-Tag for HTML. Preview hosts stay noindex everywhere; production
  * vault/auth shells stay noindex even when `_headers` is stripped by the HTML
  * middleware rewrite.

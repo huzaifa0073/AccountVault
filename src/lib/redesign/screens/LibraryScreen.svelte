@@ -65,6 +65,9 @@
   let paywallOpen = false;
   let importOpen = false;
   let toast = '';
+  /** @type {'ok' | 'info' | 'danger'} */
+  let toastTone = 'ok';
+  let checkoutError = '';
   let saveBusy = false;
   const logoHydrateIds = new Set();
 
@@ -176,9 +179,15 @@
     }, PANEL_MS);
   }
 
-  // Runs once, when the vault first opens on this page. Deferred past this update because the
-  // rail block above only reacts to formOpen changes made outside reactive statements.
-  $: if (browser && !arrivalChecked && snap.isUnlocked) {
+  // Runs once, when the vault first opens on this page. If a leftover Premium
+  // intent is waiting, delay until billing has loaded so the default Free plan
+  // cannot start a second checkout for someone who is already Premium.
+  $: if (
+    browser &&
+    !arrivalChecked &&
+    snap.isUnlocked &&
+    (!readCheckoutIntent() || snap.billingReady)
+  ) {
     arrivalChecked = true;
     void tick().then(handleArrival);
   }
@@ -187,12 +196,12 @@
     // Picked Premium or the free trial before signing up: continue straight to that checkout.
     const intent = readCheckoutIntent();
     if (intent) {
-      clearCheckoutIntent();
       const plan = snap.billing?.plan;
       if (plan !== 'premium' && plan !== 'pro') {
-        void vault.beginCheckout('premium', intent.interval);
+        void startIntentCheckout(intent);
         return; // a free-tool draft waits in its tab until the visitor comes back
       }
+      clearCheckoutIntent();
     }
     // Arriving from a free tool, or from an "add your first account" link (?add=1 or #add-entry):
     // open the add form, filled with anything the visitor made before signing up.
@@ -208,6 +217,23 @@
       }
     }
     if (draft || askedToAdd) openAdd(draft);
+  }
+
+  async function startIntentCheckout(intent) {
+    const started = await vault.beginCheckout('premium', intent.interval);
+    if (started) {
+      clearCheckoutIntent();
+      checkoutError = '';
+      return true;
+    }
+    checkoutError = snap.billingMessage || 'Could not start Premium checkout. Try again.';
+    flash(checkoutError, 'danger');
+    return false;
+  }
+
+  function retryCheckout() {
+    const intent = readCheckoutIntent();
+    if (intent) void startIntentCheckout(intent);
   }
 
   function closePanels() {
@@ -280,9 +306,13 @@
     if (changed) await vault.flushPendingAccountEdits?.();
   }
 
-  function flash(message) {
+  function flash(message, tone = 'ok') {
+    toastTone = tone;
     toast = message;
-    setTimeout(() => (toast = ''), 2200);
+    setTimeout(() => {
+      toast = '';
+      toastTone = 'ok';
+    }, tone === 'danger' ? 4200 : 2200);
   }
 
   function setLayout(value) {
@@ -454,6 +484,18 @@
     </div>
   </header>
 
+  {#if checkoutError}
+    <div
+      class="mx-5 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[color-mix(in_oklab,var(--color-danger)_35%,var(--color-line))] bg-[color-mix(in_oklab,var(--color-danger)_8%,var(--color-paper))] px-4 py-3"
+      role="alert"
+    >
+      <p class="min-w-0 text-[13px] text-ink">{checkoutError}</p>
+      <Button variant="secondary" size="sm" disabled={Boolean(snap.billingBusy)} on:click={retryCheckout}>
+        Retry checkout
+      </Button>
+    </div>
+  {/if}
+
   <div class="flex min-h-0 flex-1">
     <div class="min-w-0 flex-1 overflow-y-auto px-5 py-5">
       <div
@@ -616,4 +658,4 @@
   }}
 />
 
-<Toast message={toast} />
+<Toast message={toast} tone={toastTone} />

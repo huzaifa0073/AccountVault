@@ -17,7 +17,7 @@ function replaceCleanQuery(authParams) {
 
 /**
  * Synchronous launch UI + query-param handling.
- * @returns {{ theme: string, sidebarOpen: boolean, onboardingRoute: boolean, onboardingStartStep: number, rememberedPin: string | null }}
+ * @returns {{ theme: string, sidebarOpen: boolean, onboardingRoute: boolean, onboardingStartStep: number, rememberedPin: string | null, billingResult: string | null }}
  */
 export function prepareAppLaunch({ initFromStorage, setAuthError, setBillingMessage, setSyncStatus }) {
   const theme = readInitialTheme();
@@ -53,7 +53,48 @@ export function prepareAppLaunch({ initFromStorage, setAuthError, setBillingMess
     replaceCleanQuery(authParamsForReset);
   }
 
-  return { theme, sidebarOpen, rememberedPin, ...onboarding };
+  return { theme, sidebarOpen, rememberedPin, billingResult, ...onboarding };
+}
+
+/** How often we re-read plan status after Stripe returns `billing=success`. */
+export const BILLING_SUCCESS_POLL_ATTEMPTS = 5;
+export const BILLING_SUCCESS_POLL_DELAY_MS = 800;
+
+function defaultWait(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function planIsPaid(status) {
+  return status?.plan === 'premium' || status?.plan === 'pro';
+}
+
+/**
+ * Re-fetch billing a few times so a slow trial webhook can land without a reload.
+ * Stops early once the plan is paid. Inject `wait` in tests.
+ */
+export async function pollBillingStatus(
+  loadBillingStatus,
+  {
+    attempts = BILLING_SUCCESS_POLL_ATTEMPTS,
+    delayMs = BILLING_SUCCESS_POLL_DELAY_MS,
+    wait = defaultWait,
+    isPaid = planIsPaid
+  } = {}
+) {
+  let last = null;
+  const total = Math.max(1, Number(attempts) || 1);
+  for (let index = 0; index < total; index += 1) {
+    last = await loadBillingStatus();
+    if (isPaid(last)) return last;
+    if (index < total - 1) await wait(delayMs);
+  }
+  return last;
+}
+
+/** One status read, or a bounded poll after a successful Stripe return. */
+export function startBillingRefresh(loadBillingStatus, billingResult, options) {
+  if (billingResult === 'success') return pollBillingStatus(loadBillingStatus, options);
+  return loadBillingStatus();
 }
 
 /** Async cloud identity / remembered-PIN unlock after prepareAppLaunch. */
@@ -61,6 +102,7 @@ export async function bootVaultIdentity({
   rememberedPin,
   loadCloudIdentity,
   loadBillingStatus,
+  billingResult,
   normalizedCloudUsername,
   sessionStore,
   setupGoogleVault,
@@ -70,7 +112,7 @@ export async function bootVaultIdentity({
 }) {
   try {
     await loadCloudIdentity();
-    if (normalizedCloudUsername()) loadBillingStatus();
+    if (normalizedCloudUsername()) void startBillingRefresh(loadBillingStatus, billingResult);
     const boot = get(sessionStore);
     if (boot.accessEmail) {
       sessionStorage.removeItem(SESSION_PIN_KEY);

@@ -16,16 +16,27 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
 /** Minimal D1 over node:sqlite: prepare/bind/first/all/run and transactional batch. */
 function d1(db) {
+  const expand = (sql, args = []) => {
+    const values = [];
+    const rewritten = String(sql).replace(/\?(\d+)/g, (_, n) => {
+      values.push(args[Number(n) - 1]);
+      return '?';
+    });
+    return { sql: rewritten, values: values.length ? values : args };
+  };
   const statement = (sql, args = []) => ({
     bind: (...next) => statement(sql, next),
     async first() {
-      return db.prepare(sql).get(...args) ?? null;
+      const q = expand(sql, args);
+      return db.prepare(q.sql).get(...q.values) ?? null;
     },
     async all() {
-      return { results: db.prepare(sql).all(...args) };
+      const q = expand(sql, args);
+      return { results: db.prepare(q.sql).all(...q.values) };
     },
     async run() {
-      const info = db.prepare(sql).run(...args);
+      const q = expand(sql, args);
+      const info = db.prepare(q.sql).run(...q.values);
       return { meta: { changes: Number(info.changes) } };
     }
   });

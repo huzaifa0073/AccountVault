@@ -93,7 +93,9 @@ export { animateFavoriteButton } from './favorite-animation.js';
 export {
   prepareAppLaunch,
   bootVaultIdentity,
-  attachAppRuntimeListeners
+  attachAppRuntimeListeners,
+  pollBillingStatus,
+  startBillingRefresh
 } from './boot.js';
 
 export { googleAuthErrorMessage, summarizeCloudBackup } from './auth-messages.js';

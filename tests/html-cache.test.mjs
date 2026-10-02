@@ -6,6 +6,7 @@ import {
   VAULT_ROBOTS_TAG,
   htmlCacheControl,
   htmlRobotsTag,
+  isCollapsedWwwPath,
   isVaultPath
 } from '../functions/_shared/html-cache.js';
 
@@ -23,6 +24,18 @@ test('vault HTML always gets X-Robots-Tag noindex, marketing production does not
   assert.equal(htmlRobotsTag('/pricing'), null);
   assert.equal(htmlRobotsTag('/guides/burner-sms-for-game-signups'), null);
   assert.equal(htmlRobotsTag('/pricing', { previewHost: true }), VAULT_ROBOTS_TAG);
+});
+
+test('www collapse is only for app and admin shells, not signup or login', () => {
+  assert.equal(isCollapsedWwwPath('/app'), true);
+  assert.equal(isCollapsedWwwPath('/app/settings'), true);
+  assert.equal(isCollapsedWwwPath('/admin'), true);
+  assert.equal(isCollapsedWwwPath('/admin/users'), true);
+  assert.equal(isCollapsedWwwPath('/signup'), false);
+  assert.equal(isCollapsedWwwPath('/login'), false);
+  assert.equal(isCollapsedWwwPath('/onboarding'), false);
+  assert.equal(isCollapsedWwwPath('/password-generator'), false);
+  assert.equal(isCollapsedWwwPath('/guides/burner-sms-for-game-signups'), false);
 });
 
 test('public marketing HTML can be cached briefly', () => {
