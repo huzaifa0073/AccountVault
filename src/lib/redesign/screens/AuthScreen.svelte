@@ -10,6 +10,7 @@
   import PasswordField from '../components/PasswordField.svelte';
   import { isBillingInterval, readCheckoutIntent, saveCheckoutIntent } from '../pricing.js';
   import { usernameProblem } from '../../username-rules.js';
+  import { takeAccountDeletedNotice } from '../../../app/session/account-wipe.js';
   import {
     IconAlertTriangle,
     IconArrowRight,
@@ -123,7 +124,10 @@
     }
   }
 
+  let accountDeleted = false;
+
   onMount(() => {
+    accountDeleted = takeAccountDeletedNotice(sessionStorage);
     reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (readMethod() === 'pin') pinOpen = true;
     // A direct /signup?plan=premium link (ads, emails) counts as picking Premium on /pricing.
@@ -237,6 +241,13 @@
           <h1 id="rd-auth-title" class="auth-title">{title}</h1>
           <p class="auth-subtitle">{subtitle}</p>
         </header>
+
+        {#if accountDeleted}
+          <p class="auth-deleted-notice" role="status">
+            <IconCheck size={15} stroke={2.4} />
+            Your account and all of its data were permanently deleted.
+          </p>
+        {/if}
 
         {#if googleEmail}
           <div class="auth-identity">
@@ -553,6 +564,18 @@
     margin-top: 6px;
     color: var(--color-mute);
     font-size: 14.5px;
+  }
+
+  .auth-deleted-notice {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border: 1px solid color-mix(in oklab, var(--color-accent, #3fb950) 40%, transparent);
+    border-radius: var(--radius-md);
+    background: color-mix(in oklab, var(--color-accent, #3fb950) 10%, transparent);
+    padding: 10px 12px;
+    color: var(--color-ink);
+    font-size: 13px;
   }
 
   .auth-methods {

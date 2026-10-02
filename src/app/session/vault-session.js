@@ -42,6 +42,7 @@ import { readFirstTouch } from '../../lib/attribution.js';
 import { forgetTrustedDevice } from '../../lib/trustedDevice.js';
 import { cachedVaultForUser, mayOpenCachedVault } from './local-vault-owner.js';
 import { clearVaultCreatedThisSession, markVaultCreatedThisSession } from './new-vault-greeting.js';
+import { wipeLocalAccountData } from './account-wipe.js';
 
 function createInitialSession() {
   return {
@@ -800,6 +801,67 @@ export function createVaultSession(hooks = {}) {
    * @param {{ currentPinCode: string, newPinCode: string, confirmNewPinCode: string }} pins
    * @returns {Promise<{ message: string, ok: boolean }>}
    */
+  /**
+   * Permanently deletes the account on the server (cancelling billing), then
+   * wipes it from this browser and locks.
+   * @returns {Promise<{ ok: boolean, message: string }>}
+   */
+  async function deleteUserAccount({ pinCode = '', confirmation = '' } = {}) {
+    const { accessEmail } = snapshot();
+    const username = normalizedCloudUsername();
+    if (String(confirmation).trim() !== 'DELETE') return { ok: false, message: 'Type DELETE to confirm.' };
+    const payload = { confirm: 'DELETE' };
+    if (!accessEmail) {
+      if (!username) return { ok: false, message: 'Sign in again before deleting your account.' };
+      if (!/^\d{4}$/.test(String(pinCode))) return { ok: false, message: 'Enter your 4-digit PIN.' };
+      payload.username = username;
+      payload.authHash = await authHashFor(username, String(pinCode));
+    }
+
+    // Nothing queued may write the vault back after it is gone.
+    clearTimeout(accountSaveTimer);
+    accountSaveTimer = null;
+    pendingAccountSnapshot = null;
+    await vaultWriteQueue.catch(() => undefined);
+
+    let data = {};
+    try {
+      const response = await fetch('/api/account/delete', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify(payload)
+      });
+      data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        return { ok: false, message: data.error || 'Account deletion failed. Nothing was deleted.' };
+      }
+    } catch {
+      return { ok: false, message: "We couldn't reach LoginScout, so nothing was deleted. Check your connection." };
+    }
+
+    clearPendingCloudSync();
+    wipeLocalAccountData({
+      local: localStorage,
+      session: sessionStorage,
+      usernames: [username, accessEmail, cachedProfileKey()]
+    });
+    if (accessEmail) await forgetTrustedDevice(accessEmail).catch(() => undefined);
+    resetLogRocketSession();
+    patch({
+      cloudUsername: '',
+      accessEmail: '',
+      accessProvider: '',
+      accessProfileName: '',
+      accessAvatarUrl: '',
+      vaultMode: 'setup',
+      forceCloudUnlock: false,
+      syncStatus: ''
+    });
+    lockVault();
+    return { ok: true, message: 'Your account was deleted.' };
+  }
+
   async function changePin({ currentPinCode, newPinCode, confirmNewPinCode }) {
     const username = normalizedCloudUsername();
 
@@ -1122,6 +1184,7 @@ export function createVaultSession(hooks = {}) {
     saveProfile,
     clearProfilePicture,
     changePin,
+    deleteUserAccount,
     resolveVaultConflict,
     syncCloudVault,
     refreshVaultFromCloud,

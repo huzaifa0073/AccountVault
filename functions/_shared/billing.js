@@ -181,19 +181,28 @@ export async function canStoreAccountCount(env, userId, accountCount) {
 }
 
 export async function stripeRequest(env, path, params) {
+  return stripeApi(env, 'POST', path, params);
+}
+
+/** Any Stripe call; GET/DELETE params go in the query string. */
+export async function stripeApi(env, method, path, params = {}) {
   if (!env.STRIPE_SECRET_KEY) {
     const error = new Error('Stripe billing is not configured yet.');
     error.status = 503;
     throw error;
   }
 
-  const response = await fetch(`https://api.stripe.com/v1/${path}`, {
-    method: 'POST',
+  const query = new URLSearchParams(params);
+  const hasBody = method === 'POST';
+  const search = hasBody ? '' : query.toString();
+  const url = `https://api.stripe.com/v1/${path}${search ? `?${search}` : ''}`;
+  const response = await fetch(url, {
+    method,
     headers: {
       authorization: `Bearer ${env.STRIPE_SECRET_KEY}`,
-      'content-type': 'application/x-www-form-urlencoded'
+      ...(hasBody ? { 'content-type': 'application/x-www-form-urlencoded' } : {})
     },
-    body: new URLSearchParams(params)
+    ...(hasBody ? { body: query } : {})
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {

@@ -74,6 +74,17 @@ function subscriptionValues(object, env) {
   };
 }
 
+/** A finished subscription whose LoginScout account no longer exists. */
+export async function isEndedForMissingAccount(env, event, values) {
+  const ended = event.type === 'customer.subscription.deleted' || ['canceled', 'incomplete_expired'].includes(values.status);
+  if (!ended) return false;
+  const user = await env.DB.prepare('SELECT 1 AS found FROM vault_users WHERE username = ?')
+    .bind(String(values.userId).trim().toLowerCase())
+    .first()
+    .catch(() => ({ found: 1 }));
+  return !user;
+}
+
 export async function onRequestPost({ request, env }) {
   const payload = await request.text();
   const valid = await verifyStripeSignature(payload, request.headers.get('stripe-signature'), env.STRIPE_WEBHOOK_SECRET);
@@ -111,7 +122,11 @@ export async function onRequestPost({ request, env }) {
 
   if (event.type === 'customer.subscription.created' || event.type === 'customer.subscription.updated' || event.type === 'customer.subscription.deleted') {
     const values = subscriptionValues(object, env);
-    if (isPrivateNumberAddon(object, env)) {
+    if (values.userId && (await isEndedForMissingAccount(env, event, values))) {
+      // The account was deleted (deletion cancels the subscription): don't recreate its billing row.
+      const table = isPrivateNumberAddon(object, env) ? 'phone_number_subscriptions' : 'vault_subscriptions';
+      await env.DB.prepare(`DELETE FROM ${table} WHERE user_id = ?`).bind(values.userId).run().catch(() => null);
+    } else if (isPrivateNumberAddon(object, env)) {
       if (values.userId) await upsertPrivateNumberSubscription(env, values);
     } else if (values.userId) await upsertSubscription(env, values);
   }

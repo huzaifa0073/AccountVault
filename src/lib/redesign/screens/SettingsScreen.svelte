@@ -20,6 +20,7 @@
   import PasswordField from '../components/PasswordField.svelte';
   import ProgressBar from '../components/ProgressBar.svelte';
   import Toast from '../components/Toast.svelte';
+  import DeleteAccountDialog from '../panels/DeleteAccountDialog.svelte';
   import ImportVaultDialog from '../panels/ImportVaultDialog.svelte';
   import PaywallDialog from '../panels/PaywallDialog.svelte';
   import { compressAvatarDataUrl } from '../../../app/ui/profile-image.js';
@@ -38,6 +39,7 @@
     IconShieldLock,
     IconSparkles,
     IconSun,
+    IconTrash,
     IconUpload,
     IconUser,
     IconWorld
@@ -58,6 +60,7 @@
   /** @type {'general' | 'profile' | 'plan' | 'security' | 'appearance' | 'data' | 'support' | 'session'} */
   let activeTab = 'general';
   let sidebarOpen = false;
+  let deleteOpen = false;
   let paywallOpen = false;
   let importOpen = false;
   let toast = '';
@@ -578,6 +581,21 @@
                     </Button>
                   </div>
                 </div>
+
+                <div
+                  class="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-[var(--radius-lg)] border border-[color-mix(in_oklab,var(--color-danger)_35%,transparent)] bg-[var(--color-paper)] px-4 py-3.5"
+                >
+                  <div>
+                    <p class="text-[14px] font-medium text-danger">Delete account</p>
+                    <p class="mt-0.5 text-[13px] text-mute">
+                      Permanently erase your vault, inboxes, numbers and tickets{paidPlan ? ', and cancel your subscription' : ''}.
+                    </p>
+                  </div>
+                  <Button variant="danger" size="sm" on:click={() => (deleteOpen = true)}>
+                    <IconTrash size={15} stroke={1.7} />
+                    Delete account
+                  </Button>
+                </div>
               {:else if activeTab === 'support'}
                 <SupportPanel credentials={snap.mailCredentials || {}} />
               {:else if activeTab === 'session'}
@@ -623,6 +641,13 @@
     vault.closeUpgrade();
   }}
   on:checkout={(e) => vault.beginCheckout('premium', e.detail)}
+/>
+
+<DeleteAccountDialog
+  bind:open={deleteOpen}
+  googleAccount={Boolean(snap.accessEmail)}
+  identity={identity}
+  {paidPlan}
 />
 
 <ImportVaultDialog
