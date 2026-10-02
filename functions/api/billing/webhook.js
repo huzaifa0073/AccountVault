@@ -2,6 +2,8 @@ import { addNumberCredits, ensureAdminOpsTables } from '../../_shared/admin-ops.
 import {
   ensureBillingTables,
   planFromPriceId,
+  statusFromCheckoutPayment,
+  upsertCheckoutSubscription,
   upsertSubscription
 } from '../../_shared/billing.js';
 import { json } from '../../_shared/auth.js';
@@ -107,15 +109,15 @@ export async function onRequestPost({ request, env }) {
         userId,
         customerId: typeof object.customer === 'string' ? object.customer : object.customer?.id,
         subscriptionId: typeof object.subscription === 'string' ? object.subscription : object.subscription?.id,
-        status: object.payment_status === 'paid' ? 'active' : 'incomplete'
+        status: statusFromCheckoutPayment(object.payment_status)
       });
     } else if (userId) {
-      await upsertSubscription(env, {
+      await upsertCheckoutSubscription(env, {
         userId,
         customerId: typeof object.customer === 'string' ? object.customer : object.customer?.id,
         subscriptionId: typeof object.subscription === 'string' ? object.subscription : object.subscription?.id,
         plan: object.metadata?.plan || 'premium',
-        status: object.payment_status === 'paid' ? 'active' : 'incomplete'
+        status: statusFromCheckoutPayment(object.payment_status)
       });
     }
   }

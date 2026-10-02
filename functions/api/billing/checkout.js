@@ -1,11 +1,52 @@
 import {
   billingError,
   ensureBillingTables,
+  hasRealStripeSubscription,
   priceIdFor,
   resolveBillingUser,
   stripeRequest
 } from '../../_shared/billing.js';
 import { json } from '../../_shared/auth.js';
+
+/**
+ * Stripe Checkout Session fields for a plan upgrade.
+ * Trial days are only for first-time yearly Premium (not a repeat `sub_…`).
+ */
+export function checkoutSessionParams({
+  plan,
+  interval,
+  priceId,
+  origin,
+  user,
+  current,
+  returnToOnboarding
+}) {
+  const params = {
+    mode: 'subscription',
+    'line_items[0][price]': priceId,
+    'line_items[0][quantity]': '1',
+    // Back into the vault (not the marketing homepage), where ?billing= shows the result.
+    success_url: returnToOnboarding
+      ? `${origin}/onboarding?step=6&billing=success`
+      : `${origin}/app/settings?billing=success`,
+    cancel_url: returnToOnboarding
+      ? `${origin}/onboarding?step=6&billing=cancelled`
+      : `${origin}/app/settings?billing=cancelled`,
+    client_reference_id: user.userId,
+    allow_promotion_codes: 'true',
+    'metadata[user_id]': user.userId,
+    'metadata[plan]': plan,
+    'subscription_data[metadata][user_id]': user.userId,
+    'subscription_data[metadata][plan]': plan
+  };
+  if (plan === 'premium' && interval === 'yearly' && !hasRealStripeSubscription(current)) {
+    params['subscription_data[trial_period_days]'] = '3';
+    params['metadata[trial_days]'] = '3';
+  }
+  if (current?.stripe_customer_id) params.customer = current.stripe_customer_id;
+  else if (user.email) params.customer_email = user.email;
+  return params;
+}
 
 export async function onRequestPost({ request, env }) {
   try {
@@ -21,36 +62,22 @@ export async function onRequestPost({ request, env }) {
     if (!priceId) return json({ error: `The ${plan} ${interval} Stripe price is not configured.` }, 503);
 
     await ensureBillingTables(env);
-    const current = await env.DB.prepare('SELECT stripe_customer_id FROM vault_subscriptions WHERE user_id = ?')
+    const current = await env.DB.prepare(
+      'SELECT stripe_customer_id, stripe_subscription_id FROM vault_subscriptions WHERE user_id = ?'
+    )
       .bind(user.userId)
       .first();
 
     const origin = new URL(request.url).origin;
-    const returnToOnboarding = body.returnTo === 'onboarding';
-    const params = {
-      mode: 'subscription',
-      'line_items[0][price]': priceId,
-      'line_items[0][quantity]': '1',
-      // Back into the vault (not the marketing homepage), where ?billing= shows the result.
-      success_url: returnToOnboarding
-        ? `${origin}/onboarding?step=6&billing=success`
-        : `${origin}/app/settings?billing=success`,
-      cancel_url: returnToOnboarding
-        ? `${origin}/onboarding?step=6&billing=cancelled`
-        : `${origin}/app/settings?billing=cancelled`,
-      client_reference_id: user.userId,
-      allow_promotion_codes: 'true',
-      'metadata[user_id]': user.userId,
-      'metadata[plan]': plan,
-      'subscription_data[metadata][user_id]': user.userId,
-      'subscription_data[metadata][plan]': plan
-    };
-    if (plan === 'premium' && interval === 'yearly') {
-      params['subscription_data[trial_period_days]'] = '3';
-      params['metadata[trial_days]'] = '3';
-    }
-    if (current?.stripe_customer_id) params.customer = current.stripe_customer_id;
-    else if (user.email) params.customer_email = user.email;
+    const params = checkoutSessionParams({
+      plan,
+      interval,
+      priceId,
+      origin,
+      user,
+      current,
+      returnToOnboarding: body.returnTo === 'onboarding'
+    });
 
     const session = await stripeRequest(env, 'checkout/sessions', params);
     return json({ url: session.url });

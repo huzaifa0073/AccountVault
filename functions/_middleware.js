@@ -14,7 +14,7 @@
  * https://loginscout.com/<path> in one hop. Keep those redirects — do not
  * serve www or slash variants as 200.
  */
-import { htmlCacheControl, htmlRobotsTag, isVaultPath, VAULT_HTML_CACHE } from './_shared/html-cache.js';
+import { htmlCacheControl, htmlRobotsTag, isCollapsedWwwPath, VAULT_HTML_CACHE } from './_shared/html-cache.js';
 import {
   crawlerCriticalFallback,
   isCrawlerCriticalPath,
@@ -52,9 +52,9 @@ export function marketingApexRedirect(incoming, opts = {}) {
   if (!opts.previewHost && dest.hostname === 'www.loginscout.com') {
     dest.hostname = 'loginscout.com';
     changed = true;
-    // Never send Google from www onto a noindex/robots-blocked vault URL.
-    // That shows up in Search Console as "Redirect error".
-    if (isVaultPath(dest.pathname)) {
+    // Collapse only signed-in app shells. /signup and /login keep path + query
+    // so ad and trial links (www.loginscout.com/signup?plan=premium) survive.
+    if (isCollapsedWwwPath(dest.pathname)) {
       dest.pathname = '/';
       dest.search = '';
       dest.hash = '';

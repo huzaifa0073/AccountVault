@@ -32,4 +32,8 @@ test('the vault continues to checkout when Premium was picked before signup', ()
   assert.match(library, /readCheckoutIntent\(\)/);
   assert.match(library, /clearCheckoutIntent\(\)/);
   assert.match(library, /vault\.beginCheckout\('premium', intent\.interval\)/);
+  assert.match(library, /if \(started\)/);
+  assert.match(library, /Retry checkout/);
+  assert.match(library, /checkoutError/);
+  assert.match(library, /billingReady/);
 });
