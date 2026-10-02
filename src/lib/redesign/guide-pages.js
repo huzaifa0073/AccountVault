@@ -17,7 +17,7 @@ export const guidePages = {
     secondaryCta: 'LoginScout vs Bitwarden',
     secondaryHref: '/compare/loginscout-vs-bitwarden',
     image: '/blog/organize-gaming-logins.jpg',
-    ogImage: '/og-image.jpg',
+    ogImage: '/og/loginscout.jpg',
     howTo: {
       name: 'How to organize gaming alt accounts without sticky notes',
       description:
@@ -218,7 +218,7 @@ export const guidePages = {
     secondaryCta: 'Permanent temp mail',
     secondaryHref: '/temporary-email',
     image: '/blog/temp-mail-for-signups.jpg',
-    ogImage: '/og-image.jpg',
+    ogImage: '/og/loginscout.jpg',
     howTo: {
       name: 'How to use temp email for game signups without losing the account',
       description:
@@ -349,7 +349,7 @@ export const guidePages = {
     secondaryCta: 'Burner numbers product',
     secondaryHref: '/burner-numbers',
     image: '/product-previews/burner.webp',
-    ogImage: '/og-image.jpg',
+    ogImage: '/og/loginscout.jpg',
     howTo: {
       name: 'How to use burner SMS for game signups without losing the login',
       description:

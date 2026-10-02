@@ -14,7 +14,7 @@ import {
 import { countFromRange, pwnedCount, sha1Hex } from '../src/lib/free-tools/pwned.js';
 import { PLATFORMS, VIBES, explainName, generateUsernames } from '../src/lib/free-tools/usernames.js';
 import { PASSPHRASE_WORDS } from '../src/lib/free-tools/wordlist.js';
-import { FREE_TOOLS_HUB, relatedTools, toolPages } from '../src/lib/free-tools/tool-pages.js';
+import { FREE_TOOLS_HUB, ogImageFor, relatedTools, toolPages } from '../src/lib/free-tools/tool-pages.js';
 import { uniquePublicCatalog } from '../src/lib/seo-catalog.js';
 import { generateTotp, isValidBase32Secret, parseOtpAuthUri, totpCode } from '../src/lib/redesign/totp.js';
 
@@ -135,4 +135,7 @@ test('tool pages are routed, in the sitemap catalog, and uniquely titled', () =>
     titles.add(page.metaTitle);
   }
   for (const page of toolPages) assert.ok(!relatedTools(page.path).some((tool) => tool.path === page.path));
+  for (const page of [...toolPages, FREE_TOOLS_HUB]) {
+    assert.ok(existsSync(new URL(`../static${ogImageFor(page.path)}`, import.meta.url)), `${page.path} share image`);
+  }
 });

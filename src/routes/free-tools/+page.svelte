@@ -5,7 +5,7 @@
   import LandingHeader from '$redesign/components/LandingHeader.svelte';
   import Seo from '$redesign/components/Seo.svelte';
   import { IconArrowRight } from '$redesign/icons.js';
-  import { FREE_TOOLS_HUB, allFreeTools, freeTempMailTool, toolPages } from '$lib/free-tools/tool-pages.js';
+  import { FREE_TOOLS_HUB, allFreeTools, freeTempMailTool, ogImageFor, toolPages } from '$lib/free-tools/tool-pages.js';
   import { itemListJsonLd, organizationJsonLd } from '$lib/seo.js';
 
   const crumbs = [
@@ -34,6 +34,7 @@
   title={FREE_TOOLS_HUB.metaTitle}
   description={FREE_TOOLS_HUB.description}
   path={FREE_TOOLS_HUB.path}
+  image={ogImageFor(FREE_TOOLS_HUB.path)}
   pageType="CollectionPage"
   breadcrumbs={crumbs}
   jsonLd={[

@@ -102,3 +102,7 @@
 /redesign/*
   X-Robots-Tag: noindex, nofollow
   Cache-Control: no-store, no-cache, must-revalidate
+
+# Link-preview images (scripts/render-og-images.mjs). Short TTL so a re-render shows up within a day.
+/og/*
+  Cache-Control: public, max-age=86400

@@ -14,8 +14,8 @@ export const corePages = {
     primaryHref: '/signup',
     secondaryCta: 'See pricing',
     secondaryHref: '/pricing',
-    image: '/og-image.jpg',
-    ogImage: '/og-image.jpg',
+    image: '/og/loginscout.jpg',
+    ogImage: '/og/loginscout.jpg',
     breadcrumbs: [
       { href: '/', name: 'Home' },
       { href: '/features', name: 'Features' }
@@ -119,8 +119,8 @@ export const corePages = {
     primaryHref: '/signup',
     secondaryCta: 'Security details',
     secondaryHref: '/security',
-    image: '/og-image.jpg',
-    ogImage: '/og-image.jpg',
+    image: '/og/loginscout.jpg',
+    ogImage: '/og/loginscout.jpg',
     breadcrumbs: [
       { href: '/', name: 'Home' },
       { href: '/how-it-works', name: 'How it works' }
@@ -222,8 +222,8 @@ export const corePages = {
     primaryHref: '/blog/local-encryption-basics',
     secondaryCta: 'Privacy Policy',
     secondaryHref: '/privacy',
-    image: '/og-image.jpg',
-    ogImage: '/og-image.jpg',
+    image: '/og/loginscout.jpg',
+    ogImage: '/og/loginscout.jpg',
     breadcrumbs: [
       { href: '/', name: 'Home' },
       { href: '/security', name: 'Security' }
@@ -311,8 +311,8 @@ export const corePages = {
     primaryHref: '/signup',
     secondaryCta: 'Help Center',
     secondaryHref: '/help',
-    image: '/og-image.jpg',
-    ogImage: '/og-image.jpg',
+    image: '/og/loginscout.jpg',
+    ogImage: '/og/loginscout.jpg',
     breadcrumbs: [
       { href: '/', name: 'Home' },
       { href: '/faq', name: 'FAQ' }
@@ -439,8 +439,8 @@ export const corePages = {
     primaryHref: '/signup',
     secondaryCta: 'See features',
     secondaryHref: '/features',
-    image: '/og-image.jpg',
-    ogImage: '/og-image.jpg',
+    image: '/og/loginscout.jpg',
+    ogImage: '/og/loginscout.jpg',
     breadcrumbs: [
       { href: '/', name: 'Home' },
       { href: '/use-cases', name: 'Use cases' }
@@ -528,7 +528,7 @@ export const corePages = {
     secondaryCta: 'MFA import checklist',
     secondaryHref: '/blog/mfa-import-checklist',
     image: '/blog/mfa-import-checklist.jpg',
-    ogImage: '/og-image.jpg',
+    ogImage: '/og/loginscout.jpg',
     breadcrumbs: [
       { href: '/', name: 'Home' },
       { href: '/features', name: 'Features' },
@@ -621,8 +621,8 @@ export const corePages = {
     primaryHref: '/pricing',
     secondaryCta: 'Burner numbers',
     secondaryHref: '/burner-numbers',
-    image: '/og-image.jpg',
-    ogImage: '/og-image.jpg',
+    image: '/og/loginscout.jpg',
+    ogImage: '/og/loginscout.jpg',
     breadcrumbs: [
       { href: '/', name: 'Home' },
       { href: '/integrations', name: 'Integrations' }
