@@ -117,6 +117,15 @@ export const freeTempMailTool = {
 /** Every tool for hubs and link lists, temp mail included. */
 export const allFreeTools = [...toolPages.slice(0, 3), freeTempMailTool, ...toolPages.slice(3)];
 
+/**
+ * Link-preview image for a tool page or the hub (static/og/<slug>.jpg,
+ * rendered by scripts/render-og-images.mjs).
+ * @param {string} path
+ */
+export function ogImageFor(path) {
+  return `/og${path}.jpg`;
+}
+
 /** @param {string} path */
 export function toolPage(path) {
   const page = toolPages.find((item) => item.path === path);

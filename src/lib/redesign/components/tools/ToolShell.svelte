@@ -5,7 +5,7 @@
   import LandingHeader from '../LandingHeader.svelte';
   import Seo from '../Seo.svelte';
   import { IconArrowRight } from '../../icons.js';
-  import { FREE_TOOLS_HUB, relatedTools } from '$lib/free-tools/tool-pages.js';
+  import { FREE_TOOLS_HUB, ogImageFor, relatedTools } from '$lib/free-tools/tool-pages.js';
   import { canonicalUrl, faqJsonLd, organizationJsonLd, webApplicationJsonLd } from '$lib/seo.js';
 
   /** @type {import('$lib/free-tools/tool-pages.js').ToolPage} */
@@ -30,7 +30,14 @@
   ];
 </script>
 
-<Seo title={page.metaTitle} description={page.description} path={page.path} {jsonLd} breadcrumbs={crumbs} />
+<Seo
+  title={page.metaTitle}
+  description={page.description}
+  path={page.path}
+  image={ogImageFor(page.path)}
+  {jsonLd}
+  breadcrumbs={crumbs}
+/>
 
 <div class="min-h-[100dvh] bg-[var(--color-paper)] text-ink">
   <LandingHeader />

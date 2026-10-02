@@ -6,7 +6,7 @@
  */
 
 const IMAGE = '/blog/organize-gaming-logins.jpg';
-const OG_IMAGE = '/og-image.jpg';
+const OG_IMAGE = '/og/loginscout.jpg';
 
 /** @typedef {'make' | 'fix' | 'timely'} GuideKind */
 

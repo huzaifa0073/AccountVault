@@ -5,7 +5,7 @@ export const DEFAULT_TITLE =
   'LoginScout — private vault for gaming logins';
 export const DEFAULT_DESCRIPTION =
   'Private vault for Steam, Epic, Roblox, and other logins you own — passwords, recovery notes, and authenticator codes. Free for 5 accounts. Premium adds cloud sync, a private temp mailbox, and burner SMS.';
-export const OG_IMAGE = '/og-image.jpg';
+export const OG_IMAGE = '/og/loginscout.jpg';
 export const OG_IMAGE_WIDTH = 1200;
 export const OG_IMAGE_HEIGHT = 630;
 /** Compact mark for Organization.logo — not the 2.4MB full lockup. */

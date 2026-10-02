@@ -194,7 +194,7 @@ export const keywordPages = {
     secondaryCta: 'See permanent temp mail',
     secondaryHref: '/temporary-email',
     image: '/demos/burner.mp4',
-    ogImage: '/og-image.jpg',
+    ogImage: '/og/loginscout.jpg',
     benefits: [
       {
         title: 'SMS codes in the same app',
@@ -385,8 +385,8 @@ export const keywordPages = {
     primaryHref: '/signup',
     secondaryCta: 'How the vault works',
     secondaryHref: '/',
-    image: '/og-image.jpg',
-    ogImage: '/og-image.jpg',
+    image: '/og/loginscout.jpg',
+    ogImage: '/og/loginscout.jpg',
     benefits: [
       {
         title: 'One word: LoginScout',
@@ -479,7 +479,7 @@ export const keywordPages = {
     secondaryCta: 'Gaming password manager',
     secondaryHref: '/gaming-password-manager',
     image: '/blog/organize-gaming-logins.jpg',
-    ogImage: '/og-image.jpg',
+    ogImage: '/og/loginscout.jpg',
     benefits: [
       {
         title: 'One card per account',
@@ -574,7 +574,7 @@ export const keywordPages = {
     secondaryCta: 'Account storage',
     secondaryHref: '/account-storage',
     image: '/blog/organize-gaming-logins.jpg',
-    ogImage: '/og-image.jpg',
+    ogImage: '/og/loginscout.jpg',
     benefits: [
       {
         title: 'Built around a game library',
@@ -673,7 +673,7 @@ export const keywordPages = {
     secondaryCta: 'Gaming password manager',
     secondaryHref: '/gaming-password-manager',
     image: '/blog/organize-gaming-logins.jpg',
-    ogImage: '/og-image.jpg',
+    ogImage: '/og/loginscout.jpg',
     benefitsHeading: 'Keep the Epic login after you sign up',
     howTo: {
       name: 'How to make a Fortnite account',
@@ -803,7 +803,7 @@ export const keywordPages = {
     secondaryCta: 'Gaming password manager',
     secondaryHref: '/gaming-password-manager',
     image: '/blog/organize-gaming-logins.jpg',
-    ogImage: '/og-image.jpg',
+    ogImage: '/og/loginscout.jpg',
     benefitsHeading: 'Keep the Rockstar login after you sign up',
     howTo: {
       name: 'How to make a GTA 5 account',
@@ -933,7 +933,7 @@ export const keywordPages = {
     secondaryCta: 'Gaming password manager',
     secondaryHref: '/gaming-password-manager',
     image: '/blog/organize-gaming-logins.jpg',
-    ogImage: '/og-image.jpg',
+    ogImage: '/og/loginscout.jpg',
     benefitsHeading: 'Keep the platform login after you install ARK',
     howTo: {
       name: 'How to make an ARK Survival Evolved account',
@@ -1063,7 +1063,7 @@ export const keywordPages = {
     secondaryCta: 'Gaming password manager',
     secondaryHref: '/gaming-password-manager',
     image: '/blog/organize-gaming-logins.jpg',
-    ogImage: '/og-image.jpg',
+    ogImage: '/og/loginscout.jpg',
     benefitsHeading: 'Why store the Rockstar login before launch',
     howTo: {
       name: 'How to make a GTA 6 account and save it in LoginScout',
@@ -1255,7 +1255,7 @@ export const keywordPages = {
     secondaryCta: 'Gaming password manager',
     secondaryHref: '/gaming-password-manager',
     image: '/blog/organize-gaming-logins.jpg',
-    ogImage: '/og-image.jpg',
+    ogImage: '/og/loginscout.jpg',
     benefitsHeading: 'Keep the Microsoft login after you sign up',
     howTo: {
       name: 'How to make a Minecraft account',
@@ -1383,7 +1383,7 @@ export const keywordPages = {
     secondaryCta: 'Gaming password manager',
     secondaryHref: '/gaming-password-manager',
     image: '/blog/organize-gaming-logins.jpg',
-    ogImage: '/og-image.jpg',
+    ogImage: '/og/loginscout.jpg',
     benefitsHeading: 'Keep the Roblox login after you sign up',
     howTo: {
       name: 'How to make a Roblox account',
