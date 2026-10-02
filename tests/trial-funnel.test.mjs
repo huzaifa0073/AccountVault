@@ -6,6 +6,7 @@ import { pollBillingStatus, startBillingRefresh } from '../src/app/boot.js';
 import {
   getEntitlement,
   hasRealStripeSubscription,
+  isEndedEventForOtherSubscription,
   statusFromCheckoutPayment
 } from '../functions/_shared/billing.js';
 import { checkoutSessionParams } from '../functions/api/billing/checkout.js';
@@ -97,6 +98,14 @@ test('a real Stripe subscription is distinct from a complimentary comp: row', ()
   assert.equal(hasRealStripeSubscription({ stripe_subscription_id: 'comp:scout' }), false);
   assert.equal(hasRealStripeSubscription({ stripe_subscription_id: '' }), false);
   assert.equal(hasRealStripeSubscription(null), false);
+});
+
+test('ended events for a different subscription id do not match an entitled row', () => {
+  const live = { stripe_subscription_id: 'sub_idswap', status: 'trialing' };
+  assert.equal(isEndedEventForOtherSubscription(live, 'sub_OTHER', 'canceled'), true);
+  assert.equal(isEndedEventForOtherSubscription(live, 'sub_idswap', 'canceled'), false);
+  assert.equal(isEndedEventForOtherSubscription(live, 'sub_OTHER', 'trialing'), false);
+  assert.equal(isEndedEventForOtherSubscription(null, 'sub_OTHER', 'canceled'), false);
 });
 
 test('a trial Checkout Session entitles Premium even when payment_status is no_payment_required', async () => {
@@ -196,6 +205,97 @@ test('an incomplete checkout cannot downgrade a live trial if it arrives last', 
   assert.equal(entitlement.plan, 'premium');
   assert.equal(entitlement.status, 'trialing');
   assert.equal(subscriptionRow(env).current_period_end, PERIOD_END);
+});
+
+test('a second unpaid checkout does not replace the live trial subscription id', async () => {
+  const secret = 'whsec_idswap';
+  const env = testEnv({ STRIPE_WEBHOOK_SECRET: secret });
+  await postWebhook(env, secret, {
+    id: 'evt_idswap_created',
+    type: 'customer.subscription.created',
+    data: {
+      object: {
+        id: 'sub_idswap',
+        customer: 'cus_idswap',
+        status: 'trialing',
+        current_period_end: PERIOD_END,
+        metadata: { user_id: USER, plan: 'premium' },
+        items: { data: [] }
+      }
+    }
+  });
+  await postWebhook(env, secret, {
+    id: 'evt_idswap_other_checkout',
+    type: 'checkout.session.completed',
+    data: {
+      object: {
+        payment_status: 'unpaid',
+        customer: 'cus_OTHER',
+        subscription: 'sub_OTHER',
+        metadata: { user_id: USER, plan: 'premium' }
+      }
+    }
+  });
+  const afterCheckout = subscriptionRow(env);
+  assert.equal(afterCheckout.status, 'trialing');
+  assert.equal(afterCheckout.stripe_subscription_id, 'sub_idswap');
+  assert.equal(afterCheckout.stripe_customer_id, 'cus_idswap');
+  assert.equal(afterCheckout.current_period_end, PERIOD_END);
+  assert.equal((await getEntitlement(env, USER)).plan, 'premium');
+
+  await postWebhook(env, secret, {
+    id: 'evt_idswap_other_deleted',
+    type: 'customer.subscription.deleted',
+    data: {
+      object: {
+        id: 'sub_OTHER',
+        customer: 'cus_OTHER',
+        status: 'canceled',
+        metadata: { user_id: USER, plan: 'premium' },
+        items: { data: [] }
+      }
+    }
+  });
+  const afterDeleted = subscriptionRow(env);
+  assert.equal(afterDeleted.stripe_subscription_id, 'sub_idswap', 'canceled other sub must not become the tracked id');
+  assert.equal(afterDeleted.status, 'trialing', 'live trial must survive a cancel for a different subscription');
+  assert.equal((await getEntitlement(env, USER)).plan, 'premium');
+});
+
+test('canceling the live trial subscription still drops Premium', async () => {
+  const secret = 'whsec_live_cancel';
+  const env = testEnv({ STRIPE_WEBHOOK_SECRET: secret });
+  await postWebhook(env, secret, {
+    id: 'evt_live_cancel_created',
+    type: 'customer.subscription.created',
+    data: {
+      object: {
+        id: 'sub_idswap',
+        customer: 'cus_idswap',
+        status: 'trialing',
+        current_period_end: PERIOD_END,
+        metadata: { user_id: USER, plan: 'premium' },
+        items: { data: [] }
+      }
+    }
+  });
+  await postWebhook(env, secret, {
+    id: 'evt_live_cancel_deleted',
+    type: 'customer.subscription.deleted',
+    data: {
+      object: {
+        id: 'sub_idswap',
+        customer: 'cus_idswap',
+        status: 'canceled',
+        metadata: { user_id: USER, plan: 'premium' },
+        items: { data: [] }
+      }
+    }
+  });
+  const row = subscriptionRow(env);
+  assert.equal(row.stripe_subscription_id, 'sub_idswap');
+  assert.equal(row.status, 'canceled');
+  assert.equal((await getEntitlement(env, USER)).plan, 'free');
 });
 
 test('unpaid checkout without a prior subscription stays incomplete (Free)', async () => {
@@ -299,4 +399,20 @@ test('beginCheckout reports success only after Stripe returns a checkout URL', (
   assert.match(source, /if \(!checkout\?\.url\)/);
   assert.match(source, /return true;/);
   assert.match(source, /return false;/);
+});
+
+test('checkout ID upserts keep the stored value when one is already present', () => {
+  const source = readFileSync(new URL('../functions/_shared/billing.js', import.meta.url), 'utf8');
+  assert.match(
+    source,
+    /stripe_customer_id = COALESCE\(NULLIF\(stripe_customer_id, ''\), \?\)/
+  );
+  assert.match(
+    source,
+    /stripe_subscription_id = COALESCE\(NULLIF\(stripe_subscription_id, ''\), \?\)/
+  );
+  assert.doesNotMatch(
+    source,
+    /stripe_subscription_id = COALESCE\(\?, stripe_subscription_id\)/
+  );
 });

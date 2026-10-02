@@ -241,8 +241,31 @@ export function billingError(error) {
   return json({ error: error.message || 'Billing is temporarily unavailable.' }, error.status || 500);
 }
 
+/**
+ * Ended events for a different Stripe subscription must not cancel an
+ * entitled row. Rows are keyed by user_id, so a canceled unpaid checkout
+ * (`sub_OTHER`) would otherwise overwrite a live trial (`sub_idswap`).
+ */
+export function isEndedEventForOtherSubscription(existing, incomingSubscriptionId, incomingStatus) {
+  if (!existing || !isEntitledBillingStatus(existing.status)) return false;
+  if (!['canceled', 'incomplete_expired'].includes(incomingStatus)) return false;
+  const tracked = String(existing.stripe_subscription_id || '').trim();
+  const incoming = String(incomingSubscriptionId || '').trim();
+  return Boolean(tracked && incoming && tracked !== incoming);
+}
+
 export async function upsertSubscription(env, values) {
   await ensureBillingTables(env);
+  if (values.userId && ['canceled', 'incomplete_expired'].includes(values.status)) {
+    const existing = await env.DB.prepare(
+      `SELECT stripe_subscription_id, status FROM vault_subscriptions WHERE user_id = ?`
+    )
+      .bind(values.userId)
+      .first();
+    if (isEndedEventForOtherSubscription(existing, values.subscriptionId, values.status)) {
+      return;
+    }
+  }
   await env.DB.prepare(`INSERT INTO vault_subscriptions (
       user_id, stripe_customer_id, stripe_subscription_id, plan, status,
       current_period_end, cancel_at_period_end, updated_at
@@ -278,6 +301,10 @@ export async function upsertSubscription(env, values) {
  * later (or earlier) `customer.subscription.*` event that already entitled
  * the user. Checkout objects have no period end and used to write
  * `incomplete` for trial (`no_payment_required`) sessions.
+ *
+ * IDs are fill-if-empty only (`COALESCE(existing, incoming)`). Preferring the
+ * incoming checkout subscription would replace a live trial id with a later
+ * unpaid session's id, so a cancel for that other sub would drop Premium.
  */
 export async function upsertCheckoutSubscription(env, values) {
   await ensureBillingTables(env);
@@ -290,8 +317,8 @@ export async function upsertCheckoutSubscription(env, values) {
   if (existing && isEntitledBillingStatus(existing.status)) {
     await env.DB.prepare(
       `UPDATE vault_subscriptions
-       SET stripe_customer_id = COALESCE(?, stripe_customer_id),
-           stripe_subscription_id = COALESCE(?, stripe_subscription_id),
+       SET stripe_customer_id = COALESCE(NULLIF(stripe_customer_id, ''), ?),
+           stripe_subscription_id = COALESCE(NULLIF(stripe_subscription_id, ''), ?),
            updated_at = ?
        WHERE user_id = ?`
     )

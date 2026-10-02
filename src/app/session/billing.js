@@ -32,6 +32,7 @@ function initialBilling() {
 export function createBillingController({ getCredentials, getReturnTo = () => 'settings' }) {
   const billing = writable(initialBilling());
   const billingLoading = writable(false);
+  const billingReady = writable(false);
   const billingBusy = writable('');
   const billingMessage = writable('');
   const upgradeOpen = writable(false);
@@ -58,7 +59,14 @@ export function createBillingController({ getCredentials, getReturnTo = () => 's
       return get(billing);
     } finally {
       billingLoading.set(false);
+      billingReady.set(true);
     }
+  }
+
+  function resetBilling() {
+    billing.set(initialBilling());
+    billingReady.set(false);
+    billingLoading.set(false);
   }
 
   function openUpgrade() {
@@ -114,11 +122,13 @@ export function createBillingController({ getCredentials, getReturnTo = () => 's
   return {
     billing,
     billingLoading,
+    billingReady,
     billingBusy,
     billingMessage,
     upgradeOpen,
     billingInterval,
     loadBillingStatus,
+    resetBilling,
     openUpgrade,
     closeUpgrade,
     beginCheckout,

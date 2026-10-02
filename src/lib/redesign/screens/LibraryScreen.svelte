@@ -179,9 +179,15 @@
     }, PANEL_MS);
   }
 
-  // Runs once, when the vault first opens on this page. Deferred past this update because the
-  // rail block above only reacts to formOpen changes made outside reactive statements.
-  $: if (browser && !arrivalChecked && snap.isUnlocked) {
+  // Runs once, when the vault first opens on this page. If a leftover Premium
+  // intent is waiting, delay until billing has loaded so the default Free plan
+  // cannot start a second checkout for someone who is already Premium.
+  $: if (
+    browser &&
+    !arrivalChecked &&
+    snap.isUnlocked &&
+    (!readCheckoutIntent() || snap.billingReady)
+  ) {
     arrivalChecked = true;
     void tick().then(handleArrival);
   }
