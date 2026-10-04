@@ -21,6 +21,7 @@ import {
   serveSitemap
 } from './_shared/sitemap.js';
 import { canonicalUrl } from '../src/lib/seo.js';
+import { friendlyErrorResponse, softenCapacityErrorResponse } from './_shared/busy.js';
 
 function requestPathname(request) {
   try {
@@ -89,7 +90,9 @@ export async function onRequest(context) {
       return serveSitemap(context);
     }
 
-    const response = await context.next();
+    const response = pathname.startsWith('/api/')
+      ? await softenCapacityErrorResponse(await context.next())
+      : await context.next();
     const contentType = response.headers.get('content-type') || '';
 
     const isAppAsset =
@@ -138,6 +141,8 @@ export async function onRequest(context) {
     if (isCrawlerCriticalPath(pathname)) {
       return crawlerCriticalFallback(pathname);
     }
-    throw err;
+    // Instead of Cloudflare's bare "Error 1101", answer with a branded page/JSON.
+    console.error('unhandled request error', pathname, err?.message || err);
+    return friendlyErrorResponse(context.request, pathname, err);
   }
 }
