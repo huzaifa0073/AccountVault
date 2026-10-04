@@ -445,6 +445,7 @@ export async function onRequestPost({ request, env }) {
       .bind(messageId, user.userId, requestedAddress)
       .run();
     if (!result.meta?.changes) return json({ error: 'Sent message not found.' }, 404);
+    bustMailCache(user.userId, env);
     return json(withPlan(entitlement, { ready: true, deleted: true, id: messageId }));
   }
 
@@ -452,6 +453,7 @@ export async function onRequestPost({ request, env }) {
     if (!paid) return premiumRequiredResponse(entitlement);
     try {
       const result = await sendOutboundEmail(env, user.userId, body);
+      bustMailCache(user.userId, env);
       return json(
         withPlan(entitlement, {
           ready: true,
