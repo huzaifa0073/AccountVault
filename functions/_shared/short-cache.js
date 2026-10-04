@@ -61,7 +61,7 @@ export async function jsonWithEtag(request, body, status = 200, headers = {}) {
   const inbound = String(request?.headers?.get?.('if-none-match') || '');
   const cacheHeaders = {
     etag,
-    'cache-control': 'private, max-age=15',
+    'cache-control': 'private, no-store',
     ...headers
   };
   if (inbound && inbound === etag) {

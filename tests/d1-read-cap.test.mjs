@@ -168,6 +168,7 @@ test('short cache is scoped per env and honors ETag 304', async () => {
   const etag = await etagFor(body);
   const hit = await jsonWithEtag(new Request('https://example.test', { headers: { 'if-none-match': etag } }), body);
   assert.equal(hit.status, 304);
+  assert.match(hit.headers.get('cache-control') || '', /no-store/);
   let computes = 0;
   const first = await cachedJson(new Request('https://example.test'), 'admin:x', async () => {
     computes += 1;
@@ -358,8 +359,31 @@ test('admin and mail clients poll slowly and pause when the tab is hidden', () =
   assert.doesNotMatch(summary, /setInterval/);
 
   const adminApi = read('../functions/api/admin.js');
-  assert.match(adminApi, /cachedOrThrottled/);
+  assert.match(adminApi, /return await cachedOrThrottled/);
+  assert.doesNotMatch(adminApi, /return cachedJson\(/);
   assert.match(adminApi, /ADMIN_READ_ACTIONS/);
+  assert.match(adminApi, /admin:mailboxes:\$\{body\.limit/);
+
+  const adminOps = read('../functions/_shared/admin-ops.js');
+  const listFn = adminOps.slice(
+    adminOps.indexOf('export async function listPermanentMailboxes'),
+    adminOps.indexOf('export async function ensurePermanentMailboxes')
+  );
+  assert.match(listFn, /permanent = 1/);
+  assert.doesNotMatch(listFn, /COALESCE\(permanent, 0\) = 1/);
+
+  const schema = read('../schema.sql');
+  assert.match(schema, /idx_temp_mail_messages_user_unread/);
+  assert.match(schema, /idx_temp_mail_messages_address_unread/);
+
+  const phone = read('../functions/_shared/phone-line.js');
+  assert.match(phone, /ensureSchema\(env, SCHEMA_KEYS.phone/);
+  const privateNumber = read('../src/lib/redesign/screens/PrivateNumberScreen.svelte');
+  assert.match(privateNumber, /startVisiblePoll/);
+  assert.match(privateNumber, /NUMBER_POLL_MS/);
+
+  const mailboxUi = read('../src/lib/redesign/components/AdminMailbox.svelte');
+  assert.match(mailboxUi, /formatMessageCount/);
 
   const tempApi = read('../functions/api/mail/temp.js');
   assert.match(tempApi, /MAIL_READ_ACTIONS/);

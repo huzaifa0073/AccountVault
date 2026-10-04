@@ -160,7 +160,7 @@ export async function listPermanentMailboxes(env, { limit = 50 } = {}) {
   const { results } = await env.DB.prepare(
     `SELECT address, user_id, local_part, created_at, expires_at, is_active, kept, label
      FROM temp_mailboxes
-     WHERE COALESCE(permanent, 0) = 1 AND address LIKE ?
+     WHERE permanent = 1 AND address LIKE ?
      ORDER BY local_part ASC
      LIMIT ?`
   )

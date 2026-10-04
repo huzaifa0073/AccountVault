@@ -11,7 +11,8 @@
 -- after deploy; applying this file still matters so every colo does not
 -- pay CREATE INDEX on cold start, and so wrangler-applied schema matches.
 
--- Permanent mailbox list (admin /admin poll).
+-- Permanent mailbox list (admin /admin poll). Query must use `permanent = 1`
+-- (not COALESCE) so SQLite can use this index.
 CREATE INDEX IF NOT EXISTS idx_temp_mailboxes_permanent
   ON temp_mailboxes(permanent, local_part);
 

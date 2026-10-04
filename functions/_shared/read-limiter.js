@@ -185,11 +185,12 @@ export async function cachedOrThrottled(request, env, opts, compute) {
     etag = true
   } = opts;
 
+  const adminHeaders = family === 'admin' ? { 'cache-control': 'private, no-store' } : {};
   const cached = memoryGet(cacheKey, env);
   if (cached !== undefined) {
     return etag
-      ? jsonWithEtag(request, cached, 200, { 'x-d1-cache': 'HIT' })
-      : json(cached, 200, { 'cache-control': 'private, max-age=15', 'x-d1-cache': 'HIT' });
+      ? jsonWithEtag(request, cached, 200, { 'x-d1-cache': 'HIT', ...adminHeaders })
+      : json(cached, 200, { 'cache-control': family === 'admin' ? 'private, no-store' : 'private, max-age=15', 'x-d1-cache': 'HIT' });
   }
 
   const decision = await consumeReadBudget(env, identity, family, action, { minIntervalMs, maxPerMinute });
@@ -198,6 +199,6 @@ export async function cachedOrThrottled(request, env, opts, compute) {
   const body = await compute();
   memorySet(cacheKey, body, ttlMs, env);
   return etag
-    ? jsonWithEtag(request, body, 200, { 'x-d1-cache': 'MISS' })
-    : json(body, 200, { 'cache-control': 'private, max-age=15', 'x-d1-cache': 'MISS' });
+    ? jsonWithEtag(request, body, 200, { 'x-d1-cache': 'MISS', ...adminHeaders })
+    : json(body, 200, { 'cache-control': family === 'admin' ? 'private, no-store' : 'private, max-age=15', 'x-d1-cache': 'MISS' });
 }

@@ -5,6 +5,7 @@ import {
   LEGACY_READ_KEY,
   READ_KEY,
   formatListDate,
+  formatMessageCount,
   isRead,
   loadReadMap,
   markAllMailboxesRead,
@@ -30,6 +31,12 @@ function memoryStore(initial = {}) {
     }
   };
 }
+
+test('capped mailbox previews display as 20+', () => {
+  assert.equal(formatMessageCount(20, false), '20');
+  assert.equal(formatMessageCount(20, true), '20+');
+  assert.equal(formatMessageCount(0, true), '0+');
+});
 
 test('unread badges count only unread messages and hide at zero', () => {
   const address = 'main@loginscout.com';

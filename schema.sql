@@ -70,6 +70,7 @@ CREATE TABLE IF NOT EXISTS temp_mail_messages (
   body_html TEXT NOT NULL DEFAULT '',
   code TEXT,
   received_at TEXT NOT NULL,
+  read_at TEXT,
   FOREIGN KEY (address) REFERENCES temp_mailboxes(address) ON DELETE CASCADE
 );
 
@@ -77,3 +78,9 @@ CREATE INDEX IF NOT EXISTS idx_temp_mail_messages_address ON temp_mail_messages(
 CREATE INDEX IF NOT EXISTS idx_temp_mail_messages_user ON temp_mail_messages(user_id, received_at DESC);
 CREATE INDEX IF NOT EXISTS idx_temp_mail_messages_address_preview
   ON temp_mail_messages(address, received_at DESC, subject, code);
+CREATE INDEX IF NOT EXISTS idx_temp_mail_messages_user_unread
+  ON temp_mail_messages(user_id, address, received_at DESC)
+  WHERE read_at IS NULL OR read_at = '';
+CREATE INDEX IF NOT EXISTS idx_temp_mail_messages_address_unread
+  ON temp_mail_messages(address, received_at DESC)
+  WHERE read_at IS NULL OR read_at = '';

@@ -499,7 +499,11 @@ export async function onRequestPost({ request, env }) {
         }
       );
     } catch (error) {
-      return json({ error: error?.message || 'Admin request failed.' }, Number(error?.status) || 500);
+      return json(
+        { error: error?.message || 'Admin request failed.' },
+        Number(error?.status) || 500,
+        { 'cache-control': 'private, no-store' }
+      );
     }
   }
 
@@ -663,7 +667,8 @@ export async function onRequestPost({ request, env }) {
   } catch (error) {
     return json(
       { error: error?.message || 'Admin request failed.', ...(error?.code ? { code: error.code } : {}) },
-      Number(error?.status) || 500
+      Number(error?.status) || 500,
+      { 'cache-control': 'private, no-store' }
     );
   }
 }
