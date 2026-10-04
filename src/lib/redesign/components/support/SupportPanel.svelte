@@ -27,6 +27,7 @@
     supportUnread
   } from '$lib/support-client.js';
   import { IconArrowLeft, IconClock, IconHeadset, IconPlus, IconSend } from '../../icons.js';
+  import { MAIL_POLL_MS, startVisiblePoll } from '$lib/visible-poll.js';
 
   /** Vault mailCredentials ({ username, authHash }); Google sessions also use the cookie. */
   export let credentials = {};
@@ -175,14 +176,16 @@
   }
 
   onMount(() => {
-    pollTimer = window.setInterval(() => {
-      if (document.hidden) return;
-      if (view === 'ticket' && ticket && !replyBusy) void openTicket(ticket.id, { silent: true });
-      else if (view === 'list') void loadList();
-    }, 30000);
+    pollTimer = startVisiblePoll(() => {
+      if (view === 'ticket' && ticket && !replyBusy) return openTicket(ticket.id, { silent: true });
+      if (view === 'list') return loadList();
+    }, { intervalMs: MAIL_POLL_MS });
   });
 
-  onDestroy(() => window.clearInterval(pollTimer));
+  onDestroy(() => {
+    if (typeof pollTimer === 'function') pollTimer();
+    else window.clearInterval(pollTimer);
+  });
 </script>
 
 <div class="pb-24 md:pb-6">

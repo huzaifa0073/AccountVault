@@ -5,6 +5,7 @@ import {
   LEGACY_READ_KEY,
   READ_KEY,
   formatListDate,
+  formatMessageCount,
   isRead,
   loadReadMap,
   markAllMailboxesRead,
@@ -30,6 +31,12 @@ function memoryStore(initial = {}) {
     }
   };
 }
+
+test('capped mailbox previews display as 20+', () => {
+  assert.equal(formatMessageCount(20, false), '20');
+  assert.equal(formatMessageCount(20, true), '20+');
+  assert.equal(formatMessageCount(0, true), '0+');
+});
 
 test('unread badges count only unread messages and hide at zero', () => {
   const address = 'main@loginscout.com';
@@ -224,7 +231,8 @@ test('admin mailbox exposes string-safe copy actions for verification codes', ()
 
 test('admin mailbox polls for live unread updates without resetting the open message', () => {
   const source = readFileSync(new URL('../src/lib/redesign/screens/AdminScreen.svelte', import.meta.url), 'utf8');
-  assert.match(source, /mailboxPollTimer/);
+  assert.match(source, /startVisiblePoll/);
+  assert.match(source, /ADMIN_POLL_MS/);
   assert.match(source, /refreshMailboxesSilent/);
   assert.match(source, /refreshSelectedInbox\(\{ silent: true \}\)/);
   assert.match(source, /if \(selectedMessageId && !ids\.has\(String\(selectedMessageId\)\)\) selectedMessageId = ''/);

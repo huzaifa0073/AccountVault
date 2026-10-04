@@ -1,6 +1,7 @@
 <script>
   import { onDestroy, onMount } from 'svelte';
   import { ensureMarketingAuth, marketingAuth } from '$lib/auth-session.js';
+  import { MAIL_POLL_MS, startVisiblePoll } from '$lib/visible-poll.js';
   import Button from './Button.svelte';
   import CopyButton from './CopyButton.svelte';
   import PaywallDialog from '../panels/PaywallDialog.svelte';
@@ -14,7 +15,7 @@
     writeFreeTempMail
   } from '../free-temp-mail-client.js';
 
-  const POLL_MS = 5000;
+  const POLL_MS = MAIL_POLL_MS;
   const PAYWALL_FEATURES = [
     'A private inbox that stays in your vault',
     'Read every email, then send and reply',
@@ -71,7 +72,9 @@
     limited = false;
     // An expired inbox from an earlier day must not block today's new one.
     if (expired) {
-      clearInterval(pollTimer);
+      if (typeof pollTimer === 'function') pollTimer();
+      else clearInterval(pollTimer);
+      pollTimer = undefined;
       forget();
     }
     try {
@@ -110,8 +113,9 @@
   }
 
   function startPolling() {
-    clearInterval(pollTimer);
-    pollTimer = setInterval(refresh, POLL_MS);
+    if (typeof pollTimer === 'function') pollTimer();
+    else clearInterval(pollTimer);
+    pollTimer = startVisiblePoll(refresh, { intervalMs: POLL_MS });
   }
 
   function openPaywall(reason) {
@@ -173,7 +177,8 @@
   });
 
   onDestroy(() => {
-    clearInterval(pollTimer);
+    if (typeof pollTimer === 'function') pollTimer();
+    else clearInterval(pollTimer);
     clearInterval(clockTimer);
   });
 </script>

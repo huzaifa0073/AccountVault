@@ -197,7 +197,13 @@ export function syncInboxSnapshot(map, address, messages = [], messageCount = 0)
   return { ...next, [key]: nextState };
 }
 
-export function unreadCount({ map, address, messageCount = 0, messages = null }) {
+/** Preview lists cap at 20; show `20+` instead of a fake exact total. */
+export function formatMessageCount(count, capped = false) {
+  const n = Math.max(0, Number(count) || 0);
+  return capped ? `${n}+` : String(n);
+}
+
+export function unreadCount({ map, address, messageCount = 0, messages = null, messageCountCapped = false }) {
   const total = Math.max(0, Number(messageCount || 0) || 0);
   const current = map?.[normalizeAddress(address)] || emptyInboxRead();
   if (Array.isArray(messages)) {
@@ -214,7 +220,9 @@ export function unreadCount({ map, address, messageCount = 0, messages = null })
     return Math.max(0, knownUnread - removed + arrived);
   }
   const accounted = Math.max((current.ids || []).length, current.readThrough || 0);
-  return Math.max(0, total - accounted);
+  const remaining = Math.max(0, total - accounted);
+  if (messageCountCapped && remaining > 0 && accounted < total) return remaining;
+  return remaining;
 }
 
 export function totalUnread(map, mailboxes, selectedAddress, selectedMessages) {
@@ -226,6 +234,7 @@ export function totalUnread(map, mailboxes, selectedAddress, selectedMessages) {
         map,
         address: box?.address,
         messageCount: box?.messageCount,
+        messageCountCapped: box?.messageCountCapped,
         messages: selected ? selectedMessages : null
       })
     );

@@ -8,7 +8,6 @@ import {
   extractEmailContent,
   extractVerificationCode,
   normalizeRecipientAddress,
-  purgeExpiredTempMail,
   serializeAttachments,
   stripHtml
 } from '../../../functions/_shared/temp-mail.js';
@@ -73,7 +72,6 @@ export default {
       }
 
       await ensureTempMailTables(env);
-      await purgeExpiredTempMail(env);
 
       const uniqueCandidates = recipientCandidates(message);
       const mailbox = await findMailbox(env, uniqueCandidates);

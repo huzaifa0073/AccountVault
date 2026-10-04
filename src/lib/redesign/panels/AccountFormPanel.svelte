@@ -1,5 +1,6 @@
 <script>
   import { createEventDispatcher, onDestroy } from 'svelte';
+  import { MAIL_POLL_MS, startVisiblePoll } from '$lib/visible-poll.js';
   import { getVaultContext } from '$lib/vault-context.js';
   import Badge from '../components/Badge.svelte';
   import Button from '../components/Button.svelte';
@@ -230,7 +231,10 @@
   }
 
   function stopTempMailPolling() {
-    if (pollTimer) {
+    if (typeof pollTimer === 'function') {
+      pollTimer();
+      pollTimer = null;
+    } else if (pollTimer) {
       window.clearInterval(pollTimer);
       pollTimer = null;
     }
@@ -263,9 +267,7 @@
 
   function startTempMailPolling() {
     stopTempMailPolling();
-    pollTimer = window.setInterval(() => {
-      void refreshTempMail({ silent: true });
-    }, 4000);
+    pollTimer = startVisiblePoll(() => refreshTempMail({ silent: true }), { intervalMs: MAIL_POLL_MS });
   }
 
   async function refreshTempMail({ silent = false } = {}) {

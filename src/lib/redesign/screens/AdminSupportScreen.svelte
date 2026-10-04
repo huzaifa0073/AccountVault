@@ -13,6 +13,7 @@
     formatSupportDate,
     mergeSignedUrls
   } from '$lib/support-client.js';
+  import { SUPPORT_POLL_MS, startVisiblePoll } from '$lib/visible-poll.js';
   import {
     IconArrowLeft,
     IconBrandGoogle,
@@ -242,15 +243,17 @@
 
   onMount(() => {
     void bootstrap();
-    pollTimer = window.setInterval(() => {
-      if (document.hidden || phase !== 'ready') return;
-      void loadTickets();
-      if (selectedId && !replyBusy) void openTicket(selectedId, { silent: true });
-    }, 20000);
+    pollTimer = startVisiblePoll(() => {
+      if (phase !== 'ready') return;
+      return Promise.all([
+        loadTickets(),
+        selectedId && !replyBusy ? openTicket(selectedId, { silent: true }) : null
+      ]);
+    }, { intervalMs: SUPPORT_POLL_MS });
   });
 
   onDestroy(() => {
-    window.clearInterval(pollTimer);
+    if (typeof pollTimer === 'function') pollTimer();
     window.clearTimeout(searchTimer);
   });
 </script>

@@ -1,3 +1,5 @@
+import { SCHEMA_KEYS, ensureSchema } from './schema-meta.js';
+
 /**
  * Limits PIN guessing. A PIN is only 4 digits, so without a limit anyone who
  * knows a username could try all 10,000 verifiers in minutes.
@@ -21,27 +23,19 @@ export const PIN_LIMITS = Object.freeze({
 export const PIN_MAX_LOCK_MS = 60 * 60 * 1000;
 export const PIN_FAILURE_WINDOW_MS = 24 * 60 * 60 * 1000;
 
-const tablesReady = new WeakMap();
+const PIN_SCHEMA_VERSION = 1;
 
 async function ensurePinTables(env) {
-  let ready = tablesReady.get(env.DB);
-  if (!ready) {
-    ready = env.DB.prepare(
+  return ensureSchema(env, SCHEMA_KEYS.pin, PIN_SCHEMA_VERSION, async () => {
+    await env.DB.prepare(
       `CREATE TABLE IF NOT EXISTS pin_attempts (
         key TEXT PRIMARY KEY,
         failures INTEGER NOT NULL DEFAULT 0,
         last_failed_at INTEGER NOT NULL DEFAULT 0,
         locked_until INTEGER NOT NULL DEFAULT 0
       )`
-    )
-      .run()
-      .catch((error) => {
-        tablesReady.delete(env.DB);
-        throw error;
-      });
-    tablesReady.set(env.DB, ready);
-  }
-  await ready;
+    ).run();
+  });
 }
 
 /** Cloudflare sets cf-connecting-ip itself; clients cannot spoof it. */

@@ -6,6 +6,7 @@ import {
   readSession
 } from './auth.js';
 import { verifyPinAttempt } from './pin-guard.js';
+import { SCHEMA_KEYS, ensureSchema } from './schema-meta.js';
 
 export const PLAN_LIMITS = Object.freeze({
   free: 5,
@@ -52,20 +53,11 @@ function isFreePremiumIdentity(env, userId) {
   );
 }
 
-// Schema setup runs once per D1 binding instead of on every entitlement read.
-const billingSchemaReady = new WeakMap();
+export const BILLING_SCHEMA_VERSION = 1;
 
 export async function ensureBillingTables(env) {
   if (!env.DB) throw new Error('D1 database binding DB is not configured.');
-  let ready = billingSchemaReady.get(env.DB);
-  if (!ready) {
-    ready = createBillingTables(env).catch((error) => {
-      billingSchemaReady.delete(env.DB);
-      throw error;
-    });
-    billingSchemaReady.set(env.DB, ready);
-  }
-  await ready;
+  return ensureSchema(env, SCHEMA_KEYS.billing, BILLING_SCHEMA_VERSION, () => createBillingTables(env));
 }
 
 async function createBillingTables(env) {

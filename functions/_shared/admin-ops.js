@@ -1,5 +1,6 @@
 import { identityMatchesAllowlist, normalizeUsername, parseAllowlist } from './auth.js';
 import { stripeRequest } from './billing.js';
+import { SCHEMA_KEYS, ensureSchema } from './schema-meta.js';
 import {
   fivesimFetch,
   loadActivationOrder,
@@ -15,10 +16,14 @@ import {
 } from './fivesim.js';
 import {
   decodeMimeEncodedWords,
-  repairMojibake,
+  latestMessagesForAddresses,
   mailboxPublicView,
   normalizeRecipientAddress,
-  TEMP_MAIL_KEEP_TTL_MS
+  repairMojibake,
+  summarizeMessagePreview,
+  TEMP_MAIL_INBOX_LIMIT,
+  TEMP_MAIL_KEEP_TTL_MS,
+  TEMP_MAIL_PREVIEW_LIMIT
 } from './temp-mail.js';
 
 export function ownerAllowlist(env) {
@@ -64,8 +69,14 @@ export function numberCreditPacks(env) {
   ].filter((pack) => pack.priceId);
 }
 
+export const ADMIN_OPS_SCHEMA_VERSION = 2;
+
 export async function ensureAdminOpsTables(env) {
   if (!env.DB) throw new Error('D1 database binding DB is not configured.');
+  return ensureSchema(env, SCHEMA_KEYS.adminOps, ADMIN_OPS_SCHEMA_VERSION, () => createAdminOpsTables(env));
+}
+
+async function createAdminOpsTables(env) {
   await env.DB.batch([
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS number_credits (
       user_id TEXT PRIMARY KEY,
@@ -141,49 +152,41 @@ function farFutureIso() {
   return new Date(Date.now() + TEMP_MAIL_KEEP_TTL_MS * 40).toISOString();
 }
 
-export async function listPermanentMailboxes(env) {
+export async function listPermanentMailboxes(env, { limit = 50 } = {}) {
   const domain = permanentMailDomain(env);
   const locals = permanentMailboxLocals(env);
   const protectedAddresses = new Set(locals.map((local) => `${local}@${domain}`));
+  const take = Math.min(Math.max(Number(limit) || 50, 1), 80);
   const { results } = await env.DB.prepare(
-    `SELECT
-       m.address, m.user_id, m.local_part, m.created_at, m.expires_at, m.is_active, m.kept, m.label,
-       (
-         SELECT COUNT(*) FROM temp_mail_messages tm WHERE tm.address = m.address
-       ) AS message_count,
-       (
-         SELECT subject FROM temp_mail_messages tm
-         WHERE tm.address = m.address
-         ORDER BY tm.received_at DESC LIMIT 1
-       ) AS latest_subject,
-       (
-         SELECT received_at FROM temp_mail_messages tm
-         WHERE tm.address = m.address
-         ORDER BY tm.received_at DESC LIMIT 1
-       ) AS latest_received_at,
-       (
-         SELECT code FROM temp_mail_messages tm
-         WHERE tm.address = m.address AND tm.code IS NOT NULL AND tm.code != ''
-         ORDER BY tm.received_at DESC LIMIT 1
-       ) AS latest_code
-     FROM temp_mailboxes m
-     WHERE COALESCE(m.permanent, 0) = 1 AND m.address LIKE ?
-     ORDER BY m.local_part ASC`
+    `SELECT address, user_id, local_part, created_at, expires_at, is_active, kept, label
+     FROM temp_mailboxes
+     WHERE permanent = 1 AND address LIKE ?
+     ORDER BY local_part ASC
+     LIMIT ?`
   )
-    .bind(`%@${domain}`)
+    .bind(`%@${domain}`, take)
     .all();
 
-  return (results || []).map((row) => {
+  const boxes = results || [];
+  const previews = await latestMessagesForAddresses(
+    env,
+    boxes.map((row) => row.address),
+    { limit: TEMP_MAIL_PREVIEW_LIMIT }
+  );
+
+  return boxes.map((row) => {
     const address = row.address;
+    const summary = summarizeMessagePreview(previews.get(address) || []);
     return {
       address,
       userId: row.user_id || '',
       label: row.label || address.split('@')[0],
       protected: protectedAddresses.has(address),
-      messageCount: Number(row.message_count || 0),
-      latestSubject: repairMojibake(decodeMimeEncodedWords(row.latest_subject || '')) || 'No messages yet',
-      latestReceivedAt: row.latest_received_at || null,
-      latestCode: row.latest_code || null
+      messageCount: summary.messageCount,
+      messageCountCapped: summary.messageCountCapped,
+      latestSubject: repairMojibake(decodeMimeEncodedWords(summary.latestSubject || '')) || 'No messages yet',
+      latestReceivedAt: summary.latestReceivedAt || null,
+      latestCode: summary.latestCode || null
     };
   });
 }
@@ -227,10 +230,11 @@ export async function ensurePermanentMailboxes(env, ownerId) {
   return { seeded, mailboxes: await listPermanentMailboxes(env) };
 }
 
-export async function loadPermanentInbox(env, address, limit = 100) {
+export async function loadPermanentInbox(env, address, limit = TEMP_MAIL_INBOX_LIMIT, offset = 0) {
   const normalized = normalizeRecipientAddress(address);
   if (!normalized) fail('Choose an inbox address.');
-  const take = Math.min(Math.max(Number(limit) || 100, 1), 250);
+  const take = Math.min(Math.max(Number(limit) || TEMP_MAIL_INBOX_LIMIT, 1), 100);
+  const skip = Math.max(Number(offset) || 0, 0);
 
   const row = await env.DB.prepare(
     `SELECT address, user_id, local_part, created_at, expires_at, is_active, kept, label
@@ -245,12 +249,16 @@ export async function loadPermanentInbox(env, address, limit = 100) {
      FROM temp_mail_messages
      WHERE address = ?
      ORDER BY received_at DESC
-     LIMIT ?`
+     LIMIT ? OFFSET ?`
   )
-    .bind(normalized, take)
+    .bind(normalized, take, skip)
     .all();
 
-  return mailboxPublicView(row, results || []);
+  const view = mailboxPublicView(row, results || []);
+  view.limit = take;
+  view.offset = skip;
+  view.hasMore = (results || []).length >= take;
+  return view;
 }
 
 export async function deletePermanentMessage(env, { messageId, address }) {

@@ -1,5 +1,12 @@
 import { json } from '../../_shared/auth.js';
 import { resolveBillingUser } from '../../_shared/billing.js';
+import { MAIL_LIST_TTL_MS, memoryDelete } from '../../_shared/short-cache.js';
+import {
+  SUPPORT_D1_READS_PER_MINUTE,
+  SUPPORT_READ_MIN_INTERVAL_MS,
+  cachedOrThrottled,
+  limiterIdentity
+} from '../../_shared/read-limiter.js';
 import {
   createTicket,
   deletePendingAttachment,
@@ -37,20 +44,38 @@ export async function onRequestPost({ request, env, waitUntil }) {
       if (typeof waitUntil === 'function') waitUntil(task);
     };
 
-    if (action === 'unread') {
-      return json({ ok: true, ...(await userUnreadSummary(env, user.userId)) });
-    }
-    if (action === 'list') {
-      const [tickets, unread] = await Promise.all([
-        listUserTickets(env, user.userId),
-        userUnreadSummary(env, user.userId)
-      ]);
-      return json({ ok: true, tickets, ...unread });
-    }
-    if (action === 'get') {
-      return json({ ok: true, ticket: await getUserTicket(env, user.userId, body.ticketId) });
+    if (action === 'unread' || action === 'list' || action === 'get') {
+      return await cachedOrThrottled(
+        request,
+        env,
+        {
+          cacheKey: `support:${user.userId}:${action}:${body.ticketId || ''}`,
+          identity: limiterIdentity(request, user.userId),
+          family: 'support',
+          action,
+          ttlMs: MAIL_LIST_TTL_MS,
+          minIntervalMs: SUPPORT_READ_MIN_INTERVAL_MS,
+          maxPerMinute: SUPPORT_D1_READS_PER_MINUTE,
+          etag: false
+        },
+        async () => {
+          if (action === 'unread') return { ok: true, ...(await userUnreadSummary(env, user.userId)) };
+          if (action === 'get') {
+            const ticket = await getUserTicket(env, user.userId, body.ticketId);
+            memoryDelete(`support:${user.userId}:unread`, env);
+            return { ok: true, ticket };
+          }
+          const [tickets, unread] = await Promise.all([
+            listUserTickets(env, user.userId),
+            userUnreadSummary(env, user.userId)
+          ]);
+          return { ok: true, tickets, ...unread };
+        }
+      );
     }
     if (action === 'create') {
+      memoryDelete(`support:${user.userId}:`, env);
+      memoryDelete('admin:support:', env);
       const ticket = await createTicket(env, user, {
         category: body.category,
         subject: body.subject,
@@ -61,6 +86,8 @@ export async function onRequestPost({ request, env, waitUntil }) {
       return json({ ok: true, ticket });
     }
     if (action === 'reply') {
+      memoryDelete(`support:${user.userId}:`, env);
+      memoryDelete('admin:support:', env);
       const ticket = await replyAsUser(env, user, {
         ticketId: body.ticketId,
         body: body.body,

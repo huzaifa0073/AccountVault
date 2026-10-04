@@ -4,15 +4,28 @@ import {
   allocateTempAddress,
   ensureTempMailTables,
   isTempMailAddress,
+  latestMessagesForAddresses,
   localPartFromUserId,
   mailboxPublicView,
   normalizeRecipientAddress,
   purgeExpiredTempMail,
+  summarizeMessagePreview,
+  TEMP_MAIL_INBOX_LIMIT,
   TEMP_MAIL_KEEP_TTL_MS,
+  TEMP_MAIL_PREVIEW_LIMIT,
   TEMP_MAIL_TTL_MS,
+  TEMP_MAIL_UNREAD_CAP,
   tempMailDomain,
   uniqueConstraintFailed
 } from '../../_shared/temp-mail.js';
+import { MAIL_LIST_TTL_MS, memoryDelete, memoryGet, memorySet } from '../../_shared/short-cache.js';
+import {
+  MAIL_D1_READS_PER_MINUTE,
+  MAIL_READ_ACTIONS,
+  MAIL_READ_MIN_INTERVAL_MS,
+  cachedOrThrottled,
+  limiterIdentity
+} from '../../_shared/read-limiter.js';
 import {
   listSentMessages,
   outboundProviderStatus,
@@ -66,59 +79,132 @@ async function activeMailboxForUser(env, userId) {
 async function listMailboxesForUser(env, userId) {
   const now = new Date().toISOString();
   const { results } = await env.DB.prepare(
-    `SELECT
-       m.address, m.user_id, m.local_part, m.created_at, m.expires_at, m.is_active, m.kept, m.label,
-       (
-         SELECT COUNT(*) FROM temp_mail_messages tm
-         WHERE tm.address = m.address AND tm.user_id = m.user_id
-       ) AS message_count,
-       (
-         SELECT code FROM temp_mail_messages tm
-         WHERE tm.address = m.address AND tm.user_id = m.user_id AND tm.code IS NOT NULL
-         ORDER BY tm.received_at DESC LIMIT 1
-       ) AS latest_code,
-       (
-         SELECT subject FROM temp_mail_messages tm
-         WHERE tm.address = m.address AND tm.user_id = m.user_id
-         ORDER BY tm.received_at DESC LIMIT 1
-       ) AS latest_subject,
-       (
-         SELECT COUNT(*) FROM temp_mail_messages tm
-         WHERE tm.address = m.address AND tm.user_id = m.user_id
-           AND (tm.read_at IS NULL OR tm.read_at = '')
-       ) AS unread_count
-     FROM temp_mailboxes m
-     WHERE m.user_id = ? AND COALESCE(m.permanent, 0) = 0 AND (m.expires_at > ? OR COALESCE(m.kept, 0) = 1)
-     ORDER BY COALESCE(m.is_active, 0) DESC, m.created_at DESC
+    `SELECT address, user_id, local_part, created_at, expires_at, is_active, kept, label
+     FROM temp_mailboxes
+     WHERE user_id = ? AND COALESCE(permanent, 0) = 0 AND (expires_at > ? OR COALESCE(kept, 0) = 1)
+     ORDER BY COALESCE(is_active, 0) DESC, created_at DESC
      LIMIT 40`
   )
     .bind(userId, now)
     .all();
-  return results || [];
+  const boxes = results || [];
+  const previews = await latestMessagesForAddresses(
+    env,
+    boxes.map((row) => row.address),
+    { limit: TEMP_MAIL_PREVIEW_LIMIT, userId }
+  );
+  return boxes.map((row) => {
+    const summary = summarizeMessagePreview(previews.get(row.address) || []);
+    return {
+      ...row,
+      message_count: summary.messageCount,
+      unread_count: summary.unreadCount,
+      latest_subject: summary.latestSubject,
+      latest_code: summary.latestCode
+    };
+  });
 }
 
-async function messagesForAddress(env, address, userId, limit = 40) {
+async function messagesForAddress(env, address, userId, limit = TEMP_MAIL_INBOX_LIMIT, offset = 0) {
   const { results } = await env.DB.prepare(
     `SELECT id, address, user_id, from_addr, subject, body_text, body_html, code, received_at, read_at, attachments_json
      FROM temp_mail_messages
      WHERE address = ? AND user_id = ?
      ORDER BY received_at DESC
-     LIMIT ?`
+     LIMIT ? OFFSET ?`
   )
-    .bind(address, userId, limit)
+    .bind(address, userId, Math.min(Math.max(Number(limit) || TEMP_MAIL_INBOX_LIMIT, 1), 80), Math.max(Number(offset) || 0, 0))
     .all();
   return results || [];
 }
 
 async function unreadTotal(env, userId) {
+  const cacheKey = `mail:unread:${userId}`;
+  const cached = memoryGet(cacheKey, env);
+  if (cached !== undefined) return cached;
   const row = await env.DB.prepare(
-    `SELECT COUNT(*) AS count FROM temp_mail_messages tm
-     JOIN temp_mailboxes m ON m.address = tm.address
-     WHERE tm.user_id = ? AND COALESCE(m.permanent, 0) = 0 AND (tm.read_at IS NULL OR tm.read_at = '')`
+    `SELECT COUNT(*) AS count FROM (
+       SELECT 1 FROM temp_mail_messages tm
+       JOIN temp_mailboxes m ON m.address = tm.address
+       WHERE tm.user_id = ? AND COALESCE(m.permanent, 0) = 0 AND (tm.read_at IS NULL OR tm.read_at = '')
+       LIMIT ?
+     )`
   )
-    .bind(userId)
+    .bind(userId, TEMP_MAIL_UNREAD_CAP)
     .first();
-  return Math.max(0, Number(row?.count || 0));
+  const count = Math.max(0, Number(row?.count || 0));
+  memorySet(cacheKey, count, MAIL_LIST_TTL_MS, env);
+  return count;
+}
+
+function bustMailCache(userId, env) {
+  memoryDelete(`mail:${userId}:`, env);
+  memoryDelete(`mail:unread:${userId}`, env);
+  memoryDelete(`mail:list:${userId}`, env);
+}
+
+function fail(message, status) {
+  const error = new Error(message);
+  error.status = status;
+  throw error;
+}
+
+async function computeMailRead(env, user, body, action, requestedAddress) {
+  await ensureTempMailTables(env);
+  const entitlement = await getEntitlement(env, user.userId);
+
+  if (action === 'outbound-status') {
+    return withPlan(entitlement, { ready: true, outbound: outboundProviderStatus(env) });
+  }
+
+  if (action === 'sent') {
+    if (!requestedAddress) fail('Mailbox address is required.', 400);
+    const owned = await mailboxByAddress(env, requestedAddress, user.userId);
+    if (!owned) fail('Inbox not found.', 404);
+    const sent = await listSentMessages(env, user.userId, requestedAddress, body.limit, body.offset);
+    return withPlan(entitlement, { ready: true, sent });
+  }
+
+  if (action === 'unread') {
+    return withPlan(entitlement, { ready: true, unreadCount: await unreadTotal(env, user.userId) });
+  }
+
+  const mailboxes = await listMailboxesForUser(env, user.userId);
+  let mailbox = null;
+  if (requestedAddress) {
+    mailbox = await mailboxByAddress(env, requestedAddress, user.userId);
+    if (!mailbox) {
+      return withPlan(entitlement, {
+        ready: true,
+        domain: tempMailDomain(env),
+        unreadCount: await unreadTotal(env, user.userId),
+        mailbox: null,
+        mailboxes: mailboxes.map((row) => mailboxPublicView(row, []))
+      });
+    }
+  } else {
+    mailbox = await activeMailboxForUser(env, user.userId);
+  }
+
+  if (!mailbox) {
+    return withPlan(entitlement, {
+      ready: true,
+      domain: tempMailDomain(env),
+      unreadCount: await unreadTotal(env, user.userId),
+      mailbox: null,
+      mailboxes: mailboxes.map((row) => mailboxPublicView(row, []))
+    });
+  }
+
+  const limit = action === 'inbox' || action === 'list' ? TEMP_MAIL_INBOX_LIMIT : 12;
+  const messages = await messagesForAddress(env, mailbox.address, user.userId, limit, body.offset);
+  return withPlan(entitlement, {
+    ready: true,
+    domain: tempMailDomain(env),
+    unreadCount: await unreadTotal(env, user.userId),
+    mailbox: mailboxPublicView(mailbox, messages),
+    mailboxes: mailboxes.map((row) => mailboxPublicView(row, []))
+  });
 }
 
 async function setActiveMailbox(env, userId, address) {
@@ -293,13 +379,36 @@ export async function onRequestPost({ request, env }) {
     return json({ error: 'Sign in to use temporary mail.' }, 401);
   }
 
+  const action = String(body.action || 'status').toLowerCase();
+  const requestedAddress = normalizeRecipientAddress(body.address || '');
+
+  if (MAIL_READ_ACTIONS.has(action)) {
+    try {
+      return await cachedOrThrottled(
+        request,
+        env,
+        {
+          cacheKey: `mail:${user.userId}:${action}:${requestedAddress}:${body.limit || ''}:${body.offset || 0}`,
+          identity: limiterIdentity(request, user.userId),
+          family: 'mail',
+          action,
+          ttlMs: MAIL_LIST_TTL_MS,
+          minIntervalMs: MAIL_READ_MIN_INTERVAL_MS,
+          maxPerMinute: MAIL_D1_READS_PER_MINUTE,
+          etag: true
+        },
+        () => computeMailRead(env, user, body, action, requestedAddress)
+      );
+    } catch (error) {
+      return json({ error: error?.message || 'Temporary mail is unavailable.' }, Number(error?.status) || 500);
+    }
+  }
+
   await ensureTempMailTables(env);
   await purgeExpiredTempMail(env);
 
   const entitlement = await getEntitlement(env, user.userId);
   const paid = isPaidPlan(entitlement.plan);
-  const action = String(body.action || 'status').toLowerCase();
-  const requestedAddress = normalizeRecipientAddress(body.address || '');
 
   if (action === 'outbound-status') {
     return json(
@@ -336,6 +445,7 @@ export async function onRequestPost({ request, env }) {
       .bind(messageId, user.userId, requestedAddress)
       .run();
     if (!result.meta?.changes) return json({ error: 'Sent message not found.' }, 404);
+    bustMailCache(user.userId, env);
     return json(withPlan(entitlement, { ready: true, deleted: true, id: messageId }));
   }
 
@@ -343,6 +453,7 @@ export async function onRequestPost({ request, env }) {
     if (!paid) return premiumRequiredResponse(entitlement);
     try {
       const result = await sendOutboundEmail(env, user.userId, body);
+      bustMailCache(user.userId, env);
       return json(
         withPlan(entitlement, {
           ready: true,
@@ -362,6 +473,7 @@ export async function onRequestPost({ request, env }) {
 
   if (action === 'create') {
     if (!paid) return premiumRequiredResponse(entitlement);
+    bustMailCache(user.userId, env);
     // Keep old inboxes; just create a new active one.
     const mailbox = await createMailbox(env, user.userId, {
       name: String(body.displayName || body.name || user.name || ''),
@@ -452,6 +564,7 @@ export async function onRequestPost({ request, env }) {
   }
 
   if (action === 'mark-read' || action === 'mark-all-read') {
+    bustMailCache(user.userId, env);
     const now = new Date().toISOString();
     if (action === 'mark-read') {
       const messageId = String(body.messageId || body.id || '').trim();
@@ -502,6 +615,7 @@ export async function onRequestPost({ request, env }) {
     await env.DB.prepare('DELETE FROM temp_mail_messages WHERE id = ? AND user_id = ?')
       .bind(messageId, user.userId)
       .run();
+    bustMailCache(user.userId, env);
 
     const address = existing.address;
     const mailbox = await mailboxByAddress(env, address, user.userId);
@@ -527,6 +641,7 @@ export async function onRequestPost({ request, env }) {
       env.DB.prepare('DELETE FROM temp_mailboxes WHERE address = ? AND user_id = ? AND COALESCE(permanent, 0) = 0')
         .bind(target.address, user.userId)
     ]);
+    bustMailCache(user.userId, env);
     const mailboxes = await listMailboxesForUser(env, user.userId);
     return json(
       withPlan(entitlement, {
@@ -576,8 +691,8 @@ export async function onRequestPost({ request, env }) {
       );
     }
 
-    const limit = action === 'inbox' || action === 'list' ? 50 : 12;
-    const messages = await messagesForAddress(env, mailbox.address, user.userId, limit);
+    const limit = action === 'inbox' || action === 'list' ? TEMP_MAIL_INBOX_LIMIT : 12;
+    const messages = await messagesForAddress(env, mailbox.address, user.userId, limit, body.offset);
     return json(
       withPlan(entitlement, {
         ready: true,

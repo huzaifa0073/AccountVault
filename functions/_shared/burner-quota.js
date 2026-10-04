@@ -1,5 +1,6 @@
 import { normalizeUsername } from './auth.js';
 import { getEntitlement } from './billing.js';
+import { SCHEMA_KEYS, ensureSchema } from './schema-meta.js';
 
 /** Monthly burner number buys included per plan. */
 export const BURNER_MONTHLY_LIMITS = Object.freeze({
@@ -35,9 +36,14 @@ export function isBurnerAllowlisted(env, userId) {
   return Boolean(localPart && allowed.has(localPart));
 }
 
+export const BURNER_SCHEMA_VERSION = 1;
+
 export async function ensureBurnerTables(env) {
   if (!env.DB) throw new Error('D1 database binding DB is not configured.');
+  return ensureSchema(env, SCHEMA_KEYS.burner, BURNER_SCHEMA_VERSION, () => createBurnerTables(env));
+}
 
+async function createBurnerTables(env) {
   await env.DB.batch([
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS burner_usage (
       user_id TEXT NOT NULL,

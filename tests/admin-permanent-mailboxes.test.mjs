@@ -13,6 +13,7 @@ import { ensureTempMailTables } from '../functions/_shared/temp-mail.js';
 import { onRequestPost as ingestMail } from '../functions/api/mail/ingest.js';
 import { onRequestPost as tempMail } from '../functions/api/mail/temp.js';
 import { onRequestPost as adminRequest } from '../functions/api/admin.js';
+import { createSessionCookie } from '../functions/_shared/auth.js';
 
 const AUTH_HASH = 'a'.repeat(64);
 
@@ -144,4 +145,26 @@ test('admin mailbox mutations reject unauthenticated requests', async () => {
     assert.equal(response.status, 401);
   }
   assert.equal(env.DB.database.prepare('SELECT COUNT(*) AS n FROM temp_mailboxes').get().n, 3);
+});
+
+test('missing permanent inbox returns 404 JSON instead of an unhandled rejection', async () => {
+  const env = await fixture();
+  env.SESSION_SECRET = 'test-secret';
+  env.ADMIN_EMAILS = 'owner@loginscout.com';
+  const cookie = await createSessionCookie('owner@loginscout.com', env.SESSION_SECRET);
+  const response = await adminRequest({
+    env,
+    request: new Request('https://example.test/api/admin', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        cookie: `av_session=${encodeURIComponent(cookie)}`
+      },
+      body: JSON.stringify({ action: 'permanentInbox', address: 'missing@loginscout.com' })
+    })
+  });
+  assert.equal(response.status, 404);
+  assert.deepEqual(await response.json(), { error: 'Inbox not found.' });
+  assert.match(response.headers.get('cache-control') || '', /private/);
+  assert.match(response.headers.get('cache-control') || '', /no-store/);
 });

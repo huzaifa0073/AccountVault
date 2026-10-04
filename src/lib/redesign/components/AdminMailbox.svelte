@@ -13,7 +13,8 @@
     persistReadMap,
     sortMailboxMessages,
     syncInboxSnapshot,
-    unreadCount
+    unreadCount,
+    formatMessageCount
   } from '../admin-mailbox-read.js';
   import {
     IconCheck,
@@ -80,6 +81,10 @@
   }
   $: selectedUnread = unreadFor(selectedAddress, selectedAddress && !inboxLoading ? messages : null);
   $: totalUnread = mailboxes.reduce((sum, box) => sum + unreadFor(box.address, messagesFor(box)), 0);
+  $: totalUnreadCapped = mailboxes.some((box) => {
+    const unread = unreadFor(box.address, messagesFor(box));
+    return Boolean(box.messageCountCapped) && unread >= Number(box.messageCount || 0);
+  });
   $: if (selectedAddress && selectedMessageId) applyRead(selectedAddress, selectedMessageId);
 
   function persist(next) {
@@ -102,8 +107,15 @@
       map: readMap,
       address,
       messageCount: box?.messageCount,
+      messageCountCapped: box?.messageCountCapped,
       messages: loadedMessages
     });
+  }
+
+  function countLabel(count, box) {
+    const unread = Number(count || 0);
+    const capped = Boolean(box?.messageCountCapped) && unread >= Number(box?.messageCount || 0);
+    return formatMessageCount(unread, capped);
   }
 
   function applyRead(address, id) {
@@ -236,7 +248,7 @@
       <div class="mail-pane-head">
         <span>Inboxes</span>
         {#if totalUnread > 0}
-          <span class="mail-unread" data-inbox-total={totalUnread}>{totalUnread}</span>
+          <span class="mail-unread" data-inbox-total={totalUnread}>{formatMessageCount(totalUnread, totalUnreadCapped)}</span>
         {/if}
       </div>
       <div class="mail-scroll">
@@ -250,7 +262,7 @@
                 <span class="mail-box-name">
                   <span class="mail-local">{box.label || localPart(box.address)}</span>
                   {#if unread > 0}
-                    <span class="mail-unread">{unread}</span>
+                    <span class="mail-unread">{countLabel(unread, box)}</span>
                   {/if}
                 </span>
                 <span class="mail-box-domain">{box.address}</span>
@@ -314,7 +326,7 @@
           </button>
           <span class="mail-pane-title">{selectedAddress}</span>
           {#if selectedUnread > 0}
-            <span class="mail-unread">{selectedUnread}</span>
+            <span class="mail-unread">{countLabel(selectedUnread, mailboxes.find((item) => String(item.address || '').toLowerCase() === String(selectedAddress || '').toLowerCase()))}</span>
           {/if}
         </div>
         <div class="mail-list-tools">

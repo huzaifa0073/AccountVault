@@ -1,4 +1,6 @@
 import { normalizeUsername, signValue } from './auth.js';
+import { SCHEMA_KEYS, ensureSchema } from './schema-meta.js';
+import { resetEnsureOnce } from './ensure-once.js';
 import {
   attachmentLimitFor,
   fileExtension,
@@ -26,7 +28,7 @@ const DAILY_UPLOAD_BYTES = 200 * 1024 * 1024;
 const MAX_RANGE_BYTES = 4 * 1024 * 1024;
 const FIRST_TICKET_ID = 1001;
 
-let tablesReady = false;
+export const SUPPORT_SCHEMA_VERSION = 1;
 
 export class SupportError extends Error {
   constructor(message, status = 400, code = 'support_error') {
@@ -38,7 +40,10 @@ export class SupportError extends Error {
 
 export async function ensureSupportTables(env) {
   if (!env?.DB) throw new SupportError('D1 database binding DB is not configured.', 500);
-  if (tablesReady) return;
+  return ensureSchema(env, SCHEMA_KEYS.support, SUPPORT_SCHEMA_VERSION, () => createSupportTables(env));
+}
+
+async function createSupportTables(env) {
   await env.DB.batch([
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS support_tickets (
       id INTEGER PRIMARY KEY,
@@ -94,12 +99,11 @@ export async function ensureSupportTables(env) {
       PRIMARY KEY (attachment_id, idx)
     )`)
   ]);
-  tablesReady = true;
 }
 
 /** Test hook: forget the per-isolate table cache. */
-export function resetSupportTablesCache() {
-  tablesReady = false;
+export function resetSupportTablesCache(env) {
+  resetEnsureOnce(env);
 }
 
 function nowIso() {

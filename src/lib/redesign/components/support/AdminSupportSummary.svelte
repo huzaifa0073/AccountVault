@@ -4,12 +4,13 @@
   import Button from '../Button.svelte';
   import { formatTicketNumber, supportStatusTone } from '$lib/support-shared.js';
   import { adminSupportApi, adminSupportUnread, formatSupportDate } from '$lib/support-client.js';
+  import { SUPPORT_POLL_MS, startVisiblePoll } from '$lib/visible-poll.js';
   import { IconArrowRight, IconHeadset } from '../../icons.js';
 
   /** @type {any[]} */
   let latest = [];
   let active = 0;
-  let timer = 0;
+  let stopPoll = () => {};
 
   async function load() {
     try {
@@ -24,9 +25,9 @@
 
   onMount(() => {
     void load();
-    timer = window.setInterval(() => !document.hidden && load(), 30000);
+    stopPoll = startVisiblePoll(() => load(), { intervalMs: SUPPORT_POLL_MS });
   });
-  onDestroy(() => window.clearInterval(timer));
+  onDestroy(() => stopPoll());
 </script>
 
 <section class="rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)] p-4">
