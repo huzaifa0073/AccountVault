@@ -6,7 +6,6 @@ import {
   readSession
 } from './auth.js';
 import { verifyPinAttempt } from './pin-guard.js';
-import { MAIL_LIST_TTL_MS, memoryGet, memorySet } from './short-cache.js';
 
 export const PLAN_LIMITS = Object.freeze({
   free: 5,
@@ -139,9 +138,6 @@ export async function resolveBillingUser(request, env, body = {}) {
 }
 
 export async function getEntitlement(env, userId) {
-  const cacheKey = `entitlement:${normalizeUsername(userId)}`;
-  const cached = memoryGet(cacheKey, env);
-  if (cached) return cached;
   await ensureBillingTables(env);
   const [subscription, usage] = await Promise.all([
     env.DB.prepare(`SELECT plan, status, current_period_end, cancel_at_period_end, stripe_customer_id
@@ -165,7 +161,7 @@ export async function getEntitlement(env, userId) {
     status = 'active';
   }
 
-  const entitlement = {
+  return {
     plan,
     status,
     limit: PLAN_LIMITS[plan],
@@ -179,8 +175,6 @@ export async function getEntitlement(env, userId) {
         (plan !== 'free' && isFreePremiumIdentity(env, userId) && !paid)
     )
   };
-  memorySet(cacheKey, entitlement, MAIL_LIST_TTL_MS, env);
-  return entitlement;
 }
 
 export async function recordVaultUsage(env, userId, accountCount) {

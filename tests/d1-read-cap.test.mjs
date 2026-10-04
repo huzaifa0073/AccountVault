@@ -228,15 +228,16 @@ test('visible poll pauses when hidden, skips overlap, and refreshes on focus', a
     }
   };
 
-  let inflight;
+  let release;
+  let pending;
   let calls = 0;
   const stop = startVisiblePoll(
     () => {
       calls += 1;
-      inflight = new Promise((resolve) => {
-        inflight.resolve = resolve;
+      pending = new Promise((resolve) => {
+        release = resolve;
       });
-      return inflight;
+      return pending;
     },
     { intervalMs: 45_000 }
   );
@@ -246,10 +247,10 @@ test('visible poll pauses when hidden, skips overlap, and refreshes on focus', a
   assert.match(String(MAIL_POLL_MS), /30000/);
   timeouts[0].fn();
   assert.equal(calls, 1);
-  timeouts[0]?.fn?.();
+  timeouts.find((item) => item.fn)?.fn();
   assert.equal(calls, 1, 'in-flight tick must not overlap');
-  inflight.resolve();
-  await inflight;
+  release();
+  await pending;
 
   hidden = true;
   listeners.visibilitychange();
