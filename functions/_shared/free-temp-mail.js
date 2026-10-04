@@ -10,6 +10,7 @@
  * owner, so the existing inbound mail pipeline delivers to them unchanged.
  */
 import { splitStoredSender } from './mail-sender.js';
+import { SCHEMA_KEYS, ensureSchema } from './schema-meta.js';
 
 export const FREE_TEMP_MAIL_TTL_MS = 1000 * 60 * 15; // 15 minutes of receiving
 /** Expired free inboxes stay adoptable (not receiving) for a day after expiry. */
@@ -106,15 +107,19 @@ export function freeMailboxView(mailbox, rows = [], now = Date.now()) {
   };
 }
 
+export const FREE_TEMP_MAIL_SCHEMA_VERSION = 1;
+
 export async function ensureFreeTempMailTables(env) {
-  await env.DB.batch([
-    env.DB.prepare(`CREATE TABLE IF NOT EXISTS free_temp_mail_claims (
+  return ensureSchema(env, SCHEMA_KEYS.freeTempMail, FREE_TEMP_MAIL_SCHEMA_VERSION, async () => {
+    await env.DB.batch([
+      env.DB.prepare(`CREATE TABLE IF NOT EXISTS free_temp_mail_claims (
       ip_hash TEXT NOT NULL,
       day TEXT NOT NULL,
       address TEXT NOT NULL,
       created_at TEXT NOT NULL,
       PRIMARY KEY (ip_hash, day)
     )`),
-    env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_free_temp_mail_claims_day ON free_temp_mail_claims(day)`)
-  ]);
+      env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_free_temp_mail_claims_day ON free_temp_mail_claims(day)`)
+    ]);
+  });
 }

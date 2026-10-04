@@ -10,6 +10,9 @@ import {
   latestMessagesForAddresses,
   summarizeMessagePreview
 } from '../functions/_shared/temp-mail.js';
+import { createSessionCookie } from '../functions/_shared/auth.js';
+import { onRequestPost as adminPost } from '../functions/api/admin.js';
+import { resetReadLimiter, setReadLimiterForTests } from '../functions/_shared/read-limiter.js';
 import { ADMIN_POLL_MS, MAIL_POLL_MS, startVisiblePoll } from '../src/lib/visible-poll.js';
 
 class D1TestDatabase {
@@ -262,6 +265,68 @@ test('visible poll pauses when hidden, skips overlap, and refreshes on focus', a
   stop();
 });
 
+test('schema_meta lets a new isolate skip CREATE/ALTER/backfill', async () => {
+  const primed = { DB: new D1TestDatabase() };
+  await ensureTempMailTables(primed);
+  const version = primed.DB.database.prepare('SELECT value FROM schema_meta WHERE key = ?').get('temp-mail');
+  assert.ok(Number(version.value) >= 3);
+
+  const cold = { DB: new D1TestDatabase() };
+  cold.DB.database.exec(
+    `CREATE TABLE schema_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+     INSERT INTO schema_meta VALUES ('temp-mail', '3');`
+  );
+  cold.DB.statements.length = 0;
+  await ensureTempMailTables(cold);
+  assert.ok(cold.DB.statements.every((sql) => !/CREATE TABLE IF NOT EXISTS temp_mailboxes/.test(sql)));
+  assert.ok(cold.DB.statements.every((sql) => !/ALTER TABLE temp_mail/.test(sql)));
+  assert.ok(cold.DB.statements.every((sql) => !/read_backfill/.test(sql)));
+  assert.ok(cold.DB.statements.some((sql) => /schema_meta/.test(sql)));
+});
+
+test('admin poll reads return memory cache then 429 without touching D1', async () => {
+  const env = { DB: new D1TestDatabase(), SESSION_SECRET: 'test-secret', ADMIN_EMAILS: 'owner@loginscout.com' };
+  await ensureTempMailTables(env);
+  env.DB.database.exec(`
+    CREATE TABLE vault_users (username TEXT PRIMARY KEY, auth_hash TEXT, created_at TEXT, updated_at TEXT);
+    CREATE TABLE vault_subscriptions (user_id TEXT, plan TEXT, status TEXT, stripe_customer_id TEXT, stripe_subscription_id TEXT, current_period_end TEXT, cancel_at_period_end INTEGER, updated_at TEXT);
+    CREATE TABLE vault_usage (user_id TEXT, account_count INTEGER);
+    CREATE TABLE burner_usage (user_id TEXT, period TEXT, buy_count INTEGER);
+  `);
+  const cookie = await createSessionCookie('owner@loginscout.com', env.SESSION_SECRET, { provider: 'google' });
+
+  async function stats() {
+    return adminPost({
+      env,
+      request: new Request('https://loginscout.com/api/admin', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', cookie: `av_session=${encodeURIComponent(cookie)}` },
+        body: JSON.stringify({ action: 'stats' })
+      })
+    });
+  }
+
+  setReadLimiterForTests({ enforce: true, maxPerMinute: 1, minIntervalMs: 15_000 });
+  try {
+    const first = await stats();
+    assert.equal(first.status, 200);
+    env.DB.statements.length = 0;
+    const cached = await stats();
+    assert.equal(cached.status, 200);
+    assert.equal(cached.headers.get('x-d1-cache'), 'HIT');
+    assert.ok(env.DB.statements.every((sql) => !/FROM vault_users/.test(sql)));
+
+    memoryDelete('admin:stats', env);
+    const limited = await stats();
+    assert.equal(limited.status, 429);
+    const body = await limited.json();
+    assert.equal(body.code, 'read_throttled');
+    assert.ok(env.DB.statements.every((sql) => !/FROM vault_users/.test(sql)));
+  } finally {
+    resetReadLimiter(env);
+  }
+});
+
 test('admin and mail clients poll slowly and pause when the tab is hidden', () => {
   const admin = read('../src/lib/redesign/screens/AdminScreen.svelte');
   assert.match(admin, /startVisiblePoll/);
@@ -287,6 +352,21 @@ test('admin and mail clients poll slowly and pause when the tab is hidden', () =
 
   const support = read('../src/lib/redesign/screens/AdminSupportScreen.svelte');
   assert.match(support, /SUPPORT_POLL_MS/);
+
+  const summary = read('../src/lib/redesign/components/support/AdminSupportSummary.svelte');
+  assert.match(summary, /startVisiblePoll/);
+  assert.doesNotMatch(summary, /setInterval/);
+
+  const adminApi = read('../functions/api/admin.js');
+  assert.match(adminApi, /cachedOrThrottled/);
+  assert.match(adminApi, /ADMIN_READ_ACTIONS/);
+
+  const tempApi = read('../functions/api/mail/temp.js');
+  assert.match(tempApi, /MAIL_READ_ACTIONS/);
+  assert.match(tempApi, /cachedOrThrottled/);
+
+  const freeApi = read('../functions/api/mail/free.js');
+  assert.match(freeApi, /if \(action !== 'create' && action !== 'adopt' && !owner\)/);
 
   const visible = read('../src/lib/visible-poll.js');
   assert.match(visible, /visibilitychange/);

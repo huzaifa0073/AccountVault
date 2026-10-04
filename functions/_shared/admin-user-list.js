@@ -1,8 +1,10 @@
 import { normalizeUsername } from './auth.js';
-import { ensureOnce } from './ensure-once.js';
+import { SCHEMA_KEYS, ensureSchema } from './schema-meta.js';
+
+export const ADMIN_ARCHIVE_SCHEMA_VERSION = 1;
 
 export async function ensureUserArchive(env) {
-  return ensureOnce(env, 'admin-user-archive', async () => {
+  return ensureSchema(env, SCHEMA_KEYS.archive, ADMIN_ARCHIVE_SCHEMA_VERSION, async () => {
     await env.DB.prepare(`CREATE TABLE IF NOT EXISTS admin_user_archive (
       user_id TEXT PRIMARY KEY, archived_at TEXT NOT NULL, archived_by TEXT NOT NULL
     )`).run();

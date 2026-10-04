@@ -38,10 +38,16 @@ import { ensureBillingTables, PLAN_LIMITS } from '../_shared/billing.js';
 import {
   ADMIN_LIST_TTL_MS,
   ADMIN_STATS_TTL_MS,
-  cachedJson,
   jsonWithEtag,
   memoryDelete
 } from '../_shared/short-cache.js';
+import {
+  ADMIN_D1_READS_PER_MINUTE,
+  ADMIN_READ_ACTIONS,
+  ADMIN_READ_MIN_INTERVAL_MS,
+  cachedOrThrottled,
+  limiterIdentity
+} from '../_shared/read-limiter.js';
 import { burnerPeriodKey, ensureBurnerTables } from '../_shared/burner-quota.js';
 import {
   deletePermanentSent,
@@ -84,6 +90,119 @@ async function handleSupportAction(env, admin, action, body) {
   }
   if (action === 'supportRemoveAttachment') {
     return { ok: true, ...(await deletePendingAttachment(env, adminOwnerId(admin.email), body.attachmentId)) };
+  }
+  return null;
+}
+
+function adminReadCacheKey(action, body, email) {
+  switch (action) {
+    case 'me':
+      return `admin:me:${email}`;
+    case 'stats':
+      return 'admin:stats';
+    case 'signupSources':
+      return `admin:signups:${body.days || ''}`;
+    case 'listUsers':
+      return `admin:users:${body.query || ''}:${body.limit || ''}:${body.offset || 0}:${body.view || ''}:${body.planFilter || ''}`;
+    case 'listPermanentMailboxes':
+      return `admin:mailboxes:${body.limit || ''}`;
+    case 'permanentInbox':
+      return `admin:inbox:${String(body.address || '').trim().toLowerCase()}:${body.limit || ''}:${body.offset || 0}`;
+    case 'permanentSent':
+      return `admin:sent:${String(body.address || '').trim().toLowerCase()}:${body.limit || ''}:${body.offset || 0}`;
+    case 'listSharedAccounts':
+      return 'admin:shared';
+    case 'listNumbers':
+      return `admin:numbers:${body.limit || ''}:${email}`;
+    case 'numberCredits':
+      return `admin:credits:${email}`;
+    case 'numberCatalog':
+      return `admin:catalog:${body.country || ''}:${body.operator || ''}`;
+    case 'outboundStatus':
+      return 'admin:outbound';
+    case 'supportUnread':
+      return 'admin:support:unread';
+    case 'supportTickets':
+      return `admin:support:tickets:${body.status || ''}:${body.query || ''}:${body.limit || ''}:${body.offset || 0}`;
+    case 'supportTicket':
+      return `admin:support:ticket:${body.ticketId || ''}`;
+    default:
+      return `admin:${action}`;
+  }
+}
+
+function adminReadTtl(action) {
+  if (action === 'stats' || action === 'signupSources' || action === 'listSharedAccounts') return ADMIN_STATS_TTL_MS;
+  if (action === 'supportUnread' || action === 'supportTickets' || action === 'supportTicket') return ADMIN_STATS_TTL_MS;
+  return ADMIN_LIST_TTL_MS;
+}
+
+async function computeAdminRead(env, admin, action, body) {
+  if (action === 'me') {
+    return { ok: true, email: admin.email, name: admin.name || null, picture: admin.picture || null };
+  }
+  if (action === 'outboundStatus') {
+    return { ok: true, outbound: outboundProviderStatus(env) };
+  }
+  if (action.startsWith('support')) {
+    return handleSupportAction(env, admin, action, body);
+  }
+
+  await ensureBillingTables(env);
+  await ensureBurnerTables(env).catch(() => {});
+  await ensureTempMailTables(env).catch(() => {});
+  await ensureAdminOpsTables(env).catch(() => {});
+  const ownerBypass = isOwnerIdentity(env, admin.email);
+
+  if (action === 'stats') return { ok: true, stats: await loadStats(env) };
+  if (action === 'signupSources') return { ok: true, ...(await summarizeSignupSources(env, { days: body.days })) };
+  if (action === 'listUsers') {
+    const listing = await listUsers(env, {
+      query: body.query,
+      limit: body.limit,
+      offset: body.offset,
+      view: body.view,
+      planFilter: body.planFilter
+    });
+    const stats = await loadStats(env);
+    return { ok: true, stats, ...listing };
+  }
+  if (action === 'listPermanentMailboxes') {
+    return { ok: true, mailboxes: await listPermanentMailboxes(env, { limit: body.limit }) };
+  }
+  if (action === 'permanentInbox') {
+    return { ok: true, mailbox: await loadPermanentInbox(env, body.address, body.limit, body.offset) };
+  }
+  if (action === 'permanentSent') {
+    return { ok: true, sent: await listPermanentSent(env, body.address, body.limit, body.offset) };
+  }
+  if (action === 'listSharedAccounts') {
+    return { ok: true, accounts: await listSharedAccounts(env) };
+  }
+  if (action === 'numberCredits') {
+    return {
+      ok: true,
+      balance: await getNumberCreditBalance(env, admin.email),
+      ownerBypass,
+      packs: numberCreditPacks(env)
+    };
+  }
+  if (action === 'numberCatalog') {
+    return { ok: true, ...(await numberCatalog(env, { country: body.country, operator: body.operator })) };
+  }
+  if (action === 'listNumbers') {
+    const [orders, balances] = await Promise.all([
+      listNumberOrders(env, body.limit),
+      listNumberCreditBalances(env)
+    ]);
+    return {
+      ok: true,
+      orders,
+      balances,
+      adminEmails: adminEmailsList(env),
+      balance: await getNumberCreditBalance(env, admin.email),
+      ownerBypass
+    };
   }
   return null;
 }
@@ -355,9 +474,39 @@ export async function onRequestPost({ request, env }) {
     for (const prefix of prefixes) memoryDelete(prefix, env);
   }
 
+  if (ADMIN_READ_ACTIONS.has(action)) {
+    try {
+      return await cachedOrThrottled(
+        request,
+        env,
+        {
+          cacheKey: adminReadCacheKey(action, body, admin.email),
+          identity: limiterIdentity(request, admin.email),
+          family: 'admin',
+          action,
+          ttlMs: adminReadTtl(action),
+          minIntervalMs: ADMIN_READ_MIN_INTERVAL_MS,
+          maxPerMinute: ADMIN_D1_READS_PER_MINUTE
+        },
+        async () => {
+          const result = await computeAdminRead(env, admin, action, body);
+          if (!result) {
+            const error = new Error('Unknown admin action.');
+            error.status = 400;
+            throw error;
+          }
+          return result;
+        }
+      );
+    } catch (error) {
+      return json({ error: error?.message || 'Admin request failed.' }, Number(error?.status) || 500);
+    }
+  }
+
   if (action.startsWith('support')) {
     try {
       const result = await handleSupportAction(env, admin, action, body);
+      bust('admin:support:', 'support:');
       return result ? json(result) : json({ error: 'Unknown admin action.' }, 400);
     } catch (error) {
       return json({ error: error?.message || 'Support request failed.' }, Number(error?.status) || 500);
@@ -371,52 +520,6 @@ export async function onRequestPost({ request, env }) {
     await ensureAdminOpsTables(env).catch(() => {});
 
     const ownerBypass = isOwnerIdentity(env, admin.email);
-
-    if (action === 'me') {
-      return jsonWithEtag(request, {
-        ok: true,
-        email: admin.email,
-        name: admin.name || null,
-        picture: admin.picture || null
-      });
-    }
-
-    if (action === 'stats') {
-      return cachedJson(request, 'admin:stats', async () => ({ ok: true, stats: await loadStats(env) }), {
-        ttlMs: ADMIN_STATS_TTL_MS,
-        env
-      });
-    }
-
-    // Signups per channel and campaign, from first-touch UTM tags recorded at registration.
-    if (action === 'signupSources') {
-      return cachedJson(
-        request,
-        `admin:signups:${body.days || ''}`,
-        async () => ({ ok: true, ...(await summarizeSignupSources(env, { days: body.days })) }),
-        { ttlMs: ADMIN_STATS_TTL_MS, env }
-      );
-    }
-
-    if (action === 'listUsers') {
-      const cacheKey = `admin:users:${body.query || ''}:${body.limit || ''}:${body.offset || 0}:${body.view || ''}:${body.planFilter || ''}`;
-      return cachedJson(
-        request,
-        cacheKey,
-        async () => {
-          const listing = await listUsers(env, {
-            query: body.query,
-            limit: body.limit,
-            offset: body.offset,
-            view: body.view,
-            planFilter: body.planFilter
-          });
-          const stats = await loadStats(env);
-          return { ok: true, stats, ...listing };
-        },
-        { ttlMs: ADMIN_LIST_TTL_MS, env }
-      );
-    }
 
     if (action === 'archiveUsers') {
       const result = await setUserArchive(env, admin, body);
@@ -434,15 +537,6 @@ export async function onRequestPost({ request, env }) {
       const revoked = await revokeComplimentary(env, body.userId || body.username);
       bust('admin:users:', 'admin:stats');
       return json({ ok: true, grant: revoked });
-    }
-
-    if (action === 'listPermanentMailboxes') {
-      return cachedJson(
-        request,
-        'admin:mailboxes',
-        async () => ({ ok: true, mailboxes: await listPermanentMailboxes(env, { limit: body.limit }) }),
-        { ttlMs: ADMIN_LIST_TTL_MS, env }
-      );
     }
 
     if (action === 'ensurePermanentMailboxes') {
@@ -463,19 +557,6 @@ export async function onRequestPost({ request, env }) {
       return json({ ok: true, ...deleted, mailboxes: await listPermanentMailboxes(env) });
     }
 
-    if (action === 'permanentInbox') {
-      const address = String(body.address || '').trim().toLowerCase();
-      return cachedJson(
-        request,
-        `admin:inbox:${address}:${body.limit || ''}:${body.offset || 0}`,
-        async () => ({
-          ok: true,
-          mailbox: await loadPermanentInbox(env, body.address, body.limit, body.offset)
-        }),
-        { ttlMs: 15_000, env }
-      );
-    }
-
     if (action === 'deletePermanentMessage') {
       const deleted = await deletePermanentMessage(env, {
         messageId: body.messageId || body.id,
@@ -485,17 +566,9 @@ export async function onRequestPost({ request, env }) {
       return json({ ok: true, ...deleted });
     }
 
-    if (action === 'outboundStatus') {
-      return json({ ok: true, outbound: outboundProviderStatus(env) });
-    }
-
     if (action === 'sendPermanentMail') {
       const sent = await sendPermanentMailboxEmail(env, admin.email, body);
       return json({ ...sent, ok: true });
-    }
-
-    if (action === 'permanentSent') {
-      return json({ ok: true, sent: await listPermanentSent(env, body.address, body.limit, body.offset) });
     }
 
     if (action === 'deletePermanentSent') {
@@ -515,15 +588,6 @@ export async function onRequestPost({ request, env }) {
       return json({ ok: true, ...assigned });
     }
 
-    if (action === 'listSharedAccounts') {
-      return cachedJson(
-        request,
-        'admin:shared',
-        async () => ({ ok: true, accounts: await listSharedAccounts(env) }),
-        { ttlMs: ADMIN_STATS_TTL_MS, env }
-      );
-    }
-
     if (action === 'saveSharedAccount') {
       const account = await saveSharedAccount(env, body.account || body);
       bust('admin:shared');
@@ -534,45 +598,6 @@ export async function onRequestPost({ request, env }) {
       const deleted = await deleteSharedAccount(env, body.id);
       bust('admin:shared');
       return json({ ok: true, ...deleted });
-    }
-
-    if (action === 'numberCredits') {
-      return json({
-        ok: true,
-        balance: await getNumberCreditBalance(env, admin.email),
-        ownerBypass,
-        packs: numberCreditPacks(env)
-      });
-    }
-
-    if (action === 'numberCatalog') {
-      const catalog = await numberCatalog(env, {
-        country: body.country,
-        operator: body.operator
-      });
-      return json({ ok: true, ...catalog });
-    }
-
-    if (action === 'listNumbers') {
-      return cachedJson(
-        request,
-        `admin:numbers:${body.limit || ''}:${admin.email}`,
-        async () => {
-          const [orders, balances] = await Promise.all([
-            listNumberOrders(env, body.limit),
-            listNumberCreditBalances(env)
-          ]);
-          return {
-            ok: true,
-            orders,
-            balances,
-            adminEmails: adminEmailsList(env),
-            balance: await getNumberCreditBalance(env, admin.email),
-            ownerBypass
-          };
-        },
-        { ttlMs: 15_000, env }
-      );
     }
 
     if (action === 'grantNumberCredits') {

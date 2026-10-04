@@ -1,6 +1,7 @@
 import { identityMatchesAllowlist, parseAllowlist } from './auth.js';
 import { extractCodeFromText } from './fivesim.js';
 import { formatUsNumber } from './phone-provider.js';
+import { SCHEMA_KEYS, ensureSchema } from './schema-meta.js';
 
 /**
  * Private numbers: a real US/Canada number a user keeps for as long as their
@@ -21,9 +22,14 @@ export const MAX_MESSAGES_PER_LINE = 200;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const ENTITLED_STATUSES = new Set(['active', 'trialing']);
 
+export const PHONE_LINE_SCHEMA_VERSION = 2;
+
 export async function ensurePhoneLineTables(env) {
   if (!env.DB) throw new Error('D1 database binding DB is not configured.');
+  return ensureSchema(env, SCHEMA_KEYS.phone, PHONE_LINE_SCHEMA_VERSION, () => createPhoneLineTables(env));
+}
 
+async function createPhoneLineTables(env) {
   // PR #32 schema first. CREATE TABLE IF NOT EXISTS must match that original
   // shape: on a live database the CREATE is skipped, so a newer CREATE that
   // already includes peer_number never adds the column. Putting

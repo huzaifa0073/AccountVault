@@ -1,6 +1,7 @@
 <script>
   import { onDestroy, onMount } from 'svelte';
   import { getVaultContext } from '$lib/vault-context.js';
+  import { NUMBER_POLL_MS, startVisiblePoll } from '$lib/visible-poll.js';
   import AppShell from '../components/AppShell.svelte';
   import Badge from '../components/Badge.svelte';
   import Button from '../components/Button.svelte';
@@ -38,7 +39,7 @@
     IconTrash
   } from '../icons.js';
 
-  const POLL_MS = 8000;
+  const POLL_MS = NUMBER_POLL_MS;
   const PURCHASE_CHECKS = 8;
 
   const vault = getVaultContext();
@@ -137,8 +138,8 @@
     void loadProfile().then(() => {
       if (purchaseChecksLeft > 0) schedulePurchaseCheck();
     });
-    pollTimer = window.setInterval(() => {
-      if (document.hidden || !line || pollBusy) return;
+    pollTimer = startVisiblePoll(() => {
+      if (!line || pollBusy) return;
       pollBusy = true;
       const work =
         lineState === 'activating'
@@ -148,14 +149,15 @@
             : activePeer
               ? loadThread(activePeer, { silent: true })
               : loadThreads({ silent: true });
-      Promise.resolve(work).finally(() => {
+      return Promise.resolve(work).finally(() => {
         pollBusy = false;
       });
-    }, POLL_MS);
+    }, { intervalMs: POLL_MS });
   });
 
   onDestroy(() => {
-    if (pollTimer) window.clearInterval(pollTimer);
+    if (typeof pollTimer === 'function') pollTimer();
+    else if (pollTimer) window.clearInterval(pollTimer);
     if (copyTimer) window.clearTimeout(copyTimer);
     if (toastTimer) window.clearTimeout(toastTimer);
     if (purchaseTimer) window.clearTimeout(purchaseTimer);

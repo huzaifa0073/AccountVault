@@ -1,15 +1,16 @@
 import { json } from './auth.js';
+import { makeScopedStore } from './isolate-memo.js';
 
 /**
  * Short-lived per-isolate cache for authenticated admin/mail reads.
  * Admin payloads can include shared-account passwords, so this stays
- * in-memory (never Cache API / CDN). Scoped to `env` so test fixtures
- * and Worker isolates cannot leak entries across databases.
+ * in-memory (never Cache API / CDN).
+ *
+ * Production uses a module-level Map so a fresh `env` per Pages request
+ * still hits. Tests keep per-env maps via isolate-memo.
  */
 
-const globalStore = new Map();
-/** @type {WeakMap<object, Map<string, { value: any, expires: number }>>} */
-const scoped = new WeakMap();
+const scoped = makeScopedStore();
 
 export const SHORT_CACHE_TTL_MS = 30_000;
 export const ADMIN_LIST_TTL_MS = 20_000;
@@ -17,15 +18,7 @@ export const ADMIN_STATS_TTL_MS = 30_000;
 export const MAIL_LIST_TTL_MS = 15_000;
 
 function storeFor(env) {
-  if (env && typeof env === 'object') {
-    let map = scoped.get(env);
-    if (!map) {
-      map = new Map();
-      scoped.set(env, map);
-    }
-    return map;
-  }
-  return globalStore;
+  return scoped.map(env);
 }
 
 export function memoryGet(key, env) {

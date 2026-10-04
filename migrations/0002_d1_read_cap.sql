@@ -27,3 +27,21 @@ CREATE INDEX IF NOT EXISTS idx_temp_mail_messages_user_unread
 CREATE INDEX IF NOT EXISTS idx_temp_mail_messages_address_unread
   ON temp_mail_messages(address, received_at DESC)
   WHERE read_at IS NULL OR read_at = '';
+
+-- Lets each isolate skip CREATE/ALTER/backfill after one cheap PK read.
+CREATE TABLE IF NOT EXISTS schema_meta (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+
+INSERT OR IGNORE INTO schema_meta (key, value) VALUES
+  ('temp-mail', '3'),
+  ('admin-ops', '2'),
+  ('billing', '1'),
+  ('burner', '1'),
+  ('free-temp-mail', '1'),
+  ('support', '1'),
+  ('pin-attempts', '1'),
+  ('admin-user-archive', '1'),
+  ('outbound-mail', '1'),
+  ('phone-line', '2');

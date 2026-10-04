@@ -1,6 +1,6 @@
 import { identityMatchesAllowlist, normalizeUsername, parseAllowlist } from './auth.js';
 import { stripeRequest } from './billing.js';
-import { ensureOnce } from './ensure-once.js';
+import { SCHEMA_KEYS, ensureSchema } from './schema-meta.js';
 import {
   fivesimFetch,
   loadActivationOrder,
@@ -69,9 +69,11 @@ export function numberCreditPacks(env) {
   ].filter((pack) => pack.priceId);
 }
 
+export const ADMIN_OPS_SCHEMA_VERSION = 2;
+
 export async function ensureAdminOpsTables(env) {
   if (!env.DB) throw new Error('D1 database binding DB is not configured.');
-  return ensureOnce(env, 'admin-ops-tables', () => createAdminOpsTables(env));
+  return ensureSchema(env, SCHEMA_KEYS.adminOps, ADMIN_OPS_SCHEMA_VERSION, () => createAdminOpsTables(env));
 }
 
 async function createAdminOpsTables(env) {

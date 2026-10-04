@@ -19,6 +19,13 @@ import {
   tempMailDomain,
   uniqueConstraintFailed
 } from '../../_shared/temp-mail.js';
+import { MAIL_LIST_TTL_MS } from '../../_shared/short-cache.js';
+import {
+  FREE_MAIL_D1_READS_PER_MINUTE,
+  FREE_MAIL_READ_MIN_INTERVAL_MS,
+  cachedOrThrottled,
+  limiterIdentity
+} from '../../_shared/read-limiter.js';
 
 const NO_STORE = { 'cache-control': 'no-store' };
 
@@ -159,24 +166,55 @@ export async function onRequestPost({ request, env }) {
     body = {};
   }
 
-  await ensureTempMailTables(env);
-  await ensureFreeTempMailTables(env);
-  await purgeExpiredTempMail(env);
-
   const action = String(body.action || 'status').toLowerCase();
   const token = String(body.token || '');
   const owner = isValidFreeToken(token) ? await freeOwnerForToken(token) : '';
 
+  // Bots and empty status polls used to run CREATE/ALTER/purge with no token.
+  if (action !== 'create' && action !== 'adopt' && !owner) {
+    return reply({ mailbox: null });
+  }
+
   if (action === 'adopt') {
     if (!owner) return reply({ error: 'Missing free inbox token.' }, 400);
+    await ensureTempMailTables(env);
+    await ensureFreeTempMailTables(env);
     return adoptFreeMailbox(request, env, body, owner);
   }
 
-  if (owner) {
-    const mailbox = await mailboxForOwner(env, owner);
-    if (mailbox) return mailboxReply(env, mailbox, { token });
+  if (owner && action !== 'create') {
+    return await cachedOrThrottled(
+      request,
+      env,
+      {
+        cacheKey: `free:${owner}`,
+        identity: limiterIdentity(request, owner),
+        family: 'free-mail',
+        action: 'status',
+        ttlMs: MAIL_LIST_TTL_MS,
+        minIntervalMs: FREE_MAIL_READ_MIN_INTERVAL_MS,
+        maxPerMinute: FREE_MAIL_D1_READS_PER_MINUTE,
+        etag: false
+      },
+      async () => {
+        await ensureTempMailTables(env);
+        await ensureFreeTempMailTables(env);
+        const mailbox = await mailboxForOwner(env, owner);
+        if (!mailbox) return { mailbox: null, domain: tempMailDomain(env), token };
+        return { token, domain: tempMailDomain(env), mailbox: freeMailboxView(mailbox, await messagesFor(env, mailbox)) };
+      }
+    );
   }
 
-  if (action === 'create') return createFreeMailbox(request, env);
+  await ensureTempMailTables(env);
+  await ensureFreeTempMailTables(env);
+  if (action === 'create') {
+    if (owner) {
+      const existing = await mailboxForOwner(env, owner);
+      if (existing) return mailboxReply(env, existing, { token });
+    }
+    await purgeExpiredTempMail(env);
+    return createFreeMailbox(request, env);
+  }
   return reply({ mailbox: null });
 }

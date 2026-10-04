@@ -3,6 +3,7 @@ import {
   isLoginScoutSender,
   normalizeRecipientAddress
 } from './temp-mail.js';
+import { SCHEMA_KEYS, ensureSchema } from './schema-meta.js';
 
 export const EMAIL_REGEX = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/;
 
@@ -105,8 +106,14 @@ export function validateAttachments(attachments = []) {
   return { ok: true, attachments: valid };
 }
 
+export const OUTBOUND_SCHEMA_VERSION = 1;
+
 export async function ensureOutboundTables(env) {
   if (!env.DB) return;
+  return ensureSchema(env, SCHEMA_KEYS.outbound, OUTBOUND_SCHEMA_VERSION, () => createOutboundTables(env));
+}
+
+async function createOutboundTables(env) {
   await env.DB.batch([
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS temp_mail_sent (
       id TEXT PRIMARY KEY,

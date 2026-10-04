@@ -20,6 +20,13 @@ import {
 } from '../../_shared/temp-mail.js';
 import { MAIL_LIST_TTL_MS, memoryDelete, memoryGet, memorySet } from '../../_shared/short-cache.js';
 import {
+  MAIL_D1_READS_PER_MINUTE,
+  MAIL_READ_ACTIONS,
+  MAIL_READ_MIN_INTERVAL_MS,
+  cachedOrThrottled,
+  limiterIdentity
+} from '../../_shared/read-limiter.js';
+import {
   listSentMessages,
   outboundProviderStatus,
   sendOutboundEmail
@@ -131,8 +138,73 @@ async function unreadTotal(env, userId) {
 }
 
 function bustMailCache(userId, env) {
+  memoryDelete(`mail:${userId}:`, env);
   memoryDelete(`mail:unread:${userId}`, env);
   memoryDelete(`mail:list:${userId}`, env);
+}
+
+function fail(message, status) {
+  const error = new Error(message);
+  error.status = status;
+  throw error;
+}
+
+async function computeMailRead(env, user, body, action, requestedAddress) {
+  await ensureTempMailTables(env);
+  const entitlement = await getEntitlement(env, user.userId);
+
+  if (action === 'outbound-status') {
+    return withPlan(entitlement, { ready: true, outbound: outboundProviderStatus(env) });
+  }
+
+  if (action === 'sent') {
+    if (!requestedAddress) fail('Mailbox address is required.', 400);
+    const owned = await mailboxByAddress(env, requestedAddress, user.userId);
+    if (!owned) fail('Inbox not found.', 404);
+    const sent = await listSentMessages(env, user.userId, requestedAddress, body.limit, body.offset);
+    return withPlan(entitlement, { ready: true, sent });
+  }
+
+  if (action === 'unread') {
+    return withPlan(entitlement, { ready: true, unreadCount: await unreadTotal(env, user.userId) });
+  }
+
+  const mailboxes = await listMailboxesForUser(env, user.userId);
+  let mailbox = null;
+  if (requestedAddress) {
+    mailbox = await mailboxByAddress(env, requestedAddress, user.userId);
+    if (!mailbox) {
+      return withPlan(entitlement, {
+        ready: true,
+        domain: tempMailDomain(env),
+        unreadCount: await unreadTotal(env, user.userId),
+        mailbox: null,
+        mailboxes: mailboxes.map((row) => mailboxPublicView(row, []))
+      });
+    }
+  } else {
+    mailbox = await activeMailboxForUser(env, user.userId);
+  }
+
+  if (!mailbox) {
+    return withPlan(entitlement, {
+      ready: true,
+      domain: tempMailDomain(env),
+      unreadCount: await unreadTotal(env, user.userId),
+      mailbox: null,
+      mailboxes: mailboxes.map((row) => mailboxPublicView(row, []))
+    });
+  }
+
+  const limit = action === 'inbox' || action === 'list' ? TEMP_MAIL_INBOX_LIMIT : 12;
+  const messages = await messagesForAddress(env, mailbox.address, user.userId, limit, body.offset);
+  return withPlan(entitlement, {
+    ready: true,
+    domain: tempMailDomain(env),
+    unreadCount: await unreadTotal(env, user.userId),
+    mailbox: mailboxPublicView(mailbox, messages),
+    mailboxes: mailboxes.map((row) => mailboxPublicView(row, []))
+  });
 }
 
 async function setActiveMailbox(env, userId, address) {
@@ -307,13 +379,36 @@ export async function onRequestPost({ request, env }) {
     return json({ error: 'Sign in to use temporary mail.' }, 401);
   }
 
+  const action = String(body.action || 'status').toLowerCase();
+  const requestedAddress = normalizeRecipientAddress(body.address || '');
+
+  if (MAIL_READ_ACTIONS.has(action)) {
+    try {
+      return await cachedOrThrottled(
+        request,
+        env,
+        {
+          cacheKey: `mail:${user.userId}:${action}:${requestedAddress}:${body.limit || ''}:${body.offset || 0}`,
+          identity: limiterIdentity(request, user.userId),
+          family: 'mail',
+          action,
+          ttlMs: MAIL_LIST_TTL_MS,
+          minIntervalMs: MAIL_READ_MIN_INTERVAL_MS,
+          maxPerMinute: MAIL_D1_READS_PER_MINUTE,
+          etag: true
+        },
+        () => computeMailRead(env, user, body, action, requestedAddress)
+      );
+    } catch (error) {
+      return json({ error: error?.message || 'Temporary mail is unavailable.' }, Number(error?.status) || 500);
+    }
+  }
+
   await ensureTempMailTables(env);
   await purgeExpiredTempMail(env);
 
   const entitlement = await getEntitlement(env, user.userId);
   const paid = isPaidPlan(entitlement.plan);
-  const action = String(body.action || 'status').toLowerCase();
-  const requestedAddress = normalizeRecipientAddress(body.address || '');
 
   if (action === 'outbound-status') {
     return json(

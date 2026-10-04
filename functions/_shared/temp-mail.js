@@ -1,6 +1,7 @@
 import { ensureOnce } from './ensure-once.js';
 import { FREE_TEMP_MAIL_ADOPT_GRACE_MS } from './free-temp-mail.js';
 import { cleanSenderName, splitStoredSender } from './mail-sender.js';
+import { SCHEMA_KEYS, ensureSchema } from './schema-meta.js';
 
 export const TEMP_MAIL_TTL_MS = 1000 * 60 * 60 * 24; // 24h default
 export const TEMP_MAIL_KEEP_TTL_MS = 1000 * 60 * 60 * 24 * 90; // 90d for kept/account inboxes
@@ -41,11 +42,12 @@ export function tempMailDomains(env) {
 export const TEMP_MAIL_PREVIEW_LIMIT = 20;
 export const TEMP_MAIL_INBOX_LIMIT = 50;
 export const TEMP_MAIL_UNREAD_CAP = 99;
+export const TEMP_MAIL_SCHEMA_VERSION = 3;
 const PURGE_TTL_MS = 10 * 60 * 1000;
 
 export async function ensureTempMailTables(env) {
   if (!env.DB) throw new Error('D1 database binding DB is not configured.');
-  return ensureOnce(env, 'temp-mail-tables', () => createTempMailTables(env));
+  return ensureSchema(env, SCHEMA_KEYS.tempMail, TEMP_MAIL_SCHEMA_VERSION, () => createTempMailTables(env));
 }
 
 async function createTempMailTables(env) {
