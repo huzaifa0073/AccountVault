@@ -35,6 +35,13 @@ import {
 } from '../_shared/admin-ops.js';
 import { json, normalizeUsername, readSession } from '../_shared/auth.js';
 import { ensureBillingTables, PLAN_LIMITS } from '../_shared/billing.js';
+import {
+  ADMIN_LIST_TTL_MS,
+  ADMIN_STATS_TTL_MS,
+  cachedJson,
+  jsonWithEtag,
+  memoryDelete
+} from '../_shared/short-cache.js';
 import { burnerPeriodKey, ensureBurnerTables } from '../_shared/burner-quota.js';
 import {
   deletePermanentSent,
@@ -156,23 +163,34 @@ export async function listUsers(env, { query = '', limit = 50, offset = 0, view 
         s.cancel_at_period_end AS cancel_at_period_end,
         s.updated_at AS subscription_updated_at,
         COALESCE(g.account_count, 0) AS account_count,
-        COALESCE(b.buy_count, 0) AS burner_buys,
-        COALESCE(m.mailbox_count, 0) AS mailbox_count
+        COALESCE(b.buy_count, 0) AS burner_buys
       FROM vault_users u
       LEFT JOIN vault_subscriptions s ON s.user_id = u.username
       LEFT JOIN vault_usage g ON g.user_id = u.username
       LEFT JOIN burner_usage b ON b.user_id = u.username AND b.period = ?
-      LEFT JOIN (
-        SELECT user_id, COUNT(*) AS mailbox_count
-        FROM temp_mailboxes
-        GROUP BY user_id
-      ) m ON m.user_id = u.username
       ${where}
       ORDER BY u.created_at DESC
       LIMIT ? OFFSET ?`
   )
     .bind(period, ...params, take, skip)
     .all();
+
+  const page = rows?.results || [];
+  const mailboxCounts = new Map();
+  if (page.length) {
+    const placeholders = page.map(() => '?').join(',');
+    const counts = await env.DB.prepare(
+      `SELECT user_id, COUNT(*) AS mailbox_count
+       FROM temp_mailboxes
+       WHERE user_id IN (${placeholders})
+       GROUP BY user_id`
+    )
+      .bind(...page.map((row) => row.user_id))
+      .all();
+    for (const row of counts?.results || []) {
+      mailboxCounts.set(row.user_id, Number(row.mailbox_count || 0));
+    }
+  }
 
   const countRow = await env.DB.prepare(
     `SELECT COUNT(*) AS count FROM vault_users u ${where}`
@@ -181,7 +199,7 @@ export async function listUsers(env, { query = '', limit = 50, offset = 0, view 
     .first();
 
   return {
-    users: (rows?.results || []).map((row) => {
+    users: page.map((row) => {
       const plan = row.plan || 'free';
       const status = row.status || 'inactive';
       const paid = ['active', 'trialing'].includes(status) && (plan === 'premium' || plan === 'pro');
@@ -202,7 +220,7 @@ export async function listUsers(env, { query = '', limit = 50, offset = 0, view 
         accountCount: Number(row.account_count || 0),
         accountLimit: PLAN_LIMITS[paid ? plan : 'free'],
         burnerBuysThisMonth: Number(row.burner_buys || 0),
-        mailboxCount: Number(row.mailbox_count || 0),
+        mailboxCount: Number(mailboxCounts.get(row.user_id) || 0),
         stripeCustomerId: row.stripe_customer_id || null,
         stripeSubscriptionId: row.stripe_subscription_id || null,
         currentPeriodEnd: row.current_period_end || null,
@@ -307,7 +325,7 @@ export async function onRequestGet({ request, env }) {
     const session = await readSession(request, env);
     return adminUnauthorized(Boolean(session?.email));
   }
-  return json({
+  return jsonWithEtag(request, {
     ok: true,
     email: admin.email,
     name: admin.name || null,
@@ -333,6 +351,10 @@ export async function onRequestPost({ request, env }) {
 
   const action = String(body.action || 'listUsers').trim();
 
+  function bust(...prefixes) {
+    for (const prefix of prefixes) memoryDelete(prefix, env);
+  }
+
   if (action.startsWith('support')) {
     try {
       const result = await handleSupportAction(env, admin, action, body);
@@ -351,66 +373,107 @@ export async function onRequestPost({ request, env }) {
     const ownerBypass = isOwnerIdentity(env, admin.email);
 
     if (action === 'me') {
-      return json({ ok: true, email: admin.email, name: admin.name || null, picture: admin.picture || null });
+      return jsonWithEtag(request, {
+        ok: true,
+        email: admin.email,
+        name: admin.name || null,
+        picture: admin.picture || null
+      });
     }
 
     if (action === 'stats') {
-      return json({ ok: true, stats: await loadStats(env) });
+      return cachedJson(request, 'admin:stats', async () => ({ ok: true, stats: await loadStats(env) }), {
+        ttlMs: ADMIN_STATS_TTL_MS,
+        env
+      });
     }
 
     // Signups per channel and campaign, from first-touch UTM tags recorded at registration.
     if (action === 'signupSources') {
-      return json({ ok: true, ...(await summarizeSignupSources(env, { days: body.days })) });
+      return cachedJson(
+        request,
+        `admin:signups:${body.days || ''}`,
+        async () => ({ ok: true, ...(await summarizeSignupSources(env, { days: body.days })) }),
+        { ttlMs: ADMIN_STATS_TTL_MS, env }
+      );
     }
 
     if (action === 'listUsers') {
-      const listing = await listUsers(env, {
-        query: body.query,
-        limit: body.limit,
-        offset: body.offset,
-        view: body.view,
-        planFilter: body.planFilter
-      });
-      const stats = await loadStats(env);
-      return json({ ok: true, stats, ...listing });
+      const cacheKey = `admin:users:${body.query || ''}:${body.limit || ''}:${body.offset || 0}:${body.view || ''}:${body.planFilter || ''}`;
+      return cachedJson(
+        request,
+        cacheKey,
+        async () => {
+          const listing = await listUsers(env, {
+            query: body.query,
+            limit: body.limit,
+            offset: body.offset,
+            view: body.view,
+            planFilter: body.planFilter
+          });
+          const stats = await loadStats(env);
+          return { ok: true, stats, ...listing };
+        },
+        { ttlMs: ADMIN_LIST_TTL_MS, env }
+      );
     }
 
     if (action === 'archiveUsers') {
-      return json({ ok: true, ...(await setUserArchive(env, admin, body)) });
+      const result = await setUserArchive(env, admin, body);
+      bust('admin:users:', 'admin:stats');
+      return json({ ok: true, ...result });
     }
 
     if (action === 'grant') {
       const granted = await grantComplimentary(env, body.userId || body.username, body.plan || 'premium');
+      bust('admin:users:', 'admin:stats');
       return json({ ok: true, grant: granted });
     }
 
     if (action === 'revoke') {
       const revoked = await revokeComplimentary(env, body.userId || body.username);
+      bust('admin:users:', 'admin:stats');
       return json({ ok: true, grant: revoked });
     }
 
     if (action === 'listPermanentMailboxes') {
-      return json({ ok: true, mailboxes: await listPermanentMailboxes(env) });
+      return cachedJson(
+        request,
+        'admin:mailboxes',
+        async () => ({ ok: true, mailboxes: await listPermanentMailboxes(env, { limit: body.limit }) }),
+        { ttlMs: ADMIN_LIST_TTL_MS, env }
+      );
     }
 
     if (action === 'ensurePermanentMailboxes') {
       const seeded = await ensurePermanentMailboxes(env, admin.email);
+      bust('admin:mailboxes');
       return json({ ok: true, ...seeded });
     }
 
     if (action === 'createPermanentMailbox') {
       const mailbox = await createPermanentMailbox(env, body);
+      bust('admin:mailboxes', 'admin:inbox:');
       return json({ ok: true, mailbox, mailboxes: await listPermanentMailboxes(env) });
     }
 
     if (action === 'deletePermanentMailbox') {
       const deleted = await deletePermanentMailbox(env, body.address);
+      bust('admin:mailboxes', 'admin:inbox:');
       return json({ ok: true, ...deleted, mailboxes: await listPermanentMailboxes(env) });
     }
 
     if (action === 'permanentInbox') {
-      const mailbox = await loadPermanentInbox(env, body.address, body.limit);
-      return json({ ok: true, mailbox });
+      const address = String(body.address || '').trim().toLowerCase();
+      return cachedJson(
+        request,
+        `admin:inbox:${address}:${body.limit || ''}:${body.offset || 0}`,
+        async () => ({
+          ok: true,
+          mailbox: await loadPermanentInbox(env, body.address, body.limit, body.offset)
+        }),
+        { ttlMs: 15_000, env }
+      );
     }
 
     if (action === 'deletePermanentMessage') {
@@ -418,6 +481,7 @@ export async function onRequestPost({ request, env }) {
         messageId: body.messageId || body.id,
         address: body.address
       });
+      bust('admin:mailboxes', 'admin:inbox:');
       return json({ ok: true, ...deleted });
     }
 
@@ -447,20 +511,28 @@ export async function onRequestPost({ request, env }) {
         address: body.address,
         userId: body.userId || body.username || admin.email
       });
+      bust('admin:mailboxes');
       return json({ ok: true, ...assigned });
     }
 
     if (action === 'listSharedAccounts') {
-      return json({ ok: true, accounts: await listSharedAccounts(env) });
+      return cachedJson(
+        request,
+        'admin:shared',
+        async () => ({ ok: true, accounts: await listSharedAccounts(env) }),
+        { ttlMs: ADMIN_STATS_TTL_MS, env }
+      );
     }
 
     if (action === 'saveSharedAccount') {
       const account = await saveSharedAccount(env, body.account || body);
+      bust('admin:shared');
       return json({ ok: true, account });
     }
 
     if (action === 'deleteSharedAccount') {
       const deleted = await deleteSharedAccount(env, body.id);
+      bust('admin:shared');
       return json({ ok: true, ...deleted });
     }
 
@@ -482,22 +554,30 @@ export async function onRequestPost({ request, env }) {
     }
 
     if (action === 'listNumbers') {
-      const [orders, balances] = await Promise.all([
-        listNumberOrders(env, body.limit),
-        listNumberCreditBalances(env)
-      ]);
-      return json({
-        ok: true,
-        orders,
-        balances,
-        adminEmails: adminEmailsList(env),
-        balance: await getNumberCreditBalance(env, admin.email),
-        ownerBypass
-      });
+      return cachedJson(
+        request,
+        `admin:numbers:${body.limit || ''}:${admin.email}`,
+        async () => {
+          const [orders, balances] = await Promise.all([
+            listNumberOrders(env, body.limit),
+            listNumberCreditBalances(env)
+          ]);
+          return {
+            ok: true,
+            orders,
+            balances,
+            adminEmails: adminEmailsList(env),
+            balance: await getNumberCreditBalance(env, admin.email),
+            ownerBypass
+          };
+        },
+        { ttlMs: 15_000, env }
+      );
     }
 
     if (action === 'grantNumberCredits') {
       const grant = await grantNumberCredits(env, body.userId || body.username, body.credits);
+      bust('admin:numbers:');
       return json({ ok: true, grant });
     }
 
@@ -510,6 +590,7 @@ export async function onRequestPost({ request, env }) {
     }
 
     if (action === 'buyNumber') {
+      bust('admin:numbers:');
       const bought = await buyAdminNumber(env, {
         userId: admin.email,
         country: body.country,
@@ -521,6 +602,7 @@ export async function onRequestPost({ request, env }) {
     }
 
     if (action === 'checkNumber') {
+      bust('admin:numbers:');
       const checked = await checkAdminNumber(env, {
         id: body.id || body.orderId,
         userId: admin.email
@@ -529,6 +611,7 @@ export async function onRequestPost({ request, env }) {
     }
 
     if (action === 'cancelNumber') {
+      bust('admin:numbers:');
       const cancelled = await cancelAdminNumber(env, {
         id: body.id || body.orderId,
         userId: admin.email
@@ -537,6 +620,7 @@ export async function onRequestPost({ request, env }) {
     }
 
     if (action === 'finishNumber') {
+      bust('admin:numbers:');
       const finished = await finishAdminNumber(env, {
         id: body.id || body.orderId,
         userId: admin.email
@@ -546,6 +630,7 @@ export async function onRequestPost({ request, env }) {
 
     if (action === 'removeNumber') {
       const removed = await removeAdminNumber(env, { id: body.id || body.orderId });
+      bust('admin:numbers:');
       return json({ ok: true, ...removed });
     }
 

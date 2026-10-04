@@ -1,5 +1,6 @@
 import { normalizeUsername } from './auth.js';
 import { getEntitlement } from './billing.js';
+import { ensureOnce } from './ensure-once.js';
 
 /** Monthly burner number buys included per plan. */
 export const BURNER_MONTHLY_LIMITS = Object.freeze({
@@ -37,7 +38,10 @@ export function isBurnerAllowlisted(env, userId) {
 
 export async function ensureBurnerTables(env) {
   if (!env.DB) throw new Error('D1 database binding DB is not configured.');
+  return ensureOnce(env, 'burner-tables', () => createBurnerTables(env));
+}
 
+async function createBurnerTables(env) {
   await env.DB.batch([
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS burner_usage (
       user_id TEXT NOT NULL,

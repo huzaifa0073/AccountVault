@@ -1,9 +1,12 @@
 import { normalizeUsername } from './auth.js';
+import { ensureOnce } from './ensure-once.js';
 
 export async function ensureUserArchive(env) {
-  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS admin_user_archive (
-    user_id TEXT PRIMARY KEY, archived_at TEXT NOT NULL, archived_by TEXT NOT NULL
-  )`).run();
+  return ensureOnce(env, 'admin-user-archive', async () => {
+    await env.DB.prepare(`CREATE TABLE IF NOT EXISTS admin_user_archive (
+      user_id TEXT PRIMARY KEY, archived_at TEXT NOT NULL, archived_by TEXT NOT NULL
+    )`).run();
+  });
 }
 
 // Only admin-list metadata changes. Authentication, billing and owned data stay intact.

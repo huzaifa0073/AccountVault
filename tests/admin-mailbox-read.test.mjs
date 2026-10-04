@@ -224,7 +224,8 @@ test('admin mailbox exposes string-safe copy actions for verification codes', ()
 
 test('admin mailbox polls for live unread updates without resetting the open message', () => {
   const source = readFileSync(new URL('../src/lib/redesign/screens/AdminScreen.svelte', import.meta.url), 'utf8');
-  assert.match(source, /mailboxPollTimer/);
+  assert.match(source, /startVisiblePoll/);
+  assert.match(source, /ADMIN_POLL_MS/);
   assert.match(source, /refreshMailboxesSilent/);
   assert.match(source, /refreshSelectedInbox\(\{ silent: true \}\)/);
   assert.match(source, /if \(selectedMessageId && !ids\.has\(String\(selectedMessageId\)\)\) selectedMessageId = ''/);

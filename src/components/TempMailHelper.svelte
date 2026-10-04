@@ -1,5 +1,6 @@
 <script>
   import { onDestroy } from 'svelte';
+  import { MAIL_POLL_MS, startVisiblePoll } from '$lib/visible-poll.js';
   import {
     IconCheck,
     IconCopy,
@@ -67,7 +68,10 @@
   }
 
   function stopPolling() {
-    if (pollTimer) {
+    if (typeof pollTimer === 'function') {
+      pollTimer();
+      pollTimer = null;
+    } else if (pollTimer) {
       window.clearInterval(pollTimer);
       pollTimer = null;
     }
@@ -75,9 +79,7 @@
 
   function startPolling() {
     stopPolling();
-    pollTimer = window.setInterval(() => {
-      refreshInbox({ silent: true });
-    }, 4000);
+    pollTimer = startVisiblePoll(() => refreshInbox({ silent: true }), { intervalMs: MAIL_POLL_MS });
   }
 
   function applyPayload(data, { announceAddress = true } = {}) {

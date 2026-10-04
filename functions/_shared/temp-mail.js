@@ -1,3 +1,4 @@
+import { ensureOnce } from './ensure-once.js';
 import { FREE_TEMP_MAIL_ADOPT_GRACE_MS } from './free-temp-mail.js';
 import { cleanSenderName, splitStoredSender } from './mail-sender.js';
 
@@ -37,9 +38,17 @@ export function tempMailDomains(env) {
   ];
 }
 
+export const TEMP_MAIL_PREVIEW_LIMIT = 20;
+export const TEMP_MAIL_INBOX_LIMIT = 50;
+export const TEMP_MAIL_UNREAD_CAP = 99;
+const PURGE_TTL_MS = 10 * 60 * 1000;
+
 export async function ensureTempMailTables(env) {
   if (!env.DB) throw new Error('D1 database binding DB is not configured.');
+  return ensureOnce(env, 'temp-mail-tables', () => createTempMailTables(env));
+}
 
+async function createTempMailTables(env) {
   await env.DB.batch([
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS temp_mailboxes (
       address TEXT PRIMARY KEY,
@@ -75,6 +84,10 @@ export async function ensureTempMailTables(env) {
     ),
     env.DB.prepare(
       `CREATE INDEX IF NOT EXISTS idx_temp_mail_messages_user ON temp_mail_messages(user_id, received_at DESC)`
+    ),
+    env.DB.prepare(
+      `CREATE INDEX IF NOT EXISTS idx_temp_mail_messages_address_preview
+       ON temp_mail_messages(address, received_at DESC, subject, code)`
     ),
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS temp_mail_sequences (
       name TEXT PRIMARY KEY,
@@ -137,9 +150,77 @@ export async function ensureTempMailTables(env) {
       // Non-fatal: unread badges still work for newly inserted mail.
     }
   }
+
+  for (const statement of [
+    `CREATE INDEX IF NOT EXISTS idx_temp_mailboxes_permanent ON temp_mailboxes(permanent, local_part)`,
+    `CREATE INDEX IF NOT EXISTS idx_temp_mail_messages_user_unread
+     ON temp_mail_messages(user_id, address, received_at DESC)
+     WHERE read_at IS NULL OR read_at = ''`,
+    `CREATE INDEX IF NOT EXISTS idx_temp_mail_messages_address_unread
+     ON temp_mail_messages(address, received_at DESC)
+     WHERE read_at IS NULL OR read_at = ''`
+  ]) {
+    try {
+      await env.DB.prepare(statement).run();
+    } catch {
+      // Partial indexes need read_at; ignore on older local fixtures.
+    }
+  }
+}
+
+export async function latestMessagesForAddresses(env, addresses, { limit = TEMP_MAIL_PREVIEW_LIMIT, userId = '' } = {}) {
+  const unique = [
+    ...new Set(
+      (addresses || [])
+        .map((address) => String(address || '').trim().toLowerCase())
+        .filter(Boolean)
+    )
+  ];
+  const out = new Map();
+  if (!unique.length) return out;
+
+  await Promise.all(
+    unique.map(async (address) => {
+      const sql = userId
+        ? `SELECT address, subject, received_at, code, read_at
+           FROM temp_mail_messages
+           WHERE address = ? AND user_id = ?
+           ORDER BY received_at DESC
+           LIMIT ?`
+        : `SELECT address, subject, received_at, code, read_at
+           FROM temp_mail_messages
+           WHERE address = ?
+           ORDER BY received_at DESC
+           LIMIT ?`;
+      const bound = userId
+        ? env.DB.prepare(sql).bind(address, userId, limit)
+        : env.DB.prepare(sql).bind(address, limit);
+      const { results } = await bound.all();
+      out.set(address, results || []);
+    })
+  );
+  return out;
+}
+
+export function summarizeMessagePreview(messages = [], { cap = TEMP_MAIL_PREVIEW_LIMIT } = {}) {
+  const list = Array.isArray(messages) ? messages : [];
+  const latest = list[0] || null;
+  const latestWithCode = list.find((message) => message.code);
+  return {
+    messageCount: list.length,
+    messageCountCapped: list.length >= cap,
+    unreadCount: list.filter((message) => !message.read_at).length,
+    latestSubject: latest?.subject || null,
+    latestReceivedAt: latest?.received_at || null,
+    latestCode: latestWithCode?.code || null
+  };
 }
 
 export async function purgeExpiredTempMail(env) {
+  return ensureOnce(env, 'purge-expired-temp-mail', () => runExpiredTempMailPurge(env), { ttlMs: PURGE_TTL_MS });
+}
+
+async function runExpiredTempMailPurge(env) {
   const now = new Date().toISOString();
   // Free /free-temp-mail inboxes stop receiving at expiry but stay adoptable for a grace period.
   const freeCutoff = new Date(Date.now() - FREE_TEMP_MAIL_ADOPT_GRACE_MS).toISOString();

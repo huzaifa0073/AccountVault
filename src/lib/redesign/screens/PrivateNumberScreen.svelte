@@ -71,6 +71,7 @@
   let copied = false;
   let purchaseChecksLeft = 0;
   let pollTimer;
+  let pollBusy = false;
   let copyTimer;
   let toastTimer;
   let purchaseTimer;
@@ -137,11 +138,19 @@
       if (purchaseChecksLeft > 0) schedulePurchaseCheck();
     });
     pollTimer = window.setInterval(() => {
-      if (document.hidden || !line) return;
-      if (lineState === 'activating') void loadProfile({ silent: true });
-      else if (tab === 'calls') void loadCalls({ silent: true });
-      else if (activePeer) void loadThread(activePeer, { silent: true });
-      else void loadThreads({ silent: true });
+      if (document.hidden || !line || pollBusy) return;
+      pollBusy = true;
+      const work =
+        lineState === 'activating'
+          ? loadProfile({ silent: true })
+          : tab === 'calls'
+            ? loadCalls({ silent: true })
+            : activePeer
+              ? loadThread(activePeer, { silent: true })
+              : loadThreads({ silent: true });
+      Promise.resolve(work).finally(() => {
+        pollBusy = false;
+      });
     }, POLL_MS);
   });
 

@@ -168,6 +168,7 @@
     if (activeOrder) selectedId = String(activeOrder.id);
     startSession();
     pollTimer = window.setInterval(() => {
+      if (document.hidden || checkingOrderIds.size) return;
       if (waitingForSms && selected?.id && quota?.canBrowse) {
         void checkOrder(selected.id, { silent: true });
       } else if (awaitingClose && selected?.id && Date.now() - lastCloseCheckAt >= 15000) {
@@ -176,7 +177,7 @@
         lastCloseCheckAt = Date.now();
         void checkOrder(selected.id, { silent: true });
       }
-    }, 3500);
+    }, 8000);
     countdownTimer = window.setInterval(() => {
       countdownNow = Date.now();
     }, 1000);

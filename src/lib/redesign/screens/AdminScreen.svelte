@@ -19,6 +19,7 @@
   import ThemeToggle from '../components/ThemeToggle.svelte';
   import { getRedesignTheme } from '../theme.js';
   import { adminSupportUnread } from '$lib/support-client.js';
+  import { ADMIN_POLL_MS, NUMBER_POLL_MS, startVisiblePoll } from '$lib/visible-poll.js';
   import {
     IconBrandGoogle,
     IconCreditCard,
@@ -148,9 +149,19 @@
   let grantCreditsAmount = '1';
   let viewAdminId = '';
   let catalogTimer = 0;
-  let pollTimer = 0;
-  let mailboxPollTimer = 0;
   let mailboxPollBusy = false;
+  let stopAdminPolls = () => {};
+  const adminEtags = new Map();
+  const ADMIN_READ_ACTIONS = new Set([
+    'listUsers',
+    'stats',
+    'listPermanentMailboxes',
+    'listSharedAccounts',
+    'listNumbers',
+    'numberCredits',
+    'permanentInbox',
+    'signupSources'
+  ]);
 
   const planOptions = [
     { value: 'premium', label: 'Premium (comp)' },
@@ -209,12 +220,20 @@
   $: canBuyNumber = ownerBypass || creditBalance > 0;
 
   async function adminApi(action, payload = {}) {
+    const cacheKey = `${action}:${JSON.stringify(payload)}`;
+    const headers = { 'content-type': 'application/json' };
+    if (ADMIN_READ_ACTIONS.has(action) && adminEtags.has(cacheKey)) {
+      headers['if-none-match'] = adminEtags.get(cacheKey);
+    }
     const response = await fetch('/api/admin', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers,
       credentials: 'same-origin',
       body: JSON.stringify({ action, ...payload })
     });
+    const etag = response.headers.get('etag');
+    if (etag) adminEtags.set(cacheKey, etag);
+    if (response.status === 304) return { ok: true, unchanged: true };
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
       const err = new Error(data.error || 'Admin request failed.');
@@ -309,7 +328,7 @@
       adminEmail = me.data.email || session.email || '';
       adminName = me.data.name || session.name || '';
       mailboxOwner = adminEmail;
-      await reload();
+      await reload({ seedMailboxes: true });
       await Promise.all([loadNumbers(), loadSharedAccounts().catch(() => {})]);
       const numbers = new URLSearchParams(window.location.search).get('numbers');
       if (numbers === 'success') {
@@ -327,21 +346,24 @@
     }
   }
 
-  async function loadPermanent(seed = true) {
+  async function loadPermanent(seed = false) {
     const data = await adminApi(seed ? 'ensurePermanentMailboxes' : 'listPermanentMailboxes');
+    if (data.unchanged) return data;
     permanentMailboxes = data.mailboxes || [];
     return data;
   }
 
-  async function reload() {
+  async function reload({ seedMailboxes = false } = {}) {
     busy = true;
     error = '';
     try {
       const data = await adminApi('listUsers', { query, limit: 50, offset: userOffset, view: userView, planFilter: userPlanFilter });
-      users = data.users || [];
-      total = Number(data.total || 0);
-      stats = data.stats || null;
-      await loadPermanent(true);
+      if (!data.unchanged) {
+        users = data.users || [];
+        total = Number(data.total || 0);
+        stats = data.stats || null;
+      }
+      await loadPermanent(seedMailboxes);
       await loadSharedAccounts().catch(() => {});
     } catch (err) {
       error = err?.message || 'Could not load users.';
@@ -372,7 +394,8 @@
     if (!next) return;
     const requestId = inboxRequest;
     try {
-      const data = await adminApi('permanentInbox', { address: next, limit: 100 });
+      const data = await adminApi('permanentInbox', { address: next, limit: 50 });
+      if (data.unchanged) return;
       if (requestId !== inboxRequest || !sameAddress(selectedAddress, next)) return;
       const nextInbox = data.mailbox || { address: next, messages: [] };
       inbox = nextInbox;
@@ -386,20 +409,44 @@
 
   async function refreshMailboxesSilent() {
     if (phase !== 'ready' || busy || inboxLoading || mailboxPollBusy) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
     mailboxPollBusy = true;
     const requestId = inboxRequest;
     const address = selectedAddress;
     try {
       const data = await adminApi('listPermanentMailboxes');
       if (phase !== 'ready' || busy) return;
-      permanentMailboxes = data.mailboxes || [];
-      if (address && sameAddress(selectedAddress, address) && requestId === inboxRequest && !inboxLoading) {
+      if (!data.unchanged) permanentMailboxes = data.mailboxes || [];
+      const selected = (data.unchanged ? permanentMailboxes : data.mailboxes || permanentMailboxes).find((box) =>
+        sameAddress(box.address, address)
+      );
+      const latest = selected?.latestReceivedAt || '';
+      const currentLatest = inbox?.messages?.[0]?.receivedAt || inbox?.latestMessage?.receivedAt || '';
+      if (
+        address &&
+        latest &&
+        latest !== currentLatest &&
+        sameAddress(selectedAddress, address) &&
+        requestId === inboxRequest &&
+        !inboxLoading
+      ) {
         await refreshSelectedInbox({ silent: true });
       }
     } catch {
       /* Keep the last good mailbox snapshot; the next poll retries. */
     } finally {
       mailboxPollBusy = false;
+    }
+  }
+
+  async function refreshOpenNumbers() {
+    if (!numbersReady || numbersBusy) return;
+    const open = orders
+      .filter((order) => !isClosedStatus(order.status) && String(order.status || '').toUpperCase() !== 'RECEIVED')
+      .slice(0, 3);
+    for (const order of open) {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      await refreshNumber(order.id, { silent: true });
     }
   }
 
@@ -419,8 +466,9 @@
     if (mailView === 'sent') void loadSent(next);
     if (!sameAddress(inbox?.address, next)) inbox = { address: next, messages: [] };
     try {
-      const data = await adminApi('permanentInbox', { address: next, limit: 100 });
+      const data = await adminApi('permanentInbox', { address: next, limit: 50 });
       if (requestId !== inboxRequest) return;
+      if (data.unchanged) return;
       inbox = data.mailbox || { address: next, messages: [] };
       selectedMessageId = '';
     } catch (err) {
@@ -662,6 +710,7 @@
 
   async function loadSharedAccounts() {
     const data = await adminApi('listSharedAccounts');
+    if (data.unchanged) return data;
     sharedAccounts = data.accounts || [];
     return data;
   }
@@ -818,6 +867,7 @@
 
   async function loadOrders() {
     const data = await adminApi('listNumbers', { limit: 40 });
+    if (data.unchanged) return data;
     orders = data.orders || [];
     creditBalance = Number(data.balance ?? creditBalance);
     ownerBypass = !!(data.ownerBypass ?? ownerBypass);
@@ -997,9 +1047,7 @@
   const { theme: adminTheme, toggleTheme: toggleAdminTheme } = getRedesignTheme();
 
   async function signOut() {
-    if (pollTimer) window.clearInterval(pollTimer);
-    if (mailboxPollTimer) window.clearInterval(mailboxPollTimer);
-    mailboxPollTimer = 0;
+    stopAdminPolls();
     try {
       await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
     } catch {
@@ -1022,23 +1070,18 @@
   }
 
   onMount(() => {
-    pollTimer = window.setInterval(() => {
-      if (!numbersReady || numbersBusy) return;
-      const open = orders
-        .filter((order) => !isClosedStatus(order.status) && String(order.status || '').toUpperCase() !== 'RECEIVED')
-        .slice(0, 6);
-      if (!open.length) return;
-      for (const order of open) refreshNumber(order.id, { silent: true });
-    }, 4000);
-    mailboxPollTimer = window.setInterval(() => {
-      refreshMailboxesSilent().catch(() => {});
-    }, 4000);
+    const stopMail = startVisiblePoll(() => refreshMailboxesSilent(), { intervalMs: ADMIN_POLL_MS });
+    const stopNumbers = startVisiblePoll(() => refreshOpenNumbers(), { intervalMs: NUMBER_POLL_MS });
+    stopAdminPolls = () => {
+      stopMail();
+      stopNumbers();
+    };
     void bootstrap();
+    return () => stopAdminPolls();
   });
 
   onDestroy(() => {
-    if (pollTimer) window.clearInterval(pollTimer);
-    if (mailboxPollTimer) window.clearInterval(mailboxPollTimer);
+    stopAdminPolls();
     if (catalogTimer) window.clearTimeout(catalogTimer);
   });
 

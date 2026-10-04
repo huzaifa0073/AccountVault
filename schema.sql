@@ -53,6 +53,7 @@ CREATE TABLE IF NOT EXISTS temp_mailboxes (
 
 CREATE INDEX IF NOT EXISTS idx_temp_mailboxes_user ON temp_mailboxes(user_id);
 CREATE INDEX IF NOT EXISTS idx_temp_mailboxes_expires ON temp_mailboxes(expires_at);
+CREATE INDEX IF NOT EXISTS idx_temp_mailboxes_permanent ON temp_mailboxes(permanent, local_part);
 
 CREATE TABLE IF NOT EXISTS temp_mail_sequences (
   name TEXT PRIMARY KEY,
@@ -74,3 +75,5 @@ CREATE TABLE IF NOT EXISTS temp_mail_messages (
 
 CREATE INDEX IF NOT EXISTS idx_temp_mail_messages_address ON temp_mail_messages(address, received_at DESC);
 CREATE INDEX IF NOT EXISTS idx_temp_mail_messages_user ON temp_mail_messages(user_id, received_at DESC);
+CREATE INDEX IF NOT EXISTS idx_temp_mail_messages_address_preview
+  ON temp_mail_messages(address, received_at DESC, subject, code);

@@ -1,5 +1,6 @@
 <script>
   import { onDestroy, onMount } from 'svelte';
+  import { MAIL_POLL_MS, startVisiblePoll } from '$lib/visible-poll.js';
   import { fade, fly } from 'svelte/transition';
   import { cubicOut } from 'svelte/easing';
   import { getVaultContext } from '$lib/vault-context.js';
@@ -123,10 +124,10 @@
   onMount(() => {
     mounted = true;
     void startSession();
-    pollTimer = window.setInterval(() => {
-      if (mailView === 'sent') void loadSentMessages(mailbox?.address);
-      else void refreshInbox({ silent: true });
-    }, 12000);
+    pollTimer = startVisiblePoll(() => {
+      if (mailView === 'sent') return loadSentMessages(mailbox?.address);
+      return refreshInbox({ silent: true });
+    }, { intervalMs: MAIL_POLL_MS });
     return () => {
       mounted = false;
       stopPolling();
@@ -136,8 +137,8 @@
   onDestroy(stopPolling);
 
   function stopPolling() {
-    if (pollTimer) {
-      window.clearInterval(pollTimer);
+    if (typeof pollTimer === 'function') {
+      pollTimer();
       pollTimer = null;
     }
   }

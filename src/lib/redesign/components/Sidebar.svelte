@@ -5,6 +5,7 @@
   import { getVaultContext } from '$lib/vault-context.js';
   import { formatUnreadBadge, tempMailUnread } from '$lib/temp-mail-unread.js';
   import { refreshSupportUnread, supportUnread } from '$lib/support-client.js';
+  import { SUPPORT_POLL_MS, UNREAD_POLL_MS, startVisiblePoll } from '$lib/visible-poll.js';
   import { loadPrivateNumberFlag, privateNumberEnabled, visibleAppNav } from '$lib/private-number-flag.js';
   import { page } from '$app/stores';
   import { libraryFilterHref } from '../nav.js';
@@ -146,9 +147,7 @@
 
   onMount(() => {
     void loadPrivateNumberFlag();
-    let timer = 0;
     const pollUnread = async () => {
-      if (document.hidden) return;
       const credentials = get(vault.state)?.mailCredentials || {};
       try {
         const response = await fetch('/api/mail/temp', {
@@ -164,16 +163,14 @@
         /* badge stays at the last known count */
       }
     };
-    pollUnread();
-    timer = window.setInterval(pollUnread, 25000);
-    const pollSupport = () => {
-      if (!document.hidden) void refreshSupportUnread(get(vault.state)?.mailCredentials || {});
-    };
-    pollSupport();
-    const supportTimer = window.setInterval(pollSupport, 60000);
+    const stopUnread = startVisiblePoll(pollUnread, { intervalMs: UNREAD_POLL_MS, immediate: true });
+    const stopSupport = startVisiblePoll(
+      () => refreshSupportUnread(get(vault.state)?.mailCredentials || {}),
+      { intervalMs: SUPPORT_POLL_MS, immediate: true }
+    );
     return () => {
-      window.clearInterval(timer);
-      window.clearInterval(supportTimer);
+      stopUnread();
+      stopSupport();
     };
   });
 
