@@ -45,7 +45,8 @@ export const footerGroups = [
       { href: '/faq', label: 'FAQ' },
       { href: '/help', label: 'Help center' },
       { href: '/compare', label: 'Compare' },
-      { href: '/compare/loginscout-vs-temp-mail', label: 'vs public temp-mail' }
+      { href: '/compare/loginscout-vs-temp-mail', label: 'vs public temp-mail' },
+      { href: '/compare/loginscout-vs-receive-sms', label: 'vs public receive-SMS' }
     ]
   },
   {
@@ -59,6 +60,8 @@ export const footerGroups = [
       { href: '/roblox-username-generator', label: 'Roblox username generator' },
       { href: '/fortnite-name-generator', label: 'Fortnite name generator' },
       { href: '/gamertag-generator', label: 'AI gamertag generator' },
+      { href: '/discord-username-generator', label: 'Discord username generator' },
+      { href: '/minecraft-username-generator', label: 'Minecraft username generator' },
       { href: '/free-temp-mail', label: 'Free temp mail' }
     ]
   },

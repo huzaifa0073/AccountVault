@@ -32,7 +32,7 @@ export const keywordPages = {
     path: '/temporary-email',
     kicker: 'Permanent temp mail',
     title: 'Permanent temp mail that stays in your vault',
-    metaTitle: 'Permanent temp mail — reusable inbox | LoginScout',
+    metaTitle: 'Permanent Temp Mail (Not a 10-Minute Dump) | LoginScout',
     description:
       'Premium issues a private temp mail address you can keep and reuse. Public dumps vanish. Free stores a recovery email — they do not issue a LoginScout mailbox.',
     lede:
@@ -184,9 +184,9 @@ export const keywordPages = {
     path: '/burner-numbers',
     kicker: 'Burner numbers',
     title: 'Burner numbers for SMS verification, kept beside the login',
-    metaTitle: 'Burner numbers for SMS verification | LoginScout',
+    metaTitle: 'Temporary Phone Number for SMS Verification | LoginScout',
     description:
-      'Buy a burner number for SMS verification, catch the text in LoginScout, and save it with the account. Disposable phone numbers for signups you own — not spam or account theft.',
+      'Premium burner numbers for SMS verification: catch the text in LoginScout and save it with the account. Not a public receive-SMS dump, and not on Free.',
     lede:
       'When a site wants a phone number you do not want on your real SIM, LoginScout can buy a short-lived burner line, show the SMS in your vault, and keep that trail next to the password.',
     primaryCta: 'Create a free vault',
@@ -271,6 +271,7 @@ export const keywordPages = {
       { href: '/temporary-email', label: 'Permanent temp mail' },
       { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' },
       { href: '/account-generator', label: 'Account generator' },
+      { href: '/compare/loginscout-vs-receive-sms', label: 'LoginScout vs public receive-SMS' },
       { href: '/compare/loginscout-vs-temp-mail', label: 'LoginScout vs public temp-mail' },
       { href: '/help', label: 'Help Center' }
     ]
@@ -557,14 +558,15 @@ export const keywordPages = {
       { href: '/what-is-loginscout', label: 'What is LoginScout?' },
       { href: '/how-to-make-a-gta-6-account', label: 'How to make a GTA 6 account' },
       { href: '/compare/loginscout-vs-proton-pass', label: 'LoginScout vs Proton Pass' },
-      { href: '/compare/loginscout-vs-temp-mail', label: 'LoginScout vs public temp-mail' }
+      { href: '/compare/loginscout-vs-temp-mail', label: 'LoginScout vs public temp-mail' },
+      { href: '/compare/loginscout-vs-receive-sms', label: 'LoginScout vs public receive-SMS' }
     ]
   },
   'gaming-password-manager': {
     path: '/gaming-password-manager',
     kicker: 'Gaming logins',
     title: 'Gaming password manager for Steam, Epic, and the rest of the library',
-    metaTitle: 'Gaming password manager — store Steam and launcher logins | LoginScout',
+    metaTitle: 'Gaming Password Manager for Steam, Epic & Roblox | LoginScout',
     description:
       'A gaming password manager for launcher logins, alts, MFA, and recovery notes. LoginScout keeps Steam, Epic, Roblox, and Discord accounts in one encrypted library.',
     lede:
@@ -655,6 +657,7 @@ export const keywordPages = {
       { href: '/compare/loginscout-vs-1password', label: 'LoginScout vs 1Password' },
       { href: '/compare/loginscout-vs-proton-pass', label: 'LoginScout vs Proton Pass' },
       { href: '/compare/loginscout-vs-temp-mail', label: 'LoginScout vs public temp-mail' },
+      { href: '/compare/loginscout-vs-receive-sms', label: 'LoginScout vs public receive-SMS' },
       ...gameAccountHowTos,
       { href: '/blog/organize-gaming-logins', label: 'Organize gaming logins' }
     ]
@@ -1539,6 +1542,13 @@ export const homeFaqs = [
       'No. Those sites are public disposable inboxes. LoginScout is a private vault for logins you own. Premium can issue a mailbox next to the password; Free stores the recovery email you type.',
     href: '/compare/loginscout-vs-temp-mail',
     hrefLabel: 'Compare LoginScout vs public temp-mail'
+  },
+  {
+    question: 'Is LoginScout the same as a public receive-SMS website?',
+    answer:
+      'No. Public receive-SMS pages are shared inboxes anyone can open. LoginScout Premium can order a burner number and show the text next to the login. Free does not include burner SMS.',
+    href: '/compare/loginscout-vs-receive-sms',
+    hrefLabel: 'Compare LoginScout vs receive-SMS sites'
   },
   {
     question: 'I searched “login scout” — is this Scouts Canada?',

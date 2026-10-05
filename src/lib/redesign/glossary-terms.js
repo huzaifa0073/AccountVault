@@ -56,6 +56,14 @@ export const glossaryTerms = [
     linkLabel: 'LoginScout vs public temp-mail'
   },
   {
+    id: 'public-receive-sms',
+    term: 'Public receive-SMS',
+    definition:
+      'A shared disposable phone inbox on a site such as SMS24, Quackr, or Receive-SMSS. Anyone who opens the same number can often read the code. LoginScout Premium can order a private 5sim burner line in the vault instead; Free can still store whichever number you used.',
+    href: '/compare/loginscout-vs-receive-sms',
+    linkLabel: 'LoginScout vs public receive-SMS'
+  },
+  {
     id: 'burner-number',
     term: 'Burner number',
     definition:

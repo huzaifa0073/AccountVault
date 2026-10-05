@@ -403,6 +403,7 @@ export const guidePages = {
         ],
         links: [
           { href: '/burner-numbers', label: 'LoginScout burner numbers' },
+          { href: '/compare/loginscout-vs-receive-sms', label: 'LoginScout vs public receive-SMS' },
           { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' }
         ]
       },
@@ -456,6 +457,7 @@ export const guidePages = {
     ],
     related: [
       { href: '/burner-numbers', label: 'Burner numbers product' },
+      { href: '/compare/loginscout-vs-receive-sms', label: 'LoginScout vs public receive-SMS' },
       { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' },
       { href: '/guides/organize-gaming-alt-accounts', label: 'Organize gaming alt accounts' },
       { href: '/authenticator', label: 'Authenticator codes' },

@@ -32,6 +32,7 @@ Do not target “login scout” (two words) as a winnable #1 query. Treat it as 
 | `/compare/loginscout-vs-bitwarden` | vs Bitwarden |
 | `/compare/loginscout-vs-proton-pass` | vs Proton Pass (hide-my-email adjacency) |
 | `/compare/loginscout-vs-temp-mail` | vs public dumps (Guerrilla Mail, Temp-Mail.org) — not a second temp-email product URL |
+| `/compare/loginscout-vs-receive-sms` | vs public receive-SMS dumps (SMS24, Quackr, Receive-SMSS) — not a second `/burner-numbers` |
 | `/gaming-password-manager` | PWM for games |
 | `/account-storage` | Account storage tool |
 | `/account-generator` | Signup kit vs stolen-account generators |
@@ -64,6 +65,8 @@ Real in-browser tools that match popular "generator" / "checker" searches and le
 | `/roblox-username-generator` | "roblox username generator" (Roblox rules, short names) |
 | `/fortnite-name-generator` | "fortnite name generator" (Epic display name rules) |
 | `/gamertag-generator` | "gamertag generator xbox / ps5" |
+| `/discord-username-generator` | "discord username generator" (unique handles after discriminator retirement, not display names) |
+| `/minecraft-username-generator` | "minecraft username generator" (Java 3–16; Bedrock is an Xbox gamertag) |
 | `/free-temp-mail` | "temp mail generator", "email generator with inbox" (title retargeted 2026-09-25) |
 | `/ai-scams-targeting-gamers` | "ai scams 2026" with a game-account angle |
 
@@ -77,6 +80,7 @@ Game how-tos (`/how-to-make-a-*-account`), FAQ entries, blog checklists.
 
 - Do **not** add a second indexable temp-email URL for “disposable email”, “permanent temp mail”, or “temp mail that doesn’t expire” — those aliases 301 to `/temporary-email`.
 - `/compare/loginscout-vs-temp-mail` is commercial investigation (public dump vs vault-bound inbox), not a clone of `/temporary-email` or `/guides/temp-email-for-game-signups`.
+- `/compare/loginscout-vs-receive-sms` is commercial investigation (public SMS dump vs vault-bound burner number), not a clone of `/burner-numbers` or `/guides/burner-sms-for-game-signups`.
 - `/temporary-email` may say “permanent temp mail” for a kept, vault-tied address. Do not claim it never expires, is unlimited, or outranks public dumps.
 - `/help` is getting-started; `/faq` is the Q&A cluster. Cross-link, do not clone.
 - `/glossary` is one page, not a thin term per slug.

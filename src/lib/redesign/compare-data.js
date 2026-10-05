@@ -4,16 +4,16 @@
  */
 
 export const compareHub = {
-  title: 'Compare LoginScout to password managers and temp-mail',
-  metaTitle: 'Compare LoginScout vs password managers and temp-mail | LoginScout',
+  title: 'Compare LoginScout to password managers, temp-mail, and receive-SMS',
+  metaTitle: 'Compare LoginScout vs Password Managers, Temp Mail & SMS | LoginScout',
   description:
-    'Compare LoginScout with 1Password, Bitwarden, Proton Pass, and public temp-mail. No invented competitor prices. Premium issues the vault inbox; Free does not.',
+    'Compare LoginScout with 1Password, Bitwarden, Proton Pass, public temp-mail, and receive-SMS sites. Premium issues inbox and burner SMS; Free does not.',
   intro:
-    'These pages compare LoginScout to tools people already know: general password managers, hide-my-email aliases, and public disposable inboxes. They are not “we win every row” scorecards. Check the other product’s site for its current price and plans.',
+    'These pages compare LoginScout to tools people already know: general password managers, hide-my-email aliases, public disposable inboxes, and public receive-SMS dumps. They are not “we win every row” scorecards. Check the other product’s site for its current price and plans.',
   whoThisIsFor:
-    'Use a compare page when you already trust another tool and you are trying to decide whether a gaming login library — with an optional Premium vault-tied inbox — is a second tool, not a replacement for banks, family sharing, browser autofill, or a public 10-minute mailbox.',
+    'Use a compare page when you already trust another tool and you are trying to decide whether a gaming login library — with optional Premium vault-tied inbox and burner SMS — is a second tool, not a replacement for banks, family sharing, browser autofill, a public 10-minute mailbox, or a shared SMS inbox.',
   howToRead:
-    'LoginScout’s job is a private web vault for Steam, Epic, Roblox, and other logins you own. Free stores notes, authenticator codes, and the recovery email you put on each card. Premium can add a private disposable inbox and burner SMS. 1Password, Bitwarden, and Proton Pass are general password managers. Guerrilla Mail and Temp-Mail.org are public dumps. Many people should keep the manager they already audit, and only add LoginScout for the gaming pile.',
+    'LoginScout’s job is a private web vault for Steam, Epic, Roblox, and other logins you own. Free stores notes, authenticator codes, and the recovery email you put on each card. Premium can add a private disposable inbox and burner SMS. 1Password, Bitwarden, and Proton Pass are general password managers. Guerrilla Mail and Temp-Mail.org are public mail dumps. Sites such as SMS24 and Quackr are public SMS dumps. Many people should keep the manager they already audit, and only add LoginScout for the gaming pile.',
   links: [
     {
       href: '/compare/loginscout-vs-1password',
@@ -34,6 +34,11 @@ export const compareHub = {
       href: '/compare/loginscout-vs-temp-mail',
       title: 'LoginScout vs public temp-mail',
       body: 'Guerrilla Mail / Temp-Mail.org public dumps vs a private inbox bound to the same library card as the login.'
+    },
+    {
+      href: '/compare/loginscout-vs-receive-sms',
+      title: 'LoginScout vs public receive-SMS',
+      body: 'Shared “receive SMS online” inboxes vs a Premium 5sim burner number that lands next to the saved login.'
     }
   ],
   related: [
@@ -55,6 +60,11 @@ export const compareHub = {
       question: 'Does Free include a LoginScout-issued temp inbox?',
       answer:
         'No. Free stores notes, authenticator codes, and the recovery email you put on each library card. A LoginScout-issued disposable inbox and burner SMS are Premium.'
+    },
+    {
+      question: 'Is LoginScout a public receive-SMS website?',
+      answer:
+        'No. Sites such as SMS24 and Quackr are shared SMS inboxes. LoginScout Premium can order a 5sim burner number and show the text next to the login. Free does not include burner SMS.'
     }
   ]
 };
@@ -65,9 +75,9 @@ export const comparePages = {
     competitor: '1Password',
     competitorUrl: 'https://1password.com',
     title: 'LoginScout vs 1Password',
-    metaTitle: 'LoginScout vs 1Password: who each tool is for | LoginScout',
+    metaTitle: 'LoginScout vs 1Password for Gamers | LoginScout',
     description:
-      'LoginScout is a gaming login library with optional temp email and SMS. 1Password is a general password manager. Check 1Password.com for pricing.',
+      'LoginScout is a gaming login vault with optional temp mail and SMS. 1Password is a general password manager. Not a replacement — check 1password.com for pricing.',
     lede:
       'If you need autofill in the browser and a mature family or business vault, look at 1Password. If you need a library for game logins plus disposable mail and SMS checks, look at LoginScout. Many people can use both.',
     sections: [
@@ -94,6 +104,22 @@ export const comparePages = {
           'If you only need one tool and you live in the browser all day, 1Password is the closer fit. If the pain is alts, recovery mail, and SMS checks for games you created yourself, start with the gaming alt guide and LoginScout’s free five-account vault.'
         ]
       }
+    ],
+    faqs: [
+      {
+        question: 'Is LoginScout a 1Password alternative for gamers?',
+        answer:
+          'Only for the gaming pile. 1Password is a general password manager with browser autofill. LoginScout is a web vault for launcher alts, recovery notes, TOTP, and — on Premium — temp mail and burner SMS. Keep 1Password for banks and identity if that is what you already trust.'
+      },
+      {
+        question: 'Does 1Password include a LoginScout-style temp inbox?',
+        answer:
+          '1Password is not a temp-mail product. LoginScout Premium issues a vault-tied disposable inbox next to the login. Free LoginScout stores a recovery email you type — it does not issue a mailbox. Check 1password.com for their current features; we do not copy their list.'
+      },
+      {
+        question: 'Who publishes 1Password pricing?',
+        answer: '1Password does. We do not copy their prices here because they change. Open 1password.com.'
+      }
     ]
   },
   'loginscout-vs-bitwarden': {
@@ -101,9 +127,9 @@ export const comparePages = {
     competitor: 'Bitwarden',
     competitorUrl: 'https://bitwarden.com',
     title: 'LoginScout vs Bitwarden',
-    metaTitle: 'LoginScout vs Bitwarden: who each tool is for | LoginScout',
+    metaTitle: 'LoginScout vs Bitwarden for Gamers | LoginScout',
     description:
-      'Bitwarden is an open-source password manager. LoginScout is a web vault for gaming logins and Premium temp mail — not a drop-in Bitwarden replacement.',
+      'Bitwarden is an open-source password manager. LoginScout is a gaming login vault with Premium temp mail and burner SMS — not a drop-in Bitwarden replacement.',
     lede:
       'Bitwarden is a strong default for general passwords and browser autofill. LoginScout does not try to be that. It stores the gaming library and signup tools that a general manager often leaves in another tab.',
     sections: [
@@ -121,6 +147,22 @@ export const comparePages = {
           'Bitwarden is a strong default if you want an audited, general password manager with official apps. LoginScout is a web vault for the gaming pile: launcher alts you own, recovery notes, TOTP next to the card, and — on Premium — a disposable inbox or SMS line.',
           'If you already self-host or pay for Bitwarden Families, keep it. Add LoginScout only if the missing piece is organizing alts and signup tools, not replacing autofill.'
         ]
+      }
+    ],
+    faqs: [
+      {
+        question: 'Can I use Bitwarden and LoginScout together?',
+        answer:
+          'Yes. A practical split is Bitwarden (or another manager you already audit) for banks, email, and identity, and LoginScout for Steam, Epic, Roblox alts plus — on Premium — a vault inbox or burner SMS. LoginScout does not autofill the browser.'
+      },
+      {
+        question: 'Does Bitwarden include burner SMS like LoginScout?',
+        answer:
+          'Bitwarden is a password manager, not LoginScout’s 5sim burner flow. LoginScout burner SMS is Premium, with a monthly quota. Free LoginScout still stores notes and authenticator codes. Check bitwarden.com for their current features; we do not copy them.'
+      },
+      {
+        question: 'Who publishes Bitwarden pricing?',
+        answer: 'Bitwarden does. We do not copy their prices here because they change. Open bitwarden.com.'
       }
     ]
   },
@@ -316,6 +358,110 @@ export const comparePages = {
         paragraphs: [
           'Do not use a random public temp-mail site and never write down which one. Do not mix five alts into one note titled “games.” Do not use throwaway mail for money, identity, or the one Roblox user with Robux.',
           'LoginScout is for accounts you own. A private inbox will not make a bought login yours.'
+        ]
+      }
+    ]
+  },
+  'loginscout-vs-receive-sms': {
+    path: '/compare/loginscout-vs-receive-sms',
+    competitor: 'public receive-SMS',
+    competitorUrl: 'https://sms24.me',
+    competitorLinks: [
+      { label: 'SMS24', href: 'https://sms24.me' },
+      { label: 'Quackr', href: 'https://quackr.io' },
+      { label: 'Receive-SMSS', href: 'https://receive-smss.com' }
+    ],
+    title: 'LoginScout vs public receive-SMS (SMS24, Quackr, Receive-SMSS)',
+    metaTitle: 'LoginScout vs Receive SMS Online Sites | LoginScout',
+    description:
+      'Public receive-SMS sites are shared inboxes. LoginScout Premium orders a 5sim burner number next to the login; Free does not include SMS.',
+    lede:
+      'Public “receive SMS online” pages are useful when you need one throwaway code you will never see again. They are a weak recovery plan for a Discord, Steam, or Epic user you might reopen next season. LoginScout Premium can buy a short-lived 5sim line and show the text on the same library card as the password.',
+    rows: [
+      {
+        label: 'Primary job',
+        loginscout: 'Private vault for logins you own; Premium can order a burner SMS line beside the card',
+        other: 'Public disposable SMS inbox for one-off codes (confirm current behavior on their sites)'
+      },
+      {
+        label: 'Who can read the text',
+        loginscout: 'Inbound SMS is shown in your LoginScout vault, not listed on a public homepage',
+        other: 'Public dumps are typically shared. Anyone who opens the same number can often read the code.'
+      },
+      {
+        label: 'Tied to the login',
+        loginscout: 'The number sits on the same library card as the password and notes',
+        other: 'Another tab. Easy to forget which Discord or Fortnite alt used which line.'
+      },
+      {
+        label: 'Burner SMS on Free',
+        loginscout: 'No. Burner numbers are Premium, with a monthly 5sim quota. Free still stores which number you used.',
+        other: 'Public sites are usually free in the sense of a shared dump — not a private vault number.'
+      },
+      {
+        label: 'Temporary email',
+        loginscout: 'Premium issues a private vault inbox. Free stores a recovery email you type — it does not issue a mailbox.',
+        other: 'Not LoginScout’s temp-mail product. Some SMS sites also offer public mail dumps.'
+      },
+      {
+        label: 'Pricing',
+        loginscout: 'Free forever at 5 accounts; Premium $4.99/mo or $49/year as shown on /pricing',
+        other: 'Not listed here. Open their official sites. We do not invent their ads, limits, or paid tiers.'
+      }
+    ],
+    faqs: [
+      {
+        question: 'Is LoginScout a public receive-SMS website?',
+        answer:
+          'No. A LoginScout burner number is a Premium vault tool with a monthly 5sim quota. The SMS lands next to the saved login, not on a shared homepage. Free can still store which number you used.'
+      },
+      {
+        question: 'Can I keep using SMS24 or Quackr with LoginScout?',
+        answer:
+          'Yes. Create the launcher account yourself, then store that public number on the library card so you remember it. Premium is only required if you want LoginScout to order and host the SMS line.'
+      },
+      {
+        question: 'Does Free include burner SMS?',
+        answer:
+          'No. Burner SMS is Premium. Free stores notes, authenticator codes, and the recovery email you put on each card. A LoginScout-issued mailbox is also Premium — Free does not issue one.'
+      },
+      {
+        question: 'Who publishes SMS24, Quackr, or Receive-SMSS pricing?',
+        answer:
+          'They do. We do not copy their prices, ads, or how long a number stays listed, because they change. Open their official sites.'
+      }
+    ],
+    choiceHeading: 'How to choose',
+    choiceParagraphs: [
+      'Use a public receive-SMS dump when the code does not matter and you will never need a second text. Use LoginScout Premium when the number is part of an account you own and you want the SMS sitting next to the password instead of in another tab.',
+      'Free LoginScout is still useful with a public SMS site: save the number on the card so you do not lose it. Upgrading is what orders a LoginScout burner line. Do not use either tool to attack other people, bypass bans on accounts you do not own, or stuff generated accounts.'
+    ],
+    sections: [
+      {
+        heading: 'Public SMS dumps vs a vault-bound number',
+        paragraphs: [
+          'Sites such as SMS24, Quackr, and Receive-SMSS (and similar “receive SMS online” pages) solve one verification by publishing a phone number anyone can open. That is the feature and the bug: the inbox is not yours in the way a vault is yours. Confirm how those sites work today on their homepages — we will not invent their retention timers.',
+          'LoginScout Premium buys a short-lived line through 5sim for your vault so the Discord or game code for an account you created is next to that login. It is not a personal phone plan, it is not unlimited, and Terms already says third-party numbers are not guaranteed.',
+          'This page is not a second burner-numbers product URL. The product landing is /burner-numbers. The how-to is /guides/burner-sms-for-game-signups. This comparison is only “public SMS dump vs vault-bound number.”'
+        ],
+        links: [
+          { href: '/burner-numbers', label: 'Burner numbers' },
+          { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' }
+        ]
+      },
+      {
+        heading: 'The second text is the product',
+        paragraphs: [
+          'The first verification SMS is easy. The failure mode is weeks later: the public number is gone or reused, the launcher wants another code, and you cannot prove which Epic user used which throwaway.',
+          'A vault does not make a public dump last longer. It makes the number you used searchable. If you stay on Free, paste the public number onto the card. If you want LoginScout to host the SMS line, that is Premium.',
+          'Keepers should still move recovery to a phone they control while the launcher still allows it. Many stores block virtual numbers. If the form rejects the line, stop retrying with random countries.'
+        ]
+      },
+      {
+        heading: 'What not to do',
+        paragraphs: [
+          'Do not use a random public receive-SMS site and never write down the number. Do not mix five Discord alts into one note titled “phones.” Do not use a shared dump for money, identity, or the one Steam wallet with purchases.',
+          'LoginScout is for accounts you own. A private SMS line will not make a bought login yours.'
         ]
       }
     ]

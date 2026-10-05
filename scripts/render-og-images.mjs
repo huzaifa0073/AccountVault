@@ -98,6 +98,18 @@ const images = {
     title: 'Xbox and PS5<br><em>gamertags that fit</em>',
     body: chips(['PixelKing', 'RetroDash', 'ArcadeAce', 'NeonPulse', 'BitRunner']) +
       `<p class="sub" style="font-size:22px">Up to 12 characters on Xbox · 3–16 on PlayStation</p>`
+  },
+  'discord-username-generator': {
+    kicker: 'Discord username generator',
+    title: 'Discord handles<br>that <em>fit the rules</em>',
+    body: chips(['cozy.frog', 'tea_gremlin', 'neon.pulse', 'softbytes', 'late.night']) +
+      `<p class="sub" style="font-size:22px">Unique usernames · 2–32 lowercase · not a display name</p>`
+  },
+  'minecraft-username-generator': {
+    kicker: 'Minecraft username generator',
+    title: 'Java names that<br><em>fit 3–16 characters</em>',
+    body: chips(['FrostScope', 'RedstoneGoblin', 'CottageBee', 'NetherOtter', 'OakHermit']) +
+      `<p class="sub" style="font-size:22px">Java Edition rules · Bedrock uses an Xbox gamertag</p>`
   }
 };
 

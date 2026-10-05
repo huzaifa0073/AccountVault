@@ -24,6 +24,8 @@ It is not Scouts Canada, MyScouts, Scoutbook, Skout, or Help Scout. Searches for
 - Roblox username generator with AI: https://loginscout.com/roblox-username-generator
 - Fortnite name generator with AI: https://loginscout.com/fortnite-name-generator
 - AI gamertag generator for Xbox and PS5: https://loginscout.com/gamertag-generator
+- Discord username generator with AI (unique handles, not display names): https://loginscout.com/discord-username-generator
+- Minecraft username generator with AI (Java Edition 3–16; Bedrock is an Xbox gamertag): https://loginscout.com/minecraft-username-generator
 - Free temp mail (one disposable inbox a day, 15 minutes): https://loginscout.com/free-temp-mail
 
 ## Tools
@@ -71,6 +73,7 @@ It is not Scouts Canada, MyScouts, Scoutbook, Skout, or Help Scout. Searches for
 - Compare LoginScout vs 1Password: https://loginscout.com/compare/loginscout-vs-1password
 - Compare LoginScout vs Proton Pass: https://loginscout.com/compare/loginscout-vs-proton-pass
 - Compare LoginScout vs public temp-mail: https://loginscout.com/compare/loginscout-vs-temp-mail
+- Compare LoginScout vs public receive-SMS: https://loginscout.com/compare/loginscout-vs-receive-sms
 
 ## Contact
 

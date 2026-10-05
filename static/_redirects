@@ -33,6 +33,11 @@
 /compare/loginscout-vs-temp-mail-org /compare/loginscout-vs-temp-mail 301
 /compare/loginscout-vs-tempmail /compare/loginscout-vs-temp-mail 301
 /compare/vs-temp-mail /compare/loginscout-vs-temp-mail 301
+/compare/loginscout-vs-sms /compare/loginscout-vs-receive-sms 301
+/compare/vs-receive-sms /compare/loginscout-vs-receive-sms 301
+/compare/loginscout-vs-sms24 /compare/loginscout-vs-receive-sms 301
+/discord-name-generator /discord-username-generator 301
+/minecraft-name-generator /minecraft-username-generator 301
 /docs /resources 301
 /support /help 301
 /about-us /about 301

@@ -48,8 +48,8 @@
 </script>
 
 <Seo
-  title="Pricing — Free and Premium vaults | LoginScout"
-  description="LoginScout Free is $0 for up to 5 accounts. Premium is $4.99/month or $49/year with a larger library, encrypted sync, temp mail, and burner SMS. Start without a card."
+  title="LoginScout Pricing — Free for 5, Premium $4.99/mo"
+  description="LoginScout Free is $0 for 5 accounts. Premium is $4.99/month or $49/year (3-day trial on annual). Private temp mail and burner SMS are Premium. Start without a card."
   path="/pricing"
   jsonLd={[organizationJsonLd(), faqJsonLd(faqs, canonicalUrl('/pricing'))]}
   breadcrumbs={crumbs}
@@ -147,6 +147,8 @@
     </p>
     <nav class="reveal mt-5 flex flex-wrap gap-x-5 gap-y-2 text-[14px]" aria-label="Related" use:reveal>
       <a class="inline-link" href="/features">Features</a>
+      <a class="inline-link" href="/compare">Compare</a>
+      <a class="inline-link" href="/compare/loginscout-vs-receive-sms">vs receive-SMS</a>
       <a class="inline-link" href="/terms">Terms</a>
       <a class="inline-link" href="/faq">FAQ</a>
     </nav>
