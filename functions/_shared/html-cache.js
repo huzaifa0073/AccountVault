@@ -7,8 +7,11 @@
 const VAULT_PREFIXES = ['/login', '/signup', '/onboarding', '/admin', '/app', '/redesign'];
 
 export const VAULT_HTML_CACHE = 'no-store, no-cache, must-revalidate';
-export const MARKETING_HTML_CACHE =
-  'public, max-age=120, s-maxage=300, stale-while-revalidate=86400';
+// Browsers must re-check public HTML on every visit (max-age=0, must-revalidate).
+// A stale page after a deploy points at hashed JS/CSS that no longer exists,
+// which broke the site until people cleared their cache. CDNs/crawlers may
+// still keep it briefly (s-maxage).
+export const MARKETING_HTML_CACHE = 'public, max-age=0, must-revalidate, s-maxage=300';
 export const VAULT_ROBOTS_TAG = 'noindex, nofollow';
 
 /** @param {string} pathname */

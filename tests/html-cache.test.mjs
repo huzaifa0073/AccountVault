@@ -47,3 +47,10 @@ test('public marketing HTML can be cached briefly', () => {
   assert.match(MARKETING_HTML_CACHE, /s-maxage=/);
   assert.doesNotMatch(MARKETING_HTML_CACHE, /no-store/);
 });
+
+test('browsers never show a stale page after a deploy', () => {
+  // A day-old page points at deleted hashed chunks and only "clear cache" fixed it.
+  assert.match(MARKETING_HTML_CACHE, /max-age=0/);
+  assert.match(MARKETING_HTML_CACHE, /must-revalidate/);
+  assert.doesNotMatch(MARKETING_HTML_CACHE, /stale-while-revalidate/);
+});
