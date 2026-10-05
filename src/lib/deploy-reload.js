@@ -1,4 +1,5 @@
 import { browser } from '$app/environment';
+import { waitForHealthyPage } from './healthy-page.js';
 
 const RELOAD_KEY = 'av-deploy-reload-at';
 const MAX_RELOADS_WINDOW_MS = 20_000;
@@ -18,11 +19,45 @@ function isStaleChunkError(reason) {
   );
 }
 
+let navigating = false;
+
+/** Navigates (or reloads) only once the destination answers properly. */
+export async function safeNavigate(href, { replace = false } = {}) {
+  if (navigating) return;
+  navigating = true;
+  try {
+    await waitForHealthyPage(href);
+  } finally {
+    if (replace) location.replace(href);
+    else location.assign(href);
+  }
+}
+
+/**
+ * A new version was published. Never yank a page out from under someone who
+ * is using it: reload quietly while the tab is in the background, and
+ * otherwise let the next navigation pick the new version up.
+ */
+export function reloadWhenIdle() {
+  if (!browser) return;
+  const reload = () => void safeNavigate(location.href, { replace: true });
+  if (document.visibilityState === 'hidden') {
+    reload();
+    return;
+  }
+  const onVisibility = () => {
+    if (document.visibilityState !== 'hidden') return;
+    document.removeEventListener('visibilitychange', onVisibility);
+    reload();
+  };
+  document.addEventListener('visibilitychange', onVisibility);
+}
+
 function hardReload() {
   const url = new URL(location.href);
   url.searchParams.set('_av', Date.now().toString());
   // Drop hash so we don't restore a broken client route mid-boot.
-  location.replace(url.pathname + url.search);
+  void safeNavigate(url.pathname + url.search, { replace: true });
 }
 
 function canReload() {

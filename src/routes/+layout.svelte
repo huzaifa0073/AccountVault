@@ -5,7 +5,7 @@
   import { page, updated } from '$app/stores';
   import { onMount, setContext } from 'svelte';
   import { writable } from 'svelte/store';
-  import { installDeployReload } from '$lib/deploy-reload.js';
+  import { installDeployReload, reloadWhenIdle, safeNavigate } from '$lib/deploy-reload.js';
   import { captureFirstTouch } from '$lib/attribution.js';
   import { captureReferral } from '$lib/referral.js';
   import { isVaultPath } from '$lib/seo.js';
@@ -107,14 +107,20 @@
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', next === 'dark' ? '#040b01' : '#f6f8f6');
   }
 
-  beforeNavigate(({ willUnload, to }) => {
-    if ($updated && !willUnload && to?.url) {
-      location.href = to.url.href;
+  // A newer version is live: load it on the next click, as a full page load,
+  // but only once that page answers (not Cloudflare's mid-deploy 500).
+  beforeNavigate(({ willUnload, to, cancel }) => {
+    if ($updated && !willUnload && to?.url && to.url.origin === location.origin) {
+      cancel();
+      void safeNavigate(to.url.href);
     }
   });
 
-  $: if (browser && $updated) {
-    location.reload();
+  // Never force-reload a tab someone is using (it could wipe what they are typing).
+  let updateQueued = false;
+  $: if (browser && $updated && !updateQueued) {
+    updateQueued = true;
+    reloadWhenIdle();
   }
 
   $: vaultShell = isVaultPath($page.url.pathname);
