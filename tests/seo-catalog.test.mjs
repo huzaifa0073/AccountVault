@@ -29,6 +29,7 @@ test('sitemap catalog includes every public blog, guide, and glossary URL', () =
   assert.ok(glossaryTerms.some((term) => term.id === 'launcher-recovery-email'));
   assert.ok(glossaryTerms.some((term) => term.id === 'hide-my-email'));
   assert.ok(glossaryTerms.some((term) => term.id === 'public-temp-mail'));
+  assert.ok(glossaryTerms.some((term) => term.id === 'public-receive-sms'));
 
   for (const post of blogPosts) {
     const entry = byPath.get(`/blog/${post.slug}`);
@@ -56,8 +57,10 @@ test('nested resource paths include blog posts, compare pages, and hubs', () => 
   assert.ok(byPath.has('/compare/loginscout-vs-bitwarden'));
   assert.ok(byPath.has('/compare/loginscout-vs-proton-pass'));
   assert.ok(byPath.has('/compare/loginscout-vs-temp-mail'));
+  assert.ok(byPath.has('/compare/loginscout-vs-receive-sms'));
   assert.equal(isNestedResourcePath('/compare/loginscout-vs-proton-pass'), true);
   assert.equal(isNestedResourcePath('/compare/loginscout-vs-temp-mail'), true);
+  assert.equal(isNestedResourcePath('/compare/loginscout-vs-receive-sms'), true);
   assert.equal(isNestedResourcePath('/guides'), true);
   assert.equal(isNestedResourcePath('/guides/organize-gaming-alt-accounts'), true);
   assert.equal(isNestedResourcePath('/guides/temp-email-for-game-signups'), true);
@@ -98,6 +101,9 @@ test('new compare URLs are in the public catalog', () => {
   }
   assert.ok(comparePagePaths.includes('/compare/loginscout-vs-proton-pass'));
   assert.ok(comparePagePaths.includes('/compare/loginscout-vs-temp-mail'));
+  assert.ok(comparePagePaths.includes('/compare/loginscout-vs-receive-sms'));
+  assert.match(comparePages['loginscout-vs-receive-sms'].description, /Free does not include SMS/i);
+  assert.match(comparePages['loginscout-vs-receive-sms'].lede, /Premium/i);
 });
 
 test('blog posts ship FAQs and a WebP on-page image', () => {
@@ -115,6 +121,7 @@ test('footer exposes the previously orphaned integrations URL and signup tools',
   assert.match(navSource, /href: '\/temporary-email'/);
   assert.match(navSource, /href: '\/burner-numbers'/);
   assert.match(navSource, /href: '\/compare\/loginscout-vs-temp-mail'/);
+  assert.match(navSource, /href: '\/compare\/loginscout-vs-receive-sms'/);
 });
 
 test('integrations title names the real providers', () => {

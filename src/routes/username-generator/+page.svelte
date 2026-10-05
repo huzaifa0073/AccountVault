@@ -10,8 +10,8 @@
     { platform: 'Fortnite / Epic', length: '3–16', allowed: 'Letters, numbers, dashes, underscores, periods', change: 'Free, once every 2 weeks', href: '/fortnite-name-generator' },
     { platform: 'Xbox', length: 'Up to 12', allowed: 'Letters, numbers, spaces; starts with a letter', change: 'First change free, then paid', href: '/gamertag-generator' },
     { platform: 'PlayStation', length: '3–16', allowed: 'Letters, numbers, hyphens, underscores; starts with a letter', change: 'First change free, then paid', href: '/gamertag-generator' },
-    { platform: 'Discord', length: '2–32', allowed: 'Lowercase letters, numbers, underscores, periods', change: 'In user settings', href: '' },
-    { platform: 'Minecraft', length: '3–16', allowed: 'Letters, numbers, underscores', change: 'In your Minecraft profile', href: '' }
+    { platform: 'Discord', length: '2–32', allowed: 'Lowercase letters, numbers, underscores, periods', change: 'Free in User Settings', href: '/discord-username-generator' },
+    { platform: 'Minecraft', length: '3–16', allowed: 'Letters, numbers, underscores', change: 'In your Minecraft / Microsoft profile', href: '/minecraft-username-generator' }
   ];
 
   const faqs = [
@@ -99,7 +99,9 @@
       </div>
       <p>
         Want ideas tuned to one game? Try the <a href="/roblox-username-generator">Roblox username generator</a>, the
-        <a href="/fortnite-name-generator">Fortnite name generator</a>, or the
+        <a href="/fortnite-name-generator">Fortnite name generator</a>, the
+        <a href="/discord-username-generator">Discord username generator</a>, the
+        <a href="/minecraft-username-generator">Minecraft username generator</a>, or the
         <a href="/gamertag-generator">AI gamertag generator for Xbox and PS5</a>.
       </p>
     </div>

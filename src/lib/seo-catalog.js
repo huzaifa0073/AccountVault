@@ -4,7 +4,7 @@ import { blogPosts } from './redesign/landing-content.js';
 import { gameAccountHowTos, keywordPages } from './redesign/seo-pages.js';
 
 /** Fallback lastmod for evergreen marketing URLs. Bump when those pages change. */
-const TODAY = '2026-09-25';
+const TODAY = '2026-10-05';
 
 /**
  * Indexable public URLs. Vault, app, admin, redesign, and auth are excluded.
@@ -51,6 +51,7 @@ export const publicCatalog = [
   { path: '/compare/loginscout-vs-bitwarden', lastmod: TODAY, changefreq: 'monthly', priority: 0.6 },
   { path: '/compare/loginscout-vs-proton-pass', lastmod: TODAY, changefreq: 'monthly', priority: 0.6 },
   { path: '/compare/loginscout-vs-temp-mail', lastmod: TODAY, changefreq: 'monthly', priority: 0.6 },
+  { path: '/compare/loginscout-vs-receive-sms', lastmod: TODAY, changefreq: 'monthly', priority: 0.6 },
   { path: '/editorial-policy', lastmod: TODAY, changefreq: 'yearly', priority: 0.3 },
   { path: '/privacy', lastmod: TODAY, changefreq: 'yearly', priority: 0.3 },
   { path: '/terms', lastmod: TODAY, changefreq: 'yearly', priority: 0.3 },

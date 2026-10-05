@@ -20,7 +20,8 @@ CTA: Create free vault / see pricing.
 | `/compare/loginscout-vs-bitwarden` | Compare | Exists. |
 | `/compare/loginscout-vs-proton-pass` | Compare | Exists. Hide-my-email adjacency; no invented Proton prices. Issued inbox is Premium. |
 | `/compare/loginscout-vs-temp-mail` | Compare | Exists. Guerrilla Mail + Temp-Mail.org on one URL. Not a second `/temporary-email`. |
-| Possible later: vs LastPass | Compare | Only if we can stay factual. |
+| `/compare/loginscout-vs-receive-sms` | Compare | Exists. SMS24 + Quackr + Receive-SMSS on one URL. Not a second `/burner-numbers`. |
+| Possible later: vs LastPass | Compare | Only if we can stay factual and distinct from the 1Password/Bitwarden PWM compares. |
 
 ## P2 — Problem-aware
 
@@ -39,9 +40,9 @@ Temp email, burner numbers, authenticator, gaming PWM, account storage — **alr
 
 ## P3b — Free tools (link magnets)
 
-Shipped 2026-09-25: `/free-tools` hub, password generator, password strength checker (with Have I Been Pwned k-anonymity leak check), 2FA/TOTP code generator, username generator plus Roblox, Fortnite, and Xbox/PSN gamertag variants. Keywords were picked from Google autocomplete, not invented volumes. See `docs/seo-strategy.md` → Free tools.
+Shipped 2026-09-25: `/free-tools` hub, password generator, password strength checker (with Have I Been Pwned k-anonymity leak check), 2FA/TOTP code generator, username generator plus Roblox, Fortnite, and Xbox/PSN gamertag variants. Shipped 2026-10-05: Discord unique-username and Minecraft Java username pages (platform-specific rules; not near-copies). Keywords were picked from Google autocomplete, not invented volumes. See `docs/seo-strategy.md` → Free tools.
 
-Candidates next, only once Search Console shows the tools getting impressions: more platform username pages (Discord, Minecraft, Valorant Riot ID) with platform-specific rules, Platform username pages could add Discord, Minecraft, and Valorant Riot ID later. The AI username mode shipped 2026-09-25 as a separate Worker, so the Pages project did not need an AI binding.
+Candidates later: Valorant Riot ID (tagline rules are different from Discord/Minecraft). Twitch if the hub table still has a gap. Do not add a LastPass PWM clone of the 1Password/Bitwarden pages.
 
 ## P4 — Emerging / trending
 

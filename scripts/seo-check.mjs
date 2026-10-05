@@ -314,6 +314,9 @@ if (homeHtml) {
   if (!homeHtml.includes('href="/compare/loginscout-vs-temp-mail"')) {
     errors.push('homepage missing internal link to /compare/loginscout-vs-temp-mail');
   }
+  if (!homeHtml.includes('href="/compare/loginscout-vs-receive-sms"')) {
+    errors.push('homepage missing internal link to /compare/loginscout-vs-receive-sms');
+  }
   if (!homeHtml.includes('href="/how-to-make-a-gta-6-account"')) {
     errors.push('homepage missing internal link to /how-to-make-a-gta-6-account');
   }
@@ -475,7 +478,7 @@ if (!organizeHtml) {
   }
 }
 
-for (const path of ['/compare/loginscout-vs-proton-pass', '/compare/loginscout-vs-temp-mail']) {
+for (const path of ['/compare/loginscout-vs-proton-pass', '/compare/loginscout-vs-temp-mail', '/compare/loginscout-vs-receive-sms']) {
   const file = htmlPathFor(path);
   if (!existsSync(file)) {
     errors.push(`missing HTML for ${path}`);
@@ -497,6 +500,24 @@ for (const path of ['/compare/loginscout-vs-proton-pass', '/compare/loginscout-v
   }
   if (!html.includes('href="/guides/burner-sms-for-game-signups"')) {
     errors.push(`${path} missing internal link to burner SMS guide`);
+  }
+}
+
+const receiveSmsPath = '/compare/loginscout-vs-receive-sms';
+const receiveSmsFile = htmlPathFor(receiveSmsPath);
+if (existsSync(receiveSmsFile)) {
+  const receiveSmsHtml = readFileSync(receiveSmsFile, 'utf8');
+  if (!/SMS24/i.test(receiveSmsHtml) || !/Quackr/i.test(receiveSmsHtml)) {
+    errors.push(`${receiveSmsPath} should name public receive-SMS examples (SMS24, Quackr)`);
+  }
+  if (!/not a second burner-numbers product URL/i.test(receiveSmsHtml)) {
+    errors.push(`${receiveSmsPath} must stay distinct from /burner-numbers`);
+  }
+  if (!receiveSmsHtml.includes('href="/burner-numbers"')) {
+    errors.push(`${receiveSmsPath} missing internal link to /burner-numbers`);
+  }
+  if (!/Burner (SMS|numbers) are Premium|burner numbers are Premium/i.test(receiveSmsHtml)) {
+    errors.push(`${receiveSmsPath} must say burner SMS is Premium`);
   }
 }
 
@@ -655,7 +676,7 @@ for (const path of pagesThatMustLinkNewCompares) {
     continue;
   }
   const html = readFileSync(file, 'utf8');
-  for (const target of ['/compare/loginscout-vs-proton-pass', '/compare/loginscout-vs-temp-mail']) {
+  for (const target of ['/compare/loginscout-vs-proton-pass', '/compare/loginscout-vs-temp-mail', '/compare/loginscout-vs-receive-sms']) {
     if (!html.includes(`href="${target}"`)) {
       errors.push(`${path} missing internal link to ${target}`);
     }
@@ -727,7 +748,8 @@ for (const path of [
   '/compare/loginscout-vs-1password',
   '/compare/loginscout-vs-bitwarden',
   '/compare/loginscout-vs-proton-pass',
-  '/compare/loginscout-vs-temp-mail'
+  '/compare/loginscout-vs-temp-mail',
+  '/compare/loginscout-vs-receive-sms'
 ]) {
   const file = htmlPathFor(path);
   if (!existsSync(file)) continue;
@@ -744,7 +766,7 @@ for (const entry of uniquePublicCatalog) {
   const file = htmlPathFor(entry.path);
   if (!existsSync(file)) continue;
   const html = readFileSync(file, 'utf8');
-  for (const target of ['/integrations', '/authenticator', '/temporary-email', '/burner-numbers', '/compare/loginscout-vs-temp-mail']) {
+  for (const target of ['/integrations', '/authenticator', '/temporary-email', '/burner-numbers', '/compare/loginscout-vs-temp-mail', '/compare/loginscout-vs-receive-sms']) {
     if (!html.includes(`href="${target}"`)) {
       errors.push(`${entry.path} missing footer/tool link to ${target}`);
     }
@@ -776,6 +798,9 @@ if (!llmsTxt) {
   }
   if (!llmsTxt.includes('/compare/loginscout-vs-temp-mail')) {
     errors.push('llms.txt missing /compare/loginscout-vs-temp-mail');
+  }
+  if (!llmsTxt.includes('/compare/loginscout-vs-receive-sms')) {
+    errors.push('llms.txt missing /compare/loginscout-vs-receive-sms');
   }
   if (!llmsTxt.includes('/integrations')) {
     errors.push('llms.txt missing /integrations');

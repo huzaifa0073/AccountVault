@@ -10,7 +10,7 @@ export const FREE_TOOLS_HUB = {
   metaTitle: 'Free Security Tools for Gamers, No Signup | LoginScout',
   description:
     'Free password generator, strength checker, 2FA code generator, AI username generator, and temp mail for gamers. No signup, and passwords stay in your browser.',
-  lastmod: '2026-09-25'
+  lastmod: '2026-10-05'
 };
 
 /**
@@ -103,6 +103,28 @@ export const toolPages = [
       'AI gamertag ideas that fit the rules: up to 12 characters on Xbox, 3–16 on PlayStation. Describe a vibe or pick a style, add your name, and copy.',
     category: 'UtilitiesApplication',
     lastmod: '2026-09-25',
+    family: 'username'
+  },
+  {
+    path: '/discord-username-generator',
+    name: 'Discord username generator',
+    short: 'Unique Discord usernames: 2–32 lowercase letters, numbers, underscores, periods.',
+    metaTitle: 'Discord Username Generator with AI: Unique Handles That Fit | LoginScout',
+    description:
+      'Free Discord username ideas from AI or instant lists. Every handle is 2–32 characters, lowercase, with periods and underscores — not a display name.',
+    category: 'UtilitiesApplication',
+    lastmod: '2026-10-05',
+    family: 'username'
+  },
+  {
+    path: '/minecraft-username-generator',
+    name: 'Minecraft username generator',
+    short: 'Java Edition names of 3–16 letters, numbers, and underscores.',
+    metaTitle: 'Minecraft Username Generator with AI: Java Names That Fit | LoginScout',
+    description:
+      'Minecraft Java username ideas from AI or instant lists, all within 3–16 letters, numbers, and underscores. Bedrock uses a different Xbox gamertag.',
+    category: 'UtilitiesApplication',
+    lastmod: '2026-10-05',
     family: 'username'
   }
 ];

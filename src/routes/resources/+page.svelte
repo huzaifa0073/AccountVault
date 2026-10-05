@@ -56,7 +56,8 @@
         { href: '/compare/loginscout-vs-bitwarden', label: 'LoginScout vs Bitwarden' },
         { href: '/compare/loginscout-vs-1password', label: 'LoginScout vs 1Password' },
         { href: '/compare/loginscout-vs-proton-pass', label: 'LoginScout vs Proton Pass' },
-        { href: '/compare/loginscout-vs-temp-mail', label: 'LoginScout vs public temp-mail' }
+        { href: '/compare/loginscout-vs-temp-mail', label: 'LoginScout vs public temp-mail' },
+        { href: '/compare/loginscout-vs-receive-sms', label: 'LoginScout vs public receive-SMS' }
       ]
     },
     {
