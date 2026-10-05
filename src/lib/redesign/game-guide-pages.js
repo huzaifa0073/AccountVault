@@ -1534,6 +1534,517 @@ const pages = [
     ]
   }),
 
+  guide('fix', {
+    path: '/how-to-recover-a-hacked-xbox-account',
+    kicker: 'Xbox / Microsoft account recovery',
+    title: 'How to recover a hacked Xbox account — step by step',
+    metaTitle: 'Hacked Xbox account? How to get your Microsoft account back | LoginScout',
+    description:
+      'Xbox account hacked or Microsoft password changed? Use Microsoft’s official account recovery form, give it the right details, then secure the account with 2-step verification and a unique password.',
+    lede:
+      'Your Xbox profile, Game Pass and purchases all live on a Microsoft account, so getting that account back is what matters. Microsoft’s recovery form is the only official route when someone else has taken over.',
+    linkLabel: 'Recover a hacked Xbox account',
+    primaryCta: 'Secure your logins after recovery',
+    stepsHeading: 'How to recover a hacked Xbox account',
+    steps: [
+      {
+        title: 'Try a normal password reset first',
+        body: 'At account.live.com, choose “Forgot password”. If a code can still reach your own email or phone, this is the fastest way back in.'
+      },
+      {
+        title: 'Use the Microsoft account recovery form',
+        body: 'If the hacker changed your security info, go to account.live.com/acsr. Enter the account’s email address, plus a different email you can check, where Microsoft will contact you.'
+      },
+      {
+        title: 'Give as much detail as you can',
+        body: 'Old passwords you used, recent email subjects and contacts, Xbox purchases, and your console’s details all help. Fill it in from a device and network you have signed in from before.'
+      },
+      {
+        title: 'Lock the account down once you are back',
+        body: 'Set a new unique password, turn on two-step verification, review your security info, and sign out of devices you do not recognise.'
+      },
+      {
+        title: 'Save the new details somewhere safe',
+        body: 'Store the new password and your recovery code on your Xbox card in LoginScout, so a lost phone never locks you out again.'
+      }
+    ],
+    benefitsHeading: 'How Xbox accounts usually get taken',
+    benefits: [
+      {
+        title: 'Fake “free Game Pass” offers',
+        body: 'Sign-in pages that copy Microsoft’s design collect passwords. The real sign-in page is login.live.com.'
+      },
+      {
+        title: 'Reused passwords',
+        body: 'A password leaked from another site gets tried on your Microsoft account automatically.'
+      },
+      {
+        title: 'A hijacked email',
+        body: 'Whoever controls your email can reset everything linked to it. Secure the inbox as carefully as the Xbox account.'
+      },
+      {
+        title: 'No two-step verification',
+        body: 'With 2-step verification on, a stolen password alone is not enough to get in.'
+      }
+    ],
+    sections: [
+      {
+        heading: 'Unknown purchases on your Xbox account',
+        paragraphs: [
+          'Check your Microsoft order history for purchases you did not make and report them to Xbox Support from inside your recovered account.',
+          'Anyone who messages you offering to “recover” your Xbox account for a fee is running a second scam. Only Microsoft can restore it.'
+        ],
+        links: [
+          { href: '/how-to-recover-a-hacked-minecraft-account', label: 'Recover a hacked Minecraft account' },
+          { href: '/gamertag-generator', label: 'Gamertag generator' }
+        ]
+      }
+    ],
+    faqs: [
+      {
+        question: 'How do I recover my Xbox account if the hacker changed the email?',
+        answer: 'Use Microsoft’s account recovery form at account.live.com/acsr. It asks for details only the real owner would know.'
+      },
+      {
+        question: 'Why did the recovery form fail?',
+        answer: 'Usually not enough matching details. Try again with more old passwords, purchases and email details, from a device you have used before.'
+      },
+      {
+        question: 'Will I keep my games and Game Pass?',
+        answer: 'Purchases stay with the Microsoft account, so getting the account back brings them back with it.'
+      },
+      {
+        question: 'Can LoginScout recover my Xbox account?',
+        answer: 'No. Only Microsoft can. LoginScout keeps your new password and recovery code safe afterwards.'
+      }
+    ]
+  }),
+  guide('fix', {
+    path: '/how-to-recover-a-hacked-playstation-account',
+    kicker: 'PlayStation Network recovery',
+    title: 'How to recover a hacked PlayStation (PSN) account',
+    metaTitle: 'Hacked PSN account? How to recover your PlayStation account | LoginScout',
+    description:
+      'PlayStation Network account hacked or sign-in ID changed? Reset what you still can, contact PlayStation Support with proof of ownership, then add 2-step verification and check your purchases.',
+    lede:
+      'A hacked PSN account can cost you your games, your PlayStation Plus and money on your saved card. Move fast, use only PlayStation’s official support, and secure your email at the same time.',
+    linkLabel: 'Recover a hacked PlayStation account',
+    primaryCta: 'Secure your logins after recovery',
+    stepsHeading: 'How to recover a hacked PlayStation account',
+    steps: [
+      {
+        title: 'Reset your password if you still can',
+        body: 'If the sign-in email is still yours, use “Trouble signing in?” on the PlayStation sign-in page and reset the password straight away.'
+      },
+      {
+        title: 'Sign out of every device',
+        body: 'Once you are back in, use the option to sign out of all devices in account security settings, so the attacker’s session ends too.'
+      },
+      {
+        title: 'Contact PlayStation Support if you are locked out',
+        body: 'If the sign-in ID or password was changed, go to playstation.com/support. Have your Online ID, the original email, and details of recent purchases or the card on the account ready.'
+      },
+      {
+        title: 'Turn on 2-step verification and check purchases',
+        body: 'Enable 2-step verification, store its backup codes, and review your transaction history for anything you did not buy.'
+      },
+      {
+        title: 'Store the new details in LoginScout',
+        body: 'Save the new password, Online ID and backup codes on your PlayStation card.'
+      }
+    ],
+    benefitsHeading: 'How PSN accounts usually get stolen',
+    benefits: [
+      {
+        title: 'Fake gift and PS Plus offers',
+        body: '“Free PS Plus” or “free credit” pages collect PlayStation logins. Sony never asks for your password that way.'
+      },
+      {
+        title: 'Reused passwords',
+        body: 'Leaked passwords from other sites are tried on PSN automatically.'
+      },
+      {
+        title: 'A hijacked email',
+        body: 'PSN password resets go to your email. Secure the inbox and its own 2-step verification.'
+      },
+      {
+        title: 'Shared logins',
+        body: 'Sharing your account “to help with a game” hands over full access, including saved payment methods.'
+      }
+    ],
+    sections: [
+      {
+        heading: 'Unauthorised charges on your PlayStation account',
+        paragraphs: [
+          'Document every purchase you did not make and tell PlayStation Support before you dispute anything with your bank, because a chargeback can affect the account itself.',
+          'Remove saved payment methods you do not need and require a password at checkout.'
+        ],
+        links: [
+          { href: '/gaming-gift-card-scams', label: 'Gaming gift card scams' },
+          { href: '/2fa-code-generator', label: '2FA code generator' }
+        ]
+      }
+    ],
+    faqs: [
+      {
+        question: 'Can I recover a PSN account if the email was changed?',
+        answer: 'Contact PlayStation Support with proof of ownership, such as the original email, your Online ID and purchase details.'
+      },
+      {
+        question: 'Will I get my games back?',
+        answer: 'Your purchases belong to the account, so recovering the account is what restores them.'
+      },
+      {
+        question: 'Should I make a new PSN account instead?',
+        answer: 'Not before trying recovery. A new account starts with nothing, and your purchases stay on the old one.'
+      },
+      {
+        question: 'Can LoginScout recover my PlayStation account?',
+        answer: 'No. Only PlayStation Support can. LoginScout keeps the new password and backup codes safe afterwards.'
+      }
+    ]
+  }),
+  guide('fix', {
+    path: '/how-to-recover-a-hacked-activision-account',
+    kicker: 'Call of Duty / Activision recovery',
+    title: 'How to recover a hacked Activision or Call of Duty account',
+    metaTitle: 'Hacked Call of Duty account? How to recover your Activision account | LoginScout',
+    description:
+      'Call of Duty or Activision account hacked? Use Activision’s official account recovery page, prove it is yours, unlink unknown platforms, and turn on 2-step verification.',
+    lede:
+      'Your Call of Duty progress, Warzone loadouts and purchases are tied to your Activision account and the platforms linked to it. Recover it through Activision Support, then cut off anything the attacker linked.',
+    linkLabel: 'Recover a hacked Call of Duty account',
+    primaryCta: 'Secure your logins after recovery',
+    stepsHeading: 'How to recover a hacked Activision account',
+    steps: [
+      {
+        title: 'Reset the password if your email still works',
+        body: 'On activision.com, use “Forgot password”. If the reset email reaches you, change the password immediately.'
+      },
+      {
+        title: 'Use Activision’s account recovery page',
+        body: 'If you are locked out, go to support.activision.com/account-recovery and choose the option for a compromised account. Answer with the details you used when you set it up.'
+      },
+      {
+        title: 'Have proof of ownership ready',
+        body: 'The original email, your Activision ID, the platforms you play on, and purchase receipts all help Activision confirm it is yours.'
+      },
+      {
+        title: 'Unlink platforms you do not recognise',
+        body: 'Once back in, check linked accounts (Battle.net, Steam, PlayStation, Xbox) and remove any you did not add, then turn on 2-step verification.'
+      },
+      {
+        title: 'Save the new login in LoginScout',
+        body: 'Store the new password, Activision ID and backup codes on your Call of Duty card.'
+      }
+    ],
+    benefitsHeading: 'How Call of Duty accounts usually get taken',
+    benefits: [
+      {
+        title: '“Unlock tool” and cheat downloads',
+        body: 'Free unlock tools and cheats are a common way malware steals saved logins from your PC.'
+      },
+      {
+        title: 'Fake COD Points offers',
+        body: 'There is no free COD Points generator. Those pages collect Activision logins.'
+      },
+      {
+        title: 'Reused passwords',
+        body: 'A password from another leaked site is tried on Activision automatically.'
+      },
+      {
+        title: 'Linked accounts',
+        body: 'If an attacker gets into a linked platform account, they can reach your Call of Duty profile through it.'
+      }
+    ],
+    sections: [
+      {
+        heading: 'Check your PC after recovering',
+        paragraphs: [
+          'If you downloaded a cheat, unlocker or “free” tool before the hack, run a malware scan before you sign back in, or the new password can be stolen too.',
+          'Then change the passwords of any other accounts that were saved in the same browser.'
+        ],
+        links: [
+          { href: '/how-to-make-a-call-of-duty-account', label: 'Set up a Call of Duty account safely' },
+          { href: '/how-to-recover-a-hacked-battle-net-account', label: 'Recover a hacked Battle.net account' }
+        ]
+      }
+    ],
+    faqs: [
+      {
+        question: 'Where do I report a hacked Call of Duty account?',
+        answer: 'On Activision’s official account recovery page at support.activision.com/account-recovery.'
+      },
+      {
+        question: 'Can I recover my Activision account without the email?',
+        answer: 'Possibly, with other proof of ownership like purchase receipts and linked platform details, through Activision Support.'
+      },
+      {
+        question: 'Will my Call of Duty progress come back?',
+        answer: 'Progress belongs to the account, so recovering the account is what restores it.'
+      },
+      {
+        question: 'Can LoginScout recover my Activision account?',
+        answer: 'No. Only Activision can. LoginScout keeps your new login and backup codes safe afterwards.'
+      }
+    ]
+  }),
+  guide('fix', {
+    path: '/how-to-recover-a-hacked-ea-account',
+    kicker: 'EA account recovery',
+    title: 'How to recover a hacked EA account (EA FC, Apex, Battlefield)',
+    metaTitle: 'Hacked EA account? How to recover it for EA FC, Apex and Battlefield | LoginScout',
+    description:
+      'EA account hacked or email changed? Follow EA Help’s steps to resecure it, contact EA Support if you are locked out, and protect your EA FC Ultimate Team and Apex progress with 2FA.',
+    lede:
+      'One EA account holds your EA Sports FC Ultimate Team, Apex Legends and Battlefield progress. If someone got in, resecure it with EA’s official steps and close the doors they used.',
+    linkLabel: 'Recover a hacked EA account',
+    primaryCta: 'Secure your logins after recovery',
+    stepsHeading: 'How to recover a hacked EA account',
+    steps: [
+      {
+        title: 'Reset your EA password if you still can',
+        body: 'Use “Forgot your password?” on the EA sign-in page and choose a strong password you do not use anywhere else.'
+      },
+      {
+        title: 'Secure the email on the account',
+        body: 'Change your email’s password too. If the attacker controls your inbox, they can take the EA account back.'
+      },
+      {
+        title: 'Contact EA Support if you are locked out',
+        body: 'Go to help.ea.com and follow “What to do if your EA Account was hacked”. Give your original account details and purchase information.'
+      },
+      {
+        title: 'Turn on two-factor authentication',
+        body: 'Enable login verification in your EA account security settings. If you play on console, reset your PlayStation, Xbox or Nintendo password as well.'
+      },
+      {
+        title: 'Store the new details in LoginScout',
+        body: 'Save the new password and backup codes on your EA card.'
+      }
+    ],
+    benefitsHeading: 'How EA accounts usually get stolen',
+    benefits: [
+      {
+        title: 'Fake FC Points and coin offers',
+        body: 'Coin sellers and “free FC Points” sites often ask for your login. Giving it to them hands over the account.'
+      },
+      {
+        title: 'Reused passwords',
+        body: 'Leaked passwords from other sites get tried on EA automatically.'
+      },
+      {
+        title: 'Saved passwords in a browser',
+        body: 'Malware from cheats or cracked games steals passwords saved in your browser.'
+      },
+      {
+        title: 'No login verification',
+        body: 'With two-factor authentication on, a stolen password alone will not get anyone in.'
+      }
+    ],
+    sections: [
+      {
+        heading: 'Ultimate Team items missing after a hack',
+        paragraphs: [
+          'Report missing items to EA Support in the same case. EA reviews each case, and there is no guarantee items come back, which is why securing the account early matters most.',
+          'Never pay a third party who promises to “restore” your club. Only EA can.'
+        ],
+        links: [
+          { href: '/how-to-make-an-ea-sports-fc-account', label: 'Set up an EA FC account safely' },
+          { href: '/how-to-make-an-apex-legends-account', label: 'Secure an Apex Legends account' }
+        ]
+      }
+    ],
+    faqs: [
+      {
+        question: 'How do I recover a hacked EA account?',
+        answer: 'Reset the password if you can, otherwise follow EA Help’s hacked-account steps at help.ea.com and contact EA Support.'
+      },
+      {
+        question: 'The hacker changed my EA email. What now?',
+        answer: 'Contact EA Support with your original account details and purchase information so they can verify you.'
+      },
+      {
+        question: 'Do I need to change my console password too?',
+        answer: 'EA recommends it. Reset your PlayStation, Xbox or Nintendo password if your EA account is linked to it.'
+      },
+      {
+        question: 'Can LoginScout recover my EA account?',
+        answer: 'No. Only EA can. LoginScout keeps the new password and backup codes safe afterwards.'
+      }
+    ]
+  }),
+  guide('fix', {
+    path: '/how-to-recover-a-hacked-battle-net-account',
+    kicker: 'Battle.net / Blizzard recovery',
+    title: 'How to recover a hacked Battle.net account (Overwatch, WoW, Diablo)',
+    metaTitle: 'Hacked Battle.net account? How to get it back from Blizzard | LoginScout',
+    description:
+      'Battle.net account hacked? Secure your computer, submit a recovery ticket to Blizzard Support, then add the Battle.net Authenticator so it does not happen again.',
+    lede:
+      'Your Overwatch, World of Warcraft, Diablo and Call of Duty access on Battle.net all depend on one Blizzard account. Clean up first, then recover it through Blizzard’s official support.',
+    linkLabel: 'Recover a hacked Battle.net account',
+    primaryCta: 'Secure your logins after recovery',
+    stepsHeading: 'How to recover a hacked Battle.net account',
+    steps: [
+      {
+        title: 'Change your password if you can still sign in',
+        body: 'Do it straight away from account settings at battle.net, and pick a password you have never used anywhere else.'
+      },
+      {
+        title: 'Secure your computer first',
+        body: 'Blizzard advises securing your PC before you recover the account. Run a malware scan, especially if you downloaded add-ons, cheats or “boosting” tools.'
+      },
+      {
+        title: 'Submit a ticket to Blizzard Support',
+        body: 'Go to Blizzard’s official support site and use the hacked-account recovery option. Only follow links that go to blizzard.com or battle.net.'
+      },
+      {
+        title: 'Add the Battle.net Authenticator',
+        body: 'Blizzard recommends the Authenticator as the best protection. Save its restore code somewhere safe so a new phone does not lock you out.'
+      },
+      {
+        title: 'Store the new details in LoginScout',
+        body: 'Keep the new password and the Authenticator restore code on your Battle.net card.'
+      }
+    ],
+    benefitsHeading: 'How Battle.net accounts usually get taken',
+    benefits: [
+      {
+        title: 'Fake Blizzard links',
+        body: '“Free mount”, beta invite and survey links copy Blizzard’s sign-in page. Check that the address is blizzard.com or battle.net.'
+      },
+      {
+        title: 'Malicious add-ons and tools',
+        body: 'Add-ons and tools from unofficial sites can carry malware that steals logins.'
+      },
+      {
+        title: 'Reused email and password',
+        body: 'If the same email and password are used on other sites, one leak exposes Battle.net too.'
+      },
+      {
+        title: 'No Authenticator',
+        body: 'A password alone is much easier to steal than a password plus an Authenticator code.'
+      }
+    ],
+    sections: [
+      {
+        heading: 'Use a separate email for other sites',
+        paragraphs: [
+          'Blizzard suggests not using your Battle.net email and password for other games and websites, so one compromised account cannot unlock the rest.',
+          'A LoginScout temp inbox gives you a separate address for sign-ups you do not want tied to your main email.'
+        ],
+        links: [
+          { href: '/how-to-make-an-overwatch-2-account', label: 'Set up an Overwatch 2 account safely' },
+          { href: '/free-temp-mail', label: 'Temp mail generator' }
+        ]
+      }
+    ],
+    faqs: [
+      {
+        question: 'How do I report a hacked Battle.net account?',
+        answer: 'Submit a hacked-account ticket through Blizzard’s official support site after securing your computer.'
+      },
+      {
+        question: 'Will Blizzard restore my items?',
+        answer: 'Blizzard Support reviews each case. Securing the account quickly gives you the best chance.'
+      },
+      {
+        question: 'I lost my Battle.net Authenticator. Is that the same as being hacked?',
+        answer: 'No, but the fix also goes through Blizzard Support. Keeping the restore code saved avoids it entirely.'
+      },
+      {
+        question: 'Can LoginScout recover my Battle.net account?',
+        answer: 'No. Only Blizzard can. LoginScout keeps your password and Authenticator restore code safe afterwards.'
+      }
+    ]
+  }),
+  guide('fix', {
+    path: '/how-to-recover-a-hacked-nintendo-account',
+    kicker: 'Nintendo Account recovery',
+    title: 'How to recover a hacked Nintendo Account',
+    metaTitle: 'Hacked Nintendo Account? How to secure it and get it back | LoginScout',
+    description:
+      'Nintendo Account hacked, or charges you did not make? Reset the password, sign out of all devices, check your sign-in history, turn on 2-step verification and contact Nintendo Support if you are locked out.',
+    lede:
+      'Signs of a hacked Nintendo Account include sign-in emails you did not trigger, a console signed out on its own, or eShop purchases you do not recognise. Here is how to take it back and keep it.',
+    linkLabel: 'Recover a hacked Nintendo Account',
+    primaryCta: 'Secure your logins after recovery',
+    stepsHeading: 'How to recover a hacked Nintendo Account',
+    steps: [
+      {
+        title: 'Reset your password',
+        body: 'If you can still reach the account’s email, reset the password at accounts.nintendo.com. Use one you do not use anywhere else.'
+      },
+      {
+        title: 'Sign out of every device',
+        body: 'In your Nintendo Account’s sign-in and security settings, sign out of all devices so any attacker session ends.'
+      },
+      {
+        title: 'Check your sign-in history and purchases',
+        body: 'Look at the sign-in history for logins you did not make, and check eShop purchases, PayPal and card statements for unknown charges.'
+      },
+      {
+        title: 'Turn on 2-step verification',
+        body: 'Nintendo recommends 2-step verification. Save the backup codes it gives you.'
+      },
+      {
+        title: 'Contact Nintendo Support if you are locked out',
+        body: 'If the email or password was changed and you cannot reset it, contact Nintendo Support through its official site. Do not create a second account to report the first.'
+      }
+    ],
+    benefitsHeading: 'How Nintendo Accounts usually get taken',
+    benefits: [
+      {
+        title: 'Reused passwords',
+        body: 'Most takeovers use passwords leaked from other sites. A unique password stops them.'
+      },
+      {
+        title: 'Fake “support” messages',
+        body: 'Nintendo will never ask you for your password or a verification code. Anyone who does is not Nintendo.'
+      },
+      {
+        title: 'Linked accounts',
+        body: 'A Nintendo Account linked to an old login can be reached through it. Review linked accounts after recovering.'
+      },
+      {
+        title: 'No 2-step verification',
+        body: 'With 2-step verification on, a stolen password alone is not enough.'
+      }
+    ],
+    sections: [
+      {
+        heading: 'Family and kids’ accounts',
+        paragraphs: [
+          'If the hacked account is a child’s account in your Nintendo family group, recover it from the parent account and review the family’s spending restrictions afterwards.',
+          'Use separate, unique passwords for every family member’s account.'
+        ],
+        links: [
+          { href: '/password-generator', label: 'Password generator' },
+          { href: '/how-to-recover-a-hacked-roblox-account', label: 'Recover a hacked Roblox account' }
+        ]
+      }
+    ],
+    faqs: [
+      {
+        question: 'How do I know if my Nintendo Account was hacked?',
+        answer: 'Unexpected sign-in or password emails, being signed out of your console, unknown entries in your sign-in history, or eShop purchases you did not make.'
+      },
+      {
+        question: 'Can I recover my Nintendo Account without the email?',
+        answer: 'Contact Nintendo Support through its official site; they can help verify you are the owner.'
+      },
+      {
+        question: 'Should I share a verification code with Nintendo support?',
+        answer: 'Never. Nintendo will not ask you for your password or a verification code.'
+      },
+      {
+        question: 'Can LoginScout recover my Nintendo Account?',
+        answer: 'No. Only Nintendo can. LoginScout keeps your new password and backup codes safe afterwards.'
+      }
+    ]
+  }),
+
   // ---------------------------------------------------------------- timely
   guide('timely', {
     path: '/can-you-get-gta-6-for-free',
