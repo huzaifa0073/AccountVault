@@ -27,6 +27,7 @@
     IconDeviceGamepad2,
     IconDeviceMobile,
     IconDownload,
+    IconGift,
     IconLayoutSidebar,
     IconLock,
     IconLogout,
@@ -414,6 +415,14 @@
                 <IconSparkles size={15} stroke={1.8} />
                 Upgrade plan
               </button>
+              <a
+                href="/app/settings?tab=rewards"
+                class="mt-2 flex items-center justify-center gap-1.5 text-[12px] font-medium text-ink-2 underline-offset-2 hover:underline"
+                on:click={() => (mobileOpen = false)}
+              >
+                <IconGift size={14} stroke={1.8} />
+                Get Premium free
+              </a>
             {/if}
           </div>
         </div>

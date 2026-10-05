@@ -7,6 +7,7 @@
   import { writable } from 'svelte/store';
   import { installDeployReload } from '$lib/deploy-reload.js';
   import { captureFirstTouch } from '$lib/attribution.js';
+  import { captureReferral } from '$lib/referral.js';
   import { isVaultPath } from '$lib/seo.js';
   import SalesAssistant from '$redesign/components/SalesAssistant.svelte';
   import {
@@ -20,6 +21,8 @@
     installDeployReload();
     // Remember where this visitor first came from (UTM tags, ad click type, referring site).
     captureFirstTouch({ href: window.location.href, referrer: document.referrer });
+    // Remember a friend's invite code (?ref=) until this visitor signs up.
+    captureReferral({ href: window.location.href });
     // Present as soon as the app module runs. Reveal CSS hides content only
     // when a node is also `reveal-ready`, so this class alone cannot blank the page.
     document.documentElement.classList.add('rd-js');

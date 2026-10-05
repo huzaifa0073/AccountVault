@@ -22,6 +22,7 @@ export {
   IconCamera,
   IconClock,
   IconCopy,
+  IconGift,
   IconCreditCard,
   IconCrown,
   IconDeviceGamepad2,

@@ -238,7 +238,7 @@ test('every table with a user column is covered by the purge', () => {
     for (const match of source.matchAll(/CREATE TABLE IF NOT EXISTS (\w+)\s*\(([\s\S]*?)\n\s*\)/g)) {
       const [, table, body] = match;
       if (exempt.has(table) || covered.has(table)) continue;
-      if (/^\s*(user_id|username|owner_id)\s/m.test(body)) missing.push(`${table} (${file})`);
+      if (/^\s*(user_id|username|owner_id|referrer_id|referred_id)\s/m.test(body)) missing.push(`${table} (${file})`);
     }
   }
   assert.deepEqual(missing, [], 'add new user tables to PURGE_STEPS');

@@ -39,6 +39,7 @@ import {
 } from '../sync.js';
 import { identifyVaultUser, resetLogRocketSession } from '../../lib/logrocket.js';
 import { readFirstTouch } from '../../lib/attribution.js';
+import { clearReferral, readReferral } from '../../lib/referral.js';
 import { forgetTrustedDevice } from '../../lib/trustedDevice.js';
 import { cachedVaultForUser, mayOpenCachedVault } from './local-vault-owner.js';
 import { clearVaultCreatedThisSession, markVaultCreatedThisSession } from './new-vault-greeting.js';
@@ -74,6 +75,12 @@ function createInitialSession() {
     profileSaving: false,
     vaultWriteBusy: false
   };
+}
+
+/** A vault was registered: forget the invite code and mention the friend's gift. */
+function createdMessage(base, registration) {
+  clearReferral();
+  return registration?.referred ? `${base} Your free Premium month from a friend is active.` : base;
 }
 
 /** Nested bindable store over a field on an object writable. */
@@ -211,7 +218,8 @@ export function createVaultSession(hooks = {}) {
       const registration = await vaultApi('register', {
         vault: encryptedVault,
         accountCount: initialAccounts.length,
-        attribution: readFirstTouch()
+        attribution: readFirstTouch(),
+        referral: readReferral()
       });
       profile.set(initialProfile);
       cacheProfile(initialProfile);
@@ -221,7 +229,7 @@ export function createVaultSession(hooks = {}) {
         currentVaultPayload(initialAccounts, initialProfile),
         encryptedVault,
         registration.revision,
-        'Google vault created.'
+        createdMessage('Google vault created.', registration)
       );
       hooks.onResumeOnboarding?.();
     } catch (error) {
@@ -379,7 +387,8 @@ export function createVaultSession(hooks = {}) {
         authHash,
         vault: encryptedVault,
         accountCount: initialAccounts.length,
-        attribution: readFirstTouch()
+        attribution: readFirstTouch(),
+        referral: readReferral()
       });
       localStorage.setItem(STORAGE_KEY, JSON.stringify(encryptedVault));
       clearPendingCloudSync();
@@ -396,7 +405,7 @@ export function createVaultSession(hooks = {}) {
         cloudUsername: username,
         cloudAuthHash: authHash,
         cloudRevision: registration.revision ?? '',
-        syncStatus: 'Cloud vault created.',
+        syncStatus: createdMessage('Cloud vault created.', registration),
         isUnlocked: true,
         vaultMode: 'unlock',
         pinCode: '',
@@ -1026,11 +1035,12 @@ export function createVaultSession(hooks = {}) {
             authHash,
             vault: encryptedVault,
             accountCount,
-            attribution: readFirstTouch()
+            attribution: readFirstTouch(),
+            referral: readReferral()
           });
           patch({
             cloudRevision: registration.revision ?? '',
-            syncStatus: 'Cloud vault created.'
+            syncStatus: createdMessage('Cloud vault created.', registration)
           });
           clearPendingCloudSync();
           return true;

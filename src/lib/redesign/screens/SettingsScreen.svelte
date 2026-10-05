@@ -7,6 +7,7 @@
   import { supportUnread } from '$lib/support-client.js';
   import { formatUnreadBadge } from '$lib/temp-mail-unread.js';
   import SupportPanel from '../components/support/SupportPanel.svelte';
+  import RewardsPanel from '../components/RewardsPanel.svelte';
   import AppShell from '../components/AppShell.svelte';
   import Avatar from '../components/Avatar.svelte';
   import Badge from '../components/Badge.svelte';
@@ -29,6 +30,7 @@
   import {
     IconCreditCard,
     IconDownload,
+    IconGift,
     IconHeadset,
     IconLock,
     IconLockOpen,
@@ -57,7 +59,7 @@
     appearance
   } = vault;
 
-  /** @type {'general' | 'profile' | 'plan' | 'security' | 'appearance' | 'data' | 'support' | 'session'} */
+  /** @type {'general' | 'profile' | 'plan' | 'rewards' | 'security' | 'appearance' | 'data' | 'support' | 'session'} */
   let activeTab = 'general';
   let sidebarOpen = false;
   let deleteOpen = false;
@@ -77,6 +79,7 @@
     { id: 'general', label: 'General', icon: IconSettings },
     { id: 'profile', label: 'Profile', icon: IconUser },
     { id: 'plan', label: 'Plan & usage', icon: IconCreditCard },
+    { id: 'rewards', label: 'Free Premium', icon: IconGift },
     { id: 'security', label: 'Security', icon: IconShieldLock },
     { id: 'appearance', label: 'Appearance', icon: IconSun },
     { id: 'data', label: 'Vault data', icon: IconDownload },
@@ -161,7 +164,8 @@
     activeTab = id;
     const target = `${$page.url.pathname}${id === 'support' ? '?tab=support' : ''}`;
     if (`${$page.url.pathname}${$page.url.search}` !== target) {
-      lastUrlTab = id === 'support' ? 'support' : '';
+      // Let the URL change drive `lastUrlTab`. Touching it here made the deep-link
+      // block above re-run against the old ?tab= and snap back (e.g. from ?tab=plan).
       goto(target, { replaceState: id !== 'support', noScroll: true, keepFocus: true });
     }
   }
@@ -442,9 +446,17 @@
                     </div>
                   </div>
                 </div>
+              {:else if activeTab === 'rewards'}
+                <p class="mt-1 text-[13px] text-mute">
+                  Earn Premium without paying: invite friends, or share feedback as a founding member.
+                </p>
+                <RewardsPanel credentials={snap.mailCredentials || {}} onEarned={() => vault.loadBillingStatus?.()} />
               {:else if activeTab === 'plan'}
                 <p class="mt-1 text-[13px] text-mute">
-                  {#if paidPlan}
+                  {#if snap.billing?.rewardOnly}
+                    You have free Premium until {new Date(snap.billing.rewardUntil).toLocaleDateString()}, earned through
+                    rewards. Upgrade any time to keep it, and to add burner numbers and email sending.
+                  {:else if paidPlan}
                     You are on the {planName} plan, with room for {accountLimit} accounts and encrypted cloud sync.
                   {:else}
                     You are on the {planName} plan. Upgrade for 100 accounts and encrypted cloud sync.
@@ -477,7 +489,7 @@
                   </div>
 
                   <div class="mt-4 flex flex-wrap gap-2">
-                    {#if !paidPlan}
+                    {#if !paidPlan || snap.billing?.rewardOnly}
                       <Button
                         on:click={() => {
                           vault.openUpgrade();

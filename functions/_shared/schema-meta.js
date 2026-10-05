@@ -10,7 +10,8 @@ export const SCHEMA_KEYS = Object.freeze({
   pin: 'pin-attempts',
   archive: 'admin-user-archive',
   outbound: 'outbound-mail',
-  phone: 'phone-line'
+  phone: 'phone-line',
+  rewards: 'rewards'
 });
 
 export async function schemaAtLeast(env, key, version) {

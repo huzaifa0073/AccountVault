@@ -6,6 +6,7 @@ import {
   readSession
 } from './auth.js';
 import { verifyPinAttempt } from './pin-guard.js';
+import { activeGrant } from './rewards.js';
 import { SCHEMA_KEYS, ensureSchema } from './schema-meta.js';
 
 export const PLAN_LIMITS = Object.freeze({
@@ -153,7 +154,17 @@ export async function getEntitlement(env, userId) {
     status = 'active';
   }
 
+  // Earned Premium (referrals, founding members). Only looked up for Free users.
+  const reward = plan === 'free' ? await activeGrant(env, userId) : null;
+  if (reward) {
+    plan = 'premium';
+    status = 'active';
+  }
+
   return {
+    rewardOnly: Boolean(reward),
+    rewardSource: reward?.source || '',
+    rewardUntil: reward?.expiresAt || null,
     plan,
     status,
     limit: PLAN_LIMITS[plan],

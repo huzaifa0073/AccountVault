@@ -54,8 +54,9 @@ test('premium members get "Manage plan" instead of "Upgrade plan"', () => {
     assert.match(free, /Upgrade plan/);
   }
   const settings = read('../src/lib/redesign/screens/SettingsScreen.svelte');
-  assert.match(settings, /\{#if !paidPlan\}\s*<Button[\s\S]*?Upgrade plan\s*<\/Button>\s*\{\/if\}/);
-  assert.match(settings, /\{#if paidPlan\}\s*You are on the \{planName\} plan, with room for/);
+  // Reward-only (earned) Premium can still upgrade to paid; real subscribers can't see it.
+  assert.match(settings, /\{#if !paidPlan \|\| snap\.billing\?\.rewardOnly\}\s*<Button[\s\S]*?Upgrade plan\s*<\/Button>\s*\{\/if\}/);
+  assert.match(settings, /\{:else if paidPlan\}\s*You are on the \{planName\} plan, with room for/);
 });
 
 test('username rules explain exactly what is wrong', () => {

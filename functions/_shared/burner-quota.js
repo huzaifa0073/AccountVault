@@ -475,10 +475,11 @@ export function isPaidBurnerPlan(plan) {
 export async function getBurnerAccess(env, userId) {
   const entitlement = await getEntitlement(env, userId);
   const allowlisted = isBurnerAllowlisted(env, userId);
+  // Earned (referral/founding) Premium doesn't include paid SMS numbers:
+  // each one costs real money, and free months are easy to farm.
+  const basePlan = entitlement.rewardOnly ? 'free' : entitlement.plan || 'free';
   // Test allowlist users get Premium burner access without a Stripe sub.
-  const plan = allowlisted && !isPaidBurnerPlan(entitlement.plan)
-    ? 'premium'
-    : entitlement.plan || 'free';
+  const plan = allowlisted && !isPaidBurnerPlan(basePlan) ? 'premium' : basePlan;
   const limit = Number(BURNER_MONTHLY_LIMITS[plan] ?? 0);
   const period = burnerPeriodKey();
 

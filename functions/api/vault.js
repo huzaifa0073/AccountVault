@@ -2,6 +2,7 @@ import { json, normalizeUsername, readSession } from '../_shared/auth.js';
 import { canStoreAccountCount, recordVaultUsage } from '../_shared/billing.js';
 import { pinLockedMessage, verifyPinAttempt } from '../_shared/pin-guard.js';
 import { recordSignupSource } from '../_shared/signup-sources.js';
+import { applyReferralAtSignup, maybeRewardReferrer } from '../_shared/rewards.js';
 import { isValidVaultUsername, usernameProblem } from '../../src/lib/username-rules.js';
 
 /** Returns an error response when the PIN is wrong or guessing is locked, else null. */
@@ -300,8 +301,12 @@ export async function onRequestPost({ request, env }) {
     await recordSignupSource(env, username, body.attribution, {
       provider: googleUser ? session.provider || 'google' : 'pin'
     });
+    const referred = await applyReferralAtSignup(env, username, body.referral).catch((error) => {
+      console.error('referral at signup failed', error?.message || error);
+      return false;
+    });
 
-    return json({ ok: true, revision });
+    return json({ ok: true, revision, referred });
   }
 
   if (action === 'login') {
@@ -382,6 +387,9 @@ export async function onRequestPost({ request, env }) {
     }
 
     await recordVaultUsage(env, username, accountCount);
+    await maybeRewardReferrer(env, username, accountCount).catch((error) => {
+      console.error('referral reward failed', error?.message || error);
+    });
 
     return json({ ok: true, revision });
   }

@@ -451,6 +451,18 @@ export async function onRequestPost({ request, env }) {
 
   if (action === 'send') {
     if (!paid) return premiumRequiredResponse(entitlement);
+    // Earned Premium can receive mail but not send it: throwaway accounts
+    // sending from @loginscout.com would put the domain on spam blocklists.
+    if (entitlement.rewardOnly) {
+      return json(
+        {
+          ...premiumRequiredPayload(entitlement),
+          error: 'Sending email is included with a paid Premium plan. Your free Premium month can still receive mail.',
+          code: 'paid_plan_required'
+        },
+        403
+      );
+    }
     try {
       const result = await sendOutboundEmail(env, user.userId, body);
       bustMailCache(user.userId, env);

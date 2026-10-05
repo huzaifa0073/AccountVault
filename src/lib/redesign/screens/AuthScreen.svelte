@@ -11,6 +11,7 @@
   import { isBillingInterval, readCheckoutIntent, saveCheckoutIntent } from '../pricing.js';
   import { usernameProblem } from '../../username-rules.js';
   import { takeAccountDeletedNotice } from '../../../app/session/account-wipe.js';
+  import { readReferral, referralCodeFromHref } from '../../referral.js';
   import {
     IconAlertTriangle,
     IconArrowRight,
@@ -18,6 +19,7 @@
     IconBrandDiscordFilled,
     IconBrandGoogle,
     IconCheck,
+    IconGift,
     IconChevronDown,
     IconKey,
     IconLock
@@ -125,9 +127,11 @@
   }
 
   let accountDeleted = false;
+  let invited = false;
 
   onMount(() => {
     accountDeleted = takeAccountDeletedNotice(sessionStorage);
+    invited = Boolean(referralCodeFromHref(window.location.href) || readReferral());
     reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (readMethod() === 'pin') pinOpen = true;
     // A direct /signup?plan=premium link (ads, emails) counts as picking Premium on /pricing.
@@ -246,6 +250,13 @@
           <p class="auth-deleted-notice" role="status">
             <IconCheck size={15} stroke={2.4} />
             Your account and all of its data were permanently deleted.
+          </p>
+        {/if}
+
+        {#if isSignup && invited}
+          <p class="auth-deleted-notice" role="status">
+            <IconGift size={15} stroke={2} />
+            A friend invited you. Create your vault and get 1 month of Premium free.
           </p>
         {/if}
 
