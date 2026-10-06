@@ -51,9 +51,9 @@ const chips = (names) => `<div class="row">${names.map((n) => `<span class="chip
 /** @type {Record<string, { kicker: string, title: string, body: string, foot?: string }>} */
 const images = {
   loginscout: {
-    kicker: 'Private vault for gaming logins',
-    title: 'Every game login.<br><em>One private vault.</em>',
-    body: `<p class="sub">Steam, Epic, Roblox, and Riot logins with their 2FA codes and recovery notes, encrypted on your device. Free for 5 accounts.</p>`
+    kicker: 'Account Login Vault',
+    title: 'Your accounts.<br><em>One private vault.</em>',
+    body: `<p class="sub">Email, social, work, and gaming logins with their passwords, 2FA codes, and recovery notes. Free for 5 accounts.</p>`
   },
   'free-tools': {
     kicker: 'Free · no signup',
@@ -116,6 +116,7 @@ const images = {
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 });
 for (const [name, image] of Object.entries(images)) {
+  if (process.argv[2] && process.argv[2] !== name) continue;
   await page.setContent(
     `<!doctype html><html><head><meta charset="utf-8"><style>${css}</style></head><body>
       <div class="brand"><img src="${asset('login-scout-mark.png')}" alt="">LoginScout</div>

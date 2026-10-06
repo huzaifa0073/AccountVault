@@ -275,8 +275,8 @@ for (const page of Object.values(guidePages)) {
 const homeHtml = existsSync(htmlPathFor('/')) ? readFileSync(htmlPathFor('/'), 'utf8') : '';
 if (homeHtml) {
   const homeVisible = visibleHtml(homeHtml);
-  if (!/private vault for gaming logins/i.test(homeVisible)) {
-    errors.push('homepage H1/copy missing keyword-rich vault phrase');
+  if (!/Account Login Vault/i.test(homeVisible)) {
+    errors.push('homepage H1/copy missing Account Login Vault phrase');
   }
   if (!/<h1[\s>][\s\S]*?LoginScout[\s\S]*?<\/h1>/i.test(homeHtml)) {
     errors.push('homepage missing LoginScout H1');

@@ -163,10 +163,10 @@
         <div class="lp-reveal is-visible max-w-xl">
           <h1 class="hero-heading">
             <span class="hero-brand">LoginScout</span>
-            <span class="hero-tagline">Private vault for gaming logins</span>
+            <span class="hero-tagline">Account Login Vault</span>
           </h1>
           <p class="mt-6 max-w-[35rem] text-[17px] leading-relaxed text-mute md:text-[18px]">
-            The gaming password manager for every alt. Keep each Steam, Epic, Roblox, and Riot login with its 2FA codes and recovery notes, all in one library encrypted on your device.
+            Keep your email, social, work, and gaming logins together with their passwords, 2FA codes, and recovery notes, all in one library encrypted on your device.
           </p>
           <div class="mt-8 flex min-h-12 flex-wrap items-center gap-3">
             {#each heroButtons as cta (cta.label)}
@@ -248,7 +248,7 @@
       <div class="mx-auto max-w-6xl px-5">
         <div class="product-intro lp-reveal" use:reveal={landingReveal}>
           <p class="eyebrow">Inside LoginScout</p>
-          <h2>A gaming password manager that keeps the rest of the login too.</h2>
+          <h2>An account vault that keeps the rest of the login too.</h2>
           <p>Keep the account, its recovery path, and the small details that make it usable in one calm library.</p>
         </div>
 

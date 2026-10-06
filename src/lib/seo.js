@@ -2,10 +2,10 @@ export const APEX_HOST = 'loginscout.com';
 export const SITE_URL = `https://${APEX_HOST}`;
 export const SITE_NAME = 'LoginScout';
 export const DEFAULT_TITLE =
-  'LoginScout — Gaming Login Vault (Free for 5 Accounts)';
+  'LoginScout | Account Login Vault (Free for 5 Accounts)';
 export const DEFAULT_DESCRIPTION =
-  'Store Steam, Epic, and Roblox logins with passwords, 2FA, and recovery notes. Free for 5 accounts. Premium adds cloud sync, a private temp mailbox, and burner SMS.';
-export const OG_IMAGE = '/og/loginscout.jpg';
+  'Keep email, social, work, and gaming logins together with passwords, 2FA, and recovery notes. Free for 5 accounts. Premium adds cloud sync, a private temp mailbox, and burner SMS.';
+export const OG_IMAGE = '/og/loginscout.jpg?v=20261006-accounts';
 export const OG_IMAGE_WIDTH = 1200;
 export const OG_IMAGE_HEIGHT = 630;
 /** Compact mark for Organization.logo — not the 2.4MB full lockup. */
