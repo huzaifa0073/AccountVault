@@ -1,9 +1,13 @@
 import {
   adminUnauthorized,
+  canManageAdminLogins,
   complimentarySubscriptionId,
   isComplimentarySubscriptionId,
   requireAdmin
 } from '../_shared/admin.js';
+import { createAdminLogin, listAdminLogins, revokeAdminLogin } from '../_shared/admin-password.js';
+
+const ADMIN_LOGIN_ACTIONS = new Set(['listAdminLogins', 'createAdminLogin', 'revokeAdminLogin']);
 import { summarizeSignupSources } from '../_shared/signup-sources.js';
 import { ensureUserArchive, setUserArchive } from '../_shared/admin-user-list.js';
 import {
@@ -139,7 +143,7 @@ function adminReadTtl(action) {
 
 async function computeAdminRead(env, admin, action, body) {
   if (action === 'me') {
-    return { ok: true, email: admin.email, name: admin.name || null, picture: admin.picture || null };
+    return { ok: true, email: admin.email, name: admin.name || null, picture: admin.picture || null, delegated: Boolean(admin.delegated) };
   }
   if (action === 'outboundStatus') {
     return { ok: true, outbound: outboundProviderStatus(env) };
@@ -152,7 +156,8 @@ async function computeAdminRead(env, admin, action, body) {
   await ensureBurnerTables(env).catch(() => {});
   await ensureTempMailTables(env).catch(() => {});
   await ensureAdminOpsTables(env).catch(() => {});
-  const ownerBypass = isOwnerIdentity(env, admin.email);
+  // Emergency logins never get owner perks (e.g. buying numbers without credits).
+  const ownerBypass = !admin.delegated && isOwnerIdentity(env, admin.email);
 
   if (action === 'stats') return { ok: true, stats: await loadStats(env) };
   if (action === 'signupSources') return { ok: true, ...(await summarizeSignupSources(env, { days: body.days })) };
@@ -438,8 +443,18 @@ async function revokeComplimentary(env, userId) {
   return { userId: id, plan: 'free', status: 'inactive', complimentary: false };
 }
 
+/** requireAdmin, but a database outage while checking an emergency login is a 503, not "signed out". */
+async function adminOrUnavailable(request, env) {
+  try {
+    return await requireAdmin(request, env);
+  } catch {
+    return json({ error: 'Admin is temporarily unavailable. Try again in a minute.', code: 'unavailable' }, 503);
+  }
+}
+
 export async function onRequestGet({ request, env }) {
-  const admin = await requireAdmin(request, env);
+  const admin = await adminOrUnavailable(request, env);
+  if (admin instanceof Response) return admin;
   if (!admin) {
     const session = await readSession(request, env);
     return adminUnauthorized(Boolean(session?.email));
@@ -448,14 +463,17 @@ export async function onRequestGet({ request, env }) {
     ok: true,
     email: admin.email,
     name: admin.name || null,
-    picture: admin.picture || null
+    picture: admin.picture || null,
+    // Signed in with an emergency email + password login (can't manage logins).
+    delegated: Boolean(admin.delegated)
   });
 }
 
 export async function onRequestPost({ request, env }) {
   if (!env.DB) return json({ error: 'D1 database binding DB is not configured.' }, 500);
 
-  const admin = await requireAdmin(request, env);
+  const admin = await adminOrUnavailable(request, env);
+  if (admin instanceof Response) return admin;
   if (!admin) {
     const session = await readSession(request, env);
     return adminUnauthorized(Boolean(session?.email));
@@ -474,13 +492,40 @@ export async function onRequestPost({ request, env }) {
     for (const prefix of prefixes) memoryDelete(prefix, env);
   }
 
+  // Emergency email + password logins. Never cached; Google admins only.
+  if (ADMIN_LOGIN_ACTIONS.has(action)) {
+    if (!canManageAdminLogins(admin)) {
+      return json({ error: 'Only an admin signed in with Google can manage emergency logins.', code: 'admin_forbidden' }, 403);
+    }
+    try {
+      if (action === 'listAdminLogins') return json({ ok: true, logins: await listAdminLogins(env) }, 200, { 'cache-control': 'no-store' });
+      if (action === 'createAdminLogin') {
+        const created = await createAdminLogin(env, admin, {
+          email: body.email,
+          label: body.label,
+          expiresInDays: body.expiresInDays ?? 7,
+          // Empty or missing: a strong password is generated and returned once.
+          password: body.password ?? ''
+        });
+        return json({ ok: true, ...created, logins: await listAdminLogins(env) }, 200, { 'cache-control': 'no-store' });
+      }
+      const revoked = await revokeAdminLogin(env, body.id);
+      return json({ ok: true, ...revoked, logins: await listAdminLogins(env) }, 200, { 'cache-control': 'no-store' });
+    } catch (error) {
+      // Our own validation errors carry a status; never show raw database errors.
+      if (error?.status) return json({ error: error.message }, Number(error.status));
+      return json({ error: 'Could not update emergency logins. Try again.' }, 500);
+    }
+  }
+
   if (ADMIN_READ_ACTIONS.has(action)) {
     try {
       return await cachedOrThrottled(
         request,
         env,
         {
-          cacheKey: adminReadCacheKey(action, body, admin.email),
+          // Emergency logins never share cached answers with a Google admin of the same email.
+          cacheKey: adminReadCacheKey(action, body, `${admin.delegated ? 'pw:' : ''}${admin.email}`),
           identity: limiterIdentity(request, admin.email),
           family: 'admin',
           action,
@@ -523,7 +568,7 @@ export async function onRequestPost({ request, env }) {
     await ensureTempMailTables(env).catch(() => {});
     await ensureAdminOpsTables(env).catch(() => {});
 
-    const ownerBypass = isOwnerIdentity(env, admin.email);
+    const ownerBypass = !admin.delegated && isOwnerIdentity(env, admin.email);
 
     if (action === 'archiveUsers') {
       const result = await setUserArchive(env, admin, body);

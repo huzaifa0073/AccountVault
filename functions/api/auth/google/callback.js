@@ -1,5 +1,6 @@
 import { clearCookieHeader, createSessionCookie, parseCookies, sessionCookieHeader } from '../../../_shared/auth.js';
 import { googleCallbackUrl, postSignInPath, redirectToAuthScreen } from '../../../_shared/google.js';
+import { clearAdminCookieHeader } from '../../../_shared/admin-password.js';
 
 export async function onRequestGet({ request, env }) {
   if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET || !env.SESSION_SECRET) {
@@ -60,6 +61,8 @@ export async function onRequestGet({ request, env }) {
 
   const headers = new Headers({ location: next });
   headers.append('set-cookie', sessionCookieHeader(session));
+  // A new sign-in ends any emergency admin login left in this browser.
+  headers.append('set-cookie', clearAdminCookieHeader());
   headers.append('set-cookie', clearCookieHeader('av_oauth_state'));
   headers.append('set-cookie', clearCookieHeader('av_oauth_next'));
 

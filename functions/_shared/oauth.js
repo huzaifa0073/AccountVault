@@ -14,6 +14,7 @@ import {
   parseCookies,
   sessionCookieHeader
 } from './auth.js';
+import { clearAdminCookieHeader } from './admin-password.js';
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -124,6 +125,8 @@ export async function finishFlow(request, env, identity, { next = SIGNED_IN_HOME
   });
   const headers = new Headers({ location: next || SIGNED_IN_HOME });
   headers.append('set-cookie', sessionCookieHeader(session));
+  // A new sign-in ends any emergency admin login left in this browser.
+  headers.append('set-cookie', clearAdminCookieHeader());
   clearFlow(headers, crossSitePost);
   return new Response(null, { status: 303, headers });
 }

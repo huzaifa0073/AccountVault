@@ -2,6 +2,7 @@
   import { onDestroy, onMount, tick } from 'svelte';
   import Badge from '../components/Badge.svelte';
   import Button from '../components/Button.svelte';
+  import AdminPasswordSignIn from '../components/AdminPasswordSignIn.svelte';
   import LogoMark from '../components/LogoMark.svelte';
   import Select from '../components/Select.svelte';
   import AttachmentPicker from '../components/support/AttachmentPicker.svelte';
@@ -219,18 +220,17 @@
 
   async function bootstrap() {
     try {
-      const session = await fetch('/api/auth/session', { credentials: 'same-origin' }).then((r) => r.json());
-      if (!session?.authenticated) {
-        phase = 'need_auth';
-        return;
-      }
+      // The admin API accepts a Google admin or an emergency email + password login.
       const me = await fetch('/api/admin', { credentials: 'same-origin' });
       if (!me.ok) {
-        adminEmail = session.email || '';
+        const session = await fetch('/api/auth/session', { credentials: 'same-origin' })
+          .then((r) => r.json())
+          .catch(() => ({}));
+        adminEmail = session?.email || '';
         phase = me.status === 403 ? 'forbidden' : 'need_auth';
         return;
       }
-      adminEmail = (await me.json().catch(() => ({}))).email || session.email || '';
+      adminEmail = (await me.json().catch(() => ({}))).email || '';
       await loadTickets();
       phase = 'ready';
       const fromUrl = Number(new URLSearchParams(location.search).get('ticket') || 0);
@@ -286,6 +286,7 @@
           <IconBrandGoogle size={16} stroke={1.7} /> Continue with Google
         </Button>
       {/if}
+      <AdminPasswordSignIn idPrefix="support-page" on:signedIn={() => bootstrap()} />
     </div>
   {:else if phase === 'error'}
     <p class="p-8 text-center text-[14px] text-danger">{error}</p>

@@ -16,6 +16,8 @@
   import AdminMailbox from '../components/AdminMailbox.svelte';
   import TempMailComposeModal from '../components/TempMailComposeModal.svelte';
   import AdminSupportSummary from '../components/support/AdminSupportSummary.svelte';
+  import AdminPasswordSignIn from '../components/AdminPasswordSignIn.svelte';
+  import AdminEmergencyLogins from '../components/AdminEmergencyLogins.svelte';
   import ThemeToggle from '../components/ThemeToggle.svelte';
   import { getRedesignTheme } from '../theme.js';
   import { adminSupportUnread } from '$lib/support-client.js';
@@ -38,6 +40,8 @@
   /** @type {'loading' | 'need_auth' | 'forbidden' | 'ready' | 'error'} */
   let phase = 'loading';
   let adminEmail = '';
+  /** Signed in with an emergency email + password login rather than Google. */
+  let adminDelegated = false;
   let adminName = '';
   let error = '';
   let notice = '';
@@ -309,24 +313,24 @@
     phase = 'loading';
     error = '';
     try {
-      const session = await fetch('/api/auth/session', { credentials: 'same-origin' }).then((r) => r.json());
-      if (!session?.authenticated) {
-        phase = 'need_auth';
-        return;
-      }
+      // Ask the admin API directly: it accepts a Google admin or an emergency email + password login.
       const me = await fetch('/api/admin', { credentials: 'same-origin' }).then(async (r) => ({
         ok: r.ok,
         status: r.status,
         data: await r.json().catch(() => ({}))
       }));
       if (!me.ok) {
+        const session = await fetch('/api/auth/session', { credentials: 'same-origin' })
+          .then((r) => r.json())
+          .catch(() => ({}));
         phase = me.status === 403 ? 'forbidden' : 'need_auth';
-        error = me.data?.error || 'Admin access denied.';
-        adminEmail = session.email || '';
+        error = me.status === 403 ? me.data?.error || 'Admin access denied.' : '';
+        adminEmail = session?.email || '';
         return;
       }
-      adminEmail = me.data.email || session.email || '';
-      adminName = me.data.name || session.name || '';
+      adminEmail = me.data.email || '';
+      adminName = me.data.name || '';
+      adminDelegated = Boolean(me.data.delegated);
       mailboxOwner = adminEmail;
       await reload({ seedMailboxes: true });
       await Promise.all([loadNumbers(), loadSharedAccounts().catch(() => {})]);
@@ -1047,7 +1051,8 @@
   const { theme: adminTheme, toggleTheme: toggleAdminTheme } = getRedesignTheme();
 
   async function signOut() {
-    stopAdminPolls();
+    // Polls stay registered (they skip work unless phase is 'ready'), so signing in
+    // again on this page, e.g. with an emergency login, resumes them.
     try {
       await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
     } catch {
@@ -1056,6 +1061,7 @@
     phase = 'need_auth';
     adminEmail = '';
     adminName = '';
+    adminDelegated = false;
     users = [];
     stats = null;
     permanentMailboxes = [];
@@ -1109,6 +1115,9 @@
         {#if adminEmail}
           <span class="truncate text-[12px] text-mute">{adminName || adminEmail}</span>
         {/if}
+        {#if phase === 'ready' && adminDelegated}
+          <span class="rounded-full border border-[var(--color-line)] px-2 py-0.5 text-[11px] font-semibold text-mute" title="Signed in with an emergency email + password login">Emergency login</span>
+        {/if}
         {#if phase === 'ready'}
           <a
             href="/admin/support"
@@ -1147,6 +1156,7 @@
             <IconBrandGoogle size={16} stroke={1.7} />
             Continue with Google
           </Button>
+          <AdminPasswordSignIn idPrefix="admin-page" on:signedIn={() => bootstrap()} />
         </div>
       </section>
     {:else if phase === 'forbidden'}
@@ -1161,6 +1171,7 @@
           {#if error}
             <p class="text-[12px] text-danger">{error}</p>
           {/if}
+          <AdminPasswordSignIn idPrefix="admin-forbidden" on:signedIn={() => bootstrap()} />
         </div>
       </section>
     {:else}
@@ -1202,6 +1213,10 @@
       </section>
 
       <AdminSupportSummary />
+
+      {#if !adminDelegated}
+        <AdminEmergencyLogins />
+      {/if}
 
       <section class="rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)] p-4">
         <div class="mb-3 flex items-center gap-2">

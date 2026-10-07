@@ -5,6 +5,7 @@ import {
   parseAllowlist,
   readSession
 } from './auth.js';
+import { readAdminPasswordSession } from './admin-password.js';
 
 export { identityMatchesAllowlist, parseAllowlist };
 
@@ -25,16 +26,20 @@ export function isFreePremiumIdentity(env, userId) {
 }
 
 /**
- * Admin access requires a Google session whose email is on ADMIN_EMAILS.
- * @returns {Promise<null | { email: string, name?: string, picture?: string }>}
+ * Admin access: a Google session whose email is on ADMIN_EMAILS, or an emergency
+ * email + password login created by such an admin (marked `delegated: true`).
+ * @returns {Promise<null | { email: string, name?: string, picture?: string | null, delegated?: boolean }>}
  */
 export async function requireAdmin(request, env) {
   const session = await readSession(request, env);
-  if (!session?.email) return null;
   // Other providers can mint sessions for any address they verify; admin stays Google-only.
-  if (session.provider !== 'google') return null;
-  if (!isAdminIdentity(env, session.email)) return null;
-  return session;
+  if (session?.email && session.provider === 'google' && isAdminIdentity(env, session.email)) return session;
+  return readAdminPasswordSession(request, env);
+}
+
+/** Only Google admins manage emergency logins, so a handed-off login can't mint more. */
+export function canManageAdminLogins(admin) {
+  return Boolean(admin?.email) && !admin.delegated;
 }
 
 export function adminUnauthorized(authenticated = false) {

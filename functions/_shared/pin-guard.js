@@ -43,11 +43,13 @@ export function clientAddress(request) {
   return String(request?.headers?.get('cf-connecting-ip') || '').trim().toLowerCase() || 'unknown';
 }
 
-function pinKeys(username, address) {
+/** `scope` keeps other secrets' counters apart from PIN counters (which stay unprefixed). */
+function pinKeys(username, address, scope = '') {
+  const prefix = scope ? `${scope}:` : '';
   return {
-    pair: `pair:${username}|${address}`,
-    user: `user:${username}`,
-    ip: `ip:${address}`
+    pair: `${prefix}pair:${username}|${address}`,
+    user: `${prefix}user:${username}`,
+    ip: `${prefix}ip:${address}`
   };
 }
 
@@ -107,13 +109,33 @@ async function recordFailure(env, key, limit, now) {
  * @returns {Promise<{ ok: true } | { ok: false, locked: boolean, retryAfterSeconds: number }>}
  */
 export async function verifyPinAttempt(env, request, { username, authHash, storedHash, exists = true, now = Date.now() }) {
+  return verifyGuardedAttempt(env, request, {
+    username,
+    exists,
+    now,
+    check: () => /^[a-f0-9]{64}$/.test(String(authHash || '')) && sameVerifier(storedHash, authHash)
+  });
+}
+
+/**
+ * The same lock rules for any secret. `check` runs only when nothing is locked and
+ * `exists` is true; it returns (or resolves to) true for a correct secret.
+ * @param {{ username: string, check: () => boolean | Promise<boolean>, exists?: boolean, scope?: string,
+ *   limits?: { pair: number, user: number, ip: number }, now?: number }} attempt
+ * @returns {Promise<{ ok: true } | { ok: false, locked: boolean, retryAfterSeconds: number }>}
+ */
+export async function verifyGuardedAttempt(
+  env,
+  request,
+  { username, check, exists = true, scope = '', limits = PIN_LIMITS, now = Date.now() }
+) {
   await ensurePinTables(env);
-  const keys = pinKeys(username, clientAddress(request));
+  const keys = pinKeys(username, clientAddress(request), scope);
 
   const { waitMs, hasUserFailures } = await attemptState(env, keys, now);
   if (waitMs) return { ok: false, locked: true, retryAfterSeconds: Math.ceil(waitMs / 1000) };
 
-  const valid = exists && /^[a-f0-9]{64}$/.test(String(authHash || '')) && sameVerifier(storedHash, authHash);
+  const valid = exists && Boolean(await check());
   if (valid) {
     if (hasUserFailures) {
       await env.DB.prepare('DELETE FROM pin_attempts WHERE key IN (?, ?)').bind(keys.pair, keys.user).run();
@@ -121,10 +143,10 @@ export async function verifyPinAttempt(env, request, { username, authHash, store
     return { ok: true };
   }
 
-  const locks = [await recordFailure(env, keys.ip, PIN_LIMITS.ip, now)];
+  const locks = [await recordFailure(env, keys.ip, limits.ip, now)];
   if (exists) {
-    locks.push(await recordFailure(env, keys.pair, PIN_LIMITS.pair, now));
-    locks.push(await recordFailure(env, keys.user, PIN_LIMITS.user, now));
+    locks.push(await recordFailure(env, keys.pair, limits.pair, now));
+    locks.push(await recordFailure(env, keys.user, limits.user, now));
   }
   const lockMs = Math.max(...locks);
   return { ok: false, locked: lockMs > 0, retryAfterSeconds: Math.ceil(lockMs / 1000) };
