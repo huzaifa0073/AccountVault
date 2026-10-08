@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { automaticLogoRules, buildCustomGameCatalog, builtinAccountLogo, displayPlatformLogo } from '../src/app/catalog.js';
+import {
+  automaticLogoRules,
+  buildCustomGameCatalog,
+  builtinAccountLogo,
+  displayPlatformLogo,
+  platformLogoTileClass,
+  simpleIconDataUrl
+} from '../src/app/catalog.js';
 import { canonicalPlatformUrl, PLATFORMS, resolvePlatform } from '../src/app/platform-registry.js';
 import { websiteUrlOnPlatformChange } from '../src/app/website-logo-client.js';
 
@@ -78,6 +86,21 @@ test('logo priority: local asset, then simple-icons, else the official website i
     assert.equal(builtinAccountLogo(name), '', `${name} uses its website icon`);
     assert.ok(canonicalPlatformUrl(name), `${name} has a canonical website`);
   }
+});
+
+test('Gmail shows the official four-colour mark, even on accounts saved with the old red glyph', () => {
+  const mark = '/brands/gmail-icon.svg?v=20261007';
+  const oldGlyph = simpleIconDataUrl(PLATFORMS.find((entry) => entry.name === 'Gmail').icon);
+  assert.equal(builtinAccountLogo('gmail'), mark);
+  assert.equal(displayPlatformLogo(oldGlyph, 'Gmail'), mark);
+  assert.equal(displayPlatformLogo(oldGlyph, 'Work inbox'), mark);
+  assert.equal(platformLogoTileClass(oldGlyph, 'Gmail'), 'bg-transparent');
+  assert.equal(platformLogoTileClass(mark, 'Work inbox'), 'bg-transparent');
+
+  const svg = readFileSync(new URL('../static/brands/gmail-icon.svg', import.meta.url), 'utf8');
+  const [, , width, height] = svg.match(/viewBox="([^"]+)"/)[1].split(/\s+/).map(Number);
+  assert.equal(width, height, 'square artwork, so a tile never stretches it');
+  for (const colour of ['#4285f4', '#34a853', '#fbbc04', '#ea4335']) assert.ok(svg.includes(colour), colour);
 });
 
 test('suggestions and chat aliases come from the registry; ambiguous names stay out of chat aliases', () => {

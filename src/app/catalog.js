@@ -37,17 +37,23 @@ const compactGameMarks = new Set([
   'super-mario', 'terraria', 'warframe', 'world-of-warcraft', 'xbox'
 ]);
 
+const curatedIcons = {
+  Discord: '/brands/discord-symbol.svg?v=20260930',
+  Gmail: '/brands/gmail-icon.svg?v=20261007',
+  Minecraft: '/brands/minecraft-icon.png?v=20260930',
+  Valorant: '/brands/valorant-icon.png?v=20260930',
+  Steam: '/brands/marks/steam.webp',
+  Fortnite: FORTNITE_LOGO_URL
+};
+
+// Gmail accounts saved before the official mark existed stored this flat red glyph.
+const savedGmailGlyph = simpleIconDataUrl(PLATFORMS.find((entry) => entry.name === 'Gmail')?.icon);
+
 /** Display curated icon artwork without changing a saved account's logo field. */
 export function displayPlatformLogo(url = '', name = '') {
   const platform = resolvePlatform(name)?.name;
-  const icons = {
-    Discord: '/brands/discord-symbol.svg?v=20260930',
-    Minecraft: '/brands/minecraft-icon.png?v=20260930',
-    Valorant: '/brands/valorant-icon.png?v=20260930',
-    Steam: '/brands/marks/steam.webp',
-    Fortnite: FORTNITE_LOGO_URL
-  };
-  if (icons[platform]) return icons[platform];
+  if (curatedIcons[platform]) return curatedIcons[platform];
+  if (url && url === savedGmailGlyph) return curatedIcons.Gmail;
   const match = String(url).match(/^\/brands\/([a-z0-9-]+)\.png$/);
   return match && compactGameMarks.has(match[1])
     ? `/brands/marks/${match[1]}.webp`
@@ -57,7 +63,10 @@ export function displayPlatformLogo(url = '', name = '') {
 /** Colored icon marks need no white tile behind their transparent edges. */
 export function platformLogoTileClass(url = '', name = '') {
   if (isFullBleedLogo(url, name)) return 'bg-[#2b72e6]';
-  if (['Discord', 'Minecraft', 'Valorant', 'Steam'].includes(resolvePlatform(name)?.name)) {
+  if (
+    ['Discord', 'Gmail', 'Minecraft', 'Valorant', 'Steam'].includes(resolvePlatform(name)?.name) ||
+    Object.values(curatedIcons).includes(String(url))
+  ) {
     return 'bg-transparent';
   }
   if (String(url).startsWith('data:image/svg+xml,')) {
