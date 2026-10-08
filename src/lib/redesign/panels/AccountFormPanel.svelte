@@ -1,5 +1,5 @@
 <script>
-  import { createEventDispatcher, onDestroy } from 'svelte';
+  import { createEventDispatcher, onDestroy, tick } from 'svelte';
   import { MAIL_POLL_MS, startVisiblePoll } from '$lib/visible-poll.js';
   import { getVaultContext } from '$lib/vault-context.js';
   import Badge from '../components/Badge.svelte';
@@ -27,7 +27,7 @@
   import { canonicalPlatformUrl, resolvePlatform } from '../../../app/platform-registry.js';
   import { categoryOptions, linkedAccountTypes, quickLinkTypes, statusOptions } from '../demo-data.js';
   import { resolveLinkedAccount } from '../linked-account.js';
-  import { generateEmail, uid } from '../utils.js';
+  import { uid } from '../utils.js';
   import {
     builtinAccountLogo,
     requestWebsiteLogo,
@@ -46,6 +46,7 @@
     IconRefresh,
     IconShieldLock,
     IconTrash,
+    IconWorld,
     IconX
   } from '../icons.js';
 
@@ -121,6 +122,8 @@
   let lastWebsiteOrigin = '';
   /** Website URL was typed by the user in this form session (keep it). */
   let websiteManual = false;
+  /** Show the website box under a recognised platform's card. */
+  let websiteEditing = false;
 
   $: credentials = ($state ?? {}).mailCredentials || { username: '', authHash: '' };
   $: paidPlan = ($state ?? {}).billing?.plan === 'premium' || ($state ?? {}).billing?.plan === 'pro';
@@ -182,6 +185,7 @@
       ? websiteOriginFromUrl(form.websiteUrl).origin
       : '';
     websiteManual = false;
+    websiteEditing = hasCustomWebsite(form.platform, form.websiteUrl);
     resetTempMailSession();
     newSavedAccountId = '';
     newLinkedLabel = '';
@@ -370,6 +374,7 @@
       }
     }
     form.websiteUrl = websiteUrlOnPlatformChange(form.platform, name, form.websiteUrl, { manual: websiteManual });
+    if (!websiteManual) websiteEditing = false;
     form.platform = name;
     if (!form.title) form.title = name;
     // A recognised platform supplies its official website, unless the user typed their own.
@@ -394,6 +399,22 @@
       if (form.websiteUrl) void maybeDiscoverWebsiteLogo(form.websiteUrl, { immediate: true });
     }
     touch();
+  }
+
+  /** A saved URL that isn't the platform's own site stays visible so it can be checked. */
+  function hasCustomWebsite(platform, url) {
+    const known = platform ? resolvePlatform(platform) : null;
+    const origin = websiteOriginFromUrl(url);
+    if (!known?.domain || !origin.ok) return false;
+    const host = origin.host.replace(/^www\./, '');
+    const domain = String(known.domain).replace(/^www\./, '');
+    return host !== domain && !host.endsWith(`.${domain}`) && !domain.endsWith(`.${host}`);
+  }
+
+  async function changeWebsite() {
+    websiteEditing = true;
+    await tick();
+    document.getElementById('rd-form-website')?.focus();
   }
 
   function onWebsiteUrlInput() {
@@ -577,7 +598,7 @@
 
   <div class="grid gap-4">
     <div>
-      <Label forId="rd-form-platform" hint={platformMatch ? 'Logo added automatically' : ''}>Game or platform</Label>
+      <Label forId="rd-form-platform" hint={detectedPlatform ? 'Recognised' : ''}>Game or platform</Label>
       <Combobox
         options={platformCatalog}
         value={form.platform}
@@ -585,11 +606,14 @@
         placeholder="Search games and platforms"
       />
       {#if detectedPlatform}
-        <div class="mt-2 flex min-w-0 items-center gap-2.5" aria-live="polite">
+        <div
+          class="mt-2 flex min-w-0 items-center gap-2.5 rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-paper-2)] py-2 pl-2 pr-3"
+          aria-live="polite"
+        >
           <span
             class="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-[8px] border border-[var(--color-line)] {form.logo
               ? platformLogoTileClass(form.logo, form.platform)
-              : 'bg-[var(--color-paper-2)]'}"
+              : 'bg-[var(--color-paper)]'}"
             aria-hidden="true"
           >
             {#if form.logo}
@@ -598,61 +622,76 @@
               <span class="text-[12px] font-semibold text-ink">{detectedPlatform.name.slice(0, 1)}</span>
             {/if}
           </span>
-          <span class="min-w-0 leading-tight">
+          <span class="min-w-0 flex-1 leading-tight">
             <span class="block truncate text-[13px] font-medium text-ink">{detectedPlatform.name}</span>
-            <span class="block truncate text-[12px] text-mute">{detectedPlatform.domain}</span>
+            <span class="block truncate text-[12px] text-mute">
+              {websiteOriginFromUrl(form.websiteUrl).host || detectedPlatform.domain}
+            </span>
           </span>
+          {#if !websiteEditing}
+            <button
+              type="button"
+              class="shrink-0 rounded-[var(--radius-sm)] px-1.5 py-1 text-[12.5px] font-semibold text-ok hover:underline focus-visible:outline-2 focus-visible:outline-[var(--color-focus)]"
+              on:click={changeWebsite}
+            >
+              Change site
+            </button>
+          {/if}
         </div>
+        {#if !websiteEditing}
+          <p class="mt-1.5 text-[12px] text-mute">Shown as the logo and an Open link on this account.</p>
+        {/if}
       {:else if showUnknownPlatformHint}
-        <p class="mt-1.5 text-[12px] text-mute">Can't identify this platform. Add its website below to find the correct logo.</p>
+        <p class="mt-1.5 text-[12px] text-mute">Can't identify this platform. Add where you sign in below to find its logo.</p>
       {/if}
     </div>
 
-    <div>
-      <Label forId="rd-form-website" hint="Optional">Website URL</Label>
-      <div class="flex items-center gap-2.5">
-        <div
-          class="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-line)] {form.logo
-            ? platformLogoTileClass(form.logo, form.platform)
-            : 'bg-[var(--color-paper-2)]'}"
-          aria-hidden="true"
-        >
-          {#if form.logo}
-            <img
-              src={displayPlatformLogo(form.logo, form.platform)}
-              alt=""
-              class="size-full object-contain"
-            />
-          {:else}
-            <span class="text-[15px] font-semibold text-ink">
-              {(form.platform || form.title || '?').slice(0, 1)}
+    {#if !detectedPlatform || websiteEditing}
+      <div>
+        <Label forId="rd-form-website" hint="Optional">Where do you sign in?</Label>
+        <div class="flex items-center gap-2.5">
+          <div class="relative min-w-0 flex-1">
+            <span
+              class="pointer-events-none absolute left-3 top-1/2 flex size-5 -translate-y-1/2 items-center justify-center overflow-hidden rounded-[5px] text-mute {form.logo &&
+              logoSource === 'website'
+                ? platformLogoTileClass(form.logo, form.platform)
+                : ''}"
+              aria-hidden="true"
+            >
+              {#if form.logo && logoSource === 'website'}
+                <img src={displayPlatformLogo(form.logo, form.platform)} alt="" class="size-full object-contain" />
+              {:else}
+                <IconWorld size={17} stroke={1.7} />
+              {/if}
             </span>
+            <Input
+              id="rd-form-website"
+              class="pl-10!"
+              type="url"
+              placeholder="example.com"
+              bind:value={form.websiteUrl}
+              on:input={onWebsiteUrlInput}
+            />
+          </div>
+          {#if form.logo && logoSource === 'website'}
+            <IconButton label="Remove detected logo" size="lg" class="border border-[var(--color-line)]" on:click={clearDetectedLogo}>
+              <IconX size={16} stroke={1.7} />
+            </IconButton>
           {/if}
         </div>
-        <Input
-          id="rd-form-website"
-          class="min-w-0 flex-1"
-          type="url"
-          placeholder="Enter a website URL"
-          bind:value={form.websiteUrl}
-          on:input={onWebsiteUrlInput}
-        />
-        {#if form.logo && logoSource === 'website'}
-          <IconButton label="Remove detected logo" size="lg" class="border border-[var(--color-line)]" on:click={clearDetectedLogo}>
-            <IconX size={16} stroke={1.7} />
-          </IconButton>
+        {#if logoBusy}
+          <p class="mt-1.5 text-[12px] text-mute">Looking up the site's logo…</p>
+        {:else if logoError}
+          <p class="mt-1.5 text-[12px] text-danger" role="alert">{logoError}</p>
+        {:else if form.logo && logoSource === 'website'}
+          <p class="mt-1.5 text-[12px] text-mute">
+            Adds the site's logo and a one-click Open link. <span class="text-ok">Logo found for {websiteOriginFromUrl(form.websiteUrl).host || 'this site'}.</span>
+          </p>
+        {:else}
+          <p class="mt-1.5 text-[12px] text-mute">Adds the site's logo and a one-click Open link.</p>
         {/if}
       </div>
-      {#if logoBusy}
-        <p class="mt-1.5 text-[12px] text-mute">Looking up website logo…</p>
-      {:else if logoError}
-        <p class="mt-1.5 text-[12px] text-danger" role="alert">{logoError}</p>
-      {:else if form.logo && logoSource === 'website'}
-        <p class="mt-1.5 text-[12px] text-mute">Using the website icon for {websiteOriginFromUrl(form.websiteUrl).host || 'this site'}.</p>
-      {:else if form.logo && (logoSource === 'platform' || platformMatch?.logo)}
-        <p class="mt-1.5 text-[12px] text-mute">Using the LoginScout platform logo.</p>
-      {/if}
-    </div>
+    {/if}
 
     <div>
       <Label forId="rd-form-email">Email</Label>
@@ -665,26 +704,23 @@
           disabled={useTempMail}
           on:input={touch}
         />
-        <IconButton
-          label={useTempMail ? 'Create a new temp address' : 'Generate a private email'}
-          size="lg"
-          class="border border-[var(--color-line)]"
-          disabled={tempMailBusy}
-          on:click={() => {
-            if (useTempMail) {
+        {#if useTempMail}
+          <IconButton
+            label="Create a new temp address"
+            size="lg"
+            class="border border-[var(--color-line)]"
+            disabled={tempMailBusy}
+            on:click={() => {
               if (!paidPlan) {
                 vault.openUpgrade?.();
                 return;
               }
               void provisionTempMail();
-              return;
-            }
-            form.email = generateEmail(form.username || form.platform);
-            touch();
-          }}
-        >
-          <IconRefresh size={16} stroke={1.7} />
-        </IconButton>
+            }}
+          >
+            <IconRefresh size={16} stroke={1.7} />
+          </IconButton>
+        {/if}
       </div>
       <Toggle
         class="mt-2.5"
@@ -755,7 +791,7 @@
       id="rd-form-username"
       label="Username or ID"
       hint="Optional"
-      placeholder="Username, gamer tag, handle, or account ID"
+      placeholder="e.g. PlayerOne"
       bind:value={form.username}
       on:input={touch}
     />

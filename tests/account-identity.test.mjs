@@ -65,5 +65,5 @@ test('the redesign form exposes one Username or ID field and no Display name fie
 
   assert.doesNotMatch(source, /label="Display name"/);
   assert.match(source, /label="Username or ID"/);
-  assert.match(source, /placeholder="Username, gamer tag, handle, or account ID"/);
+  assert.match(source, /id="rd-form-username"/);
 });
