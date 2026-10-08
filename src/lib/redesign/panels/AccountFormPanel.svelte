@@ -688,7 +688,7 @@
       </div>
       <Toggle
         class="mt-2.5"
-        checked={useTempMail}
+        bind:checked={useTempMail}
         disabled={tempMailBusy}
         label="Use a temp mail address"
         detail={paidPlan
