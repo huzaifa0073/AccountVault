@@ -14,12 +14,14 @@
   const dispatch = createEventDispatcher();
 
   $: usernameOrId = account.username || account.displayName || '';
-
+  $: status = account.status || 'Active';
+  $: statusDot =
+    status === 'Active' ? 'var(--color-ok)' : status === 'Expired' ? 'var(--color-warn)' : 'var(--color-mute-2)';
 </script>
 
 {#if layout === 'list'}
   <div
-    class="group relative flex cursor-pointer items-center gap-3 overflow-hidden rounded-full border bg-[var(--color-paper)] px-4 py-3.5 transition-[border-color,background-color,transform,box-shadow] duration-200 ease-out hover:-translate-y-px {selected
+    class="@container group relative flex cursor-pointer items-center gap-3 overflow-hidden rounded-full border bg-[var(--color-paper)] px-4 py-3.5 transition-[border-color,background-color,transform,box-shadow] duration-200 ease-out hover:-translate-y-px {selected
       ? 'border-[var(--color-ink)] shadow-[0_1px_0_color-mix(in_oklab,var(--color-ink)_8%,transparent),0_12px_28px_color-mix(in_oklab,var(--color-ink)_8%,transparent)]'
       : 'border-[var(--color-line)] shadow-[0_8px_22px_color-mix(in_oklab,var(--color-ink)_5%,transparent)] hover:border-[var(--color-mute-2)]'} {$$props.class || ''}"
     role="button"
@@ -27,28 +29,37 @@
     on:click
     on:keydown
   >
-    <div
-      class="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[var(--color-line)] {account.logo
-        ? platformLogoTileClass(account.logo, account.platform || account.title)
-        : 'bg-[var(--color-paper-2)]'}"
-    >
-      {#if account.logo}
-        <img
-          src={displayPlatformLogo(account.logo, account.platform || account.title)}
-          alt=""
-          class="h-full w-full object-contain"
-        />
-      {:else}
-        <span class="text-[13px] font-semibold">{(account.title || '?').slice(0, 1)}</span>
-      {/if}
+    <!-- Narrow rows (detail panel open, small screens) drop the pills so the name and email fit. -->
+    <div class="relative shrink-0">
+      <div
+        class="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border border-[var(--color-line)] {account.logo
+          ? platformLogoTileClass(account.logo, account.platform || account.title)
+          : 'bg-[var(--color-paper-2)]'}"
+      >
+        {#if account.logo}
+          <img
+            src={displayPlatformLogo(account.logo, account.platform || account.title)}
+            alt=""
+            class="h-full w-full object-contain"
+          />
+        {:else}
+          <span class="text-[13px] font-semibold">{(account.title || '?').slice(0, 1)}</span>
+        {/if}
+      </div>
+      <span
+        class="absolute -bottom-px -right-px hidden h-[11px] w-[11px] rounded-full border-2 border-[var(--color-paper)] max-sm:block @max-xl:block"
+        style="background:{statusDot}"
+        title={status}
+      ><span class="sr-only">{status}</span></span>
     </div>
 
     <div class="min-w-0 flex-1">
       <h3 class="truncate text-[14px] font-semibold tracking-[-0.02em] text-ink">{account.title}</h3>
-      <p class="truncate text-[12px] text-mute">{usernameOrId || account.email}</p>
+      <p class="truncate text-[12px] text-mute max-sm:hidden @max-xl:hidden">{usernameOrId || account.email}</p>
+      <p class="hidden truncate text-[12px] text-mute max-sm:block @max-xl:block">{account.email || usernameOrId}</p>
     </div>
 
-    <div class="flex h-5 shrink-0 items-center gap-1.5 max-sm:hidden">
+    <div class="flex h-5 shrink-0 items-center gap-1.5 max-sm:hidden @max-xl:hidden">
       <StatusPill status={account.status || 'Active'} />
       {#if account.category}
         <Badge>{account.category}</Badge>
