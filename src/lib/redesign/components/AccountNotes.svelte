@@ -59,7 +59,7 @@
       <IconNotes size={13} stroke={1.8} />
       Notes
     </p>
-    <CopyButton value={note} label="Copy notes" />
+    <CopyButton value={note} label="Copy notes" variant="tile" />
   </div>
 
   <div class="mt-2 rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-paper-2)]">
@@ -77,7 +77,7 @@
               {@const email = block.parts.find((part) => 'email' in part).email}
               <div class="mt-0.5 flex min-w-0 items-center justify-between gap-2">
                 <span class="notes-email min-w-0 text-[13.5px] font-medium text-ink">{email}</span>
-                <CopyButton value={email} label="Copy {block.label}" />
+                <CopyButton value={email} label="Copy {block.label}" variant="tile" />
               </div>
             {:else}
               <p class="notes-text mt-0.5 text-[13.5px] leading-relaxed text-ink">{@render parts(block.parts)}</p>

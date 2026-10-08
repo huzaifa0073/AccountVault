@@ -157,7 +157,7 @@
                 <span class="block truncate text-[12px] text-mute">{linked.type}{linked.label ? ` · ${linked.label}` : ''}</span>
               </span>
             {/if}
-            <CopyButton value={target?.username || target?.email || linked.value} label="Copy linked account" />
+            <CopyButton value={target?.username || target?.email || linked.value} label="Copy linked account" variant="tile" />
           </li>
         {/each}
       </ul>
