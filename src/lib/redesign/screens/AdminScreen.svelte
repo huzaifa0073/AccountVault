@@ -1191,6 +1191,10 @@
         </p>
       {/if}
 
+      {#if !adminDelegated}
+        <AdminEmergencyLogins />
+      {/if}
+
       <section class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div class="rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)] p-4">
           <p class="flex items-center gap-1.5 text-[12px] text-mute"><IconUsers size={14} /> Users</p>
@@ -1216,10 +1220,6 @@
       <AdminGrowth />
 
       <AdminSupportSummary />
-
-      {#if !adminDelegated}
-        <AdminEmergencyLogins />
-      {/if}
 
       <section class="rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)] p-4">
         <div class="mb-3 flex items-center gap-2">
