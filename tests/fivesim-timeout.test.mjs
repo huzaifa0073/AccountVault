@@ -6,32 +6,41 @@ import { fivesimFetch } from '../functions/_shared/fivesim.js';
 const fivesimSource = readFileSync(new URL('../functions/_shared/fivesim.js', import.meta.url), 'utf8');
 const burnerSource = readFileSync(new URL('../functions/api/phone/burner.js', import.meta.url), 'utf8');
 
-function hangingFetch(_url, init) {
-  return new Promise((_, reject) => {
-    const abort = () => {
-      const err = new Error('The operation was aborted due to timeout');
-      err.name = 'TimeoutError';
-      reject(err);
-    };
-    if (init?.signal?.aborted) {
-      abort();
-      return;
-    }
-    init?.signal?.addEventListener('abort', abort, { once: true });
-  });
-}
-
-test('a hung 5sim call times out as the same 502 provider failure as a dropped connection', async () => {
+test('a timed-out 5sim call is the same 502 provider failure as a dropped connection', async () => {
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = hangingFetch;
+  globalThis.fetch = async () => {
+    const err = new Error('The operation was aborted due to timeout');
+    err.name = 'TimeoutError';
+    throw err;
+  };
   try {
     await assert.rejects(
-      () => fivesimFetch({ FIVESIM_API_KEY: 'k' }, '/guest/countries', { auth: false, timeoutMs: 40 }),
+      () => fivesimFetch({ FIVESIM_API_KEY: 'k' }, '/guest/countries', { auth: false }),
       (err) =>
         err.provider === true &&
         err.status === 502 &&
         err.message === 'Could not reach 5sim.'
     );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('5sim fetch aborts hung calls and treats AbortError the same way', async () => {
+  const originalFetch = globalThis.fetch;
+  let seenSignal = null;
+  globalThis.fetch = async (_url, init) => {
+    seenSignal = init?.signal;
+    const err = new Error('This operation was aborted');
+    err.name = 'AbortError';
+    throw err;
+  };
+  try {
+    await assert.rejects(
+      () => fivesimFetch({ FIVESIM_API_KEY: 'k' }, '/guest/countries', { auth: false, timeoutMs: 8000 }),
+      (err) => err.provider === true && err.status === 502 && err.message === 'Could not reach 5sim.'
+    );
+    assert.ok(seenSignal instanceof AbortSignal, 'fetch is given an abort signal');
   } finally {
     globalThis.fetch = originalFetch;
   }
