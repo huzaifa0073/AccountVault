@@ -3,19 +3,7 @@
   import Field from './Field.svelte';
   import IconButton from './IconButton.svelte';
   import TempMailHtmlBody from '$components/TempMailHtmlBody.svelte';
-  import {
-    formatListDate,
-    isRead,
-    loadReadMap,
-    markAllMailboxesRead,
-    markAllRead,
-    markRead,
-    persistReadMap,
-    sortMailboxMessages,
-    syncInboxSnapshot,
-    unreadCount,
-    formatMessageCount
-  } from '../admin-mailbox-read.js';
+  import { formatListDate, formatMessageCount, receivedAtMs } from '../admin-mailbox-read.js';
   import {
     IconCheck,
     IconChevronLeft,
@@ -37,6 +25,8 @@
   /** @type {null | { address?: string, messages?: any[] }} */
   export let inbox = null;
   export let inboxLoading = false;
+  /** A cached inbox is on screen while a fresh copy loads in the background. */
+  export let inboxRefreshing = false;
   export let selectedMessageId = '';
   /** @type {any} */
   export let selectedMessage = null;
@@ -55,7 +45,6 @@
 
   const dispatch = createEventDispatcher();
 
-  let readMap = loadReadMap();
   let copiedKey = '';
   let copyStatus = '';
   let copyStatusKey = '';
@@ -63,90 +52,42 @@
 
   onDestroy(() => clearTimeout(copyTimer));
 
+  const same = (left, right) => String(left || '').toLowerCase() === String(right || '').toLowerCase();
+
+  // Read state comes from the server (read_at): correct on every device and
+  // after clearing the browser cache, so no phantom "new mail" badges.
+  // Newest first, and rows don't jump when one is opened.
   $: messages = inbox?.messages || [];
-  $: visibleMessages = sortMailboxMessages(messages, readMap, selectedAddress);
+  $: visibleMessages = [...messages].sort((left, right) => receivedAtMs(right?.receivedAt) - receivedAtMs(left?.receivedAt));
   $: sentView = mailView === 'sent';
   $: pane = !selectedAddress ? 'boxes' : (sentView ? selectedSentId : selectedMessageId) ? 'reader' : 'messages';
-  $: if (selectedAddress && !inboxLoading) {
-    const box = mailboxes.find(
-      (item) => String(item.address || '').toLowerCase() === String(selectedAddress || '').toLowerCase()
-    );
-    const next = syncInboxSnapshot(
-      readMap,
-      selectedAddress,
-      messages,
-      Number(box?.messageCount || messages.length || 0)
-    );
-    if (next !== readMap) persist(next);
-  }
-  $: selectedUnread = unreadFor(selectedAddress, selectedAddress && !inboxLoading ? messages : null);
-  $: totalUnread = mailboxes.reduce((sum, box) => sum + unreadFor(box.address, messagesFor(box)), 0);
-  $: totalUnreadCapped = mailboxes.some((box) => {
-    const unread = unreadFor(box.address, messagesFor(box));
-    return Boolean(box.messageCountCapped) && unread >= Number(box.messageCount || 0);
-  });
-  $: if (selectedAddress && selectedMessageId) applyRead(selectedAddress, selectedMessageId);
+  $: loadedSelected = Boolean(selectedAddress) && same(inbox?.address, selectedAddress) && !inboxLoading;
+  $: selectedUnread = loadedSelected ? messages.filter((message) => message.unread).length : 0;
+  $: totalUnread = mailboxes.reduce((sum, box) => sum + unreadFor(box, messages, loadedSelected), 0);
+  $: totalUnreadCapped = mailboxes.some((box) => Boolean(box.unreadCapped));
 
-  function persist(next) {
-    readMap = next;
-    persistReadMap(readMap);
-  }
-
-  function messagesFor(box) {
-    const selected =
-      String(selectedAddress || '').toLowerCase() === String(box?.address || '').toLowerCase();
-    if (!selected || inboxLoading) return null;
-    return messages;
-  }
-
-  function unreadFor(address, loadedMessages = null) {
-    const box = mailboxes.find(
-      (item) => String(item.address || '').toLowerCase() === String(address || '').toLowerCase()
-    );
-    return unreadCount({
-      map: readMap,
-      address,
-      messageCount: box?.messageCount,
-      messageCountCapped: box?.messageCountCapped,
-      messages: loadedMessages
-    });
+  /** Exact for the open inbox, the server's preview count for the rest. */
+  function unreadFor(box, loadedMessages = messages, loaded = loadedSelected) {
+    if (loaded && same(box?.address, selectedAddress)) return loadedMessages.filter((message) => message.unread).length;
+    return Math.max(0, Number(box?.unreadCount || 0));
   }
 
   function countLabel(count, box) {
-    const unread = Number(count || 0);
-    const capped = Boolean(box?.messageCountCapped) && unread >= Number(box?.messageCount || 0);
-    return formatMessageCount(unread, capped);
-  }
-
-  function applyRead(address, id) {
-    const next = markRead(readMap, address, id);
-    if (next === readMap) return;
-    persist(next);
+    return formatMessageCount(Number(count || 0), Boolean(box?.unreadCapped));
   }
 
   function markInboxRead(address, event) {
     event?.stopPropagation?.();
-    const box = mailboxes.find(
-      (item) => String(item.address || '').toLowerCase() === String(address || '').toLowerCase()
-    );
-    const selected =
-      String(selectedAddress || '').toLowerCase() === String(address || '').toLowerCase();
-    persist(
-      markAllRead(
-        readMap,
-        address,
-        selected ? messages.map((message) => message.id) : [],
-        Number(box?.messageCount || 0)
-      )
-    );
+    dispatch('markRead', { address });
   }
 
   function markEverythingRead() {
-    persist(markAllMailboxesRead(readMap, mailboxes, selectedAddress, messages));
+    dispatch('markRead', { all: true });
   }
 
   function selectMessage(id) {
-    applyRead(selectedAddress, id);
+    const message = messages.find((item) => String(item.id) === String(id));
+    if (message?.unread) dispatch('markRead', { address: selectedAddress, id: String(id) });
     dispatch('select', String(id || ''));
   }
 
@@ -254,7 +195,7 @@
       <div class="mail-scroll">
         {#each mailboxes as box (box.address)}
           {@const active = String(selectedAddress).toLowerCase() === String(box.address).toLowerCase()}
-          {@const unread = unreadFor(box.address, messagesFor(box))}
+          {@const unread = unreadFor(box, messages, loadedSelected)}
           <div class="mail-box" class:active class:has-unread={unread > 0}>
             <button type="button" class="mail-box-main" on:click={() => dispatch('open', box.address)}>
               <span class="mail-avatar">{localPart(box.address).slice(0, 1).toUpperCase()}</span>
@@ -325,10 +266,31 @@
             Inboxes
           </button>
           <span class="mail-pane-title">{selectedAddress}</span>
+          {#if inboxRefreshing}
+            <span class="mail-refreshing" role="status" aria-live="polite">Refreshing…</span>
+          {/if}
           {#if selectedUnread > 0}
-            <span class="mail-unread">{countLabel(selectedUnread, mailboxes.find((item) => String(item.address || '').toLowerCase() === String(selectedAddress || '').toLowerCase()))}</span>
+            <span class="mail-unread">{formatMessageCount(selectedUnread)}</span>
           {/if}
         </div>
+        {#if mailboxes.length > 1}
+          <nav class="mail-switcher" aria-label="Switch mailbox">
+            {#each mailboxes as box (box.address)}
+              {@const chipUnread = unreadFor(box, messages, loadedSelected)}
+              <button
+                type="button"
+                class="mail-chip"
+                class:active={same(box.address, selectedAddress)}
+                aria-current={same(box.address, selectedAddress) ? 'true' : undefined}
+                title={box.address}
+                on:click={() => dispatch('open', box.address)}
+              >
+                {box.label || localPart(box.address)}
+                {#if chipUnread > 0}<span class="mail-chip-count">{countLabel(chipUnread, box)}</span>{/if}
+              </button>
+            {/each}
+          </nav>
+        {/if}
         <div class="mail-list-tools">
           <div class="mail-tabs" role="tablist" aria-label="Folder">
             <button type="button" role="tab" class="mail-tab" class:active={!sentView} aria-selected={!sentView} on:click={() => dispatch('view', 'inbox')}>
@@ -391,12 +353,12 @@
                 </div>
               {/each}
             {/if}
-          {:else if inboxLoading}
+          {:else if inboxLoading && !messages.length}
             <p class="mail-empty">Loading messages…</p>
           {:else}
             {#each visibleMessages as message (message.id)}
               {@const active = String(selectedMessageId) === String(message.id)}
-              {@const unread = !isRead(readMap, selectedAddress, message.id)}
+              {@const unread = Boolean(message.unread)}
               <div class="mail-row" class:active class:unread class:read={!unread}>
                 <button type="button" class="mail-row-main" on:click={() => selectMessage(message.id)}>
                   <span class="mail-dot" class:on={unread} aria-hidden="true"></span>
@@ -487,7 +449,7 @@
             <p>{sentMessages.length ? 'Select a sent message to read it here.' : 'Messages you send from this address show up here.'}</p>
           </div>
         {/if}
-      {:else if inboxLoading}
+      {:else if inboxLoading && !messages.length}
         <p class="mail-empty">Loading inbox…</p>
       {:else if selectedMessage}
         <div class="mail-reader-head">
@@ -744,6 +706,59 @@
     color: var(--color-mute);
     font-size: 11px;
     font-variant-numeric: tabular-nums;
+  }
+
+  /* One-click jump between mailboxes without going back to the list. */
+  .mail-switcher {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--color-line);
+    scrollbar-width: thin;
+  }
+
+  .mail-chip {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 10px;
+    border: 1px solid var(--color-line);
+    border-radius: 999px;
+    color: var(--color-ink-2, var(--color-ink));
+    font-size: 12px;
+    font-weight: 600;
+    transition: background 120ms, border-color 120ms;
+  }
+
+  .mail-chip:hover { background: var(--color-paper-2); }
+  .mail-chip.active { border-color: var(--color-ink); background: var(--color-paper-3); color: var(--color-ink); }
+  .mail-chip:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+
+  .mail-chip-count {
+    display: inline-flex;
+    min-width: 16px;
+    height: 16px;
+    align-items: center;
+    justify-content: center;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--color-ink);
+    color: var(--color-paper);
+    font-size: 10px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .mail-refreshing {
+    margin-left: auto;
+    color: var(--color-mute);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
   }
 
   .mail-reader-actions {

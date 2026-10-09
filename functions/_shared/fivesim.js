@@ -68,7 +68,7 @@ function extractErrorMessage(payload, fallback) {
 export async function fivesimFetch(
   env,
   path,
-  { auth = true, searchParams, fresh = false } = {}
+  { auth = true, searchParams, fresh = false, timeoutMs = 10_000 } = {}
 ) {
   const url = new URL(`${FIVESIM_BASE}${path.startsWith('/') ? path : `/${path}`}`);
   if (searchParams && typeof searchParams === 'object') {
@@ -91,22 +91,34 @@ export async function fivesimFetch(
   }
 
   let response;
+  // A stalled provider must never hold a request (or the admin dashboard) open.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     response = await fetch(url.toString(), {
       method: 'GET',
       headers,
+      signal: controller.signal,
       // This app's Workers compatibility date predates Request.cache support.
       // Use the supported Cloudflare override plus the no-cache headers above.
       ...(fresh ? { cf: { cacheTtl: 0, cacheEverything: false } } : {})
     });
   } catch (err) {
-    const error = new Error(err?.message || 'Could not reach 5sim.');
+    clearTimeout(timer);
+    const error = new Error(
+      controller.signal.aborted ? '5sim did not answer in time. Try again.' : err?.message || 'Could not reach 5sim.'
+    );
     error.status = 502;
     error.provider = true;
     throw error;
   }
 
-  const raw = await response.text();
+  let raw = '';
+  try {
+    raw = await response.text();
+  } finally {
+    clearTimeout(timer);
+  }
   let data = null;
   if (raw) {
     try {

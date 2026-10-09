@@ -171,13 +171,28 @@
     return data;
   }
 
+  /** address -> last mailbox payload, so switching inboxes is instant. */
+  const mailboxCache = new Map();
+  /** Bumped on every inbox switch; answers for an older switch are ignored. */
+  let inboxGeneration = 0;
+  let seenFor = '';
+
+  const addressKey = (value) => String(value || '').trim().toLowerCase();
+
   function applyPayload(data, { announce = false } = {}) {
     const nextMessages = data.mailbox?.messages || [];
-    if (announce && seenMessageIds.size) {
+    const nextAddress = addressKey(data.mailbox?.address);
+    // Only call mail "new" when it's the same inbox we already showed, and the
+    // message is unread and wasn't there before (never after a switch).
+    // `seenFor` is the baseline: we already showed this inbox (even if it was
+    // empty), so its first verification email is announced too.
+    if (announce && nextAddress && nextAddress === seenFor) {
       const fresh = nextMessages.find((message) => message.unread && !seenMessageIds.has(message.id));
       if (fresh) flash(`New temp mail · ${fresh.subject || 'Message'}`);
     }
     seenMessageIds = new Set(nextMessages.map((message) => message.id));
+    seenFor = nextAddress;
+    if (data.mailbox && nextAddress) mailboxCache.set(nextAddress, data.mailbox);
     mailbox = data.mailbox || null;
     if (Array.isArray(data.mailboxes)) mailboxes = data.mailboxes;
     const fromPayload = Number(data.unreadCount);
@@ -240,6 +255,7 @@
   }
 
   async function startSession() {
+    inboxGeneration += 1;
     const adopted = await adoptFreeInbox();
     const target = String(adopted || preferredAddress || '').trim().toLowerCase();
     seenPreferred = target;
@@ -270,11 +286,17 @@
       busy = true;
       error = '';
     }
+    const generation = inboxGeneration;
+    const asked = addressKey(mailbox?.address || preferredAddress);
     try {
       const data = await tempMailApi('inbox', {
         address: mailbox?.address || preferredAddress || undefined
       });
       if (silent && busy) return;
+      // The user switched inboxes while this was in flight: drop the old answer
+      // instead of flipping back to it (and announcing its mail as "new").
+      if (generation !== inboxGeneration) return;
+      if (asked && addressKey(data.mailbox?.address) && addressKey(data.mailbox?.address) !== asked) return;
       applyPayload(data, { announce: silent });
       if (!silent) flash('Inbox refreshed');
     } catch (err) {
@@ -285,6 +307,7 @@
   }
 
   async function createAddress() {
+    inboxGeneration += 1;
     if (!paidPlan) {
       openUpgrade();
       return;
@@ -306,9 +329,14 @@
     }
   }
 
+  let switching = false;
+
   async function selectMailbox(address) {
-    if (!address || busy) return;
-    busy = true;
+    if (!address) return;
+    // Switching always responds (it used to be ignored while anything else,
+    // even a background refresh, was loading) and shows the cached inbox now.
+    const generation = ++inboxGeneration;
+    const key = addressKey(address);
     error = '';
     selectedMessageId = '';
     mailView = 'inbox';
@@ -320,12 +348,21 @@
     sentBusy = false;
     mobileView = 'inbox';
     messageQuery = '';
+    const cached = mailboxCache.get(key);
+    if (cached) {
+      mailbox = cached;
+      seenMessageIds = new Set((cached.messages || []).map((message) => message.id));
+      seenFor = key;
+    }
+    switching = true;
     try {
-      applyPayload(await tempMailApi('select', { address }));
+      const data = await tempMailApi('select', { address });
+      if (generation !== inboxGeneration) return;
+      applyPayload(data);
     } catch (err) {
-      error = err.message || 'Could not open inbox.';
+      if (generation === inboxGeneration) error = err.message || 'Could not open inbox.';
     } finally {
-      busy = false;
+      if (generation === inboxGeneration) switching = false;
     }
   }
 
@@ -680,7 +717,7 @@
         <h2>Mailboxes</h2>
         <span>{mailboxes.length}</span>
       </div>
-      <ul class="tm-address-list">
+      <ul class="tm-address-list" aria-busy={switching}>
         {#each mailboxes as box (box.address)}
           {@const parts = splitAddress(box.address)}
           {@const active = box.address === mailbox?.address}

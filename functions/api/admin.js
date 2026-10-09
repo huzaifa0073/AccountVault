@@ -32,6 +32,7 @@ import {
   removeAdminNumber,
   listSharedAccounts,
   loadPermanentInbox,
+  markPermanentRead,
   numberCatalog,
   numberCreditPacks,
   saveSharedAccount
@@ -608,6 +609,12 @@ export async function onRequestPost({ request, env }) {
       const deleted = await deletePermanentMailbox(env, body.address);
       bust('admin:mailboxes', 'admin:inbox:');
       return json({ ok: true, ...deleted, mailboxes: await listPermanentMailboxes(env) });
+    }
+
+    if (action === 'markPermanentRead') {
+      const marked = await markPermanentRead(env, { address: body.address, messageId: body.messageId || body.id });
+      bust('admin:mailboxes', 'admin:inbox:');
+      return json({ ok: true, ...marked });
     }
 
     if (action === 'deletePermanentMessage') {
