@@ -36,7 +36,10 @@
 
   onDestroy(() => clearTimeout(hideTimer));
 
-  $: weakPassword = customPassword.length > 0 && customPassword.length < 12;
+  /** Inline "Change password" on an existing login. */
+  let editingId = '';
+  let editPassword = '';
+  let showEditPassword = false;
 
   async function call(action, payload = {}) {
     busy = true;
@@ -77,10 +80,31 @@
     showPassword = false;
   }
 
-  function reset(login) {
-    if (!window.confirm(`Give ${login.email} a new password? The old one stops working and anyone signed in with it is signed out.`)) return;
-    const days = login.expiresAt ? Math.max(1, Math.round((Date.parse(login.expiresAt) - Date.parse(login.createdAt)) / 86_400_000)) : 0;
-    void create(login.email, login.label, [0, 1, 7, 30].includes(days) ? days : 7, '');
+  function startEdit(login) {
+    editingId = editingId === login.id ? '' : login.id;
+    editPassword = '';
+    showEditPassword = false;
+  }
+
+  /** Keeps the login's name and expiry; only the password changes. */
+  async function savePassword(login) {
+    const password = editPassword;
+    created = null;
+    copied = '';
+    const data = await call('changeAdminPassword', { id: login.id, password });
+    if (!data) return;
+    created = {
+      email: data.login.email,
+      password: data.custom ? password : data.password,
+      expiresAt: data.login.expiresAt,
+      replaced: true,
+      custom: Boolean(data.custom)
+    };
+    clearTimeout(hideTimer);
+    hideTimer = window.setTimeout(hideCreated, 10 * 60 * 1000);
+    editingId = '';
+    editPassword = '';
+    showEditPassword = false;
   }
 
   async function revoke(login) {
@@ -160,13 +184,8 @@
         {/if}
         <button type="button" class="link" on:click={() => (showPassword = !showPassword)} aria-pressed={showPassword}>{showPassword ? 'Hide' : 'Show'}</button>
       </div>
-      {#if weakPassword}
-        <p class="weak" role="status">
-          Short passwords are easy to guess. Anyone with this login can send email as LoginScout and change user plans.
-          Leave it blank for a generated one, or use 12+ characters.
-        </p>
-      {:else if customPassword}
-        <p class="hint">Custom passwords must be typed exactly, including capitals.</p>
+      {#if customPassword}
+        <p class="hint">Passwords are case-sensitive.</p>
       {/if}
     </div>
   </form>
@@ -212,11 +231,28 @@
             <span>By {login.createdBy || '—'}</span>
           </div>
           <div class="actions">
-            <button type="button" class="link" disabled={busy} on:click={() => reset(login)}>New password</button>
+            <button type="button" class="link" disabled={busy} aria-expanded={editingId === login.id} on:click={() => startEdit(login)}>
+              {editingId === login.id ? 'Cancel' : 'Change password'}
+            </button>
             <button type="button" class="link danger" disabled={busy} on:click={() => revoke(login)}>
               <IconTrash size={14} stroke={1.7} /> Revoke
             </button>
           </div>
+          {#if editingId === login.id}
+            <form class="edit-row" on:submit|preventDefault={() => savePassword(login)}>
+              <label for="edit-password-{login.id}">New password for {login.email}</label>
+              <div class="password-row">
+                {#if showEditPassword}
+                  <input id="edit-password-{login.id}" type="text" bind:value={editPassword} maxlength="200" autocomplete="new-password" spellcheck="false" autocapitalize="off" disabled={busy} placeholder="Leave blank to generate one" />
+                {:else}
+                  <input id="edit-password-{login.id}" type="password" bind:value={editPassword} maxlength="200" autocomplete="new-password" disabled={busy} placeholder="Leave blank to generate one" />
+                {/if}
+                <button type="button" class="link" on:click={() => (showEditPassword = !showEditPassword)} aria-pressed={showEditPassword}>{showEditPassword ? 'Hide' : 'Show'}</button>
+                <Button type="submit" size="sm" disabled={busy}>Save password</Button>
+              </div>
+              <p class="hint">Keeps the name and expiry. Anyone signed in with the old password is signed out.</p>
+            </form>
+          {/if}
         </li>
       {/each}
     </ul>
@@ -234,7 +270,8 @@
   .password-field { grid-column: 1 / -1; max-width: 32rem; }
   .password-row { display: flex; gap: 6px; align-items: center; }
   .password-row input { flex: 1; min-width: 0; }
-  .weak { font-size: 12px; color: var(--color-danger); line-height: 1.45; }
+  .edit-row { grid-column: 1 / -1; display: grid; gap: 6px; padding-top: 8px; border-top: 1px dashed var(--color-line); max-width: 36rem; }
+  .edit-row label { font-size: 12px; color: var(--color-mute); }
   .hint { font-size: 12px; color: var(--color-mute); }
   label { font-size: 12px; font-weight: 500; color: var(--color-mute); }
   input, select { width: 100%; border: 1px solid var(--color-line); border-radius: 12px; background: var(--color-paper-2); padding: 9px 12px; font-size: 13px; color: var(--color-ink); outline: none; }
