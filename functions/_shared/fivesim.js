@@ -65,10 +65,21 @@ function extractErrorMessage(payload, fallback) {
   return fallback;
 }
 
+function timeoutSignal(ms) {
+  if (!(ms > 0)) return undefined;
+  if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+    return AbortSignal.timeout(ms);
+  }
+  if (typeof AbortController !== 'function') return undefined;
+  const controller = new AbortController();
+  setTimeout(() => controller.abort(), ms);
+  return controller.signal;
+}
+
 export async function fivesimFetch(
   env,
   path,
-  { auth = true, searchParams, fresh = false } = {}
+  { auth = true, searchParams, fresh = false, timeoutMs = 8000 } = {}
 ) {
   const url = new URL(`${FIVESIM_BASE}${path.startsWith('/') ? path : `/${path}`}`);
   if (searchParams && typeof searchParams === 'object') {
@@ -90,17 +101,24 @@ export async function fivesimFetch(
     headers.Pragma = 'no-cache';
   }
 
+  const signal = timeoutSignal(timeoutMs);
+
   let response;
   try {
     response = await fetch(url.toString(), {
       method: 'GET',
       headers,
+      // A hung 5sim call used to hold the whole bootstrap request open, so the
+      // app sat on "Loading your allowance…" with no error. Timeouts take the
+      // same 502/provider path as any other failed fetch, so refunds stay off.
+      ...(signal ? { signal } : {}),
       // This app's Workers compatibility date predates Request.cache support.
       // Use the supported Cloudflare override plus the no-cache headers above.
       ...(fresh ? { cf: { cacheTtl: 0, cacheEverything: false } } : {})
     });
   } catch (err) {
-    const error = new Error(err?.message || 'Could not reach 5sim.');
+    const timedOut = err?.name === 'AbortError' || err?.name === 'TimeoutError';
+    const error = new Error(timedOut ? 'Could not reach 5sim.' : err?.message || 'Could not reach 5sim.');
     error.status = 502;
     error.provider = true;
     throw error;
