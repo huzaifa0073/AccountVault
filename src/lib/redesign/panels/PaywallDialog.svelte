@@ -4,19 +4,27 @@
   import Modal from '../components/Modal.svelte';
   import { billingOptions, paywallFeatures } from '../demo-data.js';
   import { IconCheck, IconLock } from '../icons.js';
+  import { PREMIUM_YEARLY_PRICE, PREMIUM_YEARLY_TRIAL_DAYS, formatMoney } from '../pricing.js';
 
   export let open = false;
   export let selected = 'yearly';
   export let busy = false;
   /** Checkout error from the billing API, shown above the button. */
   export let message = '';
+  export let title = 'Upgrade to Premium';
   export let reason = 'You have reached the 5 account limit on the Free plan.';
   /** Optional context-specific benefit list; defaults to the general Premium list. */
   export let features = paywallFeatures;
+  /** Optional reassurance shown under the benefits (e.g. that saved accounts are safe). */
+  export let note = '';
 
   const dispatch = createEventDispatcher();
 
-  $: checkoutLabel = selected === 'yearly' ? 'Start 3-day free trial' : 'Continue to checkout';
+  $: checkoutLabel = selected === 'yearly' ? `Try Premium free for ${PREMIUM_YEARLY_TRIAL_DAYS} days` : 'Continue to checkout';
+  $: checkoutHint =
+    selected === 'yearly'
+      ? `Then ${formatMoney(PREMIUM_YEARLY_PRICE, { trimZeros: true })}/year. Cancel before the trial ends and you won't be charged.`
+      : 'Cancel anytime.';
 
   // The detail is the billing interval; the plan is always Premium.
   function checkout() {
@@ -24,7 +32,7 @@
   }
 </script>
 
-<Modal bind:open width="max-w-[480px]" title="Upgrade to Premium" subtitle={reason} on:close>
+<Modal bind:open width="max-w-[480px]" {title} subtitle={reason} on:close>
   <div class="grid gap-2">
     {#each billingOptions as option (option.id)}
       <button
@@ -64,6 +72,9 @@
       </li>
     {/each}
   </ul>
+  {#if note}
+    <p class="mt-3 text-[12.5px] text-mute">{note}</p>
+  {/if}
 
   <svelte:fragment slot="footer">
     {#if message}
@@ -76,9 +87,10 @@
         {checkoutLabel}
       {/if}
     </Button>
-    <p class="mt-2.5 flex items-center justify-center gap-1.5 text-[12px] text-mute">
+    <p class="mt-2.5 text-center text-[12px] text-mute">{checkoutHint}</p>
+    <p class="mt-1 flex items-center justify-center gap-1.5 text-[12px] text-mute">
       <IconLock size={13} stroke={1.8} />
-      Payments are handled securely by Stripe. Cancel anytime.
+      Secure checkout by Stripe
     </p>
   </svelte:fragment>
 </Modal>

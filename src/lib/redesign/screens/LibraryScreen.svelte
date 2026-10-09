@@ -634,7 +634,11 @@
 
 <PaywallDialog
   bind:open={paywallOpen}
-  reason="You have reached the {accountLimit} account limit on the {planName} plan."
+  title={atLimit ? 'Your vault is full' : 'Upgrade to Premium'}
+  reason={atLimit
+    ? `The ${planName} plan holds ${accountLimit} accounts. Premium holds 100, so every alt gets a spot.`
+    : 'Room for 100 accounts, plus sync, a private inbox and burner numbers.'}
+  note={atLimit ? `The ${accountLimit} accounts you already saved stay right where they are.` : ''}
   busy={snap.billingBusy}
   message={snap.billingMessage}
   on:close={() => {
