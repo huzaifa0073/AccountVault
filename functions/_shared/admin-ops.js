@@ -50,7 +50,7 @@ export function permanentMailDomain(env) {
 }
 
 export function permanentMailboxLocals(env) {
-  const raw = String(env.PERMANENT_MAILBOX_LOCALS || 'main,huz')
+  const raw = String(env.PERMANENT_MAILBOX_LOCALS || 'main,huz,scoutark')
     .split(',')
     .map((entry) =>
       String(entry || '')
@@ -59,7 +59,7 @@ export function permanentMailboxLocals(env) {
         .replace(/[^a-z0-9._+-]/g, '')
     )
     .filter(Boolean);
-  return raw.length ? [...new Set(raw)] : ['main', 'huz'];
+  return raw.length ? [...new Set(raw)] : ['main', 'huz', 'scoutark'];
 }
 
 export function numberCreditPacks(env) {
