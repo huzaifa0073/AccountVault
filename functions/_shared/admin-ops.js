@@ -1,5 +1,6 @@
 import { identityMatchesAllowlist, normalizeUsername, parseAllowlist } from './auth.js';
 import { stripeRequest } from './billing.js';
+import { memoryGet, memorySet } from './short-cache.js';
 import { SCHEMA_KEYS, ensureSchema } from './schema-meta.js';
 import {
   fivesimFetch,
@@ -184,6 +185,10 @@ export async function listPermanentMailboxes(env, { limit = 50 } = {}) {
       protected: protectedAddresses.has(address),
       messageCount: summary.messageCount,
       messageCountCapped: summary.messageCountCapped,
+      // Read state lives on the server (read_at), so badges are right on every
+      // device and survive clearing the browser cache.
+      unreadCount: summary.unreadCount,
+      unreadCapped: summary.messageCountCapped && summary.unreadCount >= summary.messageCount,
       latestSubject: repairMojibake(decodeMimeEncodedWords(summary.latestSubject || '')) || 'No messages yet',
       latestReceivedAt: summary.latestReceivedAt || null,
       latestCode: summary.latestCode || null
@@ -245,7 +250,7 @@ export async function loadPermanentInbox(env, address, limit = TEMP_MAIL_INBOX_L
   if (!row) fail('Inbox not found.', 404);
 
   const { results } = await env.DB.prepare(
-    `SELECT id, address, user_id, from_addr, subject, body_text, body_html, code, received_at
+    `SELECT id, address, user_id, from_addr, subject, body_text, body_html, code, received_at, read_at
      FROM temp_mail_messages
      WHERE address = ?
      ORDER BY received_at DESC
@@ -259,6 +264,30 @@ export async function loadPermanentInbox(env, address, limit = TEMP_MAIL_INBOX_L
   view.offset = skip;
   view.hasMore = (results || []).length >= take;
   return view;
+}
+
+/**
+ * Marks permanent-mailbox mail read: one message, one mailbox, or (no
+ * address) every permanent mailbox. Only touches permanent inboxes.
+ */
+export async function markPermanentRead(env, { address = '', messageId = '' } = {}) {
+  const now = new Date().toISOString();
+  const id = String(messageId || '').trim();
+  const normalized = address ? normalizeRecipientAddress(address) : '';
+  if (address && !normalized) fail('Choose an inbox address.');
+  const permanent = `address IN (SELECT address FROM temp_mailboxes WHERE COALESCE(permanent, 0) = 1)`;
+  const unread = `(read_at IS NULL OR read_at = '')`;
+  let statement;
+  if (id) {
+    if (!normalized) fail('Inbox address is required.');
+    statement = env.DB.prepare(`UPDATE temp_mail_messages SET read_at = ? WHERE id = ? AND address = ? AND ${unread} AND ${permanent}`).bind(now, id, normalized);
+  } else if (normalized) {
+    statement = env.DB.prepare(`UPDATE temp_mail_messages SET read_at = ? WHERE address = ? AND ${unread} AND ${permanent}`).bind(now, normalized);
+  } else {
+    statement = env.DB.prepare(`UPDATE temp_mail_messages SET read_at = ? WHERE ${unread} AND ${permanent}`).bind(now);
+  }
+  const result = await statement.run();
+  return { marked: Number(result?.meta?.changes || 0) };
 }
 
 export async function deletePermanentMessage(env, { messageId, address }) {
@@ -644,11 +673,17 @@ export async function listNumberOrders(env, limit = 40) {
   });
 }
 
+// The 5sim catalog barely changes; keep it so the dashboard never waits on 5sim twice.
+const CATALOG_TTL_MS = 10 * 60_000;
+const CATALOG_TIMEOUT_MS = 6_000;
+
 async function loadCountries(env) {
+  const cached = memoryGet('fivesim:countries', env);
+  if (cached) return cached;
   try {
-    const payload = await fivesimFetch(env, '/guest/countries', { auth: false });
+    const payload = await fivesimFetch(env, '/guest/countries', { auth: false, timeoutMs: CATALOG_TIMEOUT_MS });
     const countries = normalizeCountries(payload);
-    if (countries.length) return countries;
+    if (countries.length) return memorySet('fivesim:countries', countries, CATALOG_TTL_MS, env);
   } catch {
     // fall through
   }
@@ -661,14 +696,17 @@ async function loadCountries(env) {
 }
 
 async function loadProducts(env, country, operator) {
+  const key = `fivesim:products:${sanitizeCountry(country)}:${sanitizeOperator(operator)}`;
+  const cached = memoryGet(key, env);
+  if (cached) return cached;
   try {
     const payload = await fivesimFetch(
       env,
       `/guest/products/${sanitizeCountry(country)}/${sanitizeOperator(operator)}`,
-      { auth: false }
+      { auth: false, timeoutMs: CATALOG_TIMEOUT_MS }
     );
     const products = normalizeProducts(payload);
-    if (products.length) return products;
+    if (products.length) return memorySet(key, products, CATALOG_TTL_MS, env);
   } catch {
     // fall through
   }

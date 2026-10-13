@@ -1,16 +1,24 @@
 import { json } from './auth.js';
 import { isCloudflareIsolate } from './isolate-memo.js';
 import { makeScopedStore } from './isolate-memo.js';
-import { jsonWithEtag, memoryGet, memorySet } from './short-cache.js';
+import { jsonWithEtag, memoryGet, memoryGetStale, memorySet } from './short-cache.js';
 
-export const ADMIN_READ_MIN_INTERVAL_MS = 15_000;
-export const ADMIN_D1_READS_PER_MINUTE = 8;
-export const MAIL_READ_MIN_INTERVAL_MS = 12_000;
-export const MAIL_D1_READS_PER_MINUTE = 8;
+// The interval applies to repeating the *same* request (same cache key), and
+// only while we still hold an answer to serve instead. Different requests
+// (another mailbox, another panel) are never blocked by it.
+//
+// Per-minute budgets are a runaway-loop backstop, not a normal-use limit: a
+// full admin dashboard load is ~12 reads, and every read is a few small
+// queries. The old 8/min budget 429'd the dashboard's own first load and any
+// quick mailbox switching.
+export const ADMIN_READ_MIN_INTERVAL_MS = 5_000;
+export const ADMIN_D1_READS_PER_MINUTE = 60;
+export const MAIL_READ_MIN_INTERVAL_MS = 5_000;
+export const MAIL_D1_READS_PER_MINUTE = 40;
 export const FREE_MAIL_READ_MIN_INTERVAL_MS = 12_000;
 export const FREE_MAIL_D1_READS_PER_MINUTE = 6;
-export const SUPPORT_READ_MIN_INTERVAL_MS = 15_000;
-export const SUPPORT_D1_READS_PER_MINUTE = 8;
+export const SUPPORT_READ_MIN_INTERVAL_MS = 5_000;
+export const SUPPORT_D1_READS_PER_MINUTE = 30;
 
 export const ADMIN_READ_ACTIONS = new Set([
   'me',
@@ -75,15 +83,7 @@ function limits({ minIntervalMs, maxPerMinute }) {
   };
 }
 
-/**
- * In-memory + optional colo Cache API sliding window.
- * Never stores response bodies (admin payloads can include passwords).
- */
-export function inspectReadBudget(env, identity, family, action, opts = {}) {
-  const { minIntervalMs, maxPerMinute } = limits(opts);
-  if (!shouldEnforce()) return { allow: true, reason: 'test' };
-
-  const now = Date.now();
+function bucketFor(env, identity, family, now = Date.now()) {
   const map = buckets.map(env);
   const key = `${family}:${identity}`;
   let bucket = map.get(key);
@@ -91,15 +91,27 @@ export function inspectReadBudget(env, identity, family, action, opts = {}) {
     bucket = { windowStart: now, count: 0, last: new Map() };
     map.set(key, bucket);
   }
+  return bucket;
+}
 
-  const last = Number(bucket.last.get(action) || 0);
-  if (last && now - last < minIntervalMs) {
-    return {
-      allow: false,
-      reason: 'interval',
-      retryAfterSec: Math.max(1, Math.ceil((minIntervalMs - (now - last)) / 1000))
-    };
-  }
+/** True when this exact request (interval key) was computed moments ago. */
+export function recentlyComputed(env, identity, family, intervalKey, opts = {}) {
+  if (!shouldEnforce()) return false;
+  const { minIntervalMs } = limits(opts);
+  const now = Date.now();
+  const last = Number(bucketFor(env, identity, family, now).last.get(intervalKey) || 0);
+  return Boolean(last) && now - last < minIntervalMs;
+}
+
+/**
+ * In-memory + optional colo Cache API sliding window (per identity, per family).
+ * Never stores response bodies (admin payloads can include passwords).
+ */
+export function inspectReadBudget(env, identity, family, intervalKey, opts = {}) {
+  const { maxPerMinute } = limits(opts);
+  if (!shouldEnforce()) return { allow: true, reason: 'test' };
+  const now = Date.now();
+  const bucket = bucketFor(env, identity, family, now);
   if (bucket.count >= maxPerMinute) {
     return {
       allow: false,
@@ -107,18 +119,18 @@ export function inspectReadBudget(env, identity, family, action, opts = {}) {
       retryAfterSec: Math.max(1, Math.ceil((60_000 - (now - bucket.windowStart)) / 1000))
     };
   }
-  return { allow: true, reason: 'ok', bucket, now };
+  return { allow: true, reason: 'ok', bucket, now, intervalKey };
 }
 
-export async function consumeReadBudget(env, identity, family, action, opts = {}) {
+export async function consumeReadBudget(env, identity, family, intervalKey, opts = {}) {
   const { maxPerMinute } = limits(opts);
-  const decision = inspectReadBudget(env, identity, family, action, opts);
+  const decision = inspectReadBudget(env, identity, family, intervalKey, opts);
   if (!decision.allow) return decision;
   const colo = await takeColoCount(family, identity, maxPerMinute);
   if (!colo.allow) return colo;
   if (decision.bucket) {
     decision.bucket.count += 1;
-    decision.bucket.last.set(action, decision.now);
+    decision.bucket.last.set(intervalKey, decision.now);
   }
   return decision;
 }
@@ -187,19 +199,30 @@ export async function cachedOrThrottled(request, env, opts, compute) {
   } = opts;
 
   const adminHeaders = family === 'admin' ? { 'cache-control': 'private, no-store' } : {};
-  const cached = memoryGet(cacheKey, env);
-  if (cached !== undefined) {
-    return etag
-      ? jsonWithEtag(request, cached, 200, { 'x-d1-cache': 'HIT', ...adminHeaders })
-      : json(cached, 200, { 'cache-control': family === 'admin' ? 'private, no-store' : 'private, max-age=15', 'x-d1-cache': 'HIT' });
-  }
+  const respond = (body, cacheState) =>
+    etag
+      ? jsonWithEtag(request, body, 200, { 'x-d1-cache': cacheState, ...adminHeaders })
+      : json(body, 200, {
+          'cache-control': family === 'admin' ? 'private, no-store' : 'private, max-age=15',
+          'x-d1-cache': cacheState
+        });
 
-  const decision = await consumeReadBudget(env, identity, family, action, { minIntervalMs, maxPerMinute });
-  if (!decision.allow) return throttleResponse(decision.retryAfterSec);
+  const cached = memoryGet(cacheKey, env);
+  if (cached !== undefined) return respond(cached, 'HIT');
+
+  // The same request again within moments: answer from the last copy, no D1.
+  const opts2 = { minIntervalMs, maxPerMinute };
+  const stale = memoryGetStale(cacheKey, env);
+  if (stale !== undefined && recentlyComputed(env, identity, family, cacheKey, opts2)) return respond(stale, 'STALE');
+
+  const decision = await consumeReadBudget(env, identity, family, cacheKey, opts2);
+  if (!decision.allow) {
+    // Over the runaway backstop: a slightly old answer beats an error screen.
+    if (stale !== undefined) return respond(stale, 'STALE');
+    return throttleResponse(decision.retryAfterSec);
+  }
 
   const body = await compute();
   memorySet(cacheKey, body, ttlMs, env);
-  return etag
-    ? jsonWithEtag(request, body, 200, { 'x-d1-cache': 'MISS', ...adminHeaders })
-    : json(body, 200, { 'cache-control': family === 'admin' ? 'private, no-store' : 'private, max-age=15', 'x-d1-cache': 'MISS' });
+  return respond(body, 'MISS');
 }

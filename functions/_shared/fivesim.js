@@ -65,21 +65,10 @@ function extractErrorMessage(payload, fallback) {
   return fallback;
 }
 
-function timeoutSignal(ms) {
-  if (!(ms > 0)) return undefined;
-  if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
-    return AbortSignal.timeout(ms);
-  }
-  if (typeof AbortController !== 'function') return undefined;
-  const controller = new AbortController();
-  setTimeout(() => controller.abort(), ms);
-  return controller.signal;
-}
-
 export async function fivesimFetch(
   env,
   path,
-  { auth = true, searchParams, fresh = false, timeoutMs = 8000 } = {}
+  { auth = true, searchParams, fresh = false, timeoutMs = 10_000 } = {}
 ) {
   const url = new URL(`${FIVESIM_BASE}${path.startsWith('/') ? path : `/${path}`}`);
   if (searchParams && typeof searchParams === 'object') {
@@ -101,30 +90,39 @@ export async function fivesimFetch(
     headers.Pragma = 'no-cache';
   }
 
-  const signal = timeoutSignal(timeoutMs);
-
   let response;
+  // A stalled provider must never hold a request, the admin dashboard, or the
+  // burner bootstrap open. Timeouts take the same 502/provider path as any
+  // other failed fetch, so refunds stay off.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     response = await fetch(url.toString(), {
       method: 'GET',
       headers,
-      // A hung 5sim call used to hold the whole bootstrap request open, so the
-      // app sat on "Loading your allowance…" with no error. Timeouts take the
-      // same 502/provider path as any other failed fetch, so refunds stay off.
-      ...(signal ? { signal } : {}),
+      signal: controller.signal,
       // This app's Workers compatibility date predates Request.cache support.
       // Use the supported Cloudflare override plus the no-cache headers above.
       ...(fresh ? { cf: { cacheTtl: 0, cacheEverything: false } } : {})
     });
   } catch (err) {
-    const timedOut = err?.name === 'AbortError' || err?.name === 'TimeoutError';
-    const error = new Error(timedOut ? 'Could not reach 5sim.' : err?.message || 'Could not reach 5sim.');
+    clearTimeout(timer);
+    const timedOut =
+      controller.signal.aborted || err?.name === 'AbortError' || err?.name === 'TimeoutError';
+    const error = new Error(
+      timedOut ? '5sim did not answer in time. Try again.' : err?.message || 'Could not reach 5sim.'
+    );
     error.status = 502;
     error.provider = true;
     throw error;
   }
 
-  const raw = await response.text();
+  let raw = '';
+  try {
+    raw = await response.text();
+  } finally {
+    clearTimeout(timer);
+  }
   let data = null;
   if (raw) {
     try {

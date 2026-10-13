@@ -21,19 +21,41 @@ function storeFor(env) {
   return scoped.map(env);
 }
 
+/** How long an expired answer may still be served instead of a 429 (never past a write that busts it). */
+export const STALE_SERVE_MS = 5 * 60_000;
+
 export function memoryGet(key, env) {
+  const entry = storeFor(env).get(key);
+  if (!entry || entry.expires <= Date.now()) return undefined;
+  return entry.value;
+}
+
+/** The last answer for `key` even if it is past its TTL, within STALE_SERVE_MS. */
+export function memoryGetStale(key, env) {
   const store = storeFor(env);
   const entry = store.get(key);
   if (!entry) return undefined;
-  if (entry.expires <= Date.now()) {
+  if (entry.staleUntil <= Date.now()) {
     store.delete(key);
     return undefined;
   }
   return entry.value;
 }
 
+const MAX_ENTRIES = 500;
+
 export function memorySet(key, value, ttlMs = SHORT_CACHE_TTL_MS, env) {
-  storeFor(env).set(key, { value, expires: Date.now() + ttlMs });
+  const now = Date.now();
+  const store = storeFor(env);
+  if (store.size >= MAX_ENTRIES) {
+    for (const [existing, entry] of store) if (entry.staleUntil <= now) store.delete(existing);
+    // Still full: drop the oldest insertions so the isolate's memory stays bounded.
+    for (const existing of store.keys()) {
+      if (store.size < MAX_ENTRIES) break;
+      store.delete(existing);
+    }
+  }
+  store.set(key, { value, expires: now + ttlMs, staleUntil: now + Math.max(ttlMs, STALE_SERVE_MS) });
   return value;
 }
 

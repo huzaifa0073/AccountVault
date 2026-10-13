@@ -222,6 +222,31 @@ export async function createAdminLogin(
  * Revoke a login. The row is kept (marked revoked) so audit trails can still tell who
  * created it; anyone signed in with it loses access on their next request.
  */
+/**
+ * Change an existing login's password and keep its name and expiry. Blank generates a
+ * strong one. Anyone signed in with the old password is signed out (version bump).
+ */
+export async function changeAdminLoginPassword(env, id, { password: chosen = '', now = Date.now() } = {}) {
+  await ensureAdminPasswordTables(env);
+  if (chosen != null && typeof chosen !== 'string') fail('The password must be text.');
+  const custom = typeof chosen === 'string' && chosen.length > 0;
+  if (custom && !chosen.trim()) fail('The password cannot be only spaces.');
+  if (custom && chosen.length > ADMIN_PASSWORD_MAX) fail(`Use at most ${ADMIN_PASSWORD_MAX} characters.`);
+  const kind = custom ? 'custom' : 'generated';
+  const password = custom ? chosen : generateAdminPassword();
+  const salt = hexBytes(16);
+  const hash = await passwordHash(env, salt, password, kind);
+  const row = await env.DB.prepare(
+    `UPDATE admin_password_logins SET salt = ?, hash = ?, kind = ?, version = version + 1
+     WHERE id = ? AND revoked_at = '' RETURNING ${LOGIN_COLUMNS}`
+  )
+    .bind(salt, hash, kind, String(id ?? ''))
+    .first();
+  if (!row) fail('That login no longer exists.', 404);
+  await clearEmailLock(env, row.email);
+  return { login: publicLogin(row, now), password: custom ? null : password, custom, replaced: true };
+}
+
 export async function revokeAdminLogin(env, id, { now = Date.now() } = {}) {
   await ensureAdminPasswordTables(env);
   const row = await env.DB.prepare(

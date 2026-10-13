@@ -203,10 +203,10 @@ export const billingOptions = [
 
 /** Premium highlights for the in-app paywall. Keep in step with pricingPlans in pricing.js. */
 export const paywallFeatures = [
-  'Store up to 100 accounts',
-  'Encrypted cloud sync',
-  'Private temp mailbox and burner SMS',
-  'Quick links'
+  'Room for 100 accounts, every alt included',
+  'Your vault on your phone and PC, synced and encrypted',
+  'Private inbox and burner numbers for verification codes',
+  'Quick links straight to each login page'
 ];
 
 /**

@@ -5,7 +5,7 @@ import {
   isComplimentarySubscriptionId,
   requireAdmin
 } from '../_shared/admin.js';
-import { createAdminLogin, listAdminLogins, revokeAdminLogin } from '../_shared/admin-password.js';
+import { changeAdminLoginPassword, createAdminLogin, listAdminLogins, revokeAdminLogin } from '../_shared/admin-password.js';
 
 import { growthReport, summarizeSignupSources } from '../_shared/signup-sources.js';
 import { ensureUserArchive, setUserArchive } from '../_shared/admin-user-list.js';
@@ -32,6 +32,7 @@ import {
   removeAdminNumber,
   listSharedAccounts,
   loadPermanentInbox,
+  markPermanentRead,
   numberCatalog,
   numberCreditPacks,
   saveSharedAccount
@@ -69,7 +70,7 @@ import {
   setTicketStatus
 } from '../_shared/support.js';
 
-const ADMIN_LOGIN_ACTIONS = new Set(['listAdminLogins', 'createAdminLogin', 'revokeAdminLogin']);
+const ADMIN_LOGIN_ACTIONS = new Set(['listAdminLogins', 'createAdminLogin', 'changeAdminPassword', 'revokeAdminLogin']);
 
 /** Support desk actions. Returns null for non-support actions. */
 async function handleSupportAction(env, admin, action, body) {
@@ -513,6 +514,10 @@ export async function onRequestPost({ request, env }) {
         });
         return json({ ok: true, ...created, logins: await listAdminLogins(env) }, 200, { 'cache-control': 'no-store' });
       }
+      if (action === 'changeAdminPassword') {
+        const changed = await changeAdminLoginPassword(env, body.id, { password: body.password ?? '' });
+        return json({ ok: true, ...changed, logins: await listAdminLogins(env) }, 200, { 'cache-control': 'no-store' });
+      }
       const revoked = await revokeAdminLogin(env, body.id);
       return json({ ok: true, ...revoked, logins: await listAdminLogins(env) }, 200, { 'cache-control': 'no-store' });
     } catch (error) {
@@ -608,6 +613,12 @@ export async function onRequestPost({ request, env }) {
       const deleted = await deletePermanentMailbox(env, body.address);
       bust('admin:mailboxes', 'admin:inbox:');
       return json({ ok: true, ...deleted, mailboxes: await listPermanentMailboxes(env) });
+    }
+
+    if (action === 'markPermanentRead') {
+      const marked = await markPermanentRead(env, { address: body.address, messageId: body.messageId || body.id });
+      bust('admin:mailboxes', 'admin:inbox:');
+      return json({ ok: true, ...marked });
     }
 
     if (action === 'deletePermanentMessage') {

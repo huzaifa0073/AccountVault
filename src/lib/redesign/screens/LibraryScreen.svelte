@@ -43,7 +43,8 @@
     IconPlus,
     IconSearch,
     IconSortAscendingLetters,
-    IconStar
+    IconStar,
+    IconX
   } from '../icons.js';
 
   const vault = getVaultContext();
@@ -52,8 +53,35 @@
   const PANEL_WIDTH = 460;
   const PANEL_MS = 340;
 
+  const NUDGE_KEY = 'loginscout.capacity-nudge-dismissed';
+
   let sidebarOpen = false;
   let sortMenuOpen = false;
+  /** @type {string[]} */
+  let dismissedNudges = readDismissedNudges();
+
+  function readDismissedNudges() {
+    try {
+      return browser ? JSON.parse(sessionStorage.getItem(NUDGE_KEY) || '[]') : [];
+    } catch {
+      return [];
+    }
+  }
+
+  /** @param {string} kind */
+  function dismissNudge(kind) {
+    dismissedNudges = [...dismissedNudges, kind];
+    try {
+      sessionStorage.setItem(NUDGE_KEY, JSON.stringify(dismissedNudges));
+    } catch {
+      /* private mode: dismissal lasts until reload */
+    }
+  }
+
+  function openUpgradeFromNudge() {
+    vault.openUpgrade();
+    paywallOpen = true;
+  }
   let detailAccount = null;
   let formMode = 'add';
   let formAccount = null;
@@ -117,6 +145,11 @@
   $: userName = snap.currentProfileName || 'Vault';
   $: userAvatar = snap.currentProfileAvatar || '';
   $: atLimit = Boolean(snap.atAccountLimit);
+  // Heads-up before the free limit surprises someone: at 1 spot left, then when full.
+  // Premium holds 100, so only smaller plans get it. Dismissal lasts for the session.
+  $: spotsLeft = accountLimit - vaultAccounts.length;
+  $: capacityNudge = accountLimit < 100 ? (atLimit || spotsLeft <= 0 ? 'full' : spotsLeft === 1 ? 'one' : '') : '';
+  $: showCapacityNudge = Boolean(capacityNudge) && !dismissedNudges.includes(capacityNudge);
   $: scoped = accounts
     .filter((a) => (favoritesView ? a.favorite : true))
     .filter((a) => (activeCategory ? a.category === activeCategory : true))
@@ -496,6 +529,30 @@
     </div>
   {/if}
 
+  {#if showCapacityNudge}
+    <div
+      class="mx-5 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[color-mix(in_oklab,var(--color-ok)_35%,var(--color-line))] bg-[color-mix(in_oklab,var(--color-ok)_8%,var(--color-paper))] px-4 py-3"
+      role="status"
+      data-capacity-nudge={capacityNudge}
+    >
+      <p class="min-w-0 flex-1 text-[13px] text-ink">
+        {#if capacityNudge === 'one'}
+          <b>1 spot left</b> in your free vault. Premium holds 100, so your alts never run out of room.
+        {:else}
+          <b>Your vault is full</b> ({accountLimit} of {accountLimit}). Premium holds 100 accounts.
+        {/if}
+      </p>
+      <div class="flex items-center gap-1">
+        <Button size="sm" on:click={openUpgradeFromNudge}>
+          {capacityNudge === 'one' ? 'See Premium' : 'Get more room'}
+        </Button>
+        <IconButton label="Dismiss" on:click={() => dismissNudge(capacityNudge)}>
+          <IconX size={16} stroke={1.8} />
+        </IconButton>
+      </div>
+    </div>
+  {/if}
+
   <div class="flex min-h-0 flex-1">
     <div class="min-w-0 flex-1 overflow-y-auto px-5 py-5">
       <div
@@ -634,7 +691,11 @@
 
 <PaywallDialog
   bind:open={paywallOpen}
-  reason="You have reached the {accountLimit} account limit on the {planName} plan."
+  title={atLimit ? 'Your vault is full' : 'Upgrade to Premium'}
+  reason={atLimit
+    ? `The ${planName} plan holds ${accountLimit} accounts. Premium holds 100, so every alt gets a spot.`
+    : 'Room for 100 accounts, plus sync, a private inbox and burner numbers.'}
+  note={atLimit ? `The ${accountLimit} accounts you already saved stay right where they are.` : ''}
   busy={snap.billingBusy}
   message={snap.billingMessage}
   on:close={() => {

@@ -19,7 +19,7 @@ test('a timed-out 5sim call is the same 502 provider failure as a dropped connec
       (err) =>
         err.provider === true &&
         err.status === 502 &&
-        err.message === 'Could not reach 5sim.'
+        err.message === '5sim did not answer in time. Try again.'
     );
   } finally {
     globalThis.fetch = originalFetch;
@@ -37,8 +37,11 @@ test('5sim fetch aborts hung calls and treats AbortError the same way', async ()
   };
   try {
     await assert.rejects(
-      () => fivesimFetch({ FIVESIM_API_KEY: 'k' }, '/guest/countries', { auth: false, timeoutMs: 8000 }),
-      (err) => err.provider === true && err.status === 502 && err.message === 'Could not reach 5sim.'
+      () => fivesimFetch({ FIVESIM_API_KEY: 'k' }, '/guest/countries', { auth: false, timeoutMs: 10_000 }),
+      (err) =>
+        err.provider === true &&
+        err.status === 502 &&
+        err.message === '5sim did not answer in time. Try again.'
     );
     assert.ok(seenSignal instanceof AbortSignal, 'fetch is given an abort signal');
   } finally {
@@ -46,9 +49,9 @@ test('5sim fetch aborts hung calls and treats AbortError the same way', async ()
   }
 });
 
-test('5sim fetch defaults to an 8s abort so bootstrap cannot hang forever', () => {
-  assert.match(fivesimSource, /timeoutMs = 8000/);
-  assert.match(fivesimSource, /AbortSignal\.timeout/);
+test('5sim fetch defaults to a 10s abort so bootstrap cannot hang forever', () => {
+  assert.match(fivesimSource, /timeoutMs = 10_000/);
+  assert.match(fivesimSource, /const timer = setTimeout\(\(\) => controller\.abort\(\), timeoutMs\);/);
   assert.match(fivesimSource, /err\?\.name === 'AbortError' \|\| err\?\.name === 'TimeoutError'/);
 });
 

@@ -272,7 +272,7 @@ test('custom passwords of any length work, exactly as typed, and are never echoe
     assert.equal((await signIn(env, 'desk@example.com', near, { ip: `192.0.2.${++ipCounter}` })).status, 401, near);
   }
 
-  // Short passwords are allowed (the UI warns); a single character still has to match.
+  // Short passwords are allowed; a single character still has to match.
   await createLogin(env, { email: 'short@example.com', password: 'x9' });
   assert.equal((await signIn(env, 'short@example.com', 'x9')).status, 200);
   assert.equal((await signIn(env, 'short@example.com', 'X9', { ip: '192.0.2.200' })).status, 401);
@@ -413,4 +413,31 @@ test('sign-out clears both the customer and the admin cookie', async () => {
   const cookies = response.headers.getSetCookie();
   assert.ok(cookies.some((c) => /^av_session=;/.test(c) && /Max-Age=0/.test(c)));
   assert.ok(cookies.some((c) => /^av_admin=;/.test(c) && /Path=\/api;/.test(c) && /Max-Age=0/.test(c)));
+});
+
+test('an existing login can be given any new password, keeping its name and expiry', async () => {
+  const env = setup();
+  const google = await googleCookie(env);
+  const made = await createLogin(env, { email: 'desk2@example.com', label: 'Desk', expiresInDays: 30, password: 'first-password' });
+  const id = made.login.id;
+
+  // Any password the admin wants, even a short one, with no warning gate.
+  const short = await admin(env, { action: 'changeAdminPassword', id, password: 'ab1' }, google);
+  assert.equal(short.status, 200, JSON.stringify(short.data));
+  assert.equal(short.data.custom, true);
+  assert.equal(short.data.password, null, 'a typed password is never sent back');
+  assert.equal(short.data.login.label, 'Desk');
+  assert.equal(short.data.login.expiresAt, made.login.expiresAt, 'expiry unchanged');
+  assert.equal((await signIn(env, 'desk2@example.com', 'first-password', { ip: '198.51.100.1' })).status, 401, 'old password stops working');
+  assert.equal((await signIn(env, 'desk2@example.com', 'ab1', { ip: '198.51.100.2' })).status, 200);
+
+  // Blank generates a strong one and shows it once.
+  const generated = await admin(env, { action: 'changeAdminPassword', id, password: '' }, google);
+  assert.equal(generated.data.custom, false);
+  assert.match(generated.data.password, /^[a-km-np-z2-9]{5}(-[a-km-np-z2-9]{5}){3}$/);
+
+  // Only Google admins may change it, and limits still apply.
+  assert.equal((await admin(env, { action: 'changeAdminPassword', id, password: 'x' }, '')).status, 401);
+  assert.equal((await admin(env, { action: 'changeAdminPassword', id, password: '   ' }, google)).status, 400);
+  assert.equal((await admin(env, { action: 'changeAdminPassword', id: 'nope', password: 'x' }, google)).status, 404);
 });

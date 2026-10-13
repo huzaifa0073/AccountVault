@@ -224,29 +224,73 @@
     : null;
   $: canBuyNumber = ownerBypass || creditBalance > 0;
 
-  async function adminApi(action, payload = {}) {
+  /** Last body per read request, so a 304 "unchanged" still returns real data. */
+  const adminBodies = new Map();
+  const ADMIN_TIMEOUT_MS = 20_000;
+
+  async function adminFetch(action, payload, { useEtag }) {
     const cacheKey = `${action}:${JSON.stringify(payload)}`;
     const headers = { 'content-type': 'application/json' };
-    if (ADMIN_READ_ACTIONS.has(action) && adminEtags.has(cacheKey)) {
+    if (useEtag && ADMIN_READ_ACTIONS.has(action) && adminEtags.has(cacheKey) && adminBodies.has(cacheKey)) {
       headers['if-none-match'] = adminEtags.get(cacheKey);
     }
-    const response = await fetch('/api/admin', {
-      method: 'POST',
-      headers,
-      credentials: 'same-origin',
-      body: JSON.stringify({ action, ...payload })
-    });
-    const etag = response.headers.get('etag');
-    if (etag) adminEtags.set(cacheKey, etag);
-    if (response.status === 304) return { ok: true, unchanged: true };
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      const err = new Error(data.error || 'Admin request failed.');
-      err.status = response.status;
-      err.code = data.code;
+    // No request may hang the dashboard: give up after 20s with a clear error.
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), ADMIN_TIMEOUT_MS);
+    let response;
+    try {
+      response = await fetch('/api/admin', {
+        method: 'POST',
+        headers,
+        credentials: 'same-origin',
+        body: JSON.stringify({ action, ...payload }),
+        signal: controller.signal
+      });
+    } catch (cause) {
+      const err = new Error(
+        controller.signal.aborted ? 'The server took too long to answer. Try again.' : 'Could not reach LoginScout. Check your connection.'
+      );
+      err.status = 0;
+      err.code = controller.signal.aborted ? 'timeout' : 'network';
+      err.cause = cause;
       throw err;
+    } finally {
+      clearTimeout(timer);
     }
-    return data;
+    return { response, cacheKey };
+  }
+
+  async function adminApi(action, payload = {}) {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const { response, cacheKey } = await adminFetch(action, payload, { useEtag: attempt === 0 });
+      const etag = response.headers.get('etag');
+      if (response.status === 304) {
+        const body = adminBodies.get(cacheKey);
+        if (body) return { ...body, unchanged: true };
+        continue; // Lost our copy: ask again without If-None-Match.
+      }
+      const data = await response.json().catch(() => ({}));
+      if (response.status === 429 && attempt === 0) {
+        // Rare backstop limit: wait the few seconds the server asks for, once.
+        const wait = Math.min(Math.max(Number(data.retryAfter || response.headers.get('retry-after')) || 2, 1), 5);
+        await new Promise((resolve) => setTimeout(resolve, wait * 1000));
+        continue;
+      }
+      if (!response.ok) {
+        const err = new Error(
+          response.status === 429 ? 'The admin dashboard is busy. Give it a few seconds and try again.' : data.error || 'Admin request failed.'
+        );
+        err.status = response.status;
+        err.code = data.code;
+        throw err;
+      }
+      if (ADMIN_READ_ACTIONS.has(action)) {
+        if (etag) adminEtags.set(cacheKey, etag);
+        adminBodies.set(cacheKey, data);
+      }
+      return data;
+    }
+    throw Object.assign(new Error('Admin request failed. Try again.'), { status: 0 });
   }
 
   function prettySlug(value) {
@@ -310,44 +354,64 @@
     }
   }
 
+  /** GET with a time limit, so the access check itself can never hang the page. */
+  async function getJson(url, timeoutMs = ADMIN_TIMEOUT_MS) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const response = await fetch(url, { credentials: 'same-origin', signal: controller.signal });
+      return { ok: response.ok, status: response.status, data: await response.json().catch(() => ({})) };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   async function bootstrap() {
     phase = 'loading';
     error = '';
+    let me;
     try {
       // Ask the admin API directly: it accepts a Google admin or an emergency email + password login.
-      const me = await fetch('/api/admin', { credentials: 'same-origin' }).then(async (r) => ({
-        ok: r.ok,
-        status: r.status,
-        data: await r.json().catch(() => ({}))
-      }));
-      if (!me.ok) {
-        const session = await fetch('/api/auth/session', { credentials: 'same-origin' })
-          .then((r) => r.json())
-          .catch(() => ({}));
-        phase = me.status === 403 ? 'forbidden' : 'need_auth';
-        error = me.status === 403 ? me.data?.error || 'Admin access denied.' : '';
-        adminEmail = session?.email || '';
+      me = await getJson('/api/admin');
+    } catch {
+      phase = 'error';
+      error = 'Could not reach the admin server. Check your connection and try again.';
+      return;
+    }
+    if (!me.ok) {
+      if (me.status !== 401 && me.status !== 403) {
+        phase = 'error';
+        error = me.data?.error || 'Admin is temporarily unavailable. Try again in a minute.';
         return;
       }
-      adminEmail = me.data.email || '';
-      adminName = me.data.name || '';
-      adminDelegated = Boolean(me.data.delegated);
-      mailboxOwner = adminEmail;
-      await reload({ seedMailboxes: true });
-      await Promise.all([loadNumbers(), loadSharedAccounts().catch(() => {})]);
-      const numbers = new URLSearchParams(window.location.search).get('numbers');
-      if (numbers === 'success') {
-        notice = 'Credit purchase complete. Balance updates after Stripe webhook.';
-        await loadCredits().catch(() => {});
-        window.history.replaceState({}, '', '/admin');
-      } else if (numbers === 'cancelled') {
-        notice = 'Credit checkout cancelled.';
-        window.history.replaceState({}, '', '/admin');
-      }
-      phase = 'ready';
-    } catch (err) {
-      phase = 'error';
-      error = err?.message || 'Could not load admin dashboard.';
+      const session = await getJson('/api/auth/session', 8_000).catch(() => ({ data: {} }));
+      phase = me.status === 403 ? 'forbidden' : 'need_auth';
+      error = me.status === 403 ? me.data?.error || 'Admin access denied.' : '';
+      adminEmail = session?.data?.email || '';
+      return;
+    }
+    adminEmail = me.data.email || '';
+    adminName = me.data.name || '';
+    adminDelegated = Boolean(me.data.delegated);
+    mailboxOwner = adminEmail;
+    // Access is confirmed: show the dashboard now. Each section fills in on its
+    // own, so one slow request (e.g. the 5sim catalog) can't hold the page.
+    phase = 'ready';
+    void loadDashboard();
+  }
+
+  async function loadDashboard() {
+    // reload() also loads the shared accounts.
+    await Promise.allSettled([reload({ seedMailboxes: true }), loadNumbers()]);
+    void prefetchInboxes();
+    const numbers = new URLSearchParams(window.location.search).get('numbers');
+    if (numbers === 'success') {
+      notice = 'Credit purchase complete. Balance updates after Stripe webhook.';
+      await loadCredits().catch(() => {});
+      window.history.replaceState({}, '', '/admin');
+    } else if (numbers === 'cancelled') {
+      notice = 'Credit checkout cancelled.';
+      window.history.replaceState({}, '', '/admin');
     }
   }
 
@@ -394,21 +458,74 @@
     }
   }
 
+  /** address -> last loaded mailbox, so switching back shows it instantly. */
+  const inboxCache = new Map();
+  let inboxRefreshing = false;
+
+  function rememberInbox(mailbox) {
+    const key = String(mailbox?.address || '').trim().toLowerCase();
+    if (key) inboxCache.set(key, mailbox);
+    return mailbox;
+  }
+
+  async function fetchInbox(address) {
+    const data = await adminApi('permanentInbox', { address, limit: 50 });
+    return rememberInbox(data.mailbox || { address, messages: [] });
+  }
+
   async function refreshSelectedInbox({ silent = false } = {}) {
     const next = String(selectedAddress || '').trim().toLowerCase();
     if (!next) return;
     const requestId = inboxRequest;
     try {
-      const data = await adminApi('permanentInbox', { address: next, limit: 50 });
-      if (data.unchanged) return;
+      const nextInbox = await fetchInbox(next);
       if (requestId !== inboxRequest || !sameAddress(selectedAddress, next)) return;
-      const nextInbox = data.mailbox || { address: next, messages: [] };
       inbox = nextInbox;
       const ids = new Set((nextInbox.messages || []).map((message) => String(message.id)));
       if (selectedMessageId && !ids.has(String(selectedMessageId))) selectedMessageId = '';
     } catch (err) {
       if (silent || requestId !== inboxRequest) return;
       error = err?.message || 'Could not load inbox.';
+    }
+  }
+
+  /** Quietly load the other mailboxes once, so the first switch is instant too. */
+  let prefetched = false;
+  async function prefetchInboxes() {
+    if (prefetched) return;
+    prefetched = true;
+    for (const box of permanentMailboxes.slice(0, 8)) {
+      const address = String(box.address || '').toLowerCase();
+      if (!address || inboxCache.has(address) || !Number(box.messageCount || 0)) continue;
+      if (phase !== 'ready' || (typeof document !== 'undefined' && document.hidden)) return;
+      await fetchInbox(address).catch(() => {});
+    }
+  }
+
+  /** Server-side read state: optimistic in the UI, then saved. */
+  async function markRead({ address = '', id = '', all = false } = {}) {
+    const target = all ? '' : String(address || '').trim().toLowerCase();
+    const touches = (box) => all || sameAddress(box.address, target);
+    const clear = (mailbox) =>
+      mailbox
+        ? {
+            ...mailbox,
+            messages: (mailbox.messages || []).map((message) =>
+              !id || String(message.id) === String(id) ? { ...message, unread: false } : message
+            )
+          }
+        : mailbox;
+    if (inbox && touches(inbox)) inbox = clear(inbox);
+    for (const [key, mailbox] of inboxCache) if (touches({ address: key })) inboxCache.set(key, clear(mailbox));
+    permanentMailboxes = permanentMailboxes.map((box) =>
+      touches(box)
+        ? { ...box, unreadCount: id ? Math.max(0, Number(box.unreadCount || 0) - 1) : 0, unreadCapped: id ? box.unreadCapped : false }
+        : box
+    );
+    try {
+      await adminApi('markPermanentRead', all ? {} : { address: target, messageId: id || undefined });
+    } catch (err) {
+      error = err?.message || 'Could not mark mail as read.';
     }
   }
 
@@ -467,21 +584,30 @@
     }
     selectedAddress = next;
     selectedMessageId = '';
-    inboxLoading = true;
     if (mailView === 'sent') void loadSent(next);
-    if (!sameAddress(inbox?.address, next)) inbox = { address: next, messages: [] };
+    // Show what we already have immediately; only blank when there's nothing yet.
+    const cached = inboxCache.get(next);
+    if (cached) {
+      inbox = cached;
+      inboxLoading = false;
+      inboxRefreshing = true;
+    } else {
+      if (!sameAddress(inbox?.address, next)) inbox = { address: next, messages: [] };
+      inboxLoading = true;
+    }
     try {
-      const data = await adminApi('permanentInbox', { address: next, limit: 50 });
+      const fresh = await fetchInbox(next);
       if (requestId !== inboxRequest) return;
-      if (data.unchanged) return;
-      inbox = data.mailbox || { address: next, messages: [] };
-      selectedMessageId = '';
+      inbox = fresh;
     } catch (err) {
       if (requestId !== inboxRequest) return;
-      inbox = { address: next, messages: [] };
+      if (!cached) inbox = { address: next, messages: [] };
       error = err?.message || 'Could not load inbox.';
     } finally {
-      if (requestId === inboxRequest) inboxLoading = false;
+      if (requestId === inboxRequest) {
+        inboxLoading = false;
+        inboxRefreshing = false;
+      }
     }
   }
 
@@ -489,6 +615,7 @@
     inboxRequest += 1;
     sentRequest += 1;
     inboxLoading = false;
+    inboxRefreshing = false;
     sentLoading = false;
     inbox = null;
     selectedAddress = '';
@@ -588,12 +715,12 @@
       await adminApi('deletePermanentMessage', { messageId: message.id, address: selectedAddress });
       const remaining = (inbox?.messages || []).filter((item) => String(item.id) !== String(message.id));
       inbox = inbox
-        ? {
+        ? rememberInbox({
             ...inbox,
             messages: remaining,
             latestCode: remaining.find((item) => item.code)?.code || null,
             latestMessage: remaining[0] || null
-          }
+          })
         : null;
       if (String(selectedMessageId) === String(message.id)) selectedMessageId = '';
       permanentMailboxes = permanentMailboxes.map((box) =>
@@ -1068,7 +1195,12 @@
     permanentMailboxes = [];
     inboxRequest += 1;
     inboxLoading = false;
+    inboxRefreshing = false;
     inbox = null;
+    inboxCache.clear();
+    adminBodies.clear();
+    adminEtags.clear();
+    prefetched = false;
     selectedAddress = '';
     selectedMessageId = '';
     orders = [];
@@ -1175,6 +1307,15 @@
           <AdminPasswordSignIn idPrefix="admin-forbidden" on:signedIn={() => bootstrap()} />
         </div>
       </section>
+    {:else if phase === 'error'}
+      <section class="rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)] px-5 py-8">
+        <div class="mx-auto flex max-w-md flex-col items-center gap-3 text-center" role="alert">
+          <IconRefresh size={26} stroke={1.7} class="text-mute" />
+          <h2 class="text-[17px] font-semibold">Couldn't open the admin dashboard</h2>
+          <p class="text-[13px] text-mute">{error || 'Something went wrong. Try again.'}</p>
+          <Button on:click={() => bootstrap()}>Try again</Button>
+        </div>
+      </section>
     {:else}
       {#if error}
         <p
@@ -1247,6 +1388,7 @@
         {selectedAddress}
         {inbox}
         {inboxLoading}
+        {inboxRefreshing}
         {selectedMessageId}
         {selectedMessage}
         bind:mailboxOwner
@@ -1273,6 +1415,7 @@
         on:assign={(event) => assignMailbox(event.detail)}
         on:delete={(event) => deleteMessage(event.detail)}
         on:select={(event) => (selectedMessageId = String(event.detail || ''))}
+        on:markRead={(event) => markRead(event.detail)}
         on:copy={(event) => copyText(event.detail?.value, event.detail?.label)}
       />
 
