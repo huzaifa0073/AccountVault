@@ -77,6 +77,9 @@ export const PURGE_STEPS = Object.freeze([
   byUser('referral_codes'),
   { needs: ['referrals'], sql: 'DELETE FROM referrals WHERE referred_id = ?1 OR referrer_id = ?1' },
 
+  byUser('welcome_emails'),
+  byUser('email_opt_outs'),
+
   byUser('vault_usage'),
   byUser('vault_subscriptions'),
   byUser('vault_google_keys'),
