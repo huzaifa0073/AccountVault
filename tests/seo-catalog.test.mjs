@@ -124,6 +124,19 @@ test('footer exposes the previously orphaned integrations URL and signup tools',
   assert.match(navSource, /href: '\/compare\/loginscout-vs-receive-sms'/);
 });
 
+test('marketing footer includes a plain-text Featured on Fazier link', () => {
+  const footer = readFileSync(
+    join(dirname(fileURLToPath(import.meta.url)), '../src/lib/redesign/components/LandingFooter.svelte'),
+    'utf8'
+  );
+  const fazierLink = footer.match(/<a\b[^>]*href="https:\/\/fazier\.com"[^>]*>[\s\S]*?<\/a\s*>/);
+  assert.ok(fazierLink, 'expected a Featured on Fazier anchor');
+  assert.match(fazierLink[0], />Featured on Fazier</);
+  assert.doesNotMatch(fazierLink[0], /nofollow/i);
+  assert.doesNotMatch(fazierLink[0], /<img/i);
+  assert.doesNotMatch(fazierLink[0], /<script/i);
+});
+
 test('integrations title names the real providers', () => {
   assert.match(corePages.integrations.metaTitle, /Google sign-in, Stripe, and 5sim/);
   assert.ok(corePages.integrations.sections?.some((section) => /actually see in the product/i.test(section.heading)));
