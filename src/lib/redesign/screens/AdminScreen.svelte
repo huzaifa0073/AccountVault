@@ -14,6 +14,7 @@
   import AdminUserList from '../components/AdminUserList.svelte';
   import AdminSharedAccountCard from '../components/AdminSharedAccountCard.svelte';
   import AdminMailbox from '../components/AdminMailbox.svelte';
+  import MailboxAppearanceDialog from '../components/MailboxAppearanceDialog.svelte';
   import TempMailComposeModal from '../components/TempMailComposeModal.svelte';
   import AdminSupportSummary from '../components/support/AdminSupportSummary.svelte';
   import AdminPasswordSignIn from '../components/AdminPasswordSignIn.svelte';
@@ -90,6 +91,7 @@
   let newMailboxName = '';
   let newMailboxOwner = '';
   let deleteMailboxAddress = '';
+  let appearanceAddress = '';
   /** @type {null | { address?: string, messages?: any[], latestCode?: string }} */
   let inbox = null;
   let selectedAddress = '';
@@ -784,6 +786,26 @@
     }
   }
 
+  $: appearanceBox = appearanceAddress
+    ? permanentMailboxes.find((box) => sameAddress(box.address, appearanceAddress)) || null
+    : null;
+
+  async function saveMailboxAppearance(detail) {
+    busy = true;
+    error = '';
+    notice = '';
+    try {
+      const data = await adminApi('updateMailboxAppearance', detail);
+      permanentMailboxes = data.mailboxes || permanentMailboxes;
+      appearanceAddress = '';
+      notice = `Updated the logo for ${detail.address}.`;
+    } catch (err) {
+      error = err?.message || 'Could not save the logo.';
+    } finally {
+      busy = false;
+    }
+  }
+
   async function deleteMailbox() {
     if (!deleteMailboxAddress) return;
     busy = true;
@@ -1410,6 +1432,7 @@
           createMailboxOpen = true;
         }}
         on:deleteRequest={(event) => (deleteMailboxAddress = event.detail)}
+        on:appearanceRequest={(event) => (appearanceAddress = event.detail)}
         on:close={closeInbox}
         on:open={(event) => openInbox(event.detail)}
         on:assign={(event) => assignMailbox(event.detail)}
@@ -1449,6 +1472,13 @@
           </div>
         </form>
       </Modal>
+
+      <MailboxAppearanceDialog
+        box={appearanceBox}
+        {busy}
+        on:close={() => (appearanceAddress = '')}
+        on:save={(event) => saveMailboxAppearance(event.detail)}
+      />
 
       <Modal open={Boolean(deleteMailboxAddress)} title="Delete permanent mailbox?" subtitle="This also deletes the messages in this inbox. This cannot be undone." on:close={() => (deleteMailboxAddress = '')}>
         <p class="break-all text-[13px] font-semibold text-ink">{deleteMailboxAddress}</p>
