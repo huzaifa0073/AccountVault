@@ -204,6 +204,7 @@
     billingReady: billingReadyStore,
     billingBusy: billingBusyStore,
     billingMessage: billingMessageStore,
+    billingStatusError: billingStatusErrorStore,
     upgradeOpen: upgradeOpenStore,
     loadBillingStatus,
     resetBilling,
@@ -423,6 +424,7 @@
   $: billingReady = $billingReadyStore;
   $: billingBusy = $billingBusyStore;
   $: billingMessage = $billingMessageStore;
+  $: billingStatusError = $billingStatusErrorStore;
   $: upgradeOpen = $upgradeOpenStore;
   $: accountPanelEditing = $accountPanelEditingStore;
   $: accountEditBaseline = $accountEditBaselineStore;
@@ -1046,6 +1048,7 @@
     billingReady,
     billingBusy,
     billingMessage,
+    billingStatusError,
     upgradeOpen,
     accountPanelEditing,
     accountEditBaseline,

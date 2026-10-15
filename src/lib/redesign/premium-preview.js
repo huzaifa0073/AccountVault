@@ -12,9 +12,31 @@ import { PREMIUM_YEARLY_PRICE, PREMIUM_YEARLY_TRIAL_DAYS, formatMoney } from './
 export const PREMIUM_BURNER_MONTHLY = 1;
 
 export const PREMIUM_PREVIEW_CTA = 'Start 3-day free trial';
+export const PREMIUM_PREVIEW_LOCK_LABEL = 'Locked: Premium feature';
 
 export function isPaidVaultPlan(plan) {
   return plan === 'premium' || plan === 'pro';
+}
+
+/**
+ * Decide what the Premium feature gate should render.
+ * Billing starts as plan "free" before /api/billing/status returns, so we wait
+ * for a successful load before showing the locked trial preview. A status
+ * failure is an error with Retry — never a paywall or trial CTA.
+ *
+ * @param {{ billingReady?: boolean, billingLoading?: boolean, billingStatusError?: string, plan?: string }} [snap]
+ * @returns {'loading' | 'error' | 'live' | 'preview'}
+ */
+export function premiumFeatureGateMode({
+  billingReady = false,
+  billingLoading = false,
+  billingStatusError = '',
+  plan = 'free'
+} = {}) {
+  if (!billingReady || billingLoading) return 'loading';
+  if (String(billingStatusError || '').trim()) return 'error';
+  if (isPaidVaultPlan(plan)) return 'live';
+  return 'preview';
 }
 
 export function premiumPreviewFinePrint() {
@@ -44,9 +66,9 @@ export const BURNER_PREVIEW = Object.freeze({
 
 export const TEMP_MAIL_PREVIEW_SAMPLE = Object.freeze({
   exampleLabel: 'Example',
-  address: 'scout-demo@loginscout.com',
-  local: 'scout-demo',
-  domain: '@loginscout.com',
+  address: 'inbox@example.com',
+  local: 'inbox',
+  domain: '@example.com',
   messages: Object.freeze([
     Object.freeze({
       id: 'preview-steam',

@@ -2,16 +2,17 @@
   import { getVaultContext } from '$lib/vault-context.js';
   import AppShell from './AppShell.svelte';
   import Badge from './Badge.svelte';
+  import Button from './Button.svelte';
   import IconButton from './IconButton.svelte';
   import ImportVaultDialog from '../panels/ImportVaultDialog.svelte';
   import PaywallDialog from '../panels/PaywallDialog.svelte';
   import PremiumLockedPreview from './PremiumLockedPreview.svelte';
   import { appNav, categoryGroups, platformGroups } from '../nav.js';
-  import { IconMenu2 } from '../icons.js';
+  import { IconMenu2, IconRefresh } from '../icons.js';
   import {
     BURNER_PREVIEW_SAMPLE,
     TEMP_MAIL_PREVIEW_SAMPLE,
-    isPaidVaultPlan,
+    premiumFeatureGateMode,
     premiumPreviewFor
   } from '../premium-preview.js';
 
@@ -33,22 +34,33 @@
   $: planName = snap.currentPlan?.name || 'Free';
   $: userName = snap.currentProfileName || 'Vault';
   $: userAvatar = snap.currentProfileAvatar || '';
-  $: paidPlan = isPaidVaultPlan(snap.billing?.plan);
+  $: mode = premiumFeatureGateMode({
+    billingReady: snap.billingReady,
+    billingLoading: snap.billingLoading,
+    billingStatusError: snap.billingStatusError,
+    plan: snap.billing?.plan
+  });
   $: copy = premiumPreviewFor(feature);
   $: mailSample = TEMP_MAIL_PREVIEW_SAMPLE;
   $: burnerSample = BURNER_PREVIEW_SAMPLE;
 
   function openUpgrade() {
+    if (mode !== 'preview') return;
     vault.openUpgrade();
     paywallOpen = true;
   }
 
   function startYearlyTrial() {
+    if (mode !== 'preview') return;
     void vault.beginCheckout('premium', 'yearly');
+  }
+
+  function retryBilling() {
+    void vault.loadBillingStatus();
   }
 </script>
 
-{#if paidPlan}
+{#if mode === 'live'}
   <slot />
 {:else}
   <AppShell
@@ -81,6 +93,20 @@
       </div>
     </header>
 
+    {#if mode === 'loading'}
+      <div class="pp-status" data-premium-preview-loading role="status" aria-live="polite">
+        <span class="pp-spinner" aria-hidden="true"></span>
+        <p>Checking your plan…</p>
+      </div>
+    {:else if mode === 'error'}
+      <div class="pp-status" data-premium-preview-error>
+        <p role="alert">{snap.billingStatusError || 'Could not refresh your plan. Try again shortly.'}</p>
+        <Button variant="secondary" disabled={Boolean(snap.billingLoading)} on:click={retryBilling}>
+          <IconRefresh size={16} stroke={1.7} />
+          Retry
+        </Button>
+      </div>
+    {:else}
     <PremiumLockedPreview
       headline={copy.headline}
       body={copy.body}
@@ -127,7 +153,7 @@
               <Badge>{mailSample.exampleLabel}</Badge>
             </div>
             <div class="pp-box">
-              <span class="pp-avatar">S</span>
+              <span class="pp-avatar">{mailSample.local.slice(0, 1).toUpperCase()}</span>
               <span>
                 <strong>{mailSample.local}</strong>
                 <small>{mailSample.domain}</small>
@@ -160,23 +186,69 @@
         </div>
       {/if}
     </PremiumLockedPreview>
+    {/if}
   </AppShell>
 
-  <PaywallDialog
-    bind:open={paywallOpen}
-    reason="Private temp inbox and burner SMS are included with Premium."
-    busy={snap.billingBusy}
-    message={snap.billingMessage}
-    on:close={() => {
-      paywallOpen = false;
-      vault.closeUpgrade();
-    }}
-    on:checkout={(e) => vault.beginCheckout('premium', e.detail)}
-  />
+  {#if mode === 'preview'}
+    <PaywallDialog
+      bind:open={paywallOpen}
+      reason="Private temp inbox and burner SMS are included with Premium."
+      busy={snap.billingBusy}
+      message={snap.billingMessage}
+      on:close={() => {
+        paywallOpen = false;
+        vault.closeUpgrade();
+      }}
+      on:checkout={(e) => vault.beginCheckout('premium', e.detail)}
+    />
+  {/if}
   <ImportVaultDialog bind:open={importOpen} />
 {/if}
 
 <style>
+  .pp-status {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 32px 20px;
+    text-align: center;
+  }
+
+  .pp-status p {
+    margin: 0;
+    max-width: 36ch;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--color-ink-2);
+  }
+
+  .pp-spinner {
+    width: 22px;
+    height: 22px;
+    border: 2px solid var(--color-line);
+    border-top-color: var(--color-ink);
+    border-radius: 99px;
+    animation: pp-spin 0.8s linear infinite;
+  }
+
+  @keyframes pp-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pp-spinner {
+      animation: none;
+      border-top-color: var(--color-line);
+      background: var(--color-paper-3);
+    }
+  }
+
   .pp-mail,
   .pp-burner {
     height: 100%;

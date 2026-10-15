@@ -6,16 +6,20 @@ import { getEntitlement } from '../functions/_shared/billing.js';
 import { BURNER_MONTHLY_LIMITS } from '../functions/_shared/burner-quota.js';
 import { onRequestPost as tempMailPost } from '../functions/api/mail/temp.js';
 import { onRequestPost as burnerPost } from '../functions/api/phone/burner.js';
+import { get } from 'svelte/store';
 import { visibleAppNav } from '../src/lib/private-number-flag.js';
+import { createBillingController } from '../src/app/session/billing.js';
 import {
   BURNER_PREVIEW,
   BURNER_PREVIEW_SAMPLE,
   PREMIUM_BURNER_MONTHLY,
   PREMIUM_PREVIEW_BENEFITS,
   PREMIUM_PREVIEW_CTA,
+  PREMIUM_PREVIEW_LOCK_LABEL,
   TEMP_MAIL_PREVIEW,
   TEMP_MAIL_PREVIEW_SAMPLE,
   isPaidVaultPlan,
+  premiumFeatureGateMode,
   premiumPreviewFinePrint,
   premiumPreviewFor
 } from '../src/lib/redesign/premium-preview.js';
@@ -153,8 +157,41 @@ test('preview copy matches BURNER_MONTHLY_LIMITS and names the yearly trial hone
   assert.equal(premiumPreviewFor('temp-mail'), TEMP_MAIL_PREVIEW);
   assert.equal(premiumPreviewFor('burner'), BURNER_PREVIEW);
   assert.equal(TEMP_MAIL_PREVIEW_SAMPLE.exampleLabel, 'Example');
+  assert.equal(TEMP_MAIL_PREVIEW_SAMPLE.address, 'inbox@example.com');
+  assert.equal(TEMP_MAIL_PREVIEW_SAMPLE.domain, '@example.com');
+  assert.doesNotMatch(TEMP_MAIL_PREVIEW_SAMPLE.address, /loginscout\.com/);
   assert.equal(BURNER_PREVIEW_SAMPLE.exampleLabel, 'Example');
   assert.equal(BURNER_PREVIEW_SAMPLE.monthlyLimit, BURNER_MONTHLY_LIMITS.premium);
+  assert.equal(PREMIUM_PREVIEW_LOCK_LABEL, 'Locked: Premium feature');
+});
+
+test('the gate waits for billingReady and never previews a trial on status failure', () => {
+  assert.equal(premiumFeatureGateMode({}), 'loading');
+  assert.equal(premiumFeatureGateMode({ billingReady: false, plan: 'free' }), 'loading');
+  assert.equal(premiumFeatureGateMode({ billingReady: false, plan: 'premium' }), 'loading');
+  assert.equal(
+    premiumFeatureGateMode({ billingReady: true, billingLoading: true, plan: 'premium' }),
+    'loading'
+  );
+  assert.equal(
+    premiumFeatureGateMode({
+      billingReady: true,
+      billingStatusError: 'Could not refresh your plan. Try again shortly.',
+      plan: 'free'
+    }),
+    'error'
+  );
+  assert.equal(
+    premiumFeatureGateMode({
+      billingReady: true,
+      billingStatusError: 'Could not refresh your plan. Try again shortly.',
+      plan: 'premium'
+    }),
+    'error'
+  );
+  assert.equal(premiumFeatureGateMode({ billingReady: true, plan: 'premium' }), 'live');
+  assert.equal(premiumFeatureGateMode({ billingReady: true, plan: 'pro' }), 'live');
+  assert.equal(premiumFeatureGateMode({ billingReady: true, plan: 'free' }), 'preview');
 });
 
 test('Free users see the locked preview and never mount the live temp-mail or burner screens', () => {
@@ -171,10 +208,11 @@ test('Free users see the locked preview and never mount the live temp-mail or bu
   assert.match(burnerRoute, /PremiumFeatureGate feature="burner"/);
   assert.match(burnerRoute, /<BurnerNumberScreen \/>/);
 
-  assert.match(gate, /paidPlan = isPaidVaultPlan\(snap\.billing\?\.plan\)/);
-  assert.match(gate, /\{#if paidPlan\}[\s\S]*?<slot \/>[\s\S]*?\{:else\}/);
+  assert.match(gate, /mode = premiumFeatureGateMode\(/);
+  assert.match(gate, /\{#if mode === 'live'\}[\s\S]*?<slot \/>[\s\S]*?\{:else\}/);
   assert.match(gate, /beginCheckout\('premium', 'yearly'\)/);
   assert.match(gate, /on:checkout=\{\(e\) => vault\.beginCheckout\('premium', e\.detail\)\}/);
+  assert.match(gate, /\{#if mode === 'preview'\}[\s\S]*?<PaywallDialog/);
   assert.doesNotMatch(gate, /\/api\/mail\/temp|\/api\/phone\/burner|\/api\/mail\/free/);
   assert.doesNotMatch(gate, /tempMailApi|burnerApi|action: 'create'|action: 'claim'|action: 'buy'|action: 'bootstrap'|action: 'products'/);
   assert.doesNotMatch(overlay, /\/api\/mail\/temp|\/api\/phone\/burner|fetch\(/);
@@ -184,13 +222,36 @@ test('Free users see the locked preview and never mount the live temp-mail or bu
   assert.match(overlay, /: ctaLabel\}/);
   assert.match(overlay, /Example preview — not a real inbox or number/);
   assert.match(overlay, /filter: blur/);
+  assert.match(overlay, /prefers-reduced-motion: reduce/);
+  assert.match(overlay, /filter: none/);
+  assert.match(overlay, /aria-label=\{PREMIUM_PREVIEW_LOCK_LABEL\}/);
   assert.match(overlay, /premiumPreviewFinePrint/);
   assert.match(overlay, /\{finePrint\}/);
   assert.match(gate, /\{mailSample\.exampleLabel\}/);
   assert.match(gate, /\{mailSample\.local\}/);
   assert.match(gate, /\{burnerSample\.phone\}/);
-  assert.match(previewJs, /scout-demo@loginscout\.com/);
+  assert.match(previewJs, /inbox@example\.com/);
+  assert.doesNotMatch(previewJs, /scout-demo@loginscout\.com|@loginscout\.com/);
   assert.match(previewJs, /\+1 \(555\) 010-0199/);
+
+  const loadingBlock = gate.slice(
+    gate.indexOf("mode === 'loading'"),
+    gate.indexOf("{:else if mode === 'error'}")
+  );
+  const errorBlock = gate.slice(
+    gate.indexOf("{:else if mode === 'error'}"),
+    gate.indexOf('<PremiumLockedPreview')
+  );
+  assert.match(loadingBlock, /data-premium-preview-loading/);
+  assert.match(loadingBlock, /Checking your plan/);
+  assert.doesNotMatch(loadingBlock, /PaywallDialog|startYearlyTrial|Retry|Start 3-day/);
+  assert.match(errorBlock, /data-premium-preview-error/);
+  assert.match(errorBlock, /retryBilling/);
+  assert.match(errorBlock, />\s*Retry\s*</);
+  assert.doesNotMatch(errorBlock, /PaywallDialog|startYearlyTrial|Start 3-day|beginCheckout/);
+  assert.match(gate, /function retryBilling\(\) \{\s*void vault\.loadBillingStatus\(\);/);
+  assert.match(gate, /if \(mode !== 'preview'\) return;\s*void vault\.beginCheckout\('premium', 'yearly'\)/);
+  assert.match(gate, /prefers-reduced-motion: reduce/);
 
   assert.match(tempScreen, /async function startSession\(\) \{\s*if \(!paidPlan\) return;/);
   assert.match(tempScreen, /if \(!paidPlan\) return;\s*if \(mailView === 'sent'\)/);
@@ -205,7 +266,7 @@ test('Premium still loads the real Temp mail and Burner screens from the same ro
   const tempScreen = read('../src/lib/redesign/screens/TempMailScreen.svelte');
   const burnerScreen = read('../src/lib/redesign/screens/BurnerNumberScreen.svelte');
 
-  assert.match(gate, /\{#if paidPlan\}\s*<slot \/>/);
+  assert.match(gate, /\{#if mode === 'live'\}\s*<slot \/>/);
   assert.match(tempRoute, /<PremiumFeatureGate feature="temp-mail">\s*<TempMailScreen \/>\s*<\/PremiumFeatureGate>/);
   assert.match(burnerRoute, /<PremiumFeatureGate feature="burner">\s*<BurnerNumberScreen \/>\s*<\/PremiumFeatureGate>/);
   assert.match(tempScreen, /tempMailApi\('create'/);
@@ -292,4 +353,102 @@ test('server-side burner 403 for Free is unchanged and does not browse or buy nu
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test('a failed billing status load records an error and does not invent a paid plan', async () => {
+  const originalFetch = globalThis.fetch;
+  const controller = createBillingController({
+    getCredentials: () => ({ username: 'preview-user', authHash: AUTH_HASH })
+  });
+  globalThis.fetch = async () =>
+    new Response(JSON.stringify({ error: 'status unavailable' }), {
+      status: 500,
+      headers: { 'content-type': 'application/json' }
+    });
+  try {
+    assert.equal(get(controller.billingReady), false);
+    assert.equal(get(controller.billingStatusError), '');
+    assert.equal(get(controller.billing).plan, 'free');
+    await controller.loadBillingStatus();
+    assert.equal(get(controller.billingReady), true);
+    assert.equal(get(controller.billingLoading), false);
+    assert.equal(get(controller.billing).plan, 'free');
+    assert.match(get(controller.billingStatusError), /Could not refresh your plan/);
+    assert.equal(
+      premiumFeatureGateMode({
+        billingReady: get(controller.billingReady),
+        billingLoading: get(controller.billingLoading),
+        billingStatusError: get(controller.billingStatusError),
+        plan: get(controller.billing).plan
+      }),
+      'error'
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('Retry can recover from a billing status failure without opening checkout', async () => {
+  const originalFetch = globalThis.fetch;
+  const controller = createBillingController({
+    getCredentials: () => ({ username: 'preview-user', authHash: AUTH_HASH })
+  });
+  let calls = 0;
+  globalThis.fetch = async (url) => {
+    calls += 1;
+    assert.match(String(url), /\/api\/billing\/status$/);
+    if (calls === 1) {
+      return new Response(JSON.stringify({ error: 'status unavailable' }), {
+        status: 500,
+        headers: { 'content-type': 'application/json' }
+      });
+    }
+    return Response.json({
+      plan: 'premium',
+      status: 'trialing',
+      limit: 100,
+      usage: 0,
+      currentPeriodEnd: null,
+      cancelAtPeriodEnd: false,
+      hasBillingAccount: true
+    });
+  };
+  try {
+    await controller.loadBillingStatus();
+    assert.equal(
+      premiumFeatureGateMode({
+        billingReady: get(controller.billingReady),
+        billingStatusError: get(controller.billingStatusError),
+        plan: get(controller.billing).plan
+      }),
+      'error'
+    );
+    await controller.loadBillingStatus();
+    assert.equal(get(controller.billingStatusError), '');
+    assert.equal(get(controller.billing).plan, 'premium');
+    assert.equal(
+      premiumFeatureGateMode({
+        billingReady: get(controller.billingReady),
+        billingLoading: get(controller.billingLoading),
+        billingStatusError: get(controller.billingStatusError),
+        plan: get(controller.billing).plan
+      }),
+      'live'
+    );
+    assert.equal(calls, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('the locked preview does not import checkout, auth, Stripe, or vault crypto', () => {
+  const gate = read('../src/lib/redesign/components/PremiumFeatureGate.svelte');
+  const overlay = read('../src/lib/redesign/components/PremiumLockedPreview.svelte');
+  const previewJs = read('../src/lib/redesign/premium-preview.js');
+  const billing = read('../src/app/session/billing.js');
+  for (const source of [gate, overlay, previewJs, billing]) {
+    assert.doesNotMatch(source, /functions\/api\/billing\/checkout|vault crypto|from '\.\/crypto|Stripe\(/);
+  }
+  assert.match(billing, /billingStatusError\.set\(text\)/);
+  assert.match(billing, /billingStatusError\.set\(''\)/);
 });

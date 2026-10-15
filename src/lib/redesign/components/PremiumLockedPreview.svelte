@@ -1,7 +1,12 @@
 <script>
   import Button from './Button.svelte';
   import { IconLock } from '../icons.js';
-  import { PREMIUM_PREVIEW_BENEFITS, PREMIUM_PREVIEW_CTA, premiumPreviewFinePrint } from '../premium-preview.js';
+  import {
+    PREMIUM_PREVIEW_BENEFITS,
+    PREMIUM_PREVIEW_CTA,
+    PREMIUM_PREVIEW_LOCK_LABEL,
+    premiumPreviewFinePrint
+  } from '../premium-preview.js';
 
   export let headline = '';
   export let body = '';
@@ -21,7 +26,7 @@
   </div>
   <div class="pp-veil" aria-hidden="true"></div>
   <section class="pp-card" aria-labelledby="pp-headline" data-premium-preview-card>
-    <span class="pp-lock" aria-hidden="true">
+    <span class="pp-lock" role="img" aria-label={PREMIUM_PREVIEW_LOCK_LABEL}>
       <IconLock size={18} stroke={1.8} />
     </span>
     <h2 id="pp-headline">{headline}</h2>
@@ -165,5 +170,12 @@
     font-size: 12px;
     line-height: 1.45;
     color: var(--color-mute);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pp-sample {
+      filter: none;
+      transform: none;
+    }
   }
 </style>
