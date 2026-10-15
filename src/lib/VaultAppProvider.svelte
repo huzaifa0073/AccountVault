@@ -14,7 +14,8 @@
   import SalesAssistant from './redesign/components/SalesAssistant.svelte';
   import {
     ACCOUNT_LIMIT_CHECKOUT_INTERVAL,
-    ACCOUNT_LIMIT_CHECKOUT_PLAN
+    ACCOUNT_LIMIT_CHECKOUT_PLAN,
+    isConfirmedFreeAtLimit
   } from '../app/session/account-limit.js';
   import {
     applyAppearanceToElement,
@@ -212,6 +213,7 @@
     billingMessage: billingMessageStore,
     upgradeOpen: upgradeOpenStore,
     accountLimitPromptOpen: accountLimitPromptOpenStore,
+    billingStatusError: billingStatusErrorStore,
     loadBillingStatus,
     resetBilling,
     openUpgrade,
@@ -432,6 +434,7 @@
   $: billingMessage = $billingMessageStore;
   $: upgradeOpen = $upgradeOpenStore;
   $: accountLimitPromptOpen = $accountLimitPromptOpenStore;
+  $: billingStatusError = $billingStatusErrorStore;
   $: accountPanelEditing = $accountPanelEditingStore;
   $: accountEditBaseline = $accountEditBaselineStore;
   $: editorCredentialError = $editorCredentialErrorStore;
@@ -629,7 +632,13 @@
   $: platformMenuCaption = platformQuery.trim() ? 'Matching results' : 'Popular platforms';
   $: currentPlan = PLAN_DETAILS[billing.plan] ?? PLAN_DETAILS.free;
   $: accountLimit = billing.limit === null ? Infinity : Number(billing.limit ?? currentPlan.limit ?? 5);
-  $: atAccountLimit = Number.isFinite(accountLimit) && accounts.length >= accountLimit;
+  $: atAccountLimit = isConfirmedFreeAtLimit({
+    billingReady,
+    plan: billing.plan,
+    status: billing.status,
+    limit: billing.limit === null ? null : accountLimit,
+    accountCount: accounts.length
+  });
   $: accountAllowanceLabel = Number.isFinite(accountLimit)
     ? `${accounts.length} of ${accountLimit}`
     : `${accounts.length} unlimited`;
@@ -892,7 +901,7 @@
 
     const existing = get(accountsStore);
     let room = Infinity;
-    if (respectLimit && Number.isFinite(accountLimit)) {
+    if (respectLimit && billingReady && Number.isFinite(accountLimit)) {
       room = Math.max(0, accountLimit - existing.length);
       if (room <= 0) {
         openUpgrade('account_limit');
@@ -1056,6 +1065,7 @@
     billingMessage,
     upgradeOpen,
     accountLimitPromptOpen,
+    billingStatusError,
     accountPanelEditing,
     accountEditBaseline,
     editorCredentialError,

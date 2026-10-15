@@ -70,6 +70,7 @@ function createController(overrides = {}) {
     openUpgrade: (reason) => {
       overrides.upgraded = true;
       overrides.upgradeReason = reason;
+      return true;
     },
     tick: async () => {},
     getAddPanelElement: () => undefined,
@@ -267,6 +268,60 @@ test('addAccount opens the upgrade prompt when the API rejects with account_limi
   assert.equal(harness.overrides.upgradeReason, 'account_limit');
   assert.equal(credentialError, '', 'bare save error is not shown; the upgrade prompt is');
   assert.equal(saveCalls, 2, 'rewinds the local vault after the rejected extra account');
+});
+
+test('account_limit rewind keeps concurrent edits to other accounts', async () => {
+  const existing = {
+    id: 'acct-1',
+    gameName: 'Roblox',
+    loginEmail: 'old@example.com',
+    password: 'secret'
+  };
+  let accounts = [existing];
+  const snapshots = [];
+  const limitError = Object.assign(new Error('Your free plan allows 5 accounts.'), {
+    code: 'account_limit'
+  });
+  let saveCalls = 0;
+  let upgraded = false;
+  const harness = createController({
+    accounts: [existing],
+    deps: {
+      getAccounts: () => accounts,
+      setAccounts: (next) => {
+        accounts = next;
+      },
+      saveAccounts: async (next) => {
+        saveCalls += 1;
+        if (saveCalls === 1) {
+          accounts = next.map((account) =>
+            account.id === 'acct-1' ? { ...account, notes: 'edited while saving' } : account
+          );
+          throw limitError;
+        }
+        snapshots.push(next);
+        accounts = next;
+        return { ok: true };
+      },
+      openUpgrade: (reason) => {
+        upgraded = true;
+        return reason === 'account_limit';
+      }
+    }
+  });
+  const ok = await harness.controller.addAccount();
+  assert.equal(ok, false);
+  assert.equal(upgraded, true);
+  assert.equal(accounts.length, 1);
+  assert.equal(accounts[0].id, 'acct-1');
+  assert.equal(accounts[0].notes, 'edited while saving');
+  assert.equal(snapshots.length, 1);
+  assert.equal(snapshots[0].length, 1);
+  assert.equal(snapshots[0][0].notes, 'edited while saving');
+  assert.equal(
+    snapshots[0].some((account) => account.gameName === 'Steam'),
+    false
+  );
 });
 
 test('addAccount keeps the form open and reports failure when save throws', async () => {

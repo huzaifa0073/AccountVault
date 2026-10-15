@@ -148,7 +148,14 @@
   // Heads-up before the free limit surprises someone: at 1 spot left, then when full.
   // Premium holds 100, so only smaller plans get it. Dismissal lasts for the session.
   $: spotsLeft = accountLimit - vaultAccounts.length;
-  $: capacityNudge = accountLimit < 100 ? (atLimit || spotsLeft <= 0 ? 'full' : spotsLeft === 1 ? 'one' : '') : '';
+  $: capacityNudge =
+    snap.billingReady && snap.billing?.plan === 'free' && accountLimit < 100
+      ? atLimit || spotsLeft <= 0
+        ? 'full'
+        : spotsLeft === 1
+          ? 'one'
+          : ''
+      : '';
   $: showCapacityNudge = Boolean(capacityNudge) && !dismissedNudges.includes(capacityNudge);
   $: scoped = accounts
     .filter((a) => (favoritesView ? a.favorite : true))
@@ -519,6 +526,24 @@
       </Button>
     </div>
   </header>
+
+  {#if snap.billingStatusError}
+    <div
+      class="mx-5 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[color-mix(in_oklab,var(--color-danger)_35%,var(--color-line))] bg-[color-mix(in_oklab,var(--color-danger)_8%,var(--color-paper))] px-4 py-3"
+      role="alert"
+      data-billing-status-error
+    >
+      <p class="min-w-0 text-[13px] text-ink">{snap.billingStatusError}</p>
+      <Button
+        variant="secondary"
+        size="sm"
+        disabled={Boolean(snap.billingLoading)}
+        on:click={() => vault.loadBillingStatus()}
+      >
+        Retry
+      </Button>
+    </div>
+  {/if}
 
   {#if checkoutError}
     <div

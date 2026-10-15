@@ -257,18 +257,24 @@ export function createAddAccountFormController(deps) {
       deps.setShowFormPassword(false);
       return true;
     } catch (error) {
-      deps.setAccounts(previousAccounts);
       if (isAccountLimitError(error)) {
-        deps.openUpgrade(ACCOUNT_LIMIT_UPGRADE_REASON);
-        deps.setSyncStatus('Your Free plan is full. Upgrade to add another account.');
-        deps.setAccountCredentialError('');
+        const withoutNew = deps.getAccounts().filter((account) => account?.id !== newAccount.id);
+        deps.setAccounts(withoutNew);
+        const prompted = deps.openUpgrade(ACCOUNT_LIMIT_UPGRADE_REASON);
+        deps.setSyncStatus(
+          prompted
+            ? 'Your Free plan is full. Upgrade to add another account.'
+            : 'Could not encrypt this account. Your form is still open—please try again.'
+        );
+        deps.setAccountCredentialError(prompted ? '' : 'Could not save this account. Please try again.');
         try {
-          await deps.saveAccounts(previousAccounts);
+          await deps.saveAccounts(withoutNew);
         } catch {
-          /* best-effort rewind of the local vault copy */
+          /* best-effort rewind of the extra account only */
         }
         return false;
       }
+      deps.setAccounts(previousAccounts);
       deps.setSyncStatus('Could not encrypt this account. Your form is still open—please try again.');
       deps.setAccountCredentialError('Could not save this account. Please try again.');
       return false;

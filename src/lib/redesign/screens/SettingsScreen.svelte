@@ -452,6 +452,23 @@
                 </p>
                 <RewardsPanel credentials={snap.mailCredentials || {}} onEarned={() => vault.loadBillingStatus?.()} />
               {:else if activeTab === 'plan'}
+                {#if snap.billingStatusError}
+                  <div
+                    class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[color-mix(in_oklab,var(--color-danger)_35%,var(--color-line))] bg-[color-mix(in_oklab,var(--color-danger)_8%,var(--color-paper))] px-4 py-3"
+                    role="alert"
+                    data-billing-status-error
+                  >
+                    <p class="min-w-0 text-[13px] text-ink">{snap.billingStatusError}</p>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={Boolean(snap.billingLoading)}
+                      on:click={() => vault.loadBillingStatus()}
+                    >
+                      Retry
+                    </Button>
+                  </div>
+                {/if}
                 <p class="mt-1 text-[13px] text-mute">
                   {#if snap.billing?.rewardOnly}
                     You have free Premium until {new Date(snap.billing.rewardUntil).toLocaleDateString()}, earned through
@@ -665,7 +682,7 @@
 <ImportVaultDialog
   bind:open={importOpen}
   on:limit={() => {
-    paywallOpen = true;
+    vault.openUpgrade('account_limit');
   }}
   on:imported={(e) => {
     if (e.detail?.kind === 'accounts' && e.detail.added) {

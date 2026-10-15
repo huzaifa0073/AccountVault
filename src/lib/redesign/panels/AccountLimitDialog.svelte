@@ -1,5 +1,5 @@
 <script>
-  import { createEventDispatcher } from 'svelte';
+  import { createEventDispatcher, tick } from 'svelte';
   import Button from '../components/Button.svelte';
   import Modal from '../components/Modal.svelte';
   import { accountLimitPromptCopy } from '../../../app/session/account-limit.js';
@@ -11,6 +11,14 @@
 
   const dispatch = createEventDispatcher();
   const copy = accountLimitPromptCopy();
+  let ctaWrap;
+
+  $: if (open) void focusCta();
+
+  async function focusCta() {
+    await tick();
+    ctaWrap?.querySelector?.('button')?.focus();
+  }
 
   function checkout() {
     dispatch('checkout', 'yearly');
@@ -28,6 +36,7 @@
     {#if message}
       <p class="mb-2.5 text-center text-[12.5px] text-danger" role="alert">{message}</p>
     {/if}
+    <div bind:this={ctaWrap}>
     <Button block size="lg" disabled={busy} on:click={checkout}>
       {#if busy}
         Opening secure checkout…
@@ -35,6 +44,7 @@
         {copy.cta}
       {/if}
     </Button>
+    </div>
     <Button class="mt-2" block variant="secondary" disabled={busy} on:click={dismiss}>
       {copy.dismiss}
     </Button>

@@ -12,15 +12,55 @@ export const ACCOUNT_LIMIT_CHECKOUT_INTERVAL = 'yearly';
 
 /**
  * True when the vault API rejected a write because the plan is full.
- * Matches `code: 'account_limit'` and the 402 Payment Required status the API uses.
+ * Only `code: 'account_limit'` counts — a bare 402 is not enough.
  * @param {unknown} error
  */
 export function isAccountLimitError(error) {
   if (!error || typeof error !== 'object') return false;
-  const code = /** @type {{ code?: unknown }} */ (error).code;
-  if (code === ACCOUNT_LIMIT_CODE) return true;
-  const status = Number(/** @type {{ status?: unknown }} */ (error).status);
-  return status === 402;
+  return /** @type {{ code?: unknown }} */ (error).code === ACCOUNT_LIMIT_CODE;
+}
+
+/**
+ * Premium, Pro, or a Stripe trial. Defaults (`plan: 'free'`) are not paid.
+ * @param {{ plan?: unknown, status?: unknown } | null | undefined} billing
+ */
+export function isPaidOrTrialingPlan(billing) {
+  const plan = String(billing?.plan || '');
+  if (plan === 'premium' || plan === 'pro') return true;
+  return String(billing?.status || '') === 'trialing';
+}
+
+/**
+ * The Free-cap prompt is only for a successfully loaded Free plan.
+ * While billing is loading or failed, the server enforces the cap.
+ * @param {boolean} billingReady
+ * @param {{ plan?: unknown, status?: unknown } | null | undefined} billing
+ */
+export function canOpenAccountLimitPrompt(billingReady, billing) {
+  if (isPaidOrTrialingPlan(billing)) return false;
+  return Boolean(billingReady) && billing?.plan === 'free';
+}
+
+/**
+ * Client-side "vault is full" — only after a successful status load on Free.
+ * @param {{
+ *   billingReady?: boolean,
+ *   plan?: unknown,
+ *   status?: unknown,
+ *   limit?: number | null,
+ *   accountCount?: number
+ * }} opts
+ */
+export function isConfirmedFreeAtLimit({
+  billingReady = false,
+  plan = 'free',
+  status = 'inactive',
+  limit = PLAN_DETAILS.free.limit,
+  accountCount = 0
+} = {}) {
+  if (!canOpenAccountLimitPrompt(billingReady, { plan, status })) return false;
+  const cap = limit === null ? Infinity : Number(limit);
+  return Number.isFinite(cap) && Number(accountCount) >= cap;
 }
 
 /**
