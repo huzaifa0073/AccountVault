@@ -1,3 +1,4 @@
+import { contentPosts } from '../../content/blog/index.js';
 /**
  * Marketing copy and fixtures for the landing + blog.
  *
@@ -126,7 +127,8 @@ export const testimonials = [
   }
 ];
 
-export const blogPosts = [
+/** Original hand-written posts; their bodies live in blogBodies below. */
+const legacyBlogPosts = [
   {
     slug: 'organize-gaming-logins',
     title: 'How to organize gaming logins without a messy spreadsheet',
@@ -248,6 +250,9 @@ export const blogPosts = [
     ]
   }
 ];
+
+/** Every blog post, newest first: data-driven posts (src/content/blog) then the originals. */
+export const blogPosts = [...contentPosts, ...legacyBlogPosts].sort((a, b) => b.date.localeCompare(a.date));
 
 /** @param {string} slug */
 export function getBlogPost(slug) {
