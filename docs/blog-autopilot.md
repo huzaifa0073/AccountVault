@@ -14,6 +14,8 @@ that penalty hits the whole site.
    `https://suggestqueries.google.com/complete/search?client=firefox&hl=en&q=<seed>`
    Seeds that work: "steam guard", "epic games 2fa", "roblox account hacked",
    "discord account hacked", "how to keep track of passwords", "<game> account".
+   If the sandbox blocks that endpoint, use WebSearch for the seed and take real
+   questions from "People also ask" and forum thread titles. Say which you used in the PR.
 3. Reject a keyword when:
    - an existing page already answers it (check `src/lib/seo-catalog.js` and `/guides`,
      `/how-to-recover-a-hacked-*`, `/how-to-make-a-*` pages)
@@ -28,6 +30,10 @@ Read the platform's official help pages for anything factual (Steam Support,
 Epic, Riot, Roblox, Discord, Microsoft, Sony, Nintendo). Never invent steps,
 numbers, wait times or policies. If a detail varies or you are not sure, say so
 plainly or leave it out.
+
+If the sandbox cannot fetch the official pages directly, use WebSearch limited
+to the official domain (for example `allowed_domains: ["help.steampowered.com"]`)
+and only use facts quoted in those results. List the pages in the PR body.
 
 ## 3. Write the post
 
@@ -58,7 +64,9 @@ npm test                                     # includes the quality gate (tests/
 npm run build                                # includes seo-check
 ```
 
-Fix anything the gate reports. Do not weaken or skip the gate. Then mark the
+Fix anything the gate reports. Do not weaken or skip the gate. The build
+regenerates `static/sitemap.xml`; do not commit it (restore it with
+`git checkout -- static/sitemap.xml`). Then mark the
 backlog row `published` with the date and slug, commit on a branch, open a PR
 titled `Blog: <title>`, and merge it once checks pass. Merging to master deploys
 production. The ops worker sends the new URL to IndexNow the next morning.

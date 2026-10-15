@@ -7,7 +7,7 @@
  * devDependencies; WebP is encoded in the page's canvas, so no extra tools.
  * Run `npx playwright install chromium` once if the browser is missing.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
@@ -37,7 +37,36 @@ h1 { position: absolute; left: 90px; top: 256px; width: 980px; font-size: 76px; 
 .mascot { position: absolute; right: -20px; bottom: -10px; width: 560px; filter: drop-shadow(0 30px 60px rgba(0,0,0,.55)); }
 `;
 
-const browser = await chromium.launch();
+/**
+ * Launch Playwright's own browser, or fall back to any Chromium already on the
+ * machine. Sandboxes often ship a different browser build than the installed
+ * playwright package expects, and the image does not care which build draws it.
+ */
+async function launchBrowser() {
+  try {
+    return await chromium.launch();
+  } catch (error) {
+    const roots = [process.env.PLAYWRIGHT_BROWSERS_PATH, '/opt/pw-browsers', join(process.env.HOME || '', '.cache/ms-playwright')].filter(Boolean);
+    const candidates = [];
+    for (const dir of roots) {
+      if (!existsSync(dir)) continue;
+      for (const name of readdirSync(dir)) {
+        candidates.push(
+          join(dir, name, 'chrome-headless-shell-linux64/chrome-headless-shell'),
+          join(dir, name, 'chrome-linux/headless_shell'),
+          join(dir, name, 'chrome-linux/chrome'),
+          join(dir, name, 'chrome-linux64/chrome')
+        );
+      }
+    }
+    const executablePath = candidates.find((p) => existsSync(p));
+    if (!executablePath) throw error;
+    console.warn(`Playwright browser missing; using ${executablePath}`);
+    return chromium.launch({ executablePath });
+  }
+}
+
+const browser = await launchBrowser();
 const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
 for (const slug of slugs) {
   const mod = await import(pathToFileURL(join(root, 'src/content/blog', `${slug}.js`)).href);
