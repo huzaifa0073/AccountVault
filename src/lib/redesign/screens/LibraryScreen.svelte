@@ -359,8 +359,7 @@
 
   function openAdd(prefill = null) {
     if (atLimit) {
-      vault.openUpgrade();
-      paywallOpen = true;
+      vault.openUpgrade('account_limit');
       return;
     }
     formMode = 'add';
@@ -425,6 +424,10 @@
         const savedOk = await vault.addAccount();
         const err = get(vault.accountCredentialError) || get(vault.platformFieldError);
         if (savedOk === false || err) {
+          if (get(vault.state)?.accountLimitPromptOpen || atLimit) {
+            formOpen = false;
+            return;
+          }
           flash(err || 'Could not save this account. Please try again.');
           return;
         }
@@ -708,7 +711,7 @@
 <ImportVaultDialog
   bind:open={importOpen}
   on:limit={() => {
-    paywallOpen = true;
+    vault.openUpgrade('account_limit');
   }}
   on:imported={(e) => {
     if (e.detail?.kind === 'accounts' && e.detail.added) {

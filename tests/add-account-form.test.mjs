@@ -67,8 +67,9 @@ function createController(overrides = {}) {
     },
     setSyncStatus: () => {},
     getAtAccountLimit: () => atLimit,
-    openUpgrade: () => {
+    openUpgrade: (reason) => {
       overrides.upgraded = true;
+      overrides.upgradeReason = reason;
     },
     tick: async () => {},
     getAddPanelElement: () => undefined,
@@ -126,8 +127,19 @@ test('openAddAccountPanel at the plan limit opens upgrade instead of the form', 
   const harness = createController({ atLimit: true });
   await harness.controller.openAddAccountPanel();
   assert.equal(harness.overrides.upgraded, true);
+  assert.equal(harness.overrides.upgradeReason, 'account_limit');
   assert.notEqual(harness.overrides.opened, true);
   assert.equal(harness.showAddPanel, false);
+});
+
+test('addAccount at the plan limit opens upgrade and does not save', async () => {
+  const harness = createController({ atLimit: true });
+  const ok = await harness.controller.addAccount();
+  assert.equal(ok, false);
+  assert.equal(harness.overrides.upgraded, true);
+  assert.equal(harness.overrides.upgradeReason, 'account_limit');
+  assert.equal(harness.accounts.length, 0);
+  assert.equal(harness.savedSnapshots.length, 0);
 });
 
 test('addAccount persists a new account and it remains in the in-memory vault', async () => {
@@ -227,6 +239,34 @@ test('addAccount stores recovery notes without requiring a Premium mailbox', asy
   assert.equal(accounts[0].recovery, 'backup@example.com · authenticator in vault MFA');
   assert.equal(accounts[0].notes, 'Keep this alt even on Free');
   assert.equal(savedSnapshots.length, 1);
+});
+
+test('addAccount opens the upgrade prompt when the API rejects with account_limit', async () => {
+  const limitError = Object.assign(new Error('Your free plan allows 5 accounts. Upgrade to add another account.'), {
+    code: 'account_limit',
+    status: 402
+  });
+  let credentialError = 'stale';
+  let saveCalls = 0;
+  const harness = createController({
+    deps: {
+      saveAccounts: async () => {
+        saveCalls += 1;
+        if (saveCalls === 1) throw limitError;
+        return { ok: true };
+      },
+      setAccountCredentialError: (value) => {
+        credentialError = value;
+      }
+    }
+  });
+  const ok = await harness.controller.addAccount();
+  assert.equal(ok, false);
+  assert.equal(harness.accounts.length, 0);
+  assert.equal(harness.overrides.upgraded, true);
+  assert.equal(harness.overrides.upgradeReason, 'account_limit');
+  assert.equal(credentialError, '', 'bare save error is not shown; the upgrade prompt is');
+  assert.equal(saveCalls, 2, 'rewinds the local vault after the rejected extra account');
 });
 
 test('addAccount keeps the form open and reports failure when save throws', async () => {

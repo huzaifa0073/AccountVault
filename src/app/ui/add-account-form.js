@@ -14,6 +14,7 @@ import {
   clearPlatformSelectionForm
 } from '../platform-form.js';
 import { parseAccountTags, serializeAccountTags } from '../tags.js';
+import { ACCOUNT_LIMIT_UPGRADE_REASON, isAccountLimitError } from '../session/account-limit.js';
 
 const EMPTY_FORM_SECTIONS = Object.freeze({ linked: false, links: false, recovery: false });
 
@@ -42,7 +43,7 @@ const EMPTY_FORM_SECTIONS = Object.freeze({ linked: false, links: false, recover
  *   setSelectedId: (id: string) => void,
  *   setSyncStatus: (status: string) => void,
  *   getAtAccountLimit: () => boolean,
- *   openUpgrade: () => void,
+ *   openUpgrade: (reason?: string) => void,
  *   tick: () => Promise<void>,
  *   getAddPanelElement: () => HTMLElement | undefined,
  *   getShowAddPanel: () => boolean,
@@ -189,7 +190,7 @@ export function createAddAccountFormController(deps) {
   async function addAccount() {
     if (deps.getAccountCreateBusy()) return false;
     if (deps.getAtAccountLimit()) {
-      deps.openUpgrade();
+      deps.openUpgrade(ACCOUNT_LIMIT_UPGRADE_REASON);
       return false;
     }
 
@@ -255,8 +256,19 @@ export function createAddAccountFormController(deps) {
       deps.setAccountCredentialError('');
       deps.setShowFormPassword(false);
       return true;
-    } catch {
+    } catch (error) {
       deps.setAccounts(previousAccounts);
+      if (isAccountLimitError(error)) {
+        deps.openUpgrade(ACCOUNT_LIMIT_UPGRADE_REASON);
+        deps.setSyncStatus('Your Free plan is full. Upgrade to add another account.');
+        deps.setAccountCredentialError('');
+        try {
+          await deps.saveAccounts(previousAccounts);
+        } catch {
+          /* best-effort rewind of the local vault copy */
+        }
+        return false;
+      }
       deps.setSyncStatus('Could not encrypt this account. Your form is still open—please try again.');
       deps.setAccountCredentialError('Could not save this account. Please try again.');
       return false;
@@ -370,7 +382,7 @@ export function createAddAccountFormController(deps) {
 
   async function openAddAccountPanel(event) {
     if (deps.getAtAccountLimit()) {
-      deps.openUpgrade();
+      deps.openUpgrade(ACCOUNT_LIMIT_UPGRADE_REASON);
       return;
     }
     if (event?.currentTarget instanceof HTMLElement) deps.setAddPanelTrigger(event.currentTarget);

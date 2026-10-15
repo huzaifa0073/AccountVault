@@ -10,7 +10,12 @@
   import { identifyVaultUser, resetLogRocketSession } from './logrocket.js';
   import { LOGROCKET_APP_ID, logRocketOptions } from './logrocket-privacy.js';
   import LogoMark from './redesign/components/LogoMark.svelte';
+  import AccountLimitDialog from './redesign/panels/AccountLimitDialog.svelte';
   import SalesAssistant from './redesign/components/SalesAssistant.svelte';
+  import {
+    ACCOUNT_LIMIT_CHECKOUT_INTERVAL,
+    ACCOUNT_LIMIT_CHECKOUT_PLAN
+  } from '../app/session/account-limit.js';
   import {
     applyAppearanceToElement,
     DEFAULT_APPEARANCE,
@@ -137,7 +142,8 @@
     onUnlocked: () => billingController.loadBillingStatus(),
     onResumeOnboarding: () => resumeOnboardingIfNeeded(openOnboarding),
     onLocked: () => resetUiAfterLock(),
-    hasPendingEdits: () => accountEditor.getPendingEdits().size > 0
+    hasPendingEdits: () => accountEditor.getPendingEdits().size > 0,
+    onAccountLimit: () => billingController.openUpgrade('account_limit')
   });
 
   const {
@@ -205,6 +211,7 @@
     billingBusy: billingBusyStore,
     billingMessage: billingMessageStore,
     upgradeOpen: upgradeOpenStore,
+    accountLimitPromptOpen: accountLimitPromptOpenStore,
     loadBillingStatus,
     resetBilling,
     openUpgrade,
@@ -424,6 +431,7 @@
   $: billingBusy = $billingBusyStore;
   $: billingMessage = $billingMessageStore;
   $: upgradeOpen = $upgradeOpenStore;
+  $: accountLimitPromptOpen = $accountLimitPromptOpenStore;
   $: accountPanelEditing = $accountPanelEditingStore;
   $: accountEditBaseline = $accountEditBaselineStore;
   $: editorCredentialError = $editorCredentialErrorStore;
@@ -887,7 +895,7 @@
     if (respectLimit && Number.isFinite(accountLimit)) {
       room = Math.max(0, accountLimit - existing.length);
       if (room <= 0) {
-        openUpgrade();
+        openUpgrade('account_limit');
         return {
           ok: false,
           added: 0,
@@ -1047,6 +1055,7 @@
     billingBusy,
     billingMessage,
     upgradeOpen,
+    accountLimitPromptOpen,
     accountPanelEditing,
     accountEditBaseline,
     editorCredentialError,
@@ -1308,5 +1317,14 @@
   {/if}
   {#if !$page.url.pathname.startsWith('/admin')}
     <SalesAssistant />
+  {/if}
+  {#if isUnlocked}
+    <AccountLimitDialog
+      open={Boolean(accountLimitPromptOpen)}
+      busy={Boolean(billingBusy)}
+      message={billingMessage || ''}
+      on:close={closeUpgrade}
+      on:checkout={() => beginCheckout(ACCOUNT_LIMIT_CHECKOUT_PLAN, ACCOUNT_LIMIT_CHECKOUT_INTERVAL)}
+    />
   {/if}
 </div>
