@@ -6,7 +6,8 @@
  */
 import { toBlogPost } from './format.js';
 import keepTrackOfGamingUsernamesAndPasswords from './keep-track-of-gaming-usernames-and-passwords.js';
+import steamGuardNotSendingCode from './steam-guard-not-sending-code.js';
 
-export const contentPostSources = [keepTrackOfGamingUsernamesAndPasswords];
+export const contentPostSources = [steamGuardNotSendingCode, keepTrackOfGamingUsernamesAndPasswords];
 
 export const contentPosts = contentPostSources.map(toBlogPost);
