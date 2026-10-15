@@ -7,7 +7,7 @@ published, skipped (say why).
 | Status | Keyword | Angle | Links to |
 |---|---|---|---|
 | published 2026-10-15 | how to keep track of passwords and usernames | system for every gaming login, not just passwords | /gaming-password-manager |
-| todo | steam guard not sending code | why the code does not arrive and what to check, in order | /lost-steam-guard-authenticator |
+| published 2026-10-15 (steam-guard-not-sending-code) | steam guard not sending code | why the code does not arrive and what to check, in order | /lost-steam-guard-authenticator |
 | todo | epic games 2fa loop | getting stuck in the 2FA prompt loop and how to get out | /how-to-recover-a-hacked-epic-games-account |
 | todo | fortnite account email changed to rambler.ru | what that email change means and the recovery steps | /how-to-recover-a-hacked-epic-games-account |
 | todo | discord account hacked with 2fa enabled | how tokens get stolen even with 2FA, and how to stop it | /how-to-recover-a-hacked-discord-account |
