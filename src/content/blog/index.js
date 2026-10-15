@@ -1,0 +1,12 @@
+/**
+ * Data-driven blog posts, newest first. To add a post: create <slug>.js next to
+ * this file (see format.js and docs/blog-autopilot.md), render its hero image
+ * with `node scripts/render-blog-image.mjs <slug>`, import it here, and run
+ * `npm test` (the quality gate) and `npm run build`.
+ */
+import { toBlogPost } from './format.js';
+import keepTrackOfGamingUsernamesAndPasswords from './keep-track-of-gaming-usernames-and-passwords.js';
+
+export const contentPostSources = [keepTrackOfGamingUsernamesAndPasswords];
+
+export const contentPosts = contentPostSources.map(toBlogPost);

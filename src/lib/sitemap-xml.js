@@ -7,6 +7,7 @@
  */
 
 import { SITE_URL, canonicalUrl } from './seo.js';
+import { contentPostSources } from '../content/blog/index.js';
 
 export { SITE_URL };
 export const SITEMAP_PATH = '/sitemap.xml';
@@ -106,6 +107,8 @@ export const FALLBACK_PUBLIC_PATHS = [
   '/blog/temp-mail-for-signups',
   '/blog/local-encryption-basics',
   '/blog/mfa-import-checklist',
+  // Data-driven posts (src/content/blog) join automatically, so the daily blog never misses the fallback.
+  ...contentPostSources.map((post) => `/blog/${post.slug}`),
   '/guides/organize-gaming-alt-accounts',
   '/guides/temp-email-for-game-signups',
   '/guides/burner-sms-for-game-signups'
