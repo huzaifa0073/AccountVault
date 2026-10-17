@@ -86,6 +86,7 @@ const SCHEMA = `
   CREATE TABLE burner_purchase_locks (user_id TEXT PRIMARY KEY);
   CREATE TABLE number_credits (user_id TEXT PRIMARY KEY, credits INTEGER);
   CREATE TABLE admin_number_orders (id TEXT PRIMARY KEY, user_id TEXT NOT NULL);
+  CREATE TABLE assistant_rate_limits (bucket TEXT NOT NULL, window_start INTEGER NOT NULL, count INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (bucket, window_start));
 `;
 
 const HASH = 'a'.repeat(64);
@@ -120,6 +121,7 @@ function seedUser(db, user, n) {
   run('INSERT INTO burner_purchase_locks VALUES (?)', user);
   run('INSERT INTO number_credits VALUES (?, 2)', user);
   run('INSERT INTO admin_number_orders VALUES (?, ?)', `n${n}`, user);
+  run('INSERT INTO assistant_rate_limits VALUES (?, ?, ?)', `user:${user}`, 1_700_000_000_000, 4);
 }
 
 const TABLES = [...SCHEMA.matchAll(/CREATE TABLE (\w+)/g)].map((m) => m[1]);
@@ -183,6 +185,8 @@ test('deletion cancels live subscriptions, releases the number, and erases every
   assert.deepEqual(released, ['credential:cred1', '+15550000001']);
   assert.equal(result.releasedNumbers, 1);
   assert.ok(result.rowsDeleted >= TABLES.length);
+  assert.equal(db.prepare(`SELECT COUNT(*) AS n FROM assistant_rate_limits WHERE bucket = 'user:alice'`).get().n, 0);
+  assert.equal(db.prepare(`SELECT COUNT(*) AS n FROM assistant_rate_limits WHERE bucket = 'user:bob'`).get().n, 1);
 });
 
 test('if Stripe fails nothing is released or deleted', async () => {
@@ -242,6 +246,11 @@ test('every table with a user column is covered by the purge', () => {
     }
   }
   assert.deepEqual(missing, [], 'add new user tables to PURGE_STEPS');
+
+  const assistant = PURGE_STEPS.find((step) => step.needs.includes('assistant_rate_limits'));
+  assert.ok(assistant, 'assistant_rate_limits must be in PURGE_STEPS');
+  assert.match(assistant.sql, /DELETE FROM assistant_rate_limits/);
+  assert.match(assistant.sql, /bucket = 'user:' \|\| \?1/);
 });
 
 test('the endpoint needs DELETE, a valid PIN, and a same-site origin for cookie sessions', async () => {

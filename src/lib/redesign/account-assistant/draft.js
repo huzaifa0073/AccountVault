@@ -67,6 +67,7 @@ export function buildAssistantDraft({
     phone: String(phone || '').trim(),
     burnerOrderId: String(burnerOrderId || '').trim(),
     keepInbox: Boolean(keepInbox),
+    mintedInbox: false,
     websiteUrl: officialSignupUrl(name),
     signupUrl: officialSignupUrl(name)
   };
@@ -87,17 +88,23 @@ export function publicAssistantDraft(draft = {}) {
 }
 
 export function draftToAddForm(draft) {
-  return toAddForm({
-    title: draft.platform,
-    platform: draft.platform,
-    username: draft.username,
-    email: draft.email,
-    password: draft.password,
-    category: draft.category || 'Gaming',
-    notes: draft.notes,
-    websiteUrl: draft.signupUrl || draft.websiteUrl || '',
-    status: 'Active'
-  });
+  const phone = String(draft.phone || '').trim();
+  const email = String(draft.email || '').trim() === COPY.sampleInbox ? '' : String(draft.email || '').trim();
+  return {
+    ...toAddForm({
+      title: draft.platform,
+      platform: draft.platform,
+      username: draft.username,
+      email,
+      password: draft.password,
+      category: draft.category || 'Gaming',
+      notes: draft.notes,
+      websiteUrl: draft.signupUrl || draft.websiteUrl || '',
+      status: 'Active',
+      recovery: phone
+    }),
+    allowEmptyEmail: true
+  };
 }
 
 /**

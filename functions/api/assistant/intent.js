@@ -3,16 +3,12 @@ import { resolveBillingUser } from '../../_shared/billing.js';
 import {
   clientIp,
   consumeAssistantRateLimit,
-  enhanceIntentWithAi
+  enhanceIntentWithAi,
+  hasSecretFields
 } from '../../_shared/assistant.js';
 import { applyAiIntentHint, intentRequestBody, parseAssistantIntent } from '../../../src/lib/redesign/account-assistant/intent.js';
 
 const NO_STORE = { 'cache-control': 'no-store' };
-
-function hasSecretFields(body) {
-  if (!body || typeof body !== 'object') return false;
-  return Object.prototype.hasOwnProperty.call(body, 'password') || Object.prototype.hasOwnProperty.call(body, 'vault');
-}
 
 export async function onRequestPost({ request, env }) {
   let body = {};

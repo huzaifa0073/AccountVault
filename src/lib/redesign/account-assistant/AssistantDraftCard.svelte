@@ -12,8 +12,6 @@
   export let billingBusy = '';
 
   const dispatch = createEventDispatcher();
-
-  $: emailLocked = access.showPaywall && !draft.email;
 </script>
 
 <article class="aa-card" aria-label="Review {draft.platform || 'account'} details">
@@ -48,13 +46,11 @@
 
   <label class="aa-field">
     <span>Email</span>
-    {#if emailLocked}
-      <span class="aa-value muted">{COPY.sampleInbox} · {COPY.sampleLabel}</span>
-    {:else if editing}
-      <input bind:value={draft.email} type="email" autocomplete="off" placeholder="email@example.com" />
+    {#if editing}
+      <input bind:value={draft.email} type="email" autocomplete="off" placeholder="Optional email" />
     {:else}
       <span class="aa-value">
-        <strong>{draft.email || 'Add an email to save'}</strong>
+        <strong>{draft.email || 'Optional email'}</strong>
         {#if draft.email}<CopyButton value={draft.email} label="Copy email" />{/if}
       </span>
     {/if}
@@ -93,6 +89,8 @@
     <div class="aa-lock" data-assistant-lock="E001">
       <p class="sr-only">{COPY.lockedControl}</p>
       <p>{COPY.freeInboxLock}</p>
+      <p class="aa-value muted">{COPY.sampleInbox} · {COPY.sampleLabel}</p>
+      <p class="aa-value muted">{COPY.samplePhone} · {COPY.sampleLabel}</p>
       <Button
         size="sm"
         disabled={Boolean(billingBusy)}
@@ -104,14 +102,14 @@
     </div>
   {:else if access.canMint}
     <div class="aa-mint">
-      {#if !draft.email}
-        <Button size="sm" variant="secondary" disabled={Boolean(minting)} on:click={() => dispatch('mint-inbox')}>
-          {minting === 'inbox' ? COPY.mintingInbox : COPY.mintInboxLabel}
-        </Button>
-      {:else}
+      {#if draft.mintedInbox}
         <p class="aa-note">{COPY.inboxReady}</p>
         <Button size="sm" variant="ghost" disabled={Boolean(minting)} on:click={() => dispatch('keep-inbox')}>
           {COPY.keepInboxLabel}
+        </Button>
+      {:else}
+        <Button size="sm" variant="secondary" disabled={Boolean(minting)} on:click={() => dispatch('mint-inbox')}>
+          {minting === 'inbox' ? COPY.mintingInbox : COPY.mintInboxLabel}
         </Button>
       {/if}
       {#if draft.phone}

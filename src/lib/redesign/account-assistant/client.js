@@ -86,7 +86,10 @@ export async function prepareAssistantDraft({
     mailbox = minted.mailbox;
     email = mailbox?.address || '';
   }
-  if (!email && identityEmail && isValidEmail(identityEmail)) email = identityEmail;
+  if (!email && !access?.isFree && identityEmail && isValidEmail(identityEmail)) {
+    email = identityEmail;
+  }
+  if (email === COPY.sampleInbox) email = '';
 
   return {
     draft: buildAssistantDraft({
@@ -108,7 +111,9 @@ export async function offerBurner(access, credentials, platformName, fetcher = g
 
 export async function confirmSave(vault, draft) {
   const email = String(draft?.email || '').trim();
-  if (email && !isValidEmail(email)) {
+  if (email === COPY.sampleInbox) {
+    draft = { ...draft, email: '' };
+  } else if (email && !isValidEmail(email)) {
     throw new Error(COPY.needEmail);
   }
   await saveDraftToVault(vault, draft);

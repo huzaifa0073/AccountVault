@@ -22,6 +22,7 @@
   import { keepInboxIfPaid, mintInboxIfPaid } from './mint.js';
   import { startVerificationWatch } from './watch.js';
   import { openVerificationLink } from './verify-link.js';
+  import { blankForm } from '../../../app/accounts.js';
 
   export let open = false;
 
@@ -144,7 +145,10 @@
       }
     } catch (err) {
       error = err?.message || COPY.limitPrompt;
-      if (snap.atAccountLimit) vault.openUpgrade?.();
+      if (snap.atAccountLimit || /account limit/i.test(error)) {
+        vault.openUpgrade?.();
+        vault.form?.set?.(blankForm());
+      }
       push('assistant', { kind: 'text', text: error });
     } finally {
       busy = false;
@@ -159,7 +163,7 @@
         displayName: snap.currentProfileName || ''
       });
       if (minted.mailbox?.address && draft) {
-        draft = { ...draft, email: minted.mailbox.address };
+        draft = { ...draft, email: minted.mailbox.address, mintedInbox: true };
       }
     } catch (err) {
       error = err?.message || COPY.freeInboxLock;
@@ -175,7 +179,9 @@
       const minted = await keepInboxIfPaid(access, credentials, draft.email, {
         label: draft.platform || ''
       });
-      if (minted.mailbox?.address) draft = { ...draft, email: minted.mailbox.address, keepInbox: true };
+      if (minted.mailbox?.address) {
+        draft = { ...draft, email: minted.mailbox.address, keepInbox: true, mintedInbox: true };
+      }
     } catch (err) {
       error = err?.message || COPY.freeInboxLock;
     } finally {
