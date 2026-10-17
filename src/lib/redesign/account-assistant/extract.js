@@ -66,11 +66,13 @@ export function extractVerificationCode(subject = '', body = '', html = '') {
   return '';
 }
 
+export const MAX_VERIFICATION_URL_LENGTH = 2048;
+
 export function parseHttpUrl(value) {
   const raw = String(value || '')
     .trim()
     .replace(/[),.;]+$/, '');
-  if (!raw) return null;
+  if (!raw || raw.length > MAX_VERIFICATION_URL_LENGTH) return null;
   let parsed;
   try {
     parsed = new URL(raw);
@@ -79,6 +81,7 @@ export function parseHttpUrl(value) {
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
   if (!parsed.hostname) return null;
+  if (parsed.href.length > MAX_VERIFICATION_URL_LENGTH) return null;
   return parsed;
 }
 

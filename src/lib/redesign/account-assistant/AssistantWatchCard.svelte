@@ -5,7 +5,7 @@
   import { COPY, verifyDomainNote } from './copy.js';
   import { verificationOpenPlan } from './verify-link.js';
 
-  /** @type {'locked' | 'offer' | 'watching' | 'found' | 'timeout'} */
+  /** @type {'locked' | 'offer' | 'watching' | 'found' | 'timeout' | 'error'} */
   export let phase = 'offer';
   export let draft = {};
   export let result = { emailCode: '', smsCode: '', link: '' };
@@ -68,8 +68,13 @@
       <p class="aa-fine">{domainNote}</p>
       <Button size="sm" on:click={verify}>{COPY.verifyForMe}</Button>
     {/if}
+    <p class="aa-fine">{COPY.watchFoundSaved}</p>
+  {:else if phase === 'error'}
+    <p>{COPY.watchError}</p>
+    <Button size="sm" on:click={() => dispatch('watch')}>{COPY.retryLabel}</Button>
   {:else}
     <p>{COPY.watchTimeout}</p>
+    <Button size="sm" on:click={() => dispatch('watch')}>{COPY.retryLabel}</Button>
   {/if}
 </article>
 

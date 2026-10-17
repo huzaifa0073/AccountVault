@@ -20,7 +20,7 @@
   import { COPY } from './copy.js';
   import { focusVaultAccount, markJustAdded } from './focus.js';
   import { keepInboxIfPaid, mintInboxIfPaid } from './mint.js';
-  import { startVerificationWatch } from './watch.js';
+  import { captureWatchBinding, startVerificationWatch } from './watch.js';
   import { openVerificationLink } from './verify-link.js';
   import { blankForm } from '../../../app/accounts.js';
 
@@ -85,6 +85,7 @@
   async function handleSubmit() {
     const text = input.trim();
     if (!text || busy) return;
+    stopWatch();
     input = '';
     push('user', { kind: 'text', text });
     busy = true;
@@ -126,6 +127,7 @@
 
   async function handleSave() {
     if (!draft || busy) return;
+    stopWatch();
     busy = true;
     error = '';
     try {
@@ -218,14 +220,19 @@
   function handleWatch() {
     if (!access.canMint) return;
     stopWatch();
+    const binding = captureWatchBinding({
+      accountId: savedId,
+      address: draft?.email || '',
+      orderId: draft?.burnerOrderId || ''
+    });
     watchPhase = 'watching';
     watchResult = { emailCode: '', smsCode: '', link: '' };
     push('assistant', { kind: 'watch', phase: 'watching' });
     watchStop = startVerificationWatch({
       access,
       credentials,
-      address: draft?.email || '',
-      orderId: draft?.burnerOrderId || '',
+      address: binding.address,
+      orderId: binding.orderId,
       platformUrl: draft?.signupUrl || '',
       since: savedAt,
       onFound(hit) {
@@ -237,20 +244,23 @@
         watchPhase = 'found';
         const code = hit.emailCode || hit.smsCode || '';
         const channel = hit.emailCode ? 'email' : 'sms';
-        if (savedId) {
+        if (binding.accountId) {
           try {
-            markSavedEntryVerified(vault, savedId, { code, channel, at: new Date().toISOString() });
+            markSavedEntryVerified(vault, binding.accountId, {
+              code,
+              channel,
+              at: new Date().toISOString()
+            });
           } catch {
             /* vault update is best-effort after the code is already shown */
           }
         }
         push('assistant', { kind: 'watch', phase: 'found', result: { ...watchResult } });
       },
-      onTimeout() {
-        if (watchPhase === 'watching') {
-          watchPhase = 'timeout';
-          push('assistant', { kind: 'watch', phase: 'timeout' });
-        }
+      onTimeout(info) {
+        if (watchPhase !== 'watching') return;
+        watchPhase = info?.error ? 'error' : 'timeout';
+        push('assistant', { kind: 'watch', phase: watchPhase });
       }
     });
   }

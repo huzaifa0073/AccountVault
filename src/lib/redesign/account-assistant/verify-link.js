@@ -3,12 +3,19 @@
  * Never fetch or visit the URL from a worker or this module.
  */
 
-import { hostnameOf, parseHttpUrl } from './extract.js';
+import { hostnameOf, MAX_VERIFICATION_URL_LENGTH, parseHttpUrl } from './extract.js';
 
 export function verificationOpenPlan(url) {
+  const raw = String(url || '').trim();
+  if (raw.length > MAX_VERIFICATION_URL_LENGTH) {
+    return { ok: false, href: '', domain: '', reason: 'too_long' };
+  }
   const parsed = parseHttpUrl(url);
   if (!parsed) {
     return { ok: false, href: '', domain: '', reason: 'not_http' };
+  }
+  if (parsed.href.length > MAX_VERIFICATION_URL_LENGTH) {
+    return { ok: false, href: '', domain: '', reason: 'too_long' };
   }
   return {
     ok: true,

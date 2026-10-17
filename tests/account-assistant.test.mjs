@@ -45,16 +45,24 @@ import {
   extractVerificationCode,
   isHttpUrl,
   isLoginScoutInbox,
+  MAX_VERIFICATION_URL_LENGTH,
+  parseHttpUrl,
   preferVerificationLink
 } from '../src/lib/redesign/account-assistant/extract.js';
 import { openVerificationLink, verificationOpenPlan } from '../src/lib/redesign/account-assistant/verify-link.js';
 import {
+  captureWatchBinding,
+  nextBurnerWatchDelayMs,
   nextWatchDelayMs,
   pollBurnerIfPaid,
   pollInboxIfPaid,
+  shouldPollBurner,
+  startVerificationWatch,
   startWatchLoop,
+  watchBackoffMs,
   WATCH_INTERVAL_CAP_MS,
-  WATCH_MAX_MS
+  WATCH_MAX_MS,
+  WATCH_RATE_LIMIT_MIN_MS
 } from '../src/lib/redesign/account-assistant/watch.js';
 import {
   appendVerifiedNote,
@@ -63,6 +71,7 @@ import {
 } from '../src/lib/redesign/account-assistant/verified.js';
 import { parseMailSince } from '../functions/_shared/temp-mail.js';
 import { generateStrongPassword } from '../src/app/credentials.js';
+import { normalizeAccount } from '../src/app/accounts.js';
 import { toAddForm } from '../src/lib/redesign/account-adapter.js';
 import {
   ASSISTANT_AI_MODEL,
@@ -683,6 +692,12 @@ test('Verify for me only opens http(s) links in the user browser', () => {
   assert.equal(verificationOpenPlan('javascript:alert(1)').ok, false);
   assert.equal(openVerificationLink('javascript:alert(1)', { open: () => ({}) }).opened, false);
   assert.equal(openVerificationLink('http://example.com/activate', { open: () => ({}) }).opened, true);
+  const tooLong = `https://account.roblox.com/verify?token=${'a'.repeat(MAX_VERIFICATION_URL_LENGTH)}`;
+  assert.equal(tooLong.length > MAX_VERIFICATION_URL_LENGTH, true);
+  assert.equal(parseHttpUrl(tooLong), null);
+  assert.equal(verificationOpenPlan(tooLong).ok, false);
+  assert.equal(verificationOpenPlan(tooLong).reason, 'too_long');
+  assert.equal(openVerificationLink(tooLong, { open: () => ({}) }).opened, false);
 
   const verify = read('src/lib/redesign/account-assistant/verify-link.js');
   assert.doesNotMatch(verify, /\bfetch\s*\(/);
@@ -698,73 +713,95 @@ test('Verify for me only opens http(s) links in the user browser', () => {
   assert.match(assistantUi, /COPY\.watchOfferLabel|handleWatch/);
 });
 
+async function waitUntil(predicate, label = 'condition') {
+  for (let i = 0; i < 50; i += 1) {
+    if (predicate()) return;
+    await Promise.resolve();
+  }
+  throw new Error(`timed out waiting for ${label}`);
+}
+
+function watchHarness(task, extra = {}) {
+  let now = extra.now0 ?? 1_000;
+  let hidden = false;
+  /** @type {{ id: number, fn: () => any, ms: number }[]} */
+  let timers = [];
+  let vis = null;
+  let nextId = 1;
+  const events = { timedOut: false, timeoutInfo: null, found: null, polls: [], errors: [], state: 0 };
+  const ctx = {
+    events,
+    get timers() {
+      return timers;
+    },
+    set hidden(value) {
+      hidden = value;
+    },
+    set now(value) {
+      now = value;
+    },
+    get now() {
+      return now;
+    },
+    vis() {
+      vis?.();
+    },
+    async fireLast() {
+      const timer = timers[timers.length - 1];
+      if (!timer) return;
+      await timer.fn();
+    }
+  };
+  ctx.stop = startWatchLoop((loopCtx) => task(ctx, loopCtx), {
+    now: () => now,
+    hidden: () => hidden,
+    maxMs: extra.maxMs ?? WATCH_MAX_MS,
+    setTimeoutFn(fn, ms) {
+      const id = nextId++;
+      timers.push({ id, fn, ms });
+      return id;
+    },
+    clearTimeoutFn(id) {
+      timers = timers.filter((timer) => timer.id !== id);
+    },
+    addEventListenerFn(_type, fn) {
+      vis = fn;
+    },
+    removeEventListenerFn() {
+      vis = null;
+    },
+    onTimeout(info) {
+      events.timedOut = true;
+      events.timeoutInfo = info || null;
+      events.state += 1;
+    },
+    onFound(hit) {
+      events.found = hit;
+      events.state += 1;
+    },
+    onError(error) {
+      events.errors.push(error);
+    }
+  });
+  return ctx;
+}
+
 test('watch polling uses 5s 10s 15s then 20s cap and stops after 10 minutes', async () => {
   assert.equal(nextWatchDelayMs(0), 5_000);
   assert.equal(nextWatchDelayMs(1), 10_000);
   assert.equal(nextWatchDelayMs(2), 15_000);
   assert.equal(nextWatchDelayMs(3), WATCH_INTERVAL_CAP_MS);
   assert.equal(WATCH_MAX_MS, 10 * 60 * 1000);
+  assert.equal(nextBurnerWatchDelayMs(0), 15_000);
+  assert.equal(nextBurnerWatchDelayMs(1), 30_000);
+  assert.equal(nextBurnerWatchDelayMs(2), 30_000);
+  assert.equal(shouldPollBurner(null, 0, 0), true);
+  assert.equal(shouldPollBurner(0, 14_999, 1), false);
+  assert.equal(shouldPollBurner(0, 15_000, 1), true);
+  assert.equal(shouldPollBurner(15_000, 44_999, 2), false);
+  assert.equal(shouldPollBurner(15_000, 45_000, 2), true);
 
-  function harness(task, extra = {}) {
-    let now = extra.now0 ?? 1_000;
-    let hidden = false;
-    /** @type {{ id: number, fn: () => any, ms: number }[]} */
-    let timers = [];
-    let vis = null;
-    let nextId = 1;
-    const events = { timedOut: false, found: null, polls: [] };
-    const ctx = {
-      events,
-      get timers() {
-        return timers;
-      },
-      set hidden(value) {
-        hidden = value;
-      },
-      set now(value) {
-        now = value;
-      },
-      get now() {
-        return now;
-      },
-      vis() {
-        vis?.();
-      },
-      async fireLast() {
-        const timer = timers[timers.length - 1];
-        if (!timer) return;
-        await timer.fn();
-      }
-    };
-    ctx.stop = startWatchLoop(() => task(ctx), {
-      now: () => now,
-      hidden: () => hidden,
-      maxMs: extra.maxMs ?? WATCH_MAX_MS,
-      setTimeoutFn(fn, ms) {
-        const id = nextId++;
-        timers.push({ id, fn, ms });
-        return id;
-      },
-      clearTimeoutFn(id) {
-        timers = timers.filter((timer) => timer.id !== id);
-      },
-      addEventListenerFn(_type, fn) {
-        vis = fn;
-      },
-      removeEventListenerFn() {
-        vis = null;
-      },
-      onTimeout() {
-        events.timedOut = true;
-      },
-      onFound(hit) {
-        events.found = hit;
-      }
-    });
-    return ctx;
-  }
-
-  const loop = harness((ctx) => {
+  const loop = watchHarness((ctx) => {
     ctx.events.polls.push(ctx.now);
     return { found: false };
   });
@@ -796,13 +833,13 @@ test('watch polling uses 5s 10s 15s then 20s cap and stops after 10 minutes', as
   assert.equal(loop.events.timedOut, true);
   loop.stop();
 
-  const foundLoop = harness(() => ({ found: true, emailCode: '123456' }), { now0: 0 });
+  const foundLoop = watchHarness(() => ({ found: true, emailCode: '123456' }), { now0: 0 });
   await Promise.resolve();
   assert.equal(foundLoop.events.found.emailCode, '123456');
   assert.equal(foundLoop.timers.length, 0);
   foundLoop.stop();
 
-  const unmount = harness((ctx) => {
+  const unmount = watchHarness((ctx) => {
     ctx.events.polls.push(ctx.now);
     return { found: false };
   }, { now0: 0 });
@@ -845,6 +882,182 @@ test('watch polling uses 5s 10s 15s then 20s cap and stops after 10 minutes', as
   assert.equal(burnerCalls[0].url, '/api/phone/burner');
   assert.equal(burnerCalls[0].body.action, 'check');
   assert.equal(burnerCalls[0].body.id, '5001');
+
+  const mixedCalls = [];
+  let mixedNow = 0;
+  let mixedTimers = [];
+  const lastMixedTimer = () => mixedTimers[mixedTimers.length - 1];
+  const mixedStop = startVerificationWatch({
+    access: { canMint: true },
+    credentials: { username: 'paid', authHash: AUTH_HASH },
+    address: 'night@loginscout.com',
+    orderId: '5001',
+    hidden: () => false,
+    now: () => mixedNow,
+    setTimeoutFn(fn, ms) {
+      mixedTimers.push({ fn, ms });
+      return mixedTimers.length;
+    },
+    clearTimeoutFn() {
+      mixedTimers = [];
+    },
+    addEventListenerFn() {},
+    removeEventListenerFn() {},
+    fetcher: async (url, init) => {
+      mixedCalls.push({ url: String(url), action: JSON.parse(init.body).action, t: mixedNow });
+      if (String(url).includes('mail')) {
+        return new Response(JSON.stringify({ mailbox: { messages: [] } }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ order: { id: '5001' } }), { status: 200 });
+    }
+  });
+  await waitUntil(() => lastMixedTimer(), 'first inbox poll to schedule');
+  assert.equal(mixedCalls.filter((row) => row.action === 'check').length, 1);
+  mixedNow = 5_000;
+  const firstTimer = lastMixedTimer();
+  await firstTimer.fn();
+  await waitUntil(() => lastMixedTimer() && lastMixedTimer() !== firstTimer, 'second inbox poll to schedule');
+  assert.equal(mixedCalls.filter((row) => row.action === 'check').length, 1, 'burner waits at least 15s');
+  mixedNow = 15_000;
+  const secondTimer = lastMixedTimer();
+  await secondTimer.fn();
+  await waitUntil(() => lastMixedTimer() && lastMixedTimer() !== secondTimer, 'third inbox poll to schedule');
+  assert.equal(mixedCalls.filter((row) => row.action === 'check').length, 2);
+  mixedStop();
+});
+
+test('unmount during an in-flight poll does not call onFound or update state', async () => {
+  let resolvePoll;
+  const loop = watchHarness(
+    () =>
+      new Promise((resolve) => {
+        resolvePoll = resolve;
+      }),
+    { now0: 0 }
+  );
+  await Promise.resolve();
+  assert.equal(typeof resolvePoll, 'function');
+  assert.equal(loop.events.state, 0);
+  loop.stop();
+  resolvePoll({ found: true, emailCode: '111111' });
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(loop.events.found, null);
+  assert.equal(loop.events.timedOut, false);
+  assert.equal(loop.events.errors.length, 0);
+  assert.equal(loop.events.state, 0);
+});
+
+test('saving another entry mid-watch stops the old watch and never marks the new entry', async () => {
+  const assistantUi = read('src/lib/redesign/account-assistant/AccountAssistant.svelte');
+  assert.match(assistantUi, /async function handleSubmit\(\) \{[\s\S]*?stopWatch\(\)/);
+  assert.match(assistantUi, /async function handleSave\(\) \{[\s\S]*?stopWatch\(\)/);
+  assert.match(assistantUi, /captureWatchBinding/);
+  assert.match(assistantUi, /binding\.accountId/);
+  assert.doesNotMatch(assistantUi, /markSavedEntryVerified\(vault,\s*savedId/);
+
+  let liveSavedId = 'acct-old';
+  const marked = [];
+  const ui = { phase: 'watching' };
+  const binding = captureWatchBinding({
+    accountId: liveSavedId,
+    address: 'old@loginscout.com',
+    orderId: 'ord-1'
+  });
+  let resolvePoll;
+  const stop = startWatchLoop(
+    () =>
+      new Promise((resolve) => {
+        resolvePoll = resolve;
+      }),
+    {
+      onFound() {
+        ui.phase = 'found';
+        marked.push(binding.accountId);
+        marked.push(liveSavedId);
+      },
+      onTimeout() {
+        ui.phase = 'timeout';
+      }
+    }
+  );
+  await Promise.resolve();
+  assert.equal(typeof resolvePoll, 'function');
+  stop();
+  liveSavedId = 'acct-new';
+  ui.phase = 'offer';
+  resolvePoll({ found: true, emailCode: '654321' });
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.deepEqual(marked, []);
+  assert.notEqual(ui.phase, 'found');
+  assert.equal(liveSavedId, 'acct-new');
+  assert.equal(binding.accountId, 'acct-old');
+});
+
+test('429 and network errors retry with backoff then show a timeout state with Retry', async () => {
+  assert.equal(watchBackoffMs({ status: 429 }, 0), WATCH_RATE_LIMIT_MIN_MS);
+  assert.equal(watchBackoffMs({ status: 429, retryAfter: '45' }, 0), 45_000);
+  assert.ok(watchBackoffMs(new TypeError('fetch failed'), 0) >= 10_000);
+
+  const card = read('src/lib/redesign/account-assistant/AssistantWatchCard.svelte');
+  assert.match(card, /phase === 'error'/);
+  assert.match(card, /COPY\.retryLabel/);
+  assert.match(card, /COPY\.watchFoundSaved/);
+  assert.match(card, /dispatch\('watch'\)/);
+  assert.equal(/never sent/i.test(COPY.watchFoundSaved), false);
+  assert.match(COPY.watchFoundSaved, /end-to-end encrypted/);
+  assert.match(COPY.watchFoundSaved, /sync/i);
+
+  const rejections = [];
+  const onUnhandled = (reason) => {
+    rejections.push(reason);
+  };
+  process.on('unhandledRejection', onUnhandled);
+  try {
+    const limited = watchHarness(
+      () => {
+        const error = new Error('rate limited');
+        error.status = 429;
+        error.retryAfter = '40';
+        throw error;
+      },
+      { now0: 0, maxMs: 80_000 }
+    );
+    await Promise.resolve();
+    assert.equal(limited.events.found, null);
+    assert.equal(limited.events.timedOut, false);
+    assert.equal(limited.events.errors.length, 1);
+    assert.ok(limited.timers[0].ms >= WATCH_RATE_LIMIT_MIN_MS);
+    limited.now = 40_000;
+    await limited.fireLast();
+    assert.equal(limited.events.errors.length, 2);
+    limited.now = 80_000;
+    await limited.fireLast();
+    assert.equal(limited.events.timedOut, true);
+    assert.equal(limited.events.timeoutInfo.error.status, 429);
+    limited.stop();
+
+    const net = watchHarness(
+      () => {
+        throw new TypeError('fetch failed');
+      },
+      { now0: 0, maxMs: 20_000 }
+    );
+    await Promise.resolve();
+    assert.equal(net.events.errors[0].name, 'TypeError');
+    assert.ok(net.timers[0].ms >= 10_000);
+    net.now = 20_000;
+    await net.fireLast();
+    assert.equal(net.events.timedOut, true);
+    assert.equal(net.events.timeoutInfo.error.name, 'TypeError');
+    net.stop();
+
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(rejections.length, 0);
+  } finally {
+    process.off('unhandledRejection', onUnhandled);
+  }
 });
 
 test('vault update uses existing updateAccount path and Recently added shows Verified', () => {
@@ -884,6 +1097,16 @@ test('vault update uses existing updateAccount path and Recently added shows Ver
   assert.match(patches[0].value, /Verified at 2026-10-17T17:05:00.000Z/);
   assert.deepEqual(patches[1], { id: 'acct-new', key: 'verifiedAt', value: '2026-10-17T17:05:00.000Z' });
   assert.equal(marked.verifiedAt, '2026-10-17T17:05:00.000Z');
+
+  const kept = normalizeAccount({
+    id: 'acct-verified',
+    gameName: 'Roblox',
+    verifiedAt: '2026-10-17T17:05:00.000Z',
+    notes: 'Verified at 2026-10-17T17:05:00.000Z. Email confirmation code 482913.'
+  });
+  assert.equal(kept.verifiedAt, '2026-10-17T17:05:00.000Z');
+  assert.equal(isAccountVerified(kept), true);
+  assert.equal(normalizeAccount({ id: 'acct-plain', gameName: 'Roblox' }).verifiedAt, '');
 
   const client = read('src/lib/redesign/account-assistant/client.js');
   assert.match(client, /markVaultEntryVerified/);
