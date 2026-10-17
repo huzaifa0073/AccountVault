@@ -6,6 +6,67 @@ export const ASSISTANT_RATE_USER_PER_MINUTE = 10;
 export const ASSISTANT_RATE_IP_PER_MINUTE = 20;
 export const ASSISTANT_AI_MODEL = '@cf/meta/llama-3.2-1b-instruct';
 export const ASSISTANT_AI_MAX_TOKENS = 64;
+export const ASSISTANT_RATE_TTL_MS = 60 * 60 * 1000;
+
+const SECRET_FIELD_KEYS = new Set([
+  'password',
+  'pass',
+  'pwd',
+  'passwd',
+  'passphrase',
+  'secret',
+  'vault',
+  'ciphertext',
+  'iv',
+  'nonce',
+  'encrypted',
+  'vaultjson',
+  'vaultblob',
+  'privatekey',
+  'masterkey',
+  'dek',
+  'kek'
+]);
+
+const ALLOWED_INTENT_KEYS = new Set(['username', 'authhash', 'text', 'platform']);
+
+function normalizeFieldKey(key) {
+  return String(key || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+}
+
+export function isSecretFieldKey(key) {
+  const normalized = normalizeFieldKey(key);
+  if (!normalized) return false;
+  if (SECRET_FIELD_KEYS.has(normalized)) return true;
+  if (normalized.endsWith('password') || normalized.endsWith('ciphertext')) return true;
+  if (normalized.includes('vault') && normalized !== 'vaultusers') return true;
+  return false;
+}
+
+/**
+ * Recursively reject nested, aliased, or ciphertext-looking secret fields.
+ * Top-level username / authHash / text / platform are allowed for auth and intent.
+ */
+export function hasSecretFields(value, { depth = 0, root = true } = {}) {
+  if (!value || typeof value !== 'object' || depth > 8) return false;
+  if (Array.isArray(value)) {
+    return value.some((item) => hasSecretFields(item, { depth: depth + 1, root: false }));
+  }
+  for (const [key, nested] of Object.entries(value)) {
+    const normalized = normalizeFieldKey(key);
+    if (root && ALLOWED_INTENT_KEYS.has(normalized)) {
+      if (nested && typeof nested === 'object' && hasSecretFields(nested, { depth: depth + 1, root: false })) {
+        return true;
+      }
+      continue;
+    }
+    if (isSecretFieldKey(key)) return true;
+    if (hasSecretFields(nested, { depth: depth + 1, root: false })) return true;
+  }
+  return false;
+}
 
 export async function ensureAssistantTables(env) {
   if (!env.DB) throw new Error('D1 database binding DB is not configured.');
@@ -40,6 +101,16 @@ export function clientIp(request) {
   );
 }
 
+async function pruneExpiredRateLimits(env, now) {
+  try {
+    await env.DB.prepare(`DELETE FROM assistant_rate_limits WHERE window_start < ?`)
+      .bind(Number(now) - ASSISTANT_RATE_TTL_MS)
+      .run();
+  } catch {
+    /* Opportunistic cleanup. A miss must not block the request. */
+  }
+}
+
 async function bump(env, bucket, windowStart, cap) {
   await env.DB.prepare(
     `INSERT INTO assistant_rate_limits (bucket, window_start, count)
@@ -63,6 +134,7 @@ async function bump(env, bucket, windowStart, cap) {
  */
 export async function consumeAssistantRateLimit(env, { userId, ip, now = Date.now() }) {
   await ensureAssistantTables(env);
+  await pruneExpiredRateLimits(env, now);
   const windowStart = minuteWindow(now);
   const userOk = await bump(env, `user:${userId}`, windowStart, ASSISTANT_RATE_USER_PER_MINUTE);
   if (!userOk) {

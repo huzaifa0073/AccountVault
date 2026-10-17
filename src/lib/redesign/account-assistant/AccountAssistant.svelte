@@ -16,10 +16,12 @@
   import { COPY } from './copy.js';
   import { focusVaultAccount, markJustAdded } from './focus.js';
   import { keepInboxIfPaid, mintInboxIfPaid } from './mint.js';
+  import { blankForm } from '../../../app/accounts.js';
 
   export let open = false;
 
   const vault = getVaultContext();
+  const { state } = vault;
 
   let input = '';
   let busy = false;
@@ -31,7 +33,7 @@
   let messages = [];
   let listEl;
 
-  $: snap = $vault.state ?? {};
+  $: snap = $state ?? {};
   $: access = assistantPlanAccess({
     billingReady: snap.billingReady,
     billingError: snap.billingError,
@@ -81,7 +83,7 @@
         credentials,
         displayName: snap.currentProfileName || '',
         identityEmail: snap.accessEmail || '',
-        mintInbox: access.canMint,
+        mintInbox: false,
         keepInbox: false
       });
       draft = prepared.draft;
@@ -113,7 +115,10 @@
       push('assistant', { kind: 'saved' });
     } catch (err) {
       error = err?.message || COPY.limitPrompt;
-      if (snap.atAccountLimit) vault.openUpgrade?.();
+      if (snap.atAccountLimit || /account limit/i.test(error)) {
+        vault.openUpgrade?.();
+        vault.form?.set?.(blankForm());
+      }
       push('assistant', { kind: 'text', text: error });
     } finally {
       busy = false;
@@ -128,7 +133,7 @@
         displayName: snap.currentProfileName || ''
       });
       if (minted.mailbox?.address && draft) {
-        draft = { ...draft, email: minted.mailbox.address };
+        draft = { ...draft, email: minted.mailbox.address, mintedInbox: true };
       }
     } catch (err) {
       error = err?.message || COPY.freeInboxLock;
@@ -144,7 +149,9 @@
       const minted = await keepInboxIfPaid(access, credentials, draft.email, {
         label: draft.platform || ''
       });
-      if (minted.mailbox?.address) draft = { ...draft, email: minted.mailbox.address, keepInbox: true };
+      if (minted.mailbox?.address) {
+        draft = { ...draft, email: minted.mailbox.address, keepInbox: true, mintedInbox: true };
+      }
     } catch (err) {
       error = err?.message || COPY.freeInboxLock;
     } finally {

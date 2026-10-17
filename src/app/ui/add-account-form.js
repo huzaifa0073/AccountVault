@@ -207,12 +207,13 @@ export function createAddAccountFormController(deps) {
       return false;
     }
     if (!form.loginEmail.trim()) {
-      deps.setAccountCredentialError('Email is required.');
-      await deps.tick();
-      deps.getAddPanelElement()?.querySelector('.email-field input')?.focus();
-      return false;
-    }
-    if (!isValidEmail(form.loginEmail)) {
+      if (!form.allowEmptyEmail) {
+        deps.setAccountCredentialError('Email is required.');
+        await deps.tick();
+        deps.getAddPanelElement()?.querySelector('.email-field input')?.focus();
+        return false;
+      }
+    } else if (!isValidEmail(form.loginEmail)) {
       deps.setAccountCredentialError('Enter a valid email address.');
       await deps.tick();
       deps.getAddPanelElement()?.querySelector('.email-field input')?.focus();

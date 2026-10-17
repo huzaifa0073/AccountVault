@@ -42,9 +42,11 @@ import { toAddForm } from '../src/lib/redesign/account-adapter.js';
 import {
   ASSISTANT_AI_MODEL,
   ASSISTANT_RATE_IP_PER_MINUTE,
+  ASSISTANT_RATE_TTL_MS,
   ASSISTANT_RATE_USER_PER_MINUTE,
   consumeAssistantRateLimit,
-  enhanceIntentWithAi
+  enhanceIntentWithAi,
+  hasSecretFields
 } from '../functions/_shared/assistant.js';
 import { onRequestPost } from '../functions/api/assistant/intent.js';
 
@@ -131,7 +133,12 @@ test('refuses smurf and ban-evasion wording', () => {
     'I need a ban evasion account',
     'dodge a ban with a new Steam login',
     'alt farm fortnite accounts',
-    'bypass my ban please'
+    'bypass my ban please',
+    'make an alt account for Discord',
+    'because I was banned I need Roblox',
+    'ban evasion please',
+    'get around a ban on Steam',
+    'second account to avoid ban on Fortnite'
   ]) {
     assert.equal(isRefusalRequest(text), true, text);
     const intent = parseAssistantIntent(text);
@@ -183,7 +190,7 @@ test('E001: Free users never call mailbox or burner mint APIs', async () => {
   assert.equal(calls.length, 0);
 
   const ui = read('src/lib/redesign/account-assistant/AccountAssistant.svelte');
-  assert.match(ui, /mintInbox: access\.canMint/);
+  assert.match(ui, /mintInbox: false/);
   assert.match(ui, /beginCheckout\?\.\('premium', 'yearly'\)/);
   const card = read('src/lib/redesign/account-assistant/AssistantDraftCard.svelte');
   assert.match(card, /data-assistant-lock="E001"/);
@@ -431,6 +438,90 @@ test('suggested names come from the existing generator and official signup is li
   assert.match(read('src/lib/redesign/account-assistant/draft.js'), /generateStrongPassword/);
 });
 
+test('Free drafts leave email empty and never copy the sample inbox', async () => {
+  const access = assistantPlanAccess({ billingReady: true, billing: { plan: 'free' } });
+  const prepared = await prepareAssistantDraft({
+    intent: parseAssistantIntent('I need a new Roblox account'),
+    access,
+    credentials: { username: 'pin-user', authHash: AUTH_HASH },
+    displayName: 'PinUser',
+    identityEmail: '',
+    mintInbox: false,
+    fetcher: async () => new Response('[]', { status: 500 })
+  });
+  assert.equal(prepared.draft.email, '');
+  assert.notEqual(prepared.draft.email, COPY.sampleInbox);
+  assert.equal(JSON.stringify(prepared.draft).includes(COPY.sampleInbox), false);
+
+  const form = draftToAddForm({ ...prepared.draft, email: COPY.sampleInbox, phone: '+15550100' });
+  assert.equal(form.loginEmail, '');
+  assert.equal(form.allowEmptyEmail, true);
+  assert.equal(form.recovery, '+15550100');
+
+  let formValue = null;
+  const vault = {
+    form: { set(value) { formValue = value; } },
+    addAccount: async () => true,
+    selectedIdStore: { subscribe(fn) { fn('acct-free'); return () => {}; } }
+  };
+  const id = await confirmSave(vault, { ...prepared.draft, password: 'DeviceOnlyPass1!' });
+  assert.equal(id, 'acct-free');
+  assert.equal(formValue.loginEmail, '');
+  assert.equal(formValue.allowEmptyEmail, true);
+  assert.notEqual(formValue.loginEmail, COPY.sampleInbox);
+
+  const card = read('src/lib/redesign/account-assistant/AssistantDraftCard.svelte');
+  assert.match(card, /COPY\.sampleInbox/);
+  assert.match(card, /data-assistant-lock="E001"/);
+  assert.doesNotMatch(card, /emailLocked/);
+  assert.match(COPY.trialFinePrint, /\$49\/yr/);
+});
+
+test('intent rejects nested aliased and ciphertext-looking fields', async () => {
+  assert.equal(hasSecretFields({ text: 'hi', username: 'u', authHash: AUTH_HASH }), false);
+  assert.equal(hasSecretFields({ text: 'hi', extra: { password: 'nope' } }), true);
+  assert.equal(hasSecretFields({ text: 'hi', alias: { pass: 'x' } }), true);
+  assert.equal(hasSecretFields({ text: 'hi', wrap: { pwd: 'x' } }), true);
+  assert.equal(hasSecretFields({ text: 'hi', wrap: { secret: 'x' } }), true);
+  assert.equal(hasSecretFields({ text: 'hi', wrap: { vault: { blob: 'x' } } }), true);
+  assert.equal(hasSecretFields({ text: 'hi', wrap: { ciphertext: 'abc', iv: 'def' } }), true);
+  assert.equal(hasSecretFields({ text: 'hi', userPassword: 'x' }), true);
+
+  const env = testEnv();
+  const username = createUser(env, 'nested-user');
+  const nested = await onRequestPost({
+    request: new Request('https://vault.example/api/assistant/intent', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        text: 'hi',
+        username,
+        authHash: AUTH_HASH,
+        meta: { ciphertext: 'aaa', iv: 'bbb' }
+      })
+    }),
+    env
+  });
+  assert.equal(nested.status, 400);
+  assert.equal((await nested.json()).code, 'secret_rejected');
+});
+
+test('old assistant rate-limit windows are deleted on write', async () => {
+  const env = testEnv();
+  const now = 1_700_000_000_000;
+  await consumeAssistantRateLimit(env, { userId: 'fresh', ip: '203.0.113.10', now });
+  env.DB.database.prepare(
+    `INSERT INTO assistant_rate_limits (bucket, window_start, count) VALUES (?, ?, ?)`
+  ).run('user:stale', now - ASSISTANT_RATE_TTL_MS - 60_000, 3);
+  const before = env.DB.database.prepare(`SELECT COUNT(*) AS n FROM assistant_rate_limits`).get().n;
+  assert.ok(before >= 2);
+  await consumeAssistantRateLimit(env, { userId: 'fresh', ip: '203.0.113.10', now });
+  const stale = env.DB.database
+    .prepare(`SELECT COUNT(*) AS n FROM assistant_rate_limits WHERE bucket = 'user:stale'`)
+    .get().n;
+  assert.equal(stale, 0);
+});
+
 test('optional AI hint is ignored when deterministic parse already succeeded', () => {
   const base = parseAssistantIntent('I need a new Discord account');
   const next = applyAiIntentHint(base, 'Steam');
@@ -474,6 +565,7 @@ test('library and billing wire the assistant without changing Stripe checkout ar
   assert.match(billing, /billingError\.set/);
   assert.doesNotMatch(billing, /billingReady\.set\(true\);\s*\n\s*\} finally/);
   const wrangler = read('wrangler.toml');
-  assert.match(wrangler, /\[ai\]/);
-  assert.match(wrangler, /binding = "AI"/);
+  assert.doesNotMatch(wrangler, /^\[ai\]/m);
+  assert.doesNotMatch(wrangler, /binding = "AI"/);
+  assert.match(wrangler, /env\.AI|Workers AI is optional/);
 });

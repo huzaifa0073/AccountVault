@@ -31,7 +31,7 @@ export const COPY = Object.freeze({
   retryLabel: 'Retry',
   freeInboxLock: 'A LoginScout inbox and burner number are included with Premium.',
   trialCta: 'Start 3-day free trial',
-  trialFinePrint: 'Yearly plan only. Checkout asks for a card. Cancel before the trial ends and you are not charged.',
+  trialFinePrint: 'Yearly plan only ($49/yr). Checkout asks for a card. Cancel before the trial ends and you are not charged.',
   mintInboxLabel: 'Use a LoginScout inbox',
   keepInboxLabel: 'Keep this inbox',
   mintBurnerLabel: 'Add a burner number',

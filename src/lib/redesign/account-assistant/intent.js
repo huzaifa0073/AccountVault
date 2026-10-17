@@ -13,6 +13,12 @@ const REFUSAL_PATTERNS = [
   /\bunban\b/i,
   /\balt[\s-]?farm/i,
   /\bfarm(?:ing)?\s+alts?\b/i,
+  /\balt(?:ernate)?\s+accounts?\b/i,
+  /\bbecause\s+i\s+(?:was|got)\s+banned\b/i,
+  /\bget\s+around\s+(?:my\s+|a\s+|the\s+)?ban\b/i,
+  /\bsecond\s+account\s+to\s+avoid\s+(?:a\s+|the\s+)?ban\b/i,
+  /\bavoid(?:ing)?\s+(?:a\s+|the\s+)?ban\b/i,
+  /\baround\s+(?:a\s+|the\s+|my\s+)?ban\b/i,
   /\bmass[\s-]?(?:creat|regist|sign)/i,
   /\bbotted\b/i,
   /\bbotting\b/i
