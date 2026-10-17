@@ -49,8 +49,9 @@ export function toUiAccount(account) {
     links: Array.isArray(account.links) ? account.links : [],
     websiteUrl: websiteUrlFromAccount(account),
     logoManual: Boolean(account.logoManual),
+    createdAtRaw: account.createdAt || account.updatedAt || '',
     updatedAt: formatUpdatedAt(account.updatedAt),
-    updatedAtRaw: account.updatedAt || ''
+    updatedAtRaw: account.updatedAt || account.createdAt || ''
   };
 }
 

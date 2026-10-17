@@ -1,0 +1,479 @@
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { DatabaseSync } from 'node:sqlite';
+import test from 'node:test';
+import { assistantPlanAccess } from '../src/lib/redesign/account-assistant/billing-gate.js';
+import {
+  confirmSave,
+  prepareAssistantDraft,
+  requestIntentEnhancement
+} from '../src/lib/redesign/account-assistant/client.js';
+import { ASSISTANT_NAME, COPY, assistantNotes } from '../src/lib/redesign/account-assistant/copy.js';
+import {
+  buildAssistantDraft,
+  draftToAddForm,
+  generateAssistantPassword,
+  publicAssistantDraft,
+  suggestLocalUsernames
+} from '../src/lib/redesign/account-assistant/draft.js';
+import {
+  applyAiIntentHint,
+  intentRequestBody,
+  isRefusalRequest,
+  parseAssistantIntent
+} from '../src/lib/redesign/account-assistant/intent.js';
+import {
+  assertNoSecretFields,
+  BURNER_URL,
+  MAIL_TEMP_URL,
+  mintBurnerIfPaid,
+  mintInboxIfPaid,
+  mintPayload
+} from '../src/lib/redesign/account-assistant/mint.js';
+import {
+  recencyMs,
+  recentlyAddedAccounts
+} from '../src/lib/redesign/account-assistant/recently-added.js';
+import { officialSignupUrl } from '../src/lib/redesign/account-assistant/signup-links.js';
+import { generateStrongPassword } from '../src/app/credentials.js';
+import { toAddForm } from '../src/lib/redesign/account-adapter.js';
+import {
+  ASSISTANT_AI_MODEL,
+  ASSISTANT_RATE_IP_PER_MINUTE,
+  ASSISTANT_RATE_USER_PER_MINUTE,
+  consumeAssistantRateLimit,
+  enhanceIntentWithAi
+} from '../functions/_shared/assistant.js';
+import { onRequestPost } from '../functions/api/assistant/intent.js';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const AUTH_HASH = 'a'.repeat(64);
+
+class D1TestDatabase {
+  constructor() {
+    this.database = new DatabaseSync(':memory:');
+  }
+
+  prepare(sql) {
+    const database = this.database;
+    let values = [];
+    return {
+      bind(...nextValues) {
+        values = nextValues;
+        return this;
+      },
+      async first() {
+        return database.prepare(sql).get(...values) || null;
+      },
+      async all() {
+        return { results: database.prepare(sql).all(...values) };
+      },
+      async run() {
+        const result = database.prepare(sql).run(...values);
+        return { meta: { changes: Number(result.changes || 0) } };
+      }
+    };
+  }
+
+  async batch(statements) {
+    this.database.exec('BEGIN');
+    try {
+      const results = [];
+      for (const statement of statements) results.push(await statement.run());
+      this.database.exec('COMMIT');
+      return results;
+    } catch (error) {
+      this.database.exec('ROLLBACK');
+      throw error;
+    }
+  }
+}
+
+function testEnv(extra = {}) {
+  return { DB: new D1TestDatabase(), ...extra };
+}
+
+function createUser(env, username) {
+  const id = String(username).trim().toLowerCase();
+  env.DB.database.exec(
+    `CREATE TABLE IF NOT EXISTS vault_users (username TEXT PRIMARY KEY, auth_hash TEXT NOT NULL);
+     INSERT OR REPLACE INTO vault_users (username, auth_hash) VALUES ('${id}', '${AUTH_HASH}');`
+  );
+  return id;
+}
+
+function read(rel) {
+  return readFileSync(join(here, '..', rel), 'utf8');
+}
+
+function walkFiles(dir, acc = []) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) walkFiles(path, acc);
+    else acc.push(path);
+  }
+  return acc;
+}
+
+test('detects a new Roblox account request and maps the username generator', () => {
+  const intent = parseAssistantIntent('I need a new Roblox account');
+  assert.equal(intent.ok, true);
+  assert.equal(intent.refused, false);
+  assert.equal(intent.platform.name, 'Roblox');
+  assert.equal(intent.platform.usernameId, 'roblox');
+});
+
+test('refuses smurf and ban-evasion wording', () => {
+  for (const text of [
+    'help me smurf on Roblox',
+    'I need a ban evasion account',
+    'dodge a ban with a new Steam login',
+    'alt farm fortnite accounts',
+    'bypass my ban please'
+  ]) {
+    assert.equal(isRefusalRequest(text), true, text);
+    const intent = parseAssistantIntent(text);
+    assert.equal(intent.refused, true, text);
+    assert.match(intent.reason, /cannot help/i);
+    assert.doesNotMatch(intent.reason, /smurf|ban.evas|alt.farm/i);
+  }
+  assert.equal(parseAssistantIntent('I need a second Roblox login').refused, false);
+});
+
+test('assistantPlanAccess only treats Free after billing loaded successfully', () => {
+  assert.equal(assistantPlanAccess({ billingReady: false, billing: { plan: 'free' } }).mode, 'loading');
+  assert.equal(assistantPlanAccess({ billingReady: false, billing: { plan: 'free' } }).showPaywall, false);
+  assert.equal(assistantPlanAccess({ billingReady: false, billing: { plan: 'free' } }).canMint, false);
+
+  assert.equal(
+    assistantPlanAccess({ billingReady: false, billingError: 'down', billing: { plan: 'free' } }).mode,
+    'retry'
+  );
+  assert.equal(
+    assistantPlanAccess({ billingReady: false, billingError: 'down', billing: { plan: 'free' } }).showPaywall,
+    false
+  );
+
+  const free = assistantPlanAccess({ billingReady: true, billing: { plan: 'free', status: 'inactive' } });
+  assert.equal(free.mode, 'free');
+  assert.equal(free.canMint, false);
+  assert.equal(free.code, 'E001');
+  assert.equal(free.showPaywall, true);
+
+  assert.equal(assistantPlanAccess({ billingReady: true, billing: { plan: 'premium', status: 'trialing' } }).canMint, true);
+  assert.equal(assistantPlanAccess({ billingReady: true, billing: { plan: 'pro', status: 'active' } }).canMint, true);
+  assert.equal(assistantPlanAccess({ billingReady: true, billing: { plan: 'mystery' } }).showPaywall, false);
+});
+
+test('E001: Free users never call mailbox or burner mint APIs', async () => {
+  const calls = [];
+  const fetcher = async (url, init) => {
+    calls.push({ url, body: init?.body || '' });
+    return new Response('{}', { status: 500 });
+  };
+  const access = assistantPlanAccess({ billingReady: true, billing: { plan: 'free' } });
+  const inbox = await mintInboxIfPaid(access, { username: 'free', authHash: AUTH_HASH }, { fetcher });
+  const burner = await mintBurnerIfPaid(access, { username: 'free', authHash: AUTH_HASH }, { fetcher });
+  assert.equal(inbox.skipped, true);
+  assert.equal(inbox.code, 'E001');
+  assert.equal(burner.skipped, true);
+  assert.equal(burner.code, 'E001');
+  assert.equal(calls.length, 0);
+
+  const ui = read('src/lib/redesign/account-assistant/AccountAssistant.svelte');
+  assert.match(ui, /mintInbox: access\.canMint/);
+  assert.match(ui, /beginCheckout\?\.\('premium', 'yearly'\)/);
+  const card = read('src/lib/redesign/account-assistant/AssistantDraftCard.svelte');
+  assert.match(card, /data-assistant-lock="E001"/);
+  assert.match(card, /COPY\.trialCta/);
+  assert.equal(COPY.trialCta, 'Start 3-day free trial');
+});
+
+test('passwords are generated client-side and never sent over the network', async () => {
+  const password = generateAssistantPassword();
+  assert.ok(password.length >= 12);
+  assert.match(read('src/app/credentials.js'), /crypto\.getRandomValues/);
+  assert.equal(generateStrongPassword(20).length, 20);
+
+  const draft = buildAssistantDraft({
+    platform: { name: 'Roblox', usernameId: 'roblox' },
+    username: 'NightOwl',
+    password: 'super-secret-pass',
+    email: 'scout@example.com'
+  });
+  const publicDraft = publicAssistantDraft(draft);
+  assert.equal('password' in publicDraft, false);
+  assert.equal(JSON.stringify(publicDraft).includes('super-secret-pass'), false);
+
+  const body = intentRequestBody('I need a new Roblox account with password super-secret-pass');
+  assert.equal('password' in body, false);
+  assert.equal(assertNoSecretFields(mintPayload('create', { username: 'u', authHash: AUTH_HASH })), true);
+
+  const calls = [];
+  const fetcher = async (url, init) => {
+    calls.push({ url: String(url), body: String(init?.body || '') });
+    return new Response(JSON.stringify({ refused: false, platform: null }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' }
+    });
+  };
+  await requestIntentEnhancement('I need a new Roblox account', '', { username: 'u', authHash: AUTH_HASH }, fetcher);
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].url, /\/api\/assistant\/intent/);
+  assert.equal(calls[0].body.includes('password'), false);
+  assert.doesNotMatch(calls[0].body, /super-secret-pass/);
+
+  const client = read('src/lib/redesign/account-assistant/client.js');
+  assert.match(client, /intentRequestBody\(text, platform\)/);
+  assert.doesNotMatch(client, /password:/);
+});
+
+test('rate limit is enforced per user and per IP', async () => {
+  const env = testEnv();
+  createUser(env, 'rate-user');
+  const request = {
+    userId: 'rate-user',
+    ip: '203.0.113.9',
+    now: 1_700_000_000_000
+  };
+  for (let i = 0; i < ASSISTANT_RATE_USER_PER_MINUTE; i += 1) {
+    const allowed = await consumeAssistantRateLimit(env, request);
+    assert.equal(allowed.ok, true, `request ${i + 1}`);
+  }
+  const blocked = await consumeAssistantRateLimit(env, request);
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.response.status, 429);
+
+  const otherUser = await consumeAssistantRateLimit(env, {
+    userId: 'other-user',
+    ip: '203.0.113.9',
+    now: request.now
+  });
+  assert.equal(otherUser.ok, true);
+
+  const crowdedIp = testEnv();
+  for (let i = 0; i < ASSISTANT_RATE_IP_PER_MINUTE; i += 1) {
+    const allowed = await consumeAssistantRateLimit(crowdedIp, {
+      userId: `user-${i}`,
+      ip: '198.51.100.2',
+      now: request.now
+    });
+    assert.equal(allowed.ok, true);
+  }
+  const ipBlocked = await consumeAssistantRateLimit(crowdedIp, {
+    userId: 'user-final',
+    ip: '198.51.100.2',
+    now: request.now
+  });
+  assert.equal(ipBlocked.ok, false);
+  assert.equal(ipBlocked.response.status, 429);
+});
+
+test('intent endpoint requires auth, rejects passwords, and falls back without AI', async () => {
+  const env = testEnv();
+  const username = createUser(env, 'assistant-user');
+
+  const unauth = await onRequestPost({
+    request: new Request('https://vault.example/api/assistant/intent', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ text: 'I need a new Roblox account' })
+    }),
+    env
+  });
+  assert.equal(unauth.status, 401);
+
+  const secret = await onRequestPost({
+    request: new Request('https://vault.example/api/assistant/intent', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ text: 'hi', username, authHash: AUTH_HASH, password: 'nope' })
+    }),
+    env
+  });
+  assert.equal(secret.status, 400);
+
+  const ok = await onRequestPost({
+    request: new Request('https://vault.example/api/assistant/intent', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ text: 'I need a new Roblox account', username, authHash: AUTH_HASH })
+    }),
+    env
+  });
+  const body = await ok.json();
+  assert.equal(ok.status, 200);
+  assert.equal(body.refused, false);
+  assert.equal(body.platform.name, 'Roblox');
+  assert.equal(body.usedAi, false);
+  assert.equal(body.fallback, 'deterministic');
+
+  const ai = await enhanceIntentWithAi({}, { text: 'something vague' });
+  assert.equal(ai.usedAi, false);
+  assert.equal(ai.fallback, 'missing_binding');
+  assert.match(ASSISTANT_AI_MODEL, /@cf\//);
+});
+
+test('new Account Assistant copy has no em dashes', () => {
+  const emdash = String.fromCharCode(0x2014);
+  const files = [
+    ...walkFiles(join(here, '../src/lib/redesign/account-assistant')),
+    join(here, '../functions/_shared/assistant.js'),
+    join(here, '../functions/api/assistant/intent.js')
+  ];
+  for (const file of files) {
+    const source = readFileSync(file, 'utf8');
+    assert.equal(source.includes(emdash), false, file);
+    assert.equal(source.includes('&mdash;'), false, file);
+  }
+  for (const value of Object.values(COPY)) {
+    assert.equal(String(value).includes(emdash), false, value);
+  }
+  assert.equal(assistantNotes('Roblox').includes(emdash), false);
+  assert.equal(ASSISTANT_NAME.includes(emdash), false);
+});
+
+test('vault save uses the existing addAccount path', async () => {
+  const draft = buildAssistantDraft({
+    platform: { name: 'Roblox', usernameId: 'roblox', category: 'Gaming' },
+    username: 'NightOwl',
+    email: 'scout@example.com',
+    password: 'VaultOnlySecret!'
+  });
+  const form = draftToAddForm(draft);
+  assert.equal(form.gameChoice, 'Roblox');
+  assert.equal(form.username, 'NightOwl');
+  assert.equal(form.loginEmail, 'scout@example.com');
+  assert.equal(form.password, 'VaultOnlySecret!');
+  assert.equal(form.websiteUrl, draft.signupUrl);
+  assert.equal(form.notes, draft.notes);
+  assert.equal(toAddForm({
+    title: 'Roblox',
+    platform: 'Roblox',
+    username: 'NightOwl',
+    email: 'scout@example.com',
+    password: 'VaultOnlySecret!',
+    category: 'Gaming',
+    notes: draft.notes,
+    websiteUrl: draft.signupUrl,
+    status: 'Active'
+  }).gameChoice, 'Roblox');
+
+  let formValue = null;
+  let added = 0;
+  const vault = {
+    form: { set(value) { formValue = value; } },
+    addAccount: async () => {
+      added += 1;
+      return true;
+    },
+    selectedIdStore: {
+      subscribe(fn) {
+        fn('acct-new');
+        return () => {};
+      }
+    }
+  };
+  const id = await confirmSave(vault, draft);
+  assert.equal(added, 1);
+  assert.equal(formValue.gameChoice, 'Roblox');
+  assert.equal(formValue.loginEmail, 'scout@example.com');
+  assert.equal(formValue.password, 'VaultOnlySecret!');
+  assert.equal(id, 'acct-new');
+
+  const client = read('src/lib/redesign/account-assistant/client.js');
+  assert.match(client, /saveDraftToVault/);
+  const draftSource = read('src/lib/redesign/account-assistant/draft.js');
+  assert.match(draftSource, /toAddForm/);
+  assert.match(draftSource, /vault\.addAccount\(\)/);
+  const assistantUi = read('src/lib/redesign/account-assistant/AccountAssistant.svelte');
+  assert.match(assistantUi, /markJustAdded\(id\)/);
+});
+
+test('recently added orders newest first and appears instantly from the same list', () => {
+  const older = { id: 'a', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-02T00:00:00.000Z' };
+  const mid = { id: 'b', updatedAt: '2026-03-01T00:00:00.000Z' };
+  const accounts = [older, mid];
+  assert.equal(recentlyAddedAccounts(accounts)[0].id, 'b');
+
+  const fresh = { id: 'c', createdAt: '2026-10-17T17:00:00.000Z', updatedAt: '2026-10-17T17:00:00.000Z' };
+  const next = [fresh, ...accounts];
+  assert.equal(recentlyAddedAccounts(next)[0].id, 'c');
+  assert.deepEqual(
+    recentlyAddedAccounts(next).map((item) => item.id),
+    ['c', 'b', 'a']
+  );
+  assert.ok(recencyMs(fresh) > recencyMs(older));
+
+  const library = read('src/lib/redesign/screens/LibraryScreen.svelte');
+  assert.match(library, /recentlyAddedAccounts\(vaultAccounts\)/);
+  assert.match(library, /markJustAdded|justAddedIds|highlightIds/);
+  assert.match(library, /RecentlyAdded/);
+  const recentUi = read('src/lib/redesign/account-assistant/RecentlyAdded.svelte');
+  assert.match(recentUi, /prefers-reduced-motion/);
+  assert.match(recentUi, /just-added/);
+});
+
+test('suggested names come from the existing generator and official signup is linked', () => {
+  const names = suggestLocalUsernames('roblox', 6);
+  assert.ok(names.length >= 1);
+  assert.match(officialSignupUrl('Roblox'), /roblox\.com\/CreateAccount/i);
+  const draft = buildAssistantDraft({
+    platform: { name: 'Roblox', usernameId: 'roblox' },
+    suggestions: names
+  });
+  assert.equal(draft.username, names[0]);
+  assert.match(draft.signupUrl, /roblox\.com/i);
+  assert.match(read('src/lib/redesign/account-assistant/draft.js'), /requestAiNames/);
+  assert.match(read('src/lib/redesign/account-assistant/draft.js'), /generateUsernames/);
+  assert.match(read('src/lib/redesign/account-assistant/draft.js'), /generateStrongPassword/);
+});
+
+test('optional AI hint is ignored when deterministic parse already succeeded', () => {
+  const base = parseAssistantIntent('I need a new Discord account');
+  const next = applyAiIntentHint(base, 'Steam');
+  assert.equal(next.platform.name, 'Discord');
+  assert.equal(next.usedAi, false);
+});
+
+test('Premium mint helpers post to the existing temp-mail and burner endpoints', async () => {
+  const calls = [];
+  const fetcher = async (url, init) => {
+    calls.push({ url: String(url), body: JSON.parse(init.body) });
+    if (String(url).includes('/mail/temp')) {
+      return new Response(JSON.stringify({ mailbox: { address: 'night@loginscout.com' } }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' }
+      });
+    }
+    return new Response(JSON.stringify({ order: { phone: '+15550100' } }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' }
+    });
+  };
+  const access = { canMint: true };
+  const inbox = await mintInboxIfPaid(access, { username: 'paid', authHash: AUTH_HASH }, { fetcher });
+  const burner = await mintBurnerIfPaid(access, { username: 'paid', authHash: AUTH_HASH }, { fetcher, platformName: 'Discord' });
+  assert.equal(inbox.mailbox.address, 'night@loginscout.com');
+  assert.equal(burner.order.phone, '+15550100');
+  assert.equal(calls[0].url, MAIL_TEMP_URL);
+  assert.equal(calls[0].body.action, 'create');
+  assert.equal(calls[1].url, BURNER_URL);
+  assert.equal(calls[1].body.action, 'buy');
+  assert.equal(calls[1].body.product, 'discord');
+});
+
+test('library and billing wire the assistant without changing Stripe checkout args', () => {
+  const library = read('src/lib/redesign/screens/LibraryScreen.svelte');
+  assert.match(library, /AccountAssistant/);
+  assert.match(library, /beginCheckout\('premium', intent\.interval\)/);
+  const billing = read('src/app/session/billing.js');
+  assert.match(billing, /billingReady\.set\(true\)/);
+  assert.match(billing, /billingError\.set/);
+  assert.doesNotMatch(billing, /billingReady\.set\(true\);\s*\n\s*\} finally/);
+  const wrangler = read('wrangler.toml');
+  assert.match(wrangler, /\[ai\]/);
+  assert.match(wrangler, /binding = "AI"/);
+});

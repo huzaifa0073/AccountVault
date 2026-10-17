@@ -11,7 +11,8 @@ export const SCHEMA_KEYS = Object.freeze({
   archive: 'admin-user-archive',
   outbound: 'outbound-mail',
   phone: 'phone-line',
-  rewards: 'rewards'
+  rewards: 'rewards',
+  assistant: 'assistant'
 });
 
 export async function schemaAtLeast(env, key, version) {

@@ -202,6 +202,7 @@
     billing: billingStore,
     billingLoading: billingLoadingStore,
     billingReady: billingReadyStore,
+    billingError: billingErrorStore,
     billingBusy: billingBusyStore,
     billingMessage: billingMessageStore,
     upgradeOpen: upgradeOpenStore,
@@ -421,6 +422,7 @@
   $: billing = $billingStore;
   $: billingLoading = $billingLoadingStore;
   $: billingReady = $billingReadyStore;
+  $: billingError = $billingErrorStore;
   $: billingBusy = $billingBusyStore;
   $: billingMessage = $billingMessageStore;
   $: upgradeOpen = $upgradeOpenStore;
@@ -1044,6 +1046,7 @@
     billing,
     billingLoading,
     billingReady,
+    billingError,
     billingBusy,
     billingMessage,
     upgradeOpen,

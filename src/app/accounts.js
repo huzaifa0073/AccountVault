@@ -77,7 +77,8 @@ export function normalizeAccount(account) {
     recovery: account.recovery ?? '',
     notes: account.notes ?? '',
     favorite: Boolean(account.favorite),
-    updatedAt: account.updatedAt ?? new Date().toISOString(),
+    createdAt: account.createdAt ?? account.updatedAt ?? new Date().toISOString(),
+    updatedAt: account.updatedAt ?? account.createdAt ?? new Date().toISOString(),
     id: account.id ?? crypto.randomUUID()
   };
 }

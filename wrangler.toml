@@ -9,3 +9,10 @@ account_id = "6ad108657877669406a41cc47fe2b254"
 binding = "DB"
 database_name = "account-vault-db"
 database_id = "dc2c1849-a6ec-4a90-b5cb-5643bfa57a1e"
+
+# Optional Workers AI for Account Assistant intent hints.
+# The /api/assistant/intent endpoint falls back to deterministic parsing if this
+# binding is missing. Dashboard: Pages project > Settings > Bindings > Workers AI,
+# variable name AI. Local: wrangler pages dev --ai AI
+[ai]
+binding = "AI"

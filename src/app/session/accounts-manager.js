@@ -47,6 +47,7 @@ export function buildNewAccountFromForm(form, { gameName, service }) {
     recovery: form.recovery,
     notes: form.notes,
     favorite: false,
+    createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
     id: crypto.randomUUID()
   });
