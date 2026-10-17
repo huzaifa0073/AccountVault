@@ -431,3 +431,55 @@ test('temp-mail UI hard-gates issued inboxes and leaves recovery/notes/MFA field
   assert.doesNotMatch(mfa, /if \(!paidPlan\)/);
   assert.match(addPanel, /bind:value=\{form\.recovery\}/);
 });
+
+test('inbox reads can apply a cheap owned-mailbox since filter', async () => {
+  const env = testEnv();
+  const username = createUser(env, 'since-owner');
+  const other = createUser(env, 'since-other');
+  await grantPremium(env, username);
+
+  const created = await (await tempMailRequest(env, { username, action: 'create' })).json();
+  const address = created.mailbox.address;
+  const olderAt = '2026-10-17T16:00:00.000Z';
+  const newerAt = '2026-10-17T17:10:00.000Z';
+  const insert = env.DB.database.prepare(
+    `INSERT INTO temp_mail_messages
+      (id, address, user_id, from_addr, subject, body_text, received_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`
+  );
+  insert.run('old-msg', address, username, 'noreply@roblox.com', 'Old', 'code 111111', olderAt);
+  insert.run('new-msg', address, username, 'noreply@roblox.com', 'Verify', 'Your code is 482913', newerAt);
+
+  const filtered = await tempMailRequest(env, {
+    username,
+    action: 'inbox',
+    address,
+    since: '2026-10-17T17:00:00.000Z'
+  });
+  const filteredBody = await filtered.json();
+  assert.equal(filtered.status, 200);
+  assert.deepEqual(
+    (filteredBody.mailbox?.messages || []).map((row) => row.id),
+    ['new-msg']
+  );
+
+  const stranger = await tempMailRequest(env, {
+    username: other,
+    action: 'inbox',
+    address,
+    since: '2026-10-17T17:00:00.000Z'
+  });
+  const strangerBody = await stranger.json();
+  assert.equal(stranger.status, 200);
+  assert.equal(strangerBody.mailbox, null);
+
+  const ignored = await tempMailRequest(env, {
+    username,
+    action: 'inbox',
+    address,
+    since: 'DROP TABLE temp_mail_messages'
+  });
+  const ignoredBody = await ignored.json();
+  assert.equal(ignored.status, 200);
+  assert.ok((ignoredBody.mailbox?.messages || []).length >= 2);
+});

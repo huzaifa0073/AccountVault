@@ -8,6 +8,7 @@ import {
   localPartFromUserId,
   mailboxPublicView,
   normalizeRecipientAddress,
+  parseMailSince,
   purgeExpiredTempMail,
   summarizeMessagePreview,
   TEMP_MAIL_INBOX_LIMIT,
@@ -105,7 +106,34 @@ async function listMailboxesForUser(env, userId) {
   });
 }
 
-async function messagesForAddress(env, address, userId, limit = TEMP_MAIL_INBOX_LIMIT, offset = 0) {
+function inboxReadQuery(action, body = {}) {
+  const defaultLimit = action === 'inbox' || action === 'list' ? TEMP_MAIL_INBOX_LIMIT : 12;
+  const requested = Number(body.limit);
+  const limit =
+    Number.isFinite(requested) && requested > 0
+      ? Math.min(Math.floor(requested), defaultLimit)
+      : defaultLimit;
+  const offset = body.offset;
+  const since = parseMailSince(body.since || body.cursor);
+  return { limit, offset, since };
+}
+
+async function messagesForAddress(env, address, userId, limit = TEMP_MAIL_INBOX_LIMIT, offset = 0, since = '') {
+  const take = Math.min(Math.max(Number(limit) || TEMP_MAIL_INBOX_LIMIT, 1), 80);
+  const skip = Math.max(Number(offset) || 0, 0);
+  const sinceAt = parseMailSince(since);
+  if (sinceAt) {
+    const { results } = await env.DB.prepare(
+      `SELECT id, address, user_id, from_addr, subject, body_text, body_html, code, received_at, read_at, attachments_json
+       FROM temp_mail_messages
+       WHERE address = ? AND user_id = ? AND received_at > ?
+       ORDER BY received_at DESC
+       LIMIT ? OFFSET ?`
+    )
+      .bind(address, userId, sinceAt, take, skip)
+      .all();
+    return results || [];
+  }
   const { results } = await env.DB.prepare(
     `SELECT id, address, user_id, from_addr, subject, body_text, body_html, code, received_at, read_at, attachments_json
      FROM temp_mail_messages
@@ -113,7 +141,7 @@ async function messagesForAddress(env, address, userId, limit = TEMP_MAIL_INBOX_
      ORDER BY received_at DESC
      LIMIT ? OFFSET ?`
   )
-    .bind(address, userId, Math.min(Math.max(Number(limit) || TEMP_MAIL_INBOX_LIMIT, 1), 80), Math.max(Number(offset) || 0, 0))
+    .bind(address, userId, take, skip)
     .all();
   return results || [];
 }
@@ -196,8 +224,8 @@ async function computeMailRead(env, user, body, action, requestedAddress) {
     });
   }
 
-  const limit = action === 'inbox' || action === 'list' ? TEMP_MAIL_INBOX_LIMIT : 12;
-  const messages = await messagesForAddress(env, mailbox.address, user.userId, limit, body.offset);
+  const { limit, offset, since } = inboxReadQuery(action, body);
+  const messages = await messagesForAddress(env, mailbox.address, user.userId, limit, offset, since);
   return withPlan(entitlement, {
     ready: true,
     domain: tempMailDomain(env),
@@ -388,7 +416,7 @@ export async function onRequestPost({ request, env }) {
         request,
         env,
         {
-          cacheKey: `mail:${user.userId}:${action}:${requestedAddress}:${body.limit || ''}:${body.offset || 0}`,
+          cacheKey: `mail:${user.userId}:${action}:${requestedAddress}:${body.limit || ''}:${body.offset || 0}:${parseMailSince(body.since || body.cursor) || ''}`,
           identity: limiterIdentity(request, user.userId),
           family: 'mail',
           action,
@@ -703,8 +731,8 @@ export async function onRequestPost({ request, env }) {
       );
     }
 
-    const limit = action === 'inbox' || action === 'list' ? TEMP_MAIL_INBOX_LIMIT : 12;
-    const messages = await messagesForAddress(env, mailbox.address, user.userId, limit, body.offset);
+    const { limit, offset, since } = inboxReadQuery(action, body);
+    const messages = await messagesForAddress(env, mailbox.address, user.userId, limit, offset, since);
     return json(
       withPlan(entitlement, {
         ready: true,

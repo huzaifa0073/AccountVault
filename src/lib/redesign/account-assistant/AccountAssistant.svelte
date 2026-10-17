@@ -1,4 +1,5 @@
 <script>
+  import { onDestroy } from 'svelte';
   import { get } from 'svelte/store';
   import { getVaultContext } from '$lib/vault-context.js';
   import Button from '../components/Button.svelte';
@@ -6,9 +7,12 @@
   import { IconSparkles, IconX } from '../icons.js';
   import AssistantDraftCard from './AssistantDraftCard.svelte';
   import AssistantSavedCard from './AssistantSavedCard.svelte';
+  import AssistantWatchCard from './AssistantWatchCard.svelte';
   import { assistantPlanAccess } from './billing-gate.js';
   import {
     confirmSave,
+    draftCanWatch,
+    markSavedEntryVerified,
     offerBurner,
     prepareAssistantDraft,
     resolveAssistantIntent
@@ -16,10 +20,13 @@
   import { COPY } from './copy.js';
   import { focusVaultAccount, markJustAdded } from './focus.js';
   import { keepInboxIfPaid, mintInboxIfPaid } from './mint.js';
+  import { startVerificationWatch } from './watch.js';
+  import { openVerificationLink } from './verify-link.js';
 
   export let open = false;
 
   const vault = getVaultContext();
+  const { state } = vault;
 
   let input = '';
   let busy = false;
@@ -28,10 +35,14 @@
   let error = '';
   let draft = null;
   let savedId = '';
+  let savedAt = '';
+  let watchStop = null;
+  let watchPhase = '';
+  let watchResult = { emailCode: '', smsCode: '', link: '' };
   let messages = [];
   let listEl;
 
-  $: snap = $vault.state ?? {};
+  $: snap = $state ?? {};
   $: access = assistantPlanAccess({
     billingReady: snap.billingReady,
     billingError: snap.billingError,
@@ -47,14 +58,26 @@
     });
   }
 
+  function stopWatch() {
+    if (watchStop) watchStop();
+    watchStop = null;
+  }
+
   function resetThread() {
+    stopWatch();
     messages = [];
     draft = null;
     savedId = '';
+    savedAt = '';
+    watchPhase = '';
+    watchResult = { emailCode: '', smsCode: '', link: '' };
     editing = false;
     error = '';
     push('assistant', { kind: 'text', text: COPY.greeting });
   }
+
+  $: if (!open) stopWatch();
+  onDestroy(stopWatch);
 
   $: if (open && !messages.length) resetThread();
 
@@ -81,7 +104,7 @@
         credentials,
         displayName: snap.currentProfileName || '',
         identityEmail: snap.accessEmail || '',
-        mintInbox: access.canMint,
+        mintInbox: false,
         keepInbox: false
       });
       draft = prepared.draft;
@@ -107,10 +130,18 @@
     try {
       const id = await confirmSave(vault, draft);
       savedId = id;
+      savedAt = new Date().toISOString();
       if (id) markJustAdded(id);
       const err = get(vault.accountCredentialError) || get(vault.platformFieldError);
       if (err) throw new Error(err);
       push('assistant', { kind: 'saved' });
+      if (access.isFree) {
+        watchPhase = 'locked';
+        push('assistant', { kind: 'watch', phase: 'locked' });
+      } else if (draftCanWatch(draft)) {
+        watchPhase = 'offer';
+        push('assistant', { kind: 'watch', phase: 'offer' });
+      }
     } catch (err) {
       error = err?.message || COPY.limitPrompt;
       if (snap.atAccountLimit) vault.openUpgrade?.();
@@ -158,7 +189,8 @@
     try {
       const minted = await offerBurner(access, credentials, draft?.platform || '');
       const phone = minted.order?.phone || minted.order?.number || '';
-      if (phone && draft) draft = { ...draft, phone };
+      const burnerOrderId = minted.order?.id || minted.order?.orderId || '';
+      if ((phone || burnerOrderId) && draft) draft = { ...draft, phone, burnerOrderId };
       if (minted.code === 'quota_exceeded' || minted.order == null && !minted.skipped) {
         error = COPY.burnerQuota;
       }
@@ -175,6 +207,50 @@
 
   function retryBilling() {
     vault.loadBillingStatus?.();
+  }
+
+  function handleWatch() {
+    if (!access.canMint) return;
+    stopWatch();
+    watchPhase = 'watching';
+    watchResult = { emailCode: '', smsCode: '', link: '' };
+    push('assistant', { kind: 'watch', phase: 'watching' });
+    watchStop = startVerificationWatch({
+      access,
+      credentials,
+      address: draft?.email || '',
+      orderId: draft?.burnerOrderId || '',
+      platformUrl: draft?.signupUrl || '',
+      since: savedAt,
+      onFound(hit) {
+        watchResult = {
+          emailCode: hit.emailCode || '',
+          smsCode: hit.smsCode || '',
+          link: hit.link || ''
+        };
+        watchPhase = 'found';
+        const code = hit.emailCode || hit.smsCode || '';
+        const channel = hit.emailCode ? 'email' : 'sms';
+        if (savedId) {
+          try {
+            markSavedEntryVerified(vault, savedId, { code, channel, at: new Date().toISOString() });
+          } catch {
+            /* vault update is best-effort after the code is already shown */
+          }
+        }
+        push('assistant', { kind: 'watch', phase: 'found', result: { ...watchResult } });
+      },
+      onTimeout() {
+        if (watchPhase === 'watching') {
+          watchPhase = 'timeout';
+          push('assistant', { kind: 'watch', phase: 'timeout' });
+        }
+      }
+    });
+  }
+
+  function handleVerify() {
+    openVerificationLink(watchResult.link);
   }
 
   function onOpenEntry(event) {
@@ -226,6 +302,16 @@
             />
           {:else if message.kind === 'saved' && draft}
             <AssistantSavedCard {draft} accountId={savedId} on:open-entry={onOpenEntry} />
+          {:else if message.kind === 'watch'}
+            <AssistantWatchCard
+              phase={message.phase || watchPhase || 'offer'}
+              {draft}
+              result={message.result || watchResult}
+              billingBusy={snap.billingBusy}
+              on:watch={handleWatch}
+              on:trial={startTrial}
+              on:verify={handleVerify}
+            />
           {:else}
             <p class:user={message.role === 'user'} class:assistant={message.role === 'assistant'}>{message.text}</p>
           {/if}
