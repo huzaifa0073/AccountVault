@@ -7,8 +7,9 @@
 import { toBlogPost } from './format.js';
 import keepTrackOfGamingUsernamesAndPasswords from './keep-track-of-gaming-usernames-and-passwords.js';
 import epicGames2faLoop from './epic-games-2fa-loop.js';
+import fortniteEmailChangedToRamblerRu from './fortnite-email-changed-to-rambler-ru.js';
 import steamGuardNotSendingCode from './steam-guard-not-sending-code.js';
 
-export const contentPostSources = [epicGames2faLoop, steamGuardNotSendingCode, keepTrackOfGamingUsernamesAndPasswords];
+export const contentPostSources = [fortniteEmailChangedToRamblerRu, epicGames2faLoop, steamGuardNotSendingCode, keepTrackOfGamingUsernamesAndPasswords];
 
 export const contentPosts = contentPostSources.map(toBlogPost);
