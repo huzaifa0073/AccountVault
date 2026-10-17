@@ -74,6 +74,13 @@ export function buildAssistantDraft({
 }
 
 /** Safe view for UI persistence / tests. Password stays on the live draft only. */
+export function draftSaveControl({ busy = false, saved = false } = {}) {
+  return {
+    disabled: Boolean(busy || saved),
+    label: saved ? COPY.savedLabel : busy ? COPY.savingLabel : COPY.saveLabel
+  };
+}
+
 export function publicAssistantDraft(draft = {}) {
   return {
     platform: draft.platform || '',

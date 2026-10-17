@@ -26,6 +26,7 @@ export function assistantPlanAccess(snap = {}) {
       canMint: false,
       isFree: false,
       showPaywall: false,
+      planLabel: error ? 'unknown' : '',
       code: error ? 'billing_retry' : 'billing_loading'
     };
   }
@@ -36,6 +37,7 @@ export function assistantPlanAccess(snap = {}) {
       canMint: true,
       isFree: false,
       showPaywall: false,
+      planLabel: plan || 'Premium',
       code: ''
     };
   }
@@ -46,6 +48,7 @@ export function assistantPlanAccess(snap = {}) {
       canMint: false,
       isFree: true,
       showPaywall: true,
+      planLabel: 'Free',
       code: 'E001'
     };
   }
@@ -55,6 +58,7 @@ export function assistantPlanAccess(snap = {}) {
     canMint: false,
     isFree: false,
     showPaywall: false,
+    planLabel: 'unknown',
     code: 'billing_retry'
   };
 }

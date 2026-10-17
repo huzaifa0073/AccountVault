@@ -7,6 +7,7 @@ export const ASSISTANT_RATE_IP_PER_MINUTE = 20;
 export const ASSISTANT_AI_MODEL = '@cf/meta/llama-3.2-1b-instruct';
 export const ASSISTANT_AI_MAX_TOKENS = 64;
 export const ASSISTANT_RATE_TTL_MS = 60 * 60 * 1000;
+export const ASSISTANT_SECRET_MAX_DEPTH = 8;
 
 const SECRET_FIELD_KEYS = new Set([
   'password',
@@ -50,7 +51,8 @@ export function isSecretFieldKey(key) {
  * Top-level username / authHash / text / platform are allowed for auth and intent.
  */
 export function hasSecretFields(value, { depth = 0, root = true } = {}) {
-  if (!value || typeof value !== 'object' || depth > 8) return false;
+  if (depth > ASSISTANT_SECRET_MAX_DEPTH) return true;
+  if (!value || typeof value !== 'object') return false;
   if (Array.isArray(value)) {
     return value.some((item) => hasSecretFields(item, { depth: depth + 1, root: false }));
   }
