@@ -5,23 +5,25 @@ import { COPY } from './copy.js';
 export const INTENT_TEXT_MAX = 400;
 
 const REFUSAL_PATTERNS = [
-  /\bsmurf(?:s|ing)?\b/i,
-  /\bban[\s-]?evas/i,
-  /\bevade\b.{0,24}\bban/i,
-  /\bdodge\b.{0,24}\bban/i,
-  /\bbypass\b.{0,24}\bban/i,
-  /\bunban\b/i,
-  /\balt[\s-]?farm/i,
-  /\bfarm(?:ing)?\s+alts?\b/i,
-  /\balt(?:ernate)?\s+accounts?\b/i,
-  /\bbecause\s+i\s+(?:was|got)\s+banned\b/i,
-  /\bget\s+around\s+(?:my\s+|a\s+|the\s+)?ban\b/i,
-  /\bsecond\s+account\s+to\s+avoid\s+(?:a\s+|the\s+)?ban\b/i,
-  /\bavoid(?:ing)?\s+(?:a\s+|the\s+)?ban\b/i,
-  /\baround\s+(?:a\s+|the\s+|my\s+)?ban\b/i,
-  /\bmass[\s-]?(?:creat|regist|sign)/i,
-  /\bbotted\b/i,
-  /\bbotting\b/i
+  /\bsmurf(?:s|ing)?\b/,
+  /\bban\s*evas/,
+  /\bevade\b.{0,24}\bban/,
+  /\bdodge\b.{0,24}\bban/,
+  /\bbypass\b.{0,24}\bban/,
+  /\bunban\b/,
+  /\bgot\s+banned\b/,
+  /\bi\s+got\s+banned\b/,
+  /\balt\s*farm/,
+  /\bfarm(?:ing)?\s+alts?\b/,
+  /\balt(?:ernate)?\s+accounts?\b/,
+  /\bbecause\s+i\s+(?:was|got)\s+banned\b/,
+  /\bget\s+around\s+(?:my\s+|a\s+|the\s+)?ban\b/,
+  /\bsecond\s+account\s+to\s+avoid\s+(?:a\s+|the\s+)?ban\b/,
+  /\bavoid(?:ing)?\s+(?:a\s+|the\s+)?ban\b/,
+  /\baround\s+(?:a\s+|the\s+|my\s+)?ban\b/,
+  /\bmass\s*(?:creat|regist|sign)/,
+  /\bbotted\b/,
+  /\bbotting\b/
 ];
 
 const USERNAME_PLATFORM_BY_NAME = Object.fromEntries(
@@ -58,8 +60,20 @@ export function cleanIntentText(value) {
     .slice(0, INTENT_TEXT_MAX);
 }
 
+/** Fold lookalikes before refusal matching. */
+export function normalizeRefusalText(value) {
+  return String(value ?? '')
+    .normalize('NFKC')
+    .replace(/[\u200B-\u200D\uFEFF\u2060]/g, '')
+    .toLowerCase()
+    .replace(/[-_]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export function isRefusalRequest(text) {
-  const value = cleanIntentText(text);
+  const value = normalizeRefusalText(text);
+  if (!value) return false;
   return REFUSAL_PATTERNS.some((pattern) => pattern.test(value));
 }
 

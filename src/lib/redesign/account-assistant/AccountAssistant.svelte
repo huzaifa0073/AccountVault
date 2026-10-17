@@ -103,7 +103,7 @@
   }
 
   async function handleSave() {
-    if (!draft || busy) return;
+    if (!draft || busy || savedId) return;
     busy = true;
     error = '';
     try {
@@ -219,6 +219,7 @@
             <AssistantDraftCard
               {draft}
               {busy}
+              saved={Boolean(savedId)}
               {editing}
               {access}
               {minting}

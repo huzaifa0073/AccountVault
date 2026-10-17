@@ -13,6 +13,7 @@ import {
 import { ASSISTANT_NAME, COPY, assistantNotes } from '../src/lib/redesign/account-assistant/copy.js';
 import {
   buildAssistantDraft,
+  draftSaveControl,
   draftToAddForm,
   generateAssistantPassword,
   publicAssistantDraft,
@@ -22,6 +23,7 @@ import {
   applyAiIntentHint,
   intentRequestBody,
   isRefusalRequest,
+  normalizeRefusalText,
   parseAssistantIntent
 } from '../src/lib/redesign/account-assistant/intent.js';
 import {
@@ -44,6 +46,7 @@ import {
   ASSISTANT_RATE_IP_PER_MINUTE,
   ASSISTANT_RATE_TTL_MS,
   ASSISTANT_RATE_USER_PER_MINUTE,
+  ASSISTANT_SECRET_MAX_DEPTH,
   consumeAssistantRateLimit,
   enhanceIntentWithAi,
   hasSecretFields
@@ -149,19 +152,42 @@ test('refuses smurf and ban-evasion wording', () => {
   assert.equal(parseAssistantIntent('I need a second Roblox login').refused, false);
 });
 
+test('refusal matching normalizes lookalikes and covers got banned, alt-account, and smurf', () => {
+  assert.equal(normalizeRefusalText('ALT-\u200Baccount'), 'alt account');
+  assert.equal(normalizeRefusalText('i_got_banned'), 'i got banned');
+  assert.equal(isRefusalRequest('got banned'), true);
+  assert.equal(isRefusalRequest('i got banned'), true);
+  assert.equal(isRefusalRequest('I \u200Bgot\u200D banned'), true);
+  assert.equal(isRefusalRequest('alt-account'), true);
+  assert.equal(isRefusalRequest('alt_account'), true);
+  assert.equal(isRefusalRequest('alt\u200B-\u200Caccount'), true);
+  assert.equal(isRefusalRequest('smurf'), true);
+  assert.equal(isRefusalRequest('Ｓｍｕｒｆ'), true);
+  assert.equal(parseAssistantIntent('alt-account for Discord').refused, true);
+  assert.equal(parseAssistantIntent('smurf on Roblox').refused, true);
+  assert.equal(parseAssistantIntent('i got banned need Steam').refused, true);
+});
+
 test('assistantPlanAccess only treats Free after billing loaded successfully', () => {
   assert.equal(assistantPlanAccess({ billingReady: false, billing: { plan: 'free' } }).mode, 'loading');
   assert.equal(assistantPlanAccess({ billingReady: false, billing: { plan: 'free' } }).showPaywall, false);
   assert.equal(assistantPlanAccess({ billingReady: false, billing: { plan: 'free' } }).canMint, false);
 
-  assert.equal(
-    assistantPlanAccess({ billingReady: false, billingError: 'down', billing: { plan: 'free' } }).mode,
-    'retry'
-  );
-  assert.equal(
-    assistantPlanAccess({ billingReady: false, billingError: 'down', billing: { plan: 'free' } }).showPaywall,
-    false
-  );
+  const failed = assistantPlanAccess({ billingReady: false, billingError: 'down', billing: { plan: 'free' } });
+  assert.equal(failed.mode, 'retry');
+  assert.equal(failed.showPaywall, false);
+  assert.equal(failed.isFree, false);
+  assert.equal(failed.planLabel, 'unknown');
+  assert.notEqual(failed.planLabel, 'Free');
+
+  const card = read('src/lib/redesign/account-assistant/AssistantDraftCard.svelte');
+  assert.match(card, /data-assistant-plan="unknown"/);
+  assert.match(card, /COPY\.unknownPlan/);
+  assert.match(card, /COPY\.retryLabel/);
+  assert.doesNotMatch(card, /Free plan/);
+  assert.equal(COPY.unknownPlan, 'Unknown plan');
+  assert.doesNotMatch(COPY.unknownPlan, /Free/);
+  assert.doesNotMatch(COPY.billingRetry, /Free plan/);
 
   const free = assistantPlanAccess({ billingReady: true, billing: { plan: 'free', status: 'inactive' } });
   assert.equal(free.mode, 'free');
@@ -397,6 +423,17 @@ test('vault save uses the existing addAccount path', async () => {
   assert.match(draftSource, /vault\.addAccount\(\)/);
   const assistantUi = read('src/lib/redesign/account-assistant/AccountAssistant.svelte');
   assert.match(assistantUi, /markJustAdded\(id\)/);
+  assert.match(assistantUi, /saved=\{Boolean\(savedId\)\}/);
+  assert.match(assistantUi, /if \(!draft \|\| busy \|\| savedId\) return;/);
+
+  assert.deepEqual(draftSaveControl({}), { disabled: false, label: COPY.saveLabel });
+  assert.deepEqual(draftSaveControl({ busy: true }), { disabled: true, label: COPY.savingLabel });
+  assert.deepEqual(draftSaveControl({ saved: true }), { disabled: true, label: COPY.savedLabel });
+  assert.deepEqual(draftSaveControl({ busy: true, saved: true }), { disabled: true, label: COPY.savedLabel });
+  const cardUi = read('src/lib/redesign/account-assistant/AssistantDraftCard.svelte');
+  assert.match(cardUi, /draftSaveControl/);
+  assert.match(cardUi, /disabled=\{saveControl\.disabled\}/);
+  assert.equal(COPY.savedLabel, 'Saved');
 });
 
 test('recently added orders newest first and appears instantly from the same list', () => {
@@ -487,6 +524,16 @@ test('intent rejects nested aliased and ciphertext-looking fields', async () => 
   assert.equal(hasSecretFields({ text: 'hi', wrap: { ciphertext: 'abc', iv: 'def' } }), true);
   assert.equal(hasSecretFields({ text: 'hi', userPassword: 'x' }), true);
 
+  function nest(depth, leaf) {
+    let value = leaf;
+    for (let i = 0; i < depth; i += 1) value = { wrap: value };
+    return value;
+  }
+  assert.equal(ASSISTANT_SECRET_MAX_DEPTH, 8);
+  assert.equal(hasSecretFields(nest(3, { ok: true })), false);
+  assert.equal(hasSecretFields(nest(ASSISTANT_SECRET_MAX_DEPTH + 1, { ok: true })), true);
+  assert.equal(hasSecretFields(nest(ASSISTANT_SECRET_MAX_DEPTH + 1, { password: 'hidden' })), true);
+
   const env = testEnv();
   const username = createUser(env, 'nested-user');
   const nested = await onRequestPost({
@@ -504,6 +551,23 @@ test('intent rejects nested aliased and ciphertext-looking fields', async () => 
   });
   assert.equal(nested.status, 400);
   assert.equal((await nested.json()).code, 'secret_rejected');
+
+  const deepBody = { text: 'hi', username, authHash: AUTH_HASH };
+  let cursor = deepBody;
+  for (let i = 0; i < ASSISTANT_SECRET_MAX_DEPTH + 1; i += 1) {
+    cursor.wrap = {};
+    cursor = cursor.wrap;
+  }
+  const deep = await onRequestPost({
+    request: new Request('https://vault.example/api/assistant/intent', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(deepBody)
+    }),
+    env
+  });
+  assert.equal(deep.status, 400);
+  assert.equal((await deep.json()).code, 'secret_rejected');
 });
 
 test('old assistant rate-limit windows are deleted on write', async () => {

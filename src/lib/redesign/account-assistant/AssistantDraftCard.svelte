@@ -3,20 +3,24 @@
   import Button from '../components/Button.svelte';
   import CopyButton from '../components/CopyButton.svelte';
   import { COPY } from './copy.js';
+  import { draftSaveControl } from './draft.js';
 
   export let draft = {};
   export let busy = false;
+  export let saved = false;
   export let editing = false;
   export let access = { showPaywall: false, canMint: false, mode: 'loading' };
   export let minting = '';
   export let billingBusy = '';
 
   const dispatch = createEventDispatcher();
+
+  $: saveControl = draftSaveControl({ busy, saved });
 </script>
 
-<article class="aa-card" aria-label="Review {draft.platform || 'account'} details">
+<article class="aa-card" aria-label="Review {draft.platform || 'account'} details" class:saved>
   <header class="aa-head">
-    <p class="aa-kicker">Ready to save</p>
+    <p class="aa-kicker">{saved ? COPY.savedLabel : 'Ready to save'}</p>
     <h3>{draft.platform || 'Account'}</h3>
   </header>
 
@@ -81,7 +85,8 @@
   {#if access.mode === 'loading'}
     <p class="aa-note" role="status">{COPY.checkingPlan}</p>
   {:else if access.mode === 'retry'}
-    <div class="aa-lock">
+    <div class="aa-lock" data-assistant-plan="unknown">
+      <p>{COPY.unknownPlan}</p>
       <p>{COPY.billingRetry}</p>
       <Button size="sm" variant="secondary" on:click={() => dispatch('retry-billing')}>{COPY.retryLabel}</Button>
     </div>
@@ -123,10 +128,10 @@
   {/if}
 
   <div class="aa-actions">
-    <Button disabled={busy} on:click={() => dispatch('save')}>
-      {busy ? COPY.savingLabel : COPY.saveLabel}
+    <Button disabled={saveControl.disabled} on:click={() => dispatch('save')}>
+      {saveControl.label}
     </Button>
-    <Button variant="secondary" disabled={busy} on:click={() => dispatch('toggle-edit')}>
+    <Button variant="secondary" disabled={busy || saved} on:click={() => dispatch('toggle-edit')}>
       {COPY.editLabel}
     </Button>
   </div>
