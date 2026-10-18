@@ -25,7 +25,6 @@
     IconCheck,
     IconCopy,
     IconDeviceMobile,
-    IconMenu2,
     IconMessage,
     IconMicrophone,
     IconMicrophoneOff,
@@ -587,9 +586,6 @@
   on:signout={() => vault.signOutAccount()}
 >
   <header class="number-header">
-    <IconButton label="Open menu" class="lg:hidden" on:click={() => (sidebarOpen = true)}>
-      <IconMenu2 size={20} stroke={1.8} />
-    </IconButton>
     <div><h1>My number</h1><p>A private US/Canada number that stays yours</p></div>
   </header>
 

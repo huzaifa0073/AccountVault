@@ -8,7 +8,7 @@
 
   export let account = {};
   export let selected = false;
-  /** @type {'grid' | 'list'} */
+  /** @type {'grid' | 'list' | 'compact'} compact = phone rows */
   export let layout = 'grid';
 
   const dispatch = createEventDispatcher();
@@ -19,7 +19,53 @@
     status === 'Active' ? 'var(--color-ok)' : status === 'Expired' ? 'var(--color-warn)' : 'var(--color-mute-2)';
 </script>
 
-{#if layout === 'list'}
+{#if layout === 'compact'}
+  <div
+    class="group relative flex cursor-pointer items-center gap-3 rounded-[18px] border bg-[var(--color-paper)] py-3 pl-3 pr-1.5 transition-[transform,background-color,border-color] duration-150 ease-out active:scale-[0.985] active:bg-[var(--color-paper-2)] {selected
+      ? 'border-[var(--color-ink)]'
+      : 'border-[color-mix(in_oklab,var(--color-line)_85%,transparent)]'} {$$props.class || ''}"
+    style="-webkit-tap-highlight-color: transparent"
+    role="button"
+    tabindex="0"
+    on:click
+    on:keydown
+  >
+    <div class="relative shrink-0">
+      <div
+        class="flex h-12 w-12 items-center justify-center overflow-hidden rounded-[14px] border border-[var(--color-line)] {account.logo
+          ? platformLogoTileClass(account.logo, account.platform || account.title)
+          : 'bg-[var(--color-paper-2)]'}"
+      >
+        {#if account.logo}
+          <img src={displayPlatformLogo(account.logo, account.platform || account.title)} alt="" class="h-full w-full object-contain" />
+        {:else}
+          <span class="text-[16px] font-semibold">{(account.title || '?').slice(0, 1)}</span>
+        {/if}
+      </div>
+      <span
+        class="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-[var(--color-paper)]"
+        style="background:{statusDot}"
+        title={status}
+      ><span class="sr-only">{status}</span></span>
+    </div>
+
+    <div class="min-w-0 flex-1">
+      <h3 class="truncate text-[16px] font-semibold tracking-[-0.02em] text-ink">{account.title}</h3>
+      <p class="truncate text-[13px] text-mute">{account.email || usernameOrId}</p>
+    </div>
+
+    <div
+      class="shrink-0"
+      role="presentation"
+      on:click|stopPropagation
+      on:mousedown|stopPropagation
+      on:pointerdown|stopPropagation
+      on:keydown|stopPropagation
+    >
+      <FavoriteButton active={Boolean(account.favorite)} on:click={() => dispatch('favorite', account)} />
+    </div>
+  </div>
+{:else if layout === 'list'}
   <div
     class="@container group relative flex cursor-pointer items-center gap-3 overflow-hidden rounded-full border bg-[var(--color-paper)] px-4 py-3.5 transition-[border-color,background-color,transform,box-shadow] duration-200 ease-out hover:-translate-y-px {selected
       ? 'border-[var(--color-ink)] shadow-[0_1px_0_color-mix(in_oklab,var(--color-ink)_8%,transparent),0_12px_28px_color-mix(in_oklab,var(--color-ink)_8%,transparent)]'

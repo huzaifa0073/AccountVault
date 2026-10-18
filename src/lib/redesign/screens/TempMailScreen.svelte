@@ -24,7 +24,6 @@
     IconChevronLeft,
     IconCornerUpLeft,
     IconMail,
-    IconMenu2,
     IconPlus,
     IconSearch,
     IconRefresh,
@@ -649,9 +648,6 @@
 >
   <header class="tm-page-header">
     <div class="flex min-w-0 items-center gap-2">
-      <IconButton label="Open menu" class="lg:hidden" on:click={() => (sidebarOpen = true)}>
-        <IconMenu2 size={18} stroke={1.7} />
-      </IconButton>
       <div class="min-w-0">
         <h1 class="flex items-center gap-2 truncate text-[20px] font-semibold tracking-[-0.03em] text-ink">
           Temp mail
@@ -670,7 +666,7 @@
       </Button>
       <Button variant="secondary" on:click={() => openCompose()}>
         <IconSend size={15} stroke={1.8} />
-        <span>New message</span>
+        <span class="tm-compose-label">New message</span>
       </Button>
       <IconButton label={sentBusy ? 'Refreshing sent messages' : busy ? 'Checking inbox' : mailView === 'sent' ? 'Refresh sent messages' : 'Refresh inbox'} class="tm-page-refresh-icon" disabled={busy || sentBusy} on:click={refreshCurrentView}>
         <IconRefresh size={16} stroke={1.7} />
@@ -1562,5 +1558,18 @@
 
   @media (prefers-reduced-motion: reduce) {
     .tm-address, .tm-message-row, article { transition: none !important; }
+  }
+
+  /* Phones: icon-only compose so the title keeps its room. */
+  @media (max-width: 1023px) {
+    /* Visually hidden, still read by screen readers. */
+    .tm-compose-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
   }
 </style>

@@ -1,0 +1,333 @@
+<script>
+  import { createEventDispatcher, tick } from 'svelte';
+  import { fade, fly } from 'svelte/transition';
+  import { cubicOut } from 'svelte/easing';
+  import { formatUnreadBadge } from '$lib/temp-mail-unread.js';
+  import { supportUnread } from '$lib/support-client.js';
+  import { privateNumberEnabled } from '$lib/private-number-flag.js';
+  import Avatar from './Avatar.svelte';
+  import ProgressBar from './ProgressBar.svelte';
+  import ThemeToggle from './ThemeToggle.svelte';
+  import { getRedesignTheme } from '../theme.js';
+  import {
+    IconChevronRight,
+    IconCrown,
+    IconDeviceMobile,
+    IconDownload,
+    IconGift,
+    IconLock,
+    IconLogout,
+    IconPhone,
+    IconSettings,
+    IconSparkles,
+    IconStar,
+    IconUpload
+  } from '../icons.js';
+
+  export let open = false;
+  export let userName = '';
+  export let userAvatar = '';
+  export let planName = 'Free';
+  export let accountCount = 0;
+  export let accountLimit = 5;
+
+  const dispatch = createEventDispatcher();
+  const { theme, toggleTheme } = getRedesignTheme();
+
+  $: paidPlan = String(planName || 'Free').trim().toLowerCase() !== 'free';
+  $: nearLimit = accountLimit > 0 && accountCount / accountLimit >= 0.8;
+  $: settingsBadge = $supportUnread.count > 0 ? formatUnreadBadge($supportUnread.count) : '';
+
+  $: shortcuts = [
+    { href: '/app?view=favorites', label: 'Favorites', icon: IconStar },
+    { href: '/app/burner', label: 'Burner number', icon: IconPhone },
+    ...($privateNumberEnabled ? [{ href: '/app/number', label: 'My number', icon: IconDeviceMobile }] : []),
+    { href: '/app/settings', label: 'Settings', icon: IconSettings, badge: settingsBadge }
+  ];
+
+  let sheet;
+  let dragY = 0;
+  let dragStart = null;
+
+  function close() {
+    open = false;
+  }
+
+  function act(event) {
+    close();
+    dispatch(event);
+  }
+
+  // Swipe down on the grab area to dismiss, like a native sheet.
+  function onPointerDown(event) {
+    dragStart = event.clientY;
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  }
+  function onPointerMove(event) {
+    if (dragStart == null) return;
+    dragY = Math.max(0, event.clientY - dragStart);
+  }
+  function onPointerUp() {
+    if (dragStart == null) return;
+    const dismiss = dragY > 90;
+    dragStart = null;
+    dragY = 0;
+    if (dismiss) close();
+  }
+
+  function onKeydown(event) {
+    if (open && event.key === 'Escape') close();
+  }
+
+  $: if (open) void tick().then(() => sheet?.focus());
+</script>
+
+<svelte:window on:keydown={onKeydown} />
+
+{#if open}
+  <div class="rd-sheet-backdrop lg:hidden" transition:fade={{ duration: 200 }} on:click={close} role="presentation"></div>
+  <div
+    bind:this={sheet}
+    class="rd-sheet lg:hidden"
+    role="dialog"
+    aria-modal="true"
+    aria-label="More"
+    tabindex="-1"
+    style="transform: translateY({dragY}px); transition: {dragStart == null ? 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)' : 'none'}"
+    transition:fly={{ y: 420, duration: 320, easing: cubicOut, opacity: 1 }}
+  >
+    <div
+      class="rd-sheet-grab"
+      on:pointerdown={onPointerDown}
+      on:pointermove={onPointerMove}
+      on:pointerup={onPointerUp}
+      on:pointercancel={onPointerUp}
+      role="presentation"
+    >
+      <span class="rd-sheet-handle" aria-hidden="true"></span>
+      <div class="flex items-center gap-3 px-5 pb-4 pt-1">
+        <Avatar name={userName} src={userAvatar} size={44} />
+        <div class="min-w-0 flex-1">
+          <p class="truncate text-[16px] font-semibold tracking-[-0.02em] text-ink">{userName}</p>
+          <p class="truncate text-[13px] text-mute">{planName} plan</p>
+        </div>
+        <ThemeToggle theme={$theme} on:click={toggleTheme} />
+      </div>
+    </div>
+
+    <div class="rd-sheet-body">
+      <div class="rd-sheet-card px-4 py-4">
+        <ProgressBar
+          value={accountCount}
+          max={accountLimit}
+          tone={nearLimit ? 'warn' : 'ink'}
+          label="Vault capacity"
+          caption="{accountCount} of {accountLimit}"
+        />
+        {#if paidPlan}
+          <a href="/app/settings?tab=plan" class="rd-sheet-pill mt-3" on:click={close}>
+            <IconCrown size={16} stroke={1.8} />
+            Manage plan
+          </a>
+        {:else}
+          <div class="mt-3 grid grid-cols-2 gap-2">
+            <button type="button" class="rd-btn-primary rd-sheet-pill" on:click={() => act('upgrade')}>
+              <IconSparkles size={16} stroke={1.8} />
+              Upgrade
+            </button>
+            <a href="/app/settings?tab=rewards" class="rd-sheet-pill rd-sheet-pill-ghost" on:click={close}>
+              <IconGift size={16} stroke={1.8} />
+              Get it free
+            </a>
+          </div>
+        {/if}
+      </div>
+
+      <div class="mt-3 grid grid-cols-2 gap-2">
+        {#each shortcuts as item (item.href)}
+          <a href={item.href} class="rd-sheet-tile" on:click={close}>
+            <span class="rd-sheet-tile-icon">
+              <svelte:component this={item.icon} size={20} stroke={1.8} />
+              {#if item.badge}<span class="rd-sheet-badge">{item.badge}</span>{/if}
+            </span>
+            <span class="truncate">{item.label}</span>
+          </a>
+        {/each}
+      </div>
+
+      <div class="rd-sheet-card mt-3 overflow-hidden">
+        <button type="button" class="rd-sheet-row" on:click={() => act('export')}>
+          <IconDownload size={19} stroke={1.7} class="text-mute" />
+          <span class="flex-1">Export vault</span>
+          <IconChevronRight size={16} stroke={1.7} class="text-mute-2" />
+        </button>
+        <button type="button" class="rd-sheet-row" on:click={() => act('import')}>
+          <IconUpload size={19} stroke={1.7} class="text-mute" />
+          <span class="flex-1">Import vault</span>
+          <IconChevronRight size={16} stroke={1.7} class="text-mute-2" />
+        </button>
+        <button type="button" class="rd-sheet-row" on:click={() => act('lock')}>
+          <IconLock size={19} stroke={1.7} class="text-mute" />
+          <span class="flex-1">Lock vault</span>
+          <IconChevronRight size={16} stroke={1.7} class="text-mute-2" />
+        </button>
+        <button type="button" class="rd-sheet-row rd-sheet-row-danger" on:click={() => act('signout')}>
+          <IconLogout size={19} stroke={1.7} />
+          <span class="flex-1">Sign out</span>
+        </button>
+      </div>
+    </div>
+  </div>
+{/if}
+
+<style>
+  .rd-sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: color-mix(in oklab, #000 45%, transparent);
+    backdrop-filter: blur(2px);
+  }
+
+  .rd-sheet {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 61;
+    display: flex;
+    flex-direction: column;
+    max-height: 88dvh;
+    border-radius: 26px 26px 0 0;
+    border-top: 1px solid var(--color-line);
+    background: var(--color-paper);
+    box-shadow: 0 -18px 50px color-mix(in oklab, #000 28%, transparent);
+    outline: none;
+    overscroll-behavior: contain;
+  }
+
+  .rd-sheet-grab {
+    flex-shrink: 0;
+    touch-action: none;
+    cursor: grab;
+  }
+
+  .rd-sheet-handle {
+    display: block;
+    width: 40px;
+    height: 5px;
+    margin: 10px auto 12px;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--color-ink) 22%, transparent);
+  }
+
+  .rd-sheet-body {
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0 16px calc(20px + env(safe-area-inset-bottom));
+    overscroll-behavior: contain;
+  }
+
+  .rd-sheet-card {
+    border-radius: 18px;
+    border: 1px solid var(--color-line);
+    background: var(--color-paper-2);
+  }
+
+  .rd-sheet-pill {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 44px;
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 600;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 120ms ease;
+  }
+
+  .rd-sheet-pill:not(.rd-btn-primary) {
+    border: 1px solid var(--color-line);
+    background: var(--color-paper);
+    color: var(--color-ink);
+  }
+
+  .rd-sheet-pill:active,
+  .rd-sheet-tile:active {
+    transform: scale(0.97);
+  }
+
+  .rd-sheet-tile {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 56px;
+    padding: 0 14px;
+    border-radius: 16px;
+    border: 1px solid var(--color-line);
+    background: var(--color-paper-2);
+    color: var(--color-ink);
+    font-size: 14px;
+    font-weight: 500;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 120ms ease;
+  }
+
+  .rd-sheet-tile-icon {
+    position: relative;
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
+    color: var(--color-ink);
+    background: color-mix(in oklab, var(--color-accent) 20%, transparent);
+  }
+
+  .rd-sheet-badge {
+    position: absolute;
+    top: -5px;
+    right: -6px;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 4px;
+    border-radius: 999px;
+    border: 2px solid var(--color-paper-2);
+    background: #e11d48;
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 13px;
+    text-align: center;
+  }
+
+  .rd-sheet-row {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: 12px;
+    min-height: 52px;
+    padding: 0 16px;
+    font-size: 15px;
+    color: var(--color-ink);
+    text-align: left;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 120ms ease;
+  }
+
+  .rd-sheet-row + .rd-sheet-row {
+    border-top: 1px solid var(--color-line);
+  }
+
+  .rd-sheet-row:active {
+    background: var(--color-paper-3);
+  }
+
+  .rd-sheet-row-danger {
+    color: var(--color-danger);
+  }
+</style>

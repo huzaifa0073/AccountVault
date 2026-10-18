@@ -19,7 +19,6 @@
     IconChevronRight,
     IconClock,
     IconCopy,
-    IconMenu2,
     IconMessage,
     IconPhone,
     IconPlus,
@@ -651,9 +650,6 @@
   on:signout={() => vault.signOutAccount()}
 >
   <header class="burner-header">
-    <IconButton label="Open menu" class="lg:hidden" on:click={() => (sidebarOpen = true)}>
-      <IconMenu2 size={20} stroke={1.8} />
-    </IconButton>
     <div><h1>Burner number</h1><p>Disposable numbers for SMS verification</p></div>
   </header>
 

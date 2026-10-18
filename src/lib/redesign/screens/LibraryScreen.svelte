@@ -35,11 +35,11 @@
     websiteUrlFromAccount
   } from '../../../app/website-logo-client.js';
   import { appNav, categoryGroups, platformGroups } from '../nav.js';
+  import { displayPlatformLogo, platformLogoTileClass } from '../../../app/catalog.js';
   import {
     IconArchive,
     IconArrowsSort,
     IconClock,
-    IconMenu2,
     IconPlus,
     IconSearch,
     IconSortAscendingLetters,
@@ -57,6 +57,7 @@
 
   let sidebarOpen = false;
   let sortMenuOpen = false;
+  let mobileSortOpen = false;
   /** @type {string[]} */
   let dismissedNudges = readDismissedNudges();
 
@@ -162,6 +163,20 @@
   $: visible =
     sort === 'name' ? [...filtered].sort((a, b) => a.title.localeCompare(b.title)) : filtered;
   $: heading = favoritesView ? 'Favorites' : 'Saved accounts';
+  // Phones swap the sidebar filters for one row of chips; one filter at a time.
+  $: filterChips = [
+    { key: 'all', label: 'All', href: '/app', count: vaultAccounts.length },
+    { key: 'favorites', label: 'Favorites', href: '/app?view=favorites', icon: IconStar },
+    ...categories.map((c) => ({ key: `category:${c.id}`, label: c.label, href: `/app?category=${encodeURIComponent(c.id)}` })),
+    ...platforms.map((p) => ({ key: `platform:${p.id}`, label: p.label, href: `/app?platform=${encodeURIComponent(p.id)}`, logo: p.logo }))
+  ];
+  $: activeChip = favoritesView
+    ? 'favorites'
+    : activeCategory
+      ? `category:${activeCategory}`
+      : activePlatform
+        ? `platform:${activePlatform}`
+        : 'all';
   $: countLabel = `${visible.length} ${visible.length === 1 ? 'account' : 'accounts'}${
     query ? ` matching “${query}”` : ''
   }`;
@@ -355,6 +370,7 @@
   function chooseSort(id) {
     vault.chooseSortMode(id);
     sortMenuOpen = false;
+    mobileSortOpen = false;
   }
 
   function openAdd(prefill = null) {
@@ -458,13 +474,72 @@
   on:import={() => (importOpen = true)}
   on:signout={() => vault.signOutAccount()}
 >
+  <!-- Phones: large title, round add button, full-width search and filter chips. -->
+  <header class="rd-m-header lg:hidden">
+    <div class="flex items-end justify-between gap-3 px-4 pt-4">
+      <div class="min-w-0">
+        <h1 class="truncate text-[28px] font-bold leading-[1.1] tracking-[-0.035em] text-ink">{favoritesView ? 'Favorites' : 'Accounts'}</h1>
+        <p class="mt-0.5 truncate text-[13px] text-mute">{countLabel}</p>
+      </div>
+      <div class="flex shrink-0 items-center gap-2 pb-0.5">
+        <Menu bind:open={mobileSortOpen} align="end" width="w-[210px]">
+          <svelte:fragment slot="trigger">
+            <button
+              type="button"
+              class="rd-m-round"
+              aria-label="Sort: {sortLabel}"
+              aria-haspopup="menu"
+              aria-expanded={mobileSortOpen}
+              on:click={() => (mobileSortOpen = !mobileSortOpen)}
+            >
+              <IconArrowsSort size={19} stroke={1.8} />
+            </button>
+          </svelte:fragment>
+          {#each sortOptions as option (option.id)}
+            <MenuItem label={option.label} selected={sort === option.id} on:click={() => chooseSort(option.id)}>
+              <svelte:fragment slot="icon"><svelte:component this={option.icon} size={15} stroke={1.7} /></svelte:fragment>
+            </MenuItem>
+          {/each}
+        </Menu>
+        <button type="button" class="rd-m-round rd-btn-primary" aria-label="Add account" disabled={saveBusy} on:click={() => openAdd()}>
+          <IconPlus size={21} stroke={2.2} />
+        </button>
+      </div>
+    </div>
+    <div class="px-4 pt-3">
+      <SearchInput bind:value={$search} />
+    </div>
+    {#if filterChips.length > 2}
+      <nav class="rd-m-chips" aria-label="Filter accounts">
+        {#each filterChips as chip (chip.key)}
+          <a
+            href={chip.href}
+            class="rd-m-chip"
+            class:rd-m-chip-active={activeChip === chip.key}
+            aria-current={activeChip === chip.key ? 'page' : undefined}
+            data-sveltekit-noscroll
+            data-sveltekit-replacestate
+          >
+            {#if chip.logo}
+              <span class="flex h-[18px] w-[18px] shrink-0 items-center justify-center overflow-hidden rounded-[5px] {platformLogoTileClass(chip.logo, chip.label)}">
+                <img src={displayPlatformLogo(chip.logo, chip.label)} alt="" class="h-full w-full object-contain" />
+              </span>
+            {:else if chip.icon}
+              <svelte:component this={chip.icon} size={14} stroke={2} />
+            {/if}
+            {chip.label}
+          </a>
+        {/each}
+      </nav>
+    {:else}
+      <div class="h-3"></div>
+    {/if}
+  </header>
+
   <header
-    class="relative z-30 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-line)] bg-[color-mix(in_oklab,var(--color-paper)_35%,transparent)] px-5 py-4 backdrop-blur-md"
+    class="relative z-30 flex max-lg:hidden flex-wrap items-center justify-between gap-3 border-b border-[var(--color-line)] bg-[color-mix(in_oklab,var(--color-paper)_35%,transparent)] px-5 py-4 backdrop-blur-md"
   >
     <div class="flex min-w-0 items-center gap-2">
-      <IconButton label="Open menu" class="lg:hidden" on:click={() => (sidebarOpen = true)}>
-        <IconMenu2 size={18} stroke={1.7} />
-      </IconButton>
       <div class="min-w-0">
         <h1 class="truncate text-[20px] font-semibold tracking-[-0.03em] text-ink">{heading}</h1>
         <p class="truncate text-[13px] text-mute">{countLabel}</p>
@@ -519,7 +594,7 @@
 
   {#if checkoutError}
     <div
-      class="mx-5 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[color-mix(in_oklab,var(--color-danger)_35%,var(--color-line))] bg-[color-mix(in_oklab,var(--color-danger)_8%,var(--color-paper))] px-4 py-3"
+      class="mx-5 mt-4 max-lg:mx-4 max-lg:mt-3 flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[color-mix(in_oklab,var(--color-danger)_35%,var(--color-line))] bg-[color-mix(in_oklab,var(--color-danger)_8%,var(--color-paper))] px-4 py-3"
       role="alert"
     >
       <p class="min-w-0 text-[13px] text-ink">{checkoutError}</p>
@@ -531,7 +606,7 @@
 
   {#if showCapacityNudge}
     <div
-      class="mx-5 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[color-mix(in_oklab,var(--color-ok)_35%,var(--color-line))] bg-[color-mix(in_oklab,var(--color-ok)_8%,var(--color-paper))] px-4 py-3"
+      class="mx-5 mt-4 max-lg:mx-4 max-lg:mt-3 flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[color-mix(in_oklab,var(--color-ok)_35%,var(--color-line))] bg-[color-mix(in_oklab,var(--color-ok)_8%,var(--color-paper))] px-4 py-3"
       role="status"
       data-capacity-nudge={capacityNudge}
     >
@@ -554,11 +629,13 @@
   {/if}
 
   <div class="flex min-h-0 flex-1">
-    <div class="min-w-0 flex-1 overflow-y-auto px-5 py-5">
+    <div class="rd-m-scroll min-w-0 flex-1 overflow-y-auto px-5 py-5 max-lg:px-4 max-lg:pb-6 max-lg:pt-3">
       <div
-        class={layout === 'grid'
-          ? 'grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3'
-          : 'grid gap-2'}
+        class={!isDesktop
+          ? 'grid gap-2'
+          : layout === 'grid'
+            ? 'grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3'
+            : 'grid gap-2'}
       >
         {#each visible as account (account.id)}
           <div
@@ -569,7 +646,7 @@
           >
             <AccountCard
               {account}
-              {layout}
+              layout={isDesktop ? layout : 'compact'}
               selected={detailAccount?.id === account.id || shellDetail?.id === account.id}
               on:click={() => openDetail(account)}
               on:favorite={(e) => toggleFavorite(e.detail)}
@@ -720,3 +797,84 @@
 />
 
 <Toast message={toast} tone={toastTone} />
+
+<style>
+  .rd-m-header {
+    position: relative;
+    z-index: 30;
+    border-bottom: 1px solid color-mix(in oklab, var(--color-line) 70%, transparent);
+    background: color-mix(in oklab, var(--color-paper) 55%, transparent);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+  }
+
+  .rd-m-round {
+    display: inline-flex;
+    width: 42px;
+    height: 42px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    border: 1px solid var(--color-line);
+    background: var(--color-paper);
+    color: var(--color-ink);
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 120ms ease;
+  }
+
+  .rd-m-round.rd-btn-primary {
+    border-color: transparent;
+    background: var(--color-cta);
+    color: var(--color-cta-fg);
+    box-shadow: 0 6px 18px color-mix(in oklab, var(--color-accent) 35%, transparent);
+  }
+
+  .rd-m-round:active {
+    transform: scale(0.92);
+  }
+
+  .rd-m-chips {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 12px 16px 12px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .rd-m-chips::-webkit-scrollbar {
+    display: none;
+  }
+
+  .rd-m-chip {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 14px;
+    border-radius: 999px;
+    border: 1px solid var(--color-line);
+    background: var(--color-paper);
+    color: var(--color-ink-2);
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      background-color 160ms ease,
+      border-color 160ms ease,
+      color 160ms ease,
+      transform 120ms ease;
+  }
+
+  .rd-m-chip:active {
+    transform: scale(0.95);
+  }
+
+  .rd-m-chip-active {
+    border-color: transparent;
+    background: var(--color-ink);
+    color: var(--color-paper);
+  }
+</style>

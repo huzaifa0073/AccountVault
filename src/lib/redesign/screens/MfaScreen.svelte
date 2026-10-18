@@ -16,7 +16,6 @@
   import { readToolStore, writeToolStore } from '../tool-storage.js';
   import {
     IconDownload,
-    IconMenu2,
     IconPlus,
     IconQrcode,
     IconScan,
@@ -231,9 +230,6 @@
     class="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-line)] bg-[var(--color-paper)] px-5 py-4"
   >
     <div class="flex min-w-0 items-center gap-2">
-      <IconButton label="Open menu" class="lg:hidden" on:click={() => (sidebarOpen = true)}>
-        <IconMenu2 size={18} stroke={1.7} />
-      </IconButton>
       <div class="min-w-0">
         <h1 class="truncate text-[20px] font-semibold tracking-[-0.03em] text-ink">MFA</h1>
         <p class="truncate text-[13px] text-mute">
