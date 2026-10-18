@@ -10,7 +10,7 @@ published, skipped (say why).
 | published 2026-10-15 (steam-guard-not-sending-code) | steam guard not sending code | why the code does not arrive and what to check, in order | /lost-steam-guard-authenticator |
 | published 2026-10-16 (epic-games-2fa-loop) | epic games 2fa loop | getting stuck in the 2FA prompt loop and how to get out | /how-to-recover-a-hacked-epic-games-account |
 | published 2026-10-17 (fortnite-email-changed-to-rambler-ru) | fortnite account email changed to rambler.ru | what that email change means and the recovery steps | /how-to-recover-a-hacked-epic-games-account |
-| todo | discord account hacked with 2fa enabled | how tokens get stolen even with 2FA, and how to stop it | /how-to-recover-a-hacked-discord-account |
+| published 2026-10-18 (discord-account-hacked-with-2fa-enabled) | discord account hacked with 2fa enabled | how tokens get stolen even with 2FA, and how to stop it | /how-to-recover-a-hacked-discord-account |
 | todo | roblox account hacked and robux spent | what Roblox support can and cannot restore | /how-to-recover-a-hacked-roblox-account |
 | todo | how to recover steam account without email | the proof Steam Support asks for when the email is gone | /how-to-recover-a-hacked-steam-account |
 | todo | steam guard mobile authenticator recovery code | what the R-code is, where to find it, why to save it now | /lost-steam-guard-authenticator |
