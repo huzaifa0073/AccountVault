@@ -7,6 +7,8 @@
   import EmptyState from '../components/EmptyState.svelte';
   import Field from '../components/Field.svelte';
   import IconButton from '../components/IconButton.svelte';
+  import Menu from '../components/Menu.svelte';
+  import MenuItem from '../components/MenuItem.svelte';
   import Modal from '../components/Modal.svelte';
   import Toast from '../components/Toast.svelte';
   import ImportVaultDialog from '../panels/ImportVaultDialog.svelte';
@@ -15,6 +17,7 @@
   import { isValidBase32Secret, parseOtpAuthUri, toOtpAuthUri, totpCode, totpRemaining } from '../totp.js';
   import { readToolStore, writeToolStore } from '../tool-storage.js';
   import {
+    IconDots,
     IconDownload,
     IconPlus,
     IconQrcode,
@@ -35,6 +38,7 @@
   let toast = '';
   let addOpen = false;
   let scanOpen = false;
+  let moreActionsOpen = false;
   let label = '';
   let issuer = '';
   let secret = '';
@@ -231,13 +235,42 @@
   >
     <div class="flex min-w-0 items-center gap-2">
       <div class="min-w-0">
-        <h1 class="truncate text-[20px] font-semibold tracking-[-0.03em] text-ink">MFA</h1>
+        <h1 class="truncate text-[20px] font-semibold tracking-[-0.03em] text-ink"><span class="lg:hidden">2FA codes</span><span class="max-lg:hidden">MFA</span></h1>
         <p class="truncate text-[13px] text-mute">
           Authenticator codes — import, export, or scan a new otpauth secret.
         </p>
       </div>
     </div>
-    <div class="flex flex-wrap items-center gap-2">
+    <!-- Phones: round actions like the Accounts tab; import and export live in the menu. -->
+    <div class="flex shrink-0 items-center gap-2 pb-0.5 lg:hidden">
+      <Menu bind:open={moreActionsOpen} align="end" width="w-[200px]">
+        <svelte:fragment slot="trigger">
+          <button
+            type="button"
+            class="rd-m-round"
+            aria-label="More 2FA actions"
+            aria-haspopup="menu"
+            aria-expanded={moreActionsOpen}
+            on:click={() => (moreActionsOpen = !moreActionsOpen)}
+          >
+            <IconDots size={19} stroke={1.8} />
+          </button>
+        </svelte:fragment>
+        <MenuItem label="Import codes" on:click={() => { moreActionsOpen = false; importInput?.click(); }}>
+          <svelte:fragment slot="icon"><IconUpload size={15} stroke={1.7} /></svelte:fragment>
+        </MenuItem>
+        <MenuItem label="Export codes" disabled={!entries.length} on:click={() => { moreActionsOpen = false; exportMfa(); }}>
+          <svelte:fragment slot="icon"><IconDownload size={15} stroke={1.7} /></svelte:fragment>
+        </MenuItem>
+      </Menu>
+      <button type="button" class="rd-m-round" aria-label="Scan a QR code" on:click={() => (scanOpen = true)}>
+        <IconScan size={19} stroke={1.8} />
+      </button>
+      <button type="button" class="rd-m-round rd-btn-primary" aria-label="Add authenticator" on:click={() => (addOpen = true)}>
+        <IconPlus size={21} stroke={2.2} />
+      </button>
+    </div>
+    <div class="flex flex-wrap items-center gap-2 max-lg:hidden">
       <Button variant="secondary" on:click={() => importInput?.click()}>
         <IconUpload size={16} stroke={1.7} />
         Import

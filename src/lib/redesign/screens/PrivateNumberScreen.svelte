@@ -966,10 +966,9 @@
   .call-status { grid-column:2; color:var(--color-mute); }
   .call-log time { grid-column:3; grid-row:1 / span 2; color:var(--color-mute); font-size:11px; align-self:center; }
   button:focus-visible { outline:2px solid var(--color-focus); outline-offset:3px; }
-  @media(max-width:1023px) { .number-scroll { margin-bottom:calc(68px + env(safe-area-inset-bottom)); } }
   @media(max-width:639px) {
     .number-header { padding:14px 12px 8px; gap:8px; } h1 { font-size:19px; } .number-header p { font-size:11px; }
-    .number-content { padding:4px 12px calc(22px + env(safe-area-inset-bottom)); gap:12px; }
+    .number-content { padding:4px 16px calc(22px + env(safe-area-inset-bottom)); gap:12px; }
     .panel { padding:16px; } .intro { padding:20px; }
     .phone-row { margin-top:14px; justify-content:space-between; } .phone-row h2 { font-size:25px; }
     .copy-action span { display:none; }

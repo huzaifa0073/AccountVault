@@ -686,8 +686,9 @@
   </header>
 
   {#if !paidPlan}
+    <!-- Phones skip this strip: the empty inbox below already offers the upgrade. -->
     <div
-      class="border-b border-[var(--color-line)] bg-[color-mix(in_oklab,var(--color-warn)_10%,transparent)] px-5 py-2 text-[12px] text-ink-2"
+      class="border-b border-[var(--color-line)] bg-[color-mix(in_oklab,var(--color-warn)_10%,transparent)] px-5 py-2 text-[12px] text-ink-2 max-lg:hidden"
     >
       Private disposable inboxes are included with Premium.
       <button type="button" class="ml-1 font-medium text-ink underline" on:click={openUpgrade}>
@@ -1560,10 +1561,32 @@
     .tm-address, .tm-message-row, article { transition: none !important; }
   }
 
-  /* Phones: icon-only compose so the title keeps its room. */
+  /* Phones: round icon actions, the same as every other tab. */
   @media (max-width: 1023px) {
+    /* Line the inbox up with the 16px page edge the header uses. */
+    .tm-inbox-heading { padding-inline: 12px 16px; }
+    .tm-inbox-controls { padding-inline: 16px; }
+    .tm-page-actions { gap: 8px; padding-bottom: 2px; }
+    .tm-page-actions :global(button) {
+      width: 42px;
+      height: 42px;
+      min-height: 42px;
+      padding: 0;
+      border-radius: 999px;
+    }
+    :global(.tm-page-refresh) { display: none !important; }
+    :global(.tm-page-refresh-icon) {
+      display: inline-flex !important;
+      width: 42px !important;
+      height: 42px !important;
+      border: 1px solid var(--color-line);
+      background: var(--color-paper);
+    }
     /* Visually hidden, still read by screen readers. */
-    .tm-compose-label {
+    .tm-short-label { display: none; }
+    .tm-compose-label,
+    .tm-full-label {
+      display: inline-block;
       position: absolute;
       width: 1px;
       height: 1px;

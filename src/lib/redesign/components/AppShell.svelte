@@ -65,12 +65,34 @@
       border-radius: 0;
       box-shadow: none;
     }
-    /* Every tab gets the same large, app-style title. */
+    /* Every tab gets the same header as Accounts: large title, round actions on the right. */
+    :global(.rd-app-shell > .rd-shell-main > header:not(.rd-m-header)) {
+      flex-wrap: nowrap;
+      align-items: flex-end;
+      gap: 12px;
+      min-height: 0;
+      padding: 16px 16px 14px;
+      border-bottom-color: color-mix(in oklab, var(--color-line) 70%, transparent);
+    }
     :global(.rd-app-shell > .rd-shell-main > header h1) {
-      font-size: 26px;
+      font-size: 28px;
       font-weight: 700;
-      line-height: 1.15;
+      line-height: 1.1;
       letter-spacing: -0.035em;
+    }
+    /* Desktop subtitles are a full sentence; on a phone the big title says enough. */
+    :global(.rd-app-shell > .rd-shell-main > header:not(.rd-m-header) h1 + p) {
+      display: none;
+    }
+    /* Room under the last item so Lilly's button never covers it. */
+    :global(.rd-app-shell > .rd-shell-main .overflow-y-auto::after),
+    :global(.rd-app-shell > .rd-shell-main .burner-scroll::after),
+    :global(.rd-app-shell > .rd-shell-main .number-scroll::after),
+    :global(.rd-app-shell > .rd-shell-main .tm-message-list-scroll::after) {
+      content: '';
+      display: block;
+      flex-shrink: 0;
+      height: 56px;
     }
   }
 

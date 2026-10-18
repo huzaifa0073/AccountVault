@@ -808,31 +808,6 @@
     -webkit-backdrop-filter: blur(16px);
   }
 
-  .rd-m-round {
-    display: inline-flex;
-    width: 42px;
-    height: 42px;
-    align-items: center;
-    justify-content: center;
-    border-radius: 999px;
-    border: 1px solid var(--color-line);
-    background: var(--color-paper);
-    color: var(--color-ink);
-    -webkit-tap-highlight-color: transparent;
-    transition: transform 120ms ease;
-  }
-
-  .rd-m-round.rd-btn-primary {
-    border-color: transparent;
-    background: var(--color-cta);
-    color: var(--color-cta-fg);
-    box-shadow: 0 6px 18px color-mix(in oklab, var(--color-accent) 35%, transparent);
-  }
-
-  .rd-m-round:active {
-    transform: scale(0.92);
-  }
-
   .rd-m-chips {
     display: flex;
     gap: 8px;

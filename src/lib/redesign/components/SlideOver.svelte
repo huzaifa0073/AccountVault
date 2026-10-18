@@ -50,8 +50,10 @@
   {/if}
 
   <div
-    class="relative z-30 flex h-full min-h-0 w-full max-h-full {width} flex-col border-l border-[var(--color-line)] bg-[var(--color-paper)] {$$props.class ||
-      ''}"
+    class="relative z-30 flex h-full min-h-0 w-full max-h-full {width} flex-col border-l border-[var(--color-line)] bg-[var(--color-paper)] {mode ===
+    'overlay'
+      ? 'max-lg:border-l-0'
+      : ''} {$$props.class || ''}"
     in:fly={mode === 'overlay' ? { x: 40, duration: 320, easing: cubicOut, opacity: 0 } : { x: 0, duration: 0 }}
     out:fly={mode === 'overlay' ? { x: 28, duration: 260, easing: cubicOut, opacity: 0 } : { x: 0, duration: 0 }}
     role="dialog"
@@ -69,7 +71,7 @@
           <h2 class="truncate text-[17px] font-semibold tracking-[-0.03em] text-ink">{title}</h2>
         {/if}
         {#if subtitle}
-          <p class="mt-0.5 truncate text-[13px] text-mute">{subtitle}</p>
+          <p class="mt-0.5 truncate text-[13px] text-mute max-lg:whitespace-normal">{subtitle}</p>
         {/if}
         <slot name="header" />
       </div>

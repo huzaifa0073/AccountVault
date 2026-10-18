@@ -181,10 +181,13 @@
         <p class="truncate text-[13px] text-mute">Sticky pads with Keep-style colors — local to this device.</p>
       </div>
     </div>
-    <Button on:click={createNote}>
+    <Button class="max-lg:hidden" on:click={createNote}>
       <IconPlus size={16} stroke={1.9} />
       New note
     </Button>
+    <button type="button" class="rd-m-round rd-btn-primary mb-0.5 lg:hidden" aria-label="New note" on:click={createNote}>
+      <IconPlus size={21} stroke={2.2} />
+    </button>
   </header>
 
   <div class="min-h-0 flex-1 overflow-y-auto px-5 py-5">

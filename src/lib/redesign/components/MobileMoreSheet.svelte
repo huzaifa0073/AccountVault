@@ -1,5 +1,6 @@
 <script>
-  import { createEventDispatcher, tick } from 'svelte';
+  import { createEventDispatcher, onMount, tick } from 'svelte';
+  import { goto } from '$app/navigation';
   import { fade, fly } from 'svelte/transition';
   import { cubicOut } from 'svelte/easing';
   import { formatUnreadBadge } from '$lib/temp-mail-unread.js';
@@ -49,17 +50,69 @@
   let dragY = 0;
   let dragStart = null;
 
+  // Android Back closes the sheet instead of leaving the page: opening it adds
+  // a history entry, and closing it any other way takes that entry back off.
+  let historyPushed = false;
+
+  $: if (open && !historyPushed) {
+    history.pushState({ ...(history.state || {}), rdMoreSheet: 1 }, '');
+    historyPushed = true;
+  }
+  $: if (!open && historyPushed) {
+    historyPushed = false;
+    history.back();
+  }
+
+  onMount(() => {
+    const onPopState = () => {
+      if (!historyPushed) return;
+      historyPushed = false;
+      open = false;
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  });
+
   function close() {
     open = false;
   }
 
+  /** Close, wait until the sheet's history entry is gone, then run `next`. */
+  function closeThen(next) {
+    if (!historyPushed) {
+      open = false;
+      next();
+      return;
+    }
+    historyPushed = false;
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      window.removeEventListener('popstate', finish);
+      next();
+    };
+    window.addEventListener('popstate', finish);
+    setTimeout(finish, 400);
+    open = false;
+    history.back();
+  }
+
   function act(event) {
-    close();
-    dispatch(event);
+    closeThen(() => dispatch(event));
+  }
+
+  function go(event) {
+    const href = event.currentTarget.getAttribute('href');
+    if (!href || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    event.preventDefault();
+    closeThen(() => void goto(href));
   }
 
   // Swipe down on the grab area to dismiss, like a native sheet.
   function onPointerDown(event) {
+    // Capturing the pointer would swallow taps on the theme button in this area.
+    if (event.target.closest('button, a')) return;
     dragStart = event.clientY;
     event.currentTarget.setPointerCapture?.(event.pointerId);
   }
@@ -125,7 +178,7 @@
           caption="{accountCount} of {accountLimit}"
         />
         {#if paidPlan}
-          <a href="/app/settings?tab=plan" class="rd-sheet-pill mt-3" on:click={close}>
+          <a href="/app/settings?tab=plan" class="rd-sheet-pill mt-3" on:click={go}>
             <IconCrown size={16} stroke={1.8} />
             Manage plan
           </a>
@@ -135,7 +188,7 @@
               <IconSparkles size={16} stroke={1.8} />
               Upgrade
             </button>
-            <a href="/app/settings?tab=rewards" class="rd-sheet-pill rd-sheet-pill-ghost" on:click={close}>
+            <a href="/app/settings?tab=rewards" class="rd-sheet-pill rd-sheet-pill-ghost" on:click={go}>
               <IconGift size={16} stroke={1.8} />
               Get it free
             </a>
@@ -145,12 +198,12 @@
 
       <div class="mt-3 grid grid-cols-2 gap-2">
         {#each shortcuts as item (item.href)}
-          <a href={item.href} class="rd-sheet-tile" on:click={close}>
+          <a href={item.href} class="rd-sheet-tile" on:click={go}>
             <span class="rd-sheet-tile-icon">
               <svelte:component this={item.icon} size={20} stroke={1.8} />
               {#if item.badge}<span class="rd-sheet-badge">{item.badge}</span>{/if}
             </span>
-            <span class="truncate">{item.label}</span>
+            <span class="min-w-0 leading-tight">{item.label}</span>
           </a>
         {/each}
       </div>
@@ -273,6 +326,11 @@
     font-weight: 500;
     -webkit-tap-highlight-color: transparent;
     transition: transform 120ms ease;
+  }
+
+  /* An odd last tile (no My number) fills the row instead of sitting alone. */
+  .rd-sheet-tile:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
 
   .rd-sheet-tile-icon {
