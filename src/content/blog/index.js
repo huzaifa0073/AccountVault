@@ -10,7 +10,8 @@ import epicGames2faLoop from './epic-games-2fa-loop.js';
 import fortniteEmailChangedToRamblerRu from './fortnite-email-changed-to-rambler-ru.js';
 import steamGuardNotSendingCode from './steam-guard-not-sending-code.js';
 import discordAccountHackedWith2faEnabled from './discord-account-hacked-with-2fa-enabled.js';
+import robloxAccountHackedRobuxSpent from './roblox-account-hacked-robux-spent.js';
 
-export const contentPostSources = [discordAccountHackedWith2faEnabled, fortniteEmailChangedToRamblerRu, epicGames2faLoop, steamGuardNotSendingCode, keepTrackOfGamingUsernamesAndPasswords];
+export const contentPostSources = [robloxAccountHackedRobuxSpent, discordAccountHackedWith2faEnabled, fortniteEmailChangedToRamblerRu, epicGames2faLoop, steamGuardNotSendingCode, keepTrackOfGamingUsernamesAndPasswords];
 
 export const contentPosts = contentPostSources.map(toBlogPost);
