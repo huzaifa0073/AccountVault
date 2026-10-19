@@ -186,5 +186,12 @@
     :global(body:has(.rd-tabbar) .rd-toast) {
       bottom: calc(84px + env(safe-area-inset-bottom));
     }
+    /* Typing: the keyboard covers the bottom, so the tab bar steps aside like a native app's. */
+    :global(html[data-keyboard]) .rd-tabbar {
+      display: none;
+    }
+    :global(html[data-keyboard] body:has(.rd-tabbar) .rd-toast) {
+      bottom: 12px;
+    }
   }
 </style>

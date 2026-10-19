@@ -1553,7 +1553,7 @@
               <Field id="shared-email" label="Email" bind:value={formEmail} placeholder="main@loginscout.com" />
               <div>
                 <Label forId="shared-password">Password</Label>
-                <PasswordField id="shared-password" bind:value={formPassword} placeholder="Password" />
+                <PasswordField id="shared-password" autocomplete="new-password" bind:value={formPassword} placeholder="Password" />
               </div>
               <details class="shared-editor-details" bind:open={editorDetailsOpen}>
                 <summary class="text-[12px] font-medium text-mute">Link and notes (optional)</summary>
