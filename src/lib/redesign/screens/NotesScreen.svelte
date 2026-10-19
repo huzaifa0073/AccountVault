@@ -8,6 +8,7 @@
   import Button from '../components/Button.svelte';
   import EmptyState from '../components/EmptyState.svelte';
   import IconButton from '../components/IconButton.svelte';
+  import { backLayer, isCompactScreen } from '../back-layers.js';
   import Toast from '../components/Toast.svelte';
   import ImportVaultDialog from '../panels/ImportVaultDialog.svelte';
   import PaywallDialog from '../panels/PaywallDialog.svelte';
@@ -109,6 +110,10 @@
     draftBody = note.body;
     draftColor = note.color;
   }
+
+  // Phones: Back saves and closes the open note.
+  const editorLayer = backLayer(() => closeEditor(), isCompactScreen);
+  $: editorLayer.sync(Boolean(active));
 
   function closeEditor() {
     if (active) saveActive();

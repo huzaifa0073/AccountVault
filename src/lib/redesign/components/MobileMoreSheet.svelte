@@ -10,6 +10,7 @@
   import ProgressBar from './ProgressBar.svelte';
   import ThemeToggle from './ThemeToggle.svelte';
   import { getRedesignTheme } from '../theme.js';
+  import { backLayer } from '../back-layers.js';
   import {
     IconChevronRight,
     IconCrown,
@@ -50,52 +51,31 @@
   let dragY = 0;
   let dragStart = null;
 
-  // Android Back closes the sheet instead of leaving the page: opening it adds
-  // a history entry, and closing it any other way takes that entry back off.
-  let historyPushed = false;
-
-  $: if (open && !historyPushed) {
-    history.pushState({ ...(history.state || {}), rdMoreSheet: 1 }, '');
-    historyPushed = true;
-  }
-  $: if (!open && historyPushed) {
-    historyPushed = false;
-    history.back();
-  }
-
-  onMount(() => {
-    const onPopState = () => {
-      if (!historyPushed) return;
-      historyPushed = false;
-      open = false;
-    };
-    window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
+  // Android Back closes the sheet instead of leaving the page.
+  const layer = backLayer(() => {
+    open = false;
   });
+  $: layer.sync(open);
 
   function close() {
     open = false;
   }
 
+  // Rotating a tablet to the desktop layout hides the sheet, so close it too
+  // (otherwise the page behind would stay inert).
+  onMount(() => {
+    const desktop = window.matchMedia('(min-width: 1024px)');
+    const onChange = () => {
+      if (desktop.matches) open = false;
+    };
+    desktop.addEventListener('change', onChange);
+    return () => desktop.removeEventListener('change', onChange);
+  });
+
   /** Close, wait until the sheet's history entry is gone, then run `next`. */
   function closeThen(next) {
-    if (!historyPushed) {
-      open = false;
-      next();
-      return;
-    }
-    historyPushed = false;
-    let done = false;
-    const finish = () => {
-      if (done) return;
-      done = true;
-      window.removeEventListener('popstate', finish);
-      next();
-    };
-    window.addEventListener('popstate', finish);
-    setTimeout(finish, 400);
+    layer.closeThen(next);
     open = false;
-    history.back();
   }
 
   function act(event) {
@@ -257,6 +237,14 @@
     box-shadow: 0 -18px 50px color-mix(in oklab, #000 28%, transparent);
     outline: none;
     overscroll-behavior: contain;
+  }
+
+  /* Phones only; `display: flex` above would beat the lg:hidden utility. */
+  @media (min-width: 1024px) {
+    .rd-sheet,
+    .rd-sheet-backdrop {
+      display: none;
+    }
   }
 
   .rd-sheet-grab {

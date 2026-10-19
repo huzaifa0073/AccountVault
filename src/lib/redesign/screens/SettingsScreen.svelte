@@ -624,7 +624,7 @@
                       <p class="text-[14px] font-medium text-ink">Log out</p>
                       <p class="mt-0.5 text-[13px] text-mute">End this session on this device</p>
                     </div>
-                    <Button variant="danger" size="sm" on:click={() => vault.signOutAccount()}>
+                    <Button variant="danger" size="sm" class="shrink-0 whitespace-nowrap" on:click={() => vault.signOutAccount()}>
                       <IconLogout size={15} stroke={1.7} />
                       Log out
                     </Button>

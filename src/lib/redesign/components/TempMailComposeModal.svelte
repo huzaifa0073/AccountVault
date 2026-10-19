@@ -4,6 +4,7 @@
   import { cubicOut } from 'svelte/easing';
   import Button from './Button.svelte';
   import IconButton from './IconButton.svelte';
+  import { backLayer, isCompactScreen } from '../back-layers.js';
   import {
     IconAlertTriangle,
     IconPaperclip,
@@ -87,6 +88,13 @@
   function isDirty() {
     return Boolean(to.trim() || subject.trim() || body.trim() || attachments.length);
   }
+
+  // Phones: Back closes the message, or asks first when there's unsaved text.
+  const layer = backLayer(() => {
+    handleCloseRequest();
+    return open ? false : undefined;
+  }, isCompactScreen);
+  $: layer.sync(open);
 
   function handleCloseRequest() {
     if (isDirty()) {

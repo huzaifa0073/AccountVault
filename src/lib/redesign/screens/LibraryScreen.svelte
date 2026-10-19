@@ -36,6 +36,7 @@
   } from '../../../app/website-logo-client.js';
   import { appNav, categoryGroups, platformGroups } from '../nav.js';
   import { displayPlatformLogo, platformLogoTileClass } from '../../../app/catalog.js';
+  import { backLayer } from '../back-layers.js';
   import {
     IconArchive,
     IconArrowsSort,
@@ -109,7 +110,6 @@
   let railCloseTimer = null;
   let isDesktop = browser ? window.matchMedia('(min-width: 1024px)').matches : false;
   let desktopMq = null;
-  let panelHistoryPushed = false;
 
   const sortOptions = [
     { id: 'recent', label: 'Recently updated', icon: IconClock },
@@ -128,10 +128,7 @@
     if (to?.url) librarySearch = to.url.search;
     // Library query-only navigations (Favorites, All Accounts, filters)
     // keep this page mounted. Drop the overlay so back/nav cannot trap.
-    if (!isDesktop && panelOpen) {
-      panelHistoryPushed = false;
-      closePanels();
-    }
+    if (!isDesktop && panelOpen) closePanels();
   });
   $: librarySearch = $page.url.search;
   $: libraryParams = new URLSearchParams(librarySearch);
@@ -182,14 +179,9 @@
   }`;
   $: sortLabel = sortOptions.find((o) => o.id === sort)?.label || '';
   $: panelOpen = Boolean(detailAccount) || formOpen;
-  $: if (browser && !isDesktop && panelOpen && !panelHistoryPushed) {
-    history.pushState({ ...(history.state || {}), rdLibraryPanel: 1 }, '');
-    panelHistoryPushed = true;
-  }
-  $: if (browser && !isDesktop && !panelOpen && panelHistoryPushed) {
-    panelHistoryPushed = false;
-    history.back();
-  }
+  // Phones: Back closes account details or the add/edit form.
+  const panelLayer = backLayer(() => closePanels());
+  $: panelLayer.sync(browser && !isDesktop && panelOpen);
   $: if (snap.upgradeOpen) paywallOpen = true;
   $: if (browser && vaultAccounts.length) {
     void hydrateMissingAccountLogos(vaultAccounts);
@@ -290,10 +282,7 @@
   }
 
   function closeMobileOverlay() {
-    const shouldPopHistory = panelHistoryPushed;
-    panelHistoryPushed = false;
     closePanels();
-    if (shouldPopHistory && browser) history.back();
   }
 
   onMount(() => {
@@ -304,15 +293,8 @@
     };
     sync();
     desktopMq.addEventListener('change', sync);
-    const onPopState = () => {
-      if (!panelHistoryPushed) return;
-      panelHistoryPushed = false;
-      closePanels();
-    };
-    window.addEventListener('popstate', onPopState);
     return () => {
       desktopMq.removeEventListener('change', sync);
-      window.removeEventListener('popstate', onPopState);
     };
   });
 

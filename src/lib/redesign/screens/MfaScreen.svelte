@@ -300,7 +300,7 @@
 
   <div class="min-h-0 flex-1 overflow-y-auto px-5 py-5">
     {#if entries.length}
-      <div class="mx-auto grid max-w-3xl gap-3">
+      <div class="mx-auto grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-3">
         <div class="flex items-center justify-between text-[12px] text-mute">
           <span>{entries.length} authenticator{entries.length === 1 ? '' : 's'}</span>
           <span>Refreshes in {remaining}s</span>
@@ -309,8 +309,8 @@
           <article
             class="rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)] px-4 py-4"
           >
-            <div class="flex flex-wrap items-start justify-between gap-3">
-              <div class="min-w-0">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0 flex-1">
                 <p class="truncate text-[14px] font-medium text-ink">{entry.issuer}</p>
                 <p class="truncate text-[13px] text-mute">{entry.label}</p>
               </div>

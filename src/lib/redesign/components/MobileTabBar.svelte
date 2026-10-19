@@ -162,6 +162,13 @@
     }
   }
 
+  /* `display: grid` above would beat the lg:hidden utility; desktop has the sidebar. */
+  @media (min-width: 1024px) {
+    .rd-tabbar {
+      display: none;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .rd-tab-active .rd-tab-icon {
       animation: none;

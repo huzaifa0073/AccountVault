@@ -84,6 +84,12 @@
     :global(.rd-app-shell > .rd-shell-main > header:not(.rd-m-header) h1 + p) {
       display: none;
     }
+    /* No pull-to-refresh inside the vault: pulling a list down past the top would
+       reload the page (and can lock the vault), which an app never does. */
+    :global(html:has(.rd-app-shell)),
+    :global(body:has(.rd-app-shell)) {
+      overscroll-behavior-y: none;
+    }
     /* Room under the last item so Lilly's button never covers it. */
     :global(.rd-app-shell > .rd-shell-main .overflow-y-auto::after),
     :global(.rd-app-shell > .rd-shell-main .burner-scroll::after),

@@ -6,6 +6,7 @@
   import { fly } from 'svelte/transition';
   import { trackProductEvent } from '$lib/logrocket.js';
   import { IconX } from '../icons.js';
+  import { backLayer, isCompactScreen } from '../back-layers.js';
   import ChatComposer from '../chat/ChatComposer.svelte';
   import ChatHeader from '../chat/ChatHeader.svelte';
   import ChatMessage from '../chat/ChatMessage.svelte';
@@ -653,6 +654,10 @@
     await tick();
     composer?.focus();
   }
+
+  // Phones: Back closes the chat.
+  const chatLayer = backLayer(() => void closeChat(), isCompactScreen);
+  $: chatLayer.sync(open);
 
   async function closeChat() {
     open = false;

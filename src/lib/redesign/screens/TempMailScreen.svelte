@@ -10,6 +10,7 @@
   import CopyButton from '../components/CopyButton.svelte';
   import EmptyState from '../components/EmptyState.svelte';
   import IconButton from '../components/IconButton.svelte';
+  import { backLayer } from '../back-layers.js';
   import Toast from '../components/Toast.svelte';
   import ImportVaultDialog from '../panels/ImportVaultDialog.svelte';
   import PaywallDialog from '../panels/PaywallDialog.svelte';
@@ -604,6 +605,11 @@
       error = err.message || 'Could not mark messages read.';
     }
   }
+
+  // Phones show one pane at a time; Back steps from a message (or the mailbox list) to the inbox.
+  const narrowMail = () => window.matchMedia('(max-width: 767px)').matches;
+  const mailPaneLayer = backLayer(() => returnToList(), narrowMail);
+  $: mailPaneLayer.sync(mobileView !== 'inbox');
 
   function returnToList() {
     selectedMessageId = '';
