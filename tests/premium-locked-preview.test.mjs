@@ -175,6 +175,23 @@ test('the gate waits for billingReady and never previews a trial on status failu
   );
   assert.equal(
     premiumFeatureGateMode({
+      billingReady: false,
+      billingStatusError: 'Could not refresh your plan. Try again shortly.',
+      plan: 'free'
+    }),
+    'error'
+  );
+  assert.equal(
+    premiumFeatureGateMode({
+      billingReady: false,
+      billingLoading: true,
+      billingStatusError: 'Could not refresh your plan. Try again shortly.',
+      plan: 'premium'
+    }),
+    'error'
+  );
+  assert.equal(
+    premiumFeatureGateMode({
       billingReady: true,
       billingStatusError: 'Could not refresh your plan. Try again shortly.',
       plan: 'free'
@@ -192,6 +209,18 @@ test('the gate waits for billingReady and never previews a trial on status failu
   assert.equal(premiumFeatureGateMode({ billingReady: true, plan: 'premium' }), 'live');
   assert.equal(premiumFeatureGateMode({ billingReady: true, plan: 'pro' }), 'live');
   assert.equal(premiumFeatureGateMode({ billingReady: true, plan: 'free' }), 'preview');
+
+  const gateFn = read('../src/lib/redesign/premium-preview.js');
+  const modeFn = gateFn.slice(
+    gateFn.indexOf('export function premiumFeatureGateMode'),
+    gateFn.indexOf('export function premiumPreviewFinePrint')
+  );
+  const errorCheckAt = modeFn.indexOf("String(billingStatusError || '').trim()");
+  const readyCheckAt = modeFn.indexOf('!billingReady');
+  assert.ok(
+    errorCheckAt >= 0 && errorCheckAt < readyCheckAt,
+    'billingStatusError must be checked before !billingReady so a failed load shows Retry'
+  );
 });
 
 test('Free users see the locked preview and never mount the live temp-mail or burner screens', () => {
@@ -370,7 +399,7 @@ test('a failed billing status load records an error and does not invent a paid p
     assert.equal(get(controller.billingStatusError), '');
     assert.equal(get(controller.billing).plan, 'free');
     await controller.loadBillingStatus();
-    assert.equal(get(controller.billingReady), true);
+    assert.equal(get(controller.billingReady), false);
     assert.equal(get(controller.billingLoading), false);
     assert.equal(get(controller.billing).plan, 'free');
     assert.match(get(controller.billingStatusError), /Could not refresh your plan/);
@@ -449,6 +478,12 @@ test('the locked preview does not import checkout, auth, Stripe, or vault crypto
   for (const source of [gate, overlay, previewJs, billing]) {
     assert.doesNotMatch(source, /functions\/api\/billing\/checkout|vault crypto|from '\.\/crypto|Stripe\(/);
   }
-  assert.match(billing, /billingStatusError\.set\(text\)/);
+  assert.match(billing, /billingStatusError\.set\(/);
   assert.match(billing, /billingStatusError\.set\(''\)/);
+  assert.match(billing, /billingReady\.set\(true\)/);
+  assert.doesNotMatch(
+    billing,
+    /finally \{[\s\S]*billingReady\.set\(true\)/,
+    'billingReady is set only after a successful status load'
+  );
 });

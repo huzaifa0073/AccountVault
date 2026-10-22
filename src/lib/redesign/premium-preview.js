@@ -22,7 +22,8 @@ export function isPaidVaultPlan(plan) {
  * Decide what the Premium feature gate should render.
  * Billing starts as plan "free" before /api/billing/status returns, so we wait
  * for a successful load before showing the locked trial preview. A status
- * failure is an error with Retry — never a paywall or trial CTA.
+ * failure is an error with Retry, even when billingReady is still false.
+ * Never a paywall or trial CTA on an unknown or failed plan.
  *
  * @param {{ billingReady?: boolean, billingLoading?: boolean, billingStatusError?: string, plan?: string }} [snap]
  * @returns {'loading' | 'error' | 'live' | 'preview'}
@@ -33,8 +34,8 @@ export function premiumFeatureGateMode({
   billingStatusError = '',
   plan = 'free'
 } = {}) {
-  if (!billingReady || billingLoading) return 'loading';
   if (String(billingStatusError || '').trim()) return 'error';
+  if (!billingReady || billingLoading) return 'loading';
   if (isPaidVaultPlan(plan)) return 'live';
   return 'preview';
 }
