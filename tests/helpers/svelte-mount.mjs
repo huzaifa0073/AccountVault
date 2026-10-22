@@ -243,7 +243,7 @@ export async function loadSvelte(relOrAbs) {
 export function testVault(overrides = {}) {
   const state = writable({
     billingReady: true,
-    billingError: '',
+    billingStatusError: '',
     billing: { plan: 'free', status: 'inactive' },
     billingBusy: '',
     billingMessage: '',

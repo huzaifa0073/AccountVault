@@ -19,7 +19,6 @@
     IconChevronRight,
     IconClock,
     IconCopy,
-    IconMenu2,
     IconMessage,
     IconPhone,
     IconPlus,
@@ -32,6 +31,8 @@
   const DEFAULT_COUNTRY = 'usa';
   const DEFAULT_OPERATOR = 'any';
   const DEFAULT_PRODUCT = 'telegram';
+  /** A hung provider call must not leave the page on "Loading…" forever. */
+  const BURNER_REQUEST_TIMEOUT_MS = 25000;
 
   const vault = getVaultContext();
   const { state } = vault;
@@ -70,6 +71,8 @@
   let productsTimer;
   let lastProductQuery = '';
   let bootstrapped = false;
+  /** Set when the first load (allowance + countries) failed, so the page can say so. */
+  let loadFailed = false;
   let checkingOrderIds = new Set();
   let successOrderId = '';
   let successTimer;
@@ -93,7 +96,28 @@
   $: monthlyRemaining = Number(quota?.remaining || 0);
   $: monthlyLimit = Number(quota?.limit || 0);
   $: canBuy = Boolean(quota?.canBuy) && Boolean(product) && !buying && !busy;
-  $: buyLabel = buying ? 'Buying…' : quota?.canBuy ? 'Buy number' : 'Quota used';
+  // Only say "Quota used" once the server has actually returned the allowance.
+  $: buyLabel = buying
+    ? 'Buying…'
+    : quota == null
+      ? loadFailed
+        ? 'Unavailable'
+        : 'Loading…'
+      : quota.canBuy
+        ? 'Buy number'
+        : 'Quota used';
+  $: quotaNote =
+    quota == null
+      ? loadFailed
+        ? 'Couldn’t load your allowance. Tap Refresh to try again.'
+        : 'Loading your allowance…'
+      : !quota.canBrowse
+        ? 'Premium includes 1 number each month.'
+        : monthlyRemaining > 0
+          ? 'Your monthly allowance is used first, then extra credits.'
+          : extraCredits > 0
+            ? 'Your next number uses 1 extra credit.'
+            : 'No credits left. Your monthly allowance resets next month.';
   $: selected = orders.find((n) => String(n.id) === String(selectedId)) || null;
   $: selectedCountry = countries.find((row) => row.slug === country) || null;
   $: operatorOptions = [
@@ -382,12 +406,28 @@
       : action === 'cancel' ? 'Couldn’t cancel this number. Try again.'
       : ['buy', 'products', 'bootstrap'].includes(action) ? 'New numbers are temporarily unavailable. Try again.'
       : 'Couldn’t refresh this information. Try again.';
-    const response = await fetch('/api/phone/burner', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ action, ...credentials, ...payload })
-    }).catch(() => { throw new Error(fallback); });
-    const data = await response.json().catch(() => ({}));
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), BURNER_REQUEST_TIMEOUT_MS) : null;
+    let response;
+    let data;
+    try {
+      response = await fetch('/api/phone/burner', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action, ...credentials, ...payload }),
+        ...(controller ? { signal: controller.signal } : {})
+      });
+      data = await response.json().catch(() => null);
+    } catch {
+      throw new Error(fallback);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+    // A non-JSON reply (HTML error page, proxy page) is a failure even on 200.
+    if (!data || typeof data !== 'object') {
+      if (response.ok) throw new Error(fallback);
+      data = {};
+    }
     applyQuota(data);
     if (!response.ok) {
       if (data.code === 'premium_required') paywallOpen = true;
@@ -416,6 +456,7 @@
   async function startSession() {
     busy = true;
     purchaseError = '';
+    loadFailed = false;
     try {
       const data = await burnerApi('bootstrap', { country, operator });
       if (data.refunds?.length) announceCatchUpRefunds(data.refunds);
@@ -440,6 +481,7 @@
         error = '';
         return;
       }
+      loadFailed = true;
       purchaseError = err.message || 'New numbers are temporarily unavailable.';
     } finally {
       busy = false;
@@ -478,6 +520,11 @@
   }
 
   async function refreshQuota() {
+    // If the first load never finished, Refresh retries all of it (allowance + countries).
+    if (!bootstrapped && (loadFailed || quota == null)) {
+      await startSession();
+      return;
+    }
     busy = true;
     error = '';
     try {
@@ -651,9 +698,6 @@
   on:signout={() => vault.signOutAccount()}
 >
   <header class="burner-header">
-    <IconButton label="Open menu" class="lg:hidden" on:click={() => (sidebarOpen = true)}>
-      <IconMenu2 size={20} stroke={1.8} />
-    </IconButton>
     <div><h1>Burner number</h1><p>Disposable numbers for SMS verification</p></div>
   </header>
 
@@ -779,7 +823,7 @@
           <p class="buy-intro">Choose where and what you need to verify.</p>
           {#if purchaseError}<p class="inline-error" role="alert">{purchaseError}</p>{/if}
           <div class="buy-fields">
-            <div><Label>Country</Label><Select bind:value={country} options={countryOptions} searchable placeholder="Choose country" ariaLabel="Country" /></div>
+            <div><Label>Country</Label><Select bind:value={country} options={countryOptions} searchable placeholder={countryOptions.length ? 'Choose country' : loadFailed ? 'Countries didn’t load' : 'Loading countries…'} ariaLabel="Country" /></div>
             <div><Label>Service</Label><Select bind:value={product} options={productOptions} searchable placeholder="Choose service" ariaLabel="Service" /></div>
             <button type="button" class="advanced-toggle" aria-expanded={advancedOpen} aria-controls="burner-operator" on:click={() => (advancedOpen = !advancedOpen)}>
               <IconChevronDown size={15} class={advancedOpen ? 'rotate-180' : ''} />Advanced options
@@ -792,7 +836,7 @@
               <Button block disabled={!canBuy} on:click={buyNumber}><IconPlus size={16} />{buyLabel}</Button>
             {/if}
           </div>
-          <p class="quota-note">{quota == null ? 'Loading your allowance…' : !quota.canBrowse ? 'Premium includes 1 number each month.' : monthlyRemaining > 0 ? 'Your monthly allowance is used first, then extra credits.' : extraCredits > 0 ? 'Your next number uses 1 extra credit.' : 'No credits left. Your monthly allowance resets next month.'}</p>
+          <p class="quota-note">{quotaNote}</p>
         </section>
       </div>
     </div>
@@ -883,11 +927,9 @@
   .sms-arrived { animation:sms-arrived 300ms ease-out; }
   @keyframes sms-arrived { from { opacity:.6; transform:translateY(3px); } to { opacity:1; transform:translateY(0); } }
   @media(max-width:1100px) { .burner-grid { grid-template-columns:minmax(0,1fr); } .number-panel,.buy-panel,.recent-panel,.burner-grid:not(.has-selection) .buy-panel,.burner-grid:not(.has-selection) .recent-panel { grid-column:1; grid-row:auto; } .number-panel { order:0; } .recent-panel { order:1; } .buy-panel { order:2; } .burner-grid:not(.has-selection) .buy-panel { order:0; } }
-  @media(max-width:1023px) { .burner-scroll { margin-bottom:calc(68px + env(safe-area-inset-bottom)); } }
   @media(max-width:639px) {
     .burner-header { padding:14px 12px 8px; gap:8px; } h1 { font-size:19px; } .burner-header p { font-size:11px; }
-    .burner-content { padding:0 12px calc(22px + env(safe-area-inset-bottom)); }
-    .burner-scroll { margin-bottom:calc(68px + env(safe-area-inset-bottom)); }
+    .burner-content { padding:0 16px calc(22px + env(safe-area-inset-bottom)); }
     .quota-bar { margin-bottom:12px; padding-bottom:8px; gap:6px; } .balances { gap:12px; font-size:12px; }
     .burner-grid { gap:12px; } .number-panel,.buy-panel,.recent-panel { padding:16px; } .sms-panel { padding:14px; }
     .phone-row { margin-top:14px; gap:4px; justify-content:space-between; } .phone-row h2 { font-size:25px; }

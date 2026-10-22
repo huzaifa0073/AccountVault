@@ -40,7 +40,7 @@
       {label}
     </p>
     <p
-      class="mt-0.5 truncate text-sm {value ? 'text-ink' : 'text-mute-2'} {mono ? 'font-mono tracking-tight' : ''}"
+      class="mt-0.5 truncate text-sm max-lg:whitespace-normal max-lg:[overflow-wrap:anywhere] {value ? 'text-ink' : 'text-mute-2'} {mono ? 'font-mono tracking-tight' : ''}"
     >
       {display}
     </p>

@@ -35,7 +35,6 @@
     IconLock,
     IconLockOpen,
     IconLogout,
-    IconMenu2,
     IconPhoto,
     IconSettings,
     IconShieldLock,
@@ -233,9 +232,6 @@
     class="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-line)] bg-[var(--color-paper)] px-5 py-4"
   >
     <div class="flex min-w-0 items-center gap-2">
-      <IconButton label="Open menu" class="lg:hidden" on:click={() => (sidebarOpen = true)}>
-        <IconMenu2 size={18} stroke={1.7} />
-      </IconButton>
       <div class="min-w-0">
         <h1 class="truncate text-[20px] font-semibold tracking-[-0.03em] text-ink">Settings</h1>
         <p class="truncate text-[13px] text-mute">Account, security, and vault preferences.</p>
@@ -452,6 +448,23 @@
                 </p>
                 <RewardsPanel credentials={snap.mailCredentials || {}} onEarned={() => vault.loadBillingStatus?.()} />
               {:else if activeTab === 'plan'}
+                {#if snap.billingStatusError}
+                  <div
+                    class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[color-mix(in_oklab,var(--color-danger)_35%,var(--color-line))] bg-[color-mix(in_oklab,var(--color-danger)_8%,var(--color-paper))] px-4 py-3"
+                    role="alert"
+                    data-billing-status-error
+                  >
+                    <p class="min-w-0 text-[13px] text-ink">{snap.billingStatusError}</p>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={Boolean(snap.billingLoading)}
+                      on:click={() => vault.loadBillingStatus()}
+                    >
+                      Retry
+                    </Button>
+                  </div>
+                {/if}
                 <p class="mt-1 text-[13px] text-mute">
                   {#if snap.billing?.rewardOnly}
                     You have free Premium until {new Date(snap.billing.rewardUntil).toLocaleDateString()}, earned through
@@ -628,7 +641,7 @@
                       <p class="text-[14px] font-medium text-ink">Log out</p>
                       <p class="mt-0.5 text-[13px] text-mute">End this session on this device</p>
                     </div>
-                    <Button variant="danger" size="sm" on:click={() => vault.signOutAccount()}>
+                    <Button variant="danger" size="sm" class="shrink-0 whitespace-nowrap" on:click={() => vault.signOutAccount()}>
                       <IconLogout size={15} stroke={1.7} />
                       Log out
                     </Button>
@@ -665,7 +678,7 @@
 <ImportVaultDialog
   bind:open={importOpen}
   on:limit={() => {
-    paywallOpen = true;
+    vault.openUpgrade('account_limit');
   }}
   on:imported={(e) => {
     if (e.detail?.kind === 'accounts' && e.detail.added) {

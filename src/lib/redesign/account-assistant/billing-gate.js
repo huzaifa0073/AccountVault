@@ -5,29 +5,43 @@ function isPaidPlan(plan) {
 /**
  * Same billingReady pattern as PR #52 / #53:
  * only treat a vault as Free after billing loaded successfully.
- * Unknown or failed status is not a paywall.
+ * Unknown or failed status is Retry, never a paywall or mint.
+ *
+ * billingStatusError is checked first so a failed load still shows Retry
+ * even when billingReady stays false.
  *
  * @param {{
  *   billingReady?: boolean,
- *   billingError?: string,
+ *   billingStatusError?: string,
  *   billing?: { plan?: string, status?: string }
  * }} snap
  */
 export function assistantPlanAccess(snap = {}) {
   const ready = Boolean(snap.billingReady);
-  const error = String(snap.billingError || '').trim();
+  const error = String(snap.billingStatusError || '').trim();
   const plan = String(snap.billing?.plan || '');
   const status = String(snap.billing?.status || '');
   const paid = isPaidPlan(plan) || status === 'trialing';
 
-  if (!ready) {
+  if (error) {
     return {
-      mode: error ? 'retry' : 'loading',
+      mode: 'retry',
       canMint: false,
       isFree: false,
       showPaywall: false,
-      planLabel: error ? 'unknown' : '',
-      code: error ? 'billing_retry' : 'billing_loading'
+      planLabel: 'unknown',
+      code: 'billing_retry'
+    };
+  }
+
+  if (!ready) {
+    return {
+      mode: 'loading',
+      canMint: false,
+      isFree: false,
+      showPaywall: false,
+      planLabel: '',
+      code: 'billing_loading'
     };
   }
 

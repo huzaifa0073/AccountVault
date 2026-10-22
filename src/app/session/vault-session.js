@@ -44,6 +44,7 @@ import { forgetTrustedDevice } from '../../lib/trustedDevice.js';
 import { cachedVaultForUser, mayOpenCachedVault } from './local-vault-owner.js';
 import { clearVaultCreatedThisSession, markVaultCreatedThisSession } from './new-vault-greeting.js';
 import { wipeLocalAccountData } from './account-wipe.js';
+import { isAccountLimitError } from './account-limit.js';
 
 function createInitialSession() {
   return {
@@ -100,7 +101,7 @@ export function bindableField(store, key) {
 
 /**
  * Vault auth/sync orchestration.
- * @param {{ onUnlocked?: () => void, onResumeOnboarding?: () => void, onLocked?: () => void, hasPendingEdits?: () => boolean }} hooks
+ * @param {{ onUnlocked?: () => void, onResumeOnboarding?: () => void, onLocked?: () => void, hasPendingEdits?: () => boolean, onAccountLimit?: (error: Error) => void }} hooks
  */
 export function createVaultSession(hooks = {}) {
   const accounts = writable([]);
@@ -763,7 +764,10 @@ export function createVaultSession(hooks = {}) {
     }
 
     if (accountSaveTimer) window.clearTimeout(accountSaveTimer);
-    accountSaveTimer = window.setTimeout(flushPendingAccountSave, ACCOUNT_SAVE_DELAY);
+    accountSaveTimer = window.setTimeout(() => {
+      const write = flushPendingAccountSave();
+      if (write && typeof write.catch === 'function') write.catch(() => {});
+    }, ACCOUNT_SAVE_DELAY);
     return Promise.resolve(true);
   }
 
@@ -982,7 +986,12 @@ export function createVaultSession(hooks = {}) {
       });
       clearPendingCloudSync();
       return true;
-    } catch {
+    } catch (error) {
+      if (isAccountLimitError(error)) {
+        patch({ syncStatus: 'Your Free plan is full. Upgrade to add another account.' });
+        hooks.onAccountLimit?.(error);
+        return false;
+      }
       patch({ syncStatus: 'Changes are safe on this device. Cloud sync will retry.' });
       return false;
     }
@@ -1028,6 +1037,12 @@ export function createVaultSession(hooks = {}) {
         return resolveVaultConflict(encryptedVault, error.data.vault, error.data.revision);
       }
 
+      if (isAccountLimitError(error)) {
+        patch({ syncStatus: 'Your Free plan is full. Upgrade to add another account.' });
+        hooks.onAccountLimit?.(error);
+        throw error;
+      }
+
       if (!accessEmail && (error.status === 401 || error.status === 404) && !snapshot().cloudRevision) {
         try {
           const registration = await vaultApi('register', {
@@ -1044,7 +1059,12 @@ export function createVaultSession(hooks = {}) {
           });
           clearPendingCloudSync();
           return true;
-        } catch {
+        } catch (registerError) {
+          if (isAccountLimitError(registerError)) {
+            patch({ syncStatus: 'Your Free plan is full. Upgrade to add another account.' });
+            hooks.onAccountLimit?.(registerError);
+            throw registerError;
+          }
           // Keep the pending marker so this exact encrypted copy can be retried later.
         }
       }

@@ -173,12 +173,31 @@ test('assistantPlanAccess only treats Free after billing loaded successfully', (
   assert.equal(assistantPlanAccess({ billingReady: false, billing: { plan: 'free' } }).showPaywall, false);
   assert.equal(assistantPlanAccess({ billingReady: false, billing: { plan: 'free' } }).canMint, false);
 
-  const failed = assistantPlanAccess({ billingReady: false, billingError: 'down', billing: { plan: 'free' } });
+  const failed = assistantPlanAccess({
+    billingReady: false,
+    billingStatusError: 'down',
+    billing: { plan: 'free' }
+  });
   assert.equal(failed.mode, 'retry');
   assert.equal(failed.showPaywall, false);
+  assert.equal(failed.canMint, false);
   assert.equal(failed.isFree, false);
   assert.equal(failed.planLabel, 'unknown');
   assert.notEqual(failed.planLabel, 'Free');
+
+  const errorWhileReady = assistantPlanAccess({
+    billingReady: true,
+    billingStatusError: 'down',
+    billing: { plan: 'free' }
+  });
+  assert.equal(errorWhileReady.mode, 'retry');
+  assert.equal(errorWhileReady.showPaywall, false);
+  assert.equal(errorWhileReady.canMint, false);
+
+  const gate = read('src/lib/redesign/account-assistant/billing-gate.js');
+  const errorCheckAt = gate.indexOf("String(snap.billingStatusError || '').trim()");
+  const readyCheckAt = gate.indexOf('if (!ready)');
+  assert.ok(errorCheckAt !== -1 && readyCheckAt !== -1 && errorCheckAt < readyCheckAt);
 
   const card = read('src/lib/redesign/account-assistant/AssistantDraftCard.svelte');
   assert.match(card, /data-assistant-plan="unknown"/);
@@ -197,7 +216,12 @@ test('assistantPlanAccess only treats Free after billing loaded successfully', (
 
   assert.equal(assistantPlanAccess({ billingReady: true, billing: { plan: 'premium', status: 'trialing' } }).canMint, true);
   assert.equal(assistantPlanAccess({ billingReady: true, billing: { plan: 'pro', status: 'active' } }).canMint, true);
-  assert.equal(assistantPlanAccess({ billingReady: true, billing: { plan: 'mystery' } }).showPaywall, false);
+  const unknown = assistantPlanAccess({ billingReady: true, billing: { plan: 'mystery' } });
+  assert.equal(unknown.mode, 'retry');
+  assert.equal(unknown.showPaywall, false);
+  assert.equal(unknown.canMint, false);
+  assert.equal(unknown.planLabel, 'unknown');
+  assert.notEqual(unknown.planLabel, 'Free');
 });
 
 test('E001: Free users never call mailbox or burner mint APIs', async () => {
@@ -624,9 +648,14 @@ test('library and billing wire the assistant without changing Stripe checkout ar
   const library = read('src/lib/redesign/screens/LibraryScreen.svelte');
   assert.match(library, /AccountAssistant/);
   assert.match(library, /beginCheckout\('premium', intent\.interval\)/);
+  const assistant = read('src/lib/redesign/account-assistant/AccountAssistant.svelte');
+  const client = read('src/lib/redesign/account-assistant/client.js');
+  assert.match(assistant, /billingStatusError: snap\.billingStatusError/);
+  assert.match(client, /billingStatusError: snap\?\.billingStatusError/);
   const billing = read('src/app/session/billing.js');
   assert.match(billing, /billingReady\.set\(true\)/);
-  assert.match(billing, /billingError\.set/);
+  assert.match(billing, /billingStatusError\.set/);
+  assert.doesNotMatch(billing, /const billingError = writable/);
   assert.doesNotMatch(billing, /billingReady\.set\(true\);\s*\n\s*\} finally/);
   const wrangler = read('wrangler.toml');
   assert.doesNotMatch(wrangler, /^\[ai\]/m);

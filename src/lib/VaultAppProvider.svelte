@@ -10,7 +10,13 @@
   import { identifyVaultUser, resetLogRocketSession } from './logrocket.js';
   import { LOGROCKET_APP_ID, logRocketOptions } from './logrocket-privacy.js';
   import LogoMark from './redesign/components/LogoMark.svelte';
+  import AccountLimitDialog from './redesign/panels/AccountLimitDialog.svelte';
   import SalesAssistant from './redesign/components/SalesAssistant.svelte';
+  import {
+    ACCOUNT_LIMIT_CHECKOUT_INTERVAL,
+    ACCOUNT_LIMIT_CHECKOUT_PLAN,
+    isConfirmedFreeAtLimit
+  } from '../app/session/account-limit.js';
   import {
     applyAppearanceToElement,
     DEFAULT_APPEARANCE,
@@ -137,7 +143,8 @@
     onUnlocked: () => billingController.loadBillingStatus(),
     onResumeOnboarding: () => resumeOnboardingIfNeeded(openOnboarding),
     onLocked: () => resetUiAfterLock(),
-    hasPendingEdits: () => accountEditor.getPendingEdits().size > 0
+    hasPendingEdits: () => accountEditor.getPendingEdits().size > 0,
+    onAccountLimit: () => billingController.openUpgrade('account_limit')
   });
 
   const {
@@ -202,10 +209,11 @@
     billing: billingStore,
     billingLoading: billingLoadingStore,
     billingReady: billingReadyStore,
-    billingError: billingErrorStore,
     billingBusy: billingBusyStore,
     billingMessage: billingMessageStore,
     upgradeOpen: upgradeOpenStore,
+    accountLimitPromptOpen: accountLimitPromptOpenStore,
+    billingStatusError: billingStatusErrorStore,
     loadBillingStatus,
     resetBilling,
     openUpgrade,
@@ -422,10 +430,11 @@
   $: billing = $billingStore;
   $: billingLoading = $billingLoadingStore;
   $: billingReady = $billingReadyStore;
-  $: billingError = $billingErrorStore;
   $: billingBusy = $billingBusyStore;
   $: billingMessage = $billingMessageStore;
   $: upgradeOpen = $upgradeOpenStore;
+  $: accountLimitPromptOpen = $accountLimitPromptOpenStore;
+  $: billingStatusError = $billingStatusErrorStore;
   $: accountPanelEditing = $accountPanelEditingStore;
   $: accountEditBaseline = $accountEditBaselineStore;
   $: editorCredentialError = $editorCredentialErrorStore;
@@ -623,7 +632,13 @@
   $: platformMenuCaption = platformQuery.trim() ? 'Matching results' : 'Popular platforms';
   $: currentPlan = PLAN_DETAILS[billing.plan] ?? PLAN_DETAILS.free;
   $: accountLimit = billing.limit === null ? Infinity : Number(billing.limit ?? currentPlan.limit ?? 5);
-  $: atAccountLimit = Number.isFinite(accountLimit) && accounts.length >= accountLimit;
+  $: atAccountLimit = isConfirmedFreeAtLimit({
+    billingReady,
+    plan: billing.plan,
+    status: billing.status,
+    limit: billing.limit === null ? null : accountLimit,
+    accountCount: accounts.length
+  });
   $: accountAllowanceLabel = Number.isFinite(accountLimit)
     ? `${accounts.length} of ${accountLimit}`
     : `${accounts.length} unlimited`;
@@ -886,10 +901,10 @@
 
     const existing = get(accountsStore);
     let room = Infinity;
-    if (respectLimit && Number.isFinite(accountLimit)) {
+    if (respectLimit && billingReady && Number.isFinite(accountLimit)) {
       room = Math.max(0, accountLimit - existing.length);
       if (room <= 0) {
-        openUpgrade();
+        openUpgrade('account_limit');
         return {
           ok: false,
           added: 0,
@@ -1046,10 +1061,11 @@
     billing,
     billingLoading,
     billingReady,
-    billingError,
     billingBusy,
     billingMessage,
     upgradeOpen,
+    accountLimitPromptOpen,
+    billingStatusError,
     accountPanelEditing,
     accountEditBaseline,
     editorCredentialError,
@@ -1311,5 +1327,14 @@
   {/if}
   {#if !$page.url.pathname.startsWith('/admin')}
     <SalesAssistant />
+  {/if}
+  {#if isUnlocked}
+    <AccountLimitDialog
+      open={Boolean(accountLimitPromptOpen)}
+      busy={Boolean(billingBusy)}
+      message={billingMessage || ''}
+      on:close={closeUpgrade}
+      on:checkout={() => beginCheckout(ACCOUNT_LIMIT_CHECKOUT_PLAN, ACCOUNT_LIMIT_CHECKOUT_INTERVAL)}
+    />
   {/if}
 </div>

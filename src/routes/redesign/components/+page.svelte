@@ -35,6 +35,7 @@
   import AccountDetailPanel from '$redesign/panels/AccountDetailPanel.svelte';
   import AccountFormPanel from '$redesign/panels/AccountFormPanel.svelte';
   import DeleteConfirm from '$redesign/panels/DeleteConfirm.svelte';
+  import AccountLimitDialog from '$redesign/panels/AccountLimitDialog.svelte';
   import PaywallDialog from '$redesign/panels/PaywallDialog.svelte';
   import { categoryOptions, demoAccounts, platformCatalog, statusOptions } from '$redesign/demo-data.js';
   import { getRedesignTheme } from '$redesign/theme.js';
@@ -60,6 +61,7 @@
   let formOpen = false;
   let deleteOpen = false;
   let paywallOpen = false;
+  let accountLimitOpen = false;
   let toast = '';
 
   const sections = [
@@ -223,6 +225,7 @@
       <Button variant="secondary" on:click={() => (formOpen = true)}>Account form</Button>
       <Button variant="secondary" on:click={() => (deleteOpen = true)}>Delete confirm</Button>
       <Button variant="secondary" on:click={() => (paywallOpen = true)}>Paywall</Button>
+      <Button variant="secondary" on:click={() => (accountLimitOpen = true)}>Account limit</Button>
       <Button
         variant="secondary"
         on:click={() => {
@@ -302,5 +305,6 @@
 />
 
 <PaywallDialog bind:open={paywallOpen} on:close={() => (paywallOpen = false)} />
+<AccountLimitDialog bind:open={accountLimitOpen} on:close={() => (accountLimitOpen = false)} />
 
 <Toast message={toast} />
