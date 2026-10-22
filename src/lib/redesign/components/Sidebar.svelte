@@ -9,7 +9,6 @@
   import { loadPrivateNumberFlag, privateNumberEnabled, visibleAppNav } from '$lib/private-number-flag.js';
   import { page } from '$app/stores';
   import { libraryFilterHref } from '../nav.js';
-  import { fade } from 'svelte/transition';
   import Avatar from './Avatar.svelte';
   import IconButton from './IconButton.svelte';
   import LogoMark from './LogoMark.svelte';
@@ -37,8 +36,7 @@
     IconSettings,
     IconShieldLock,
     IconSparkles,
-    IconUpload,
-    IconX
+    IconUpload
   } from '../icons.js';
 
   /** @type {{ id: string, label: string, count?: number, href?: string, icon?: any }[]} */
@@ -55,37 +53,12 @@
   export let accountCount = 4;
   export let accountLimit = 5;
   export let collapsed = false;
-  /** Controls the mobile drawer; desktop ignores it. */
-  export let mobileOpen = false;
 
   const dispatch = createEventDispatcher();
   const vault = getVaultContext();
   const { theme, toggleTheme } = getRedesignTheme();
 
   let userMenuOpen = false;
-
-  function drawerFocus(node, active) {
-    let previous;
-    const keydown = (event) => {
-      if (!active) return;
-      if (event.key === 'Escape') { mobileOpen = false; return; }
-      if (event.key !== 'Tab') return;
-      const items = [...node.querySelectorAll('a[href], button:not([disabled]), [tabindex="0"]')].filter((el) => el.getClientRects().length);
-      const first = items[0], last = items[items.length - 1];
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
-    };
-    function update(next) {
-      active = next;
-      if (active) {
-        previous = document.activeElement;
-        requestAnimationFrame(() => node.querySelector('[aria-label="Close menu"]')?.focus());
-      } else if (previous?.isConnected) { previous.focus(); previous = null; }
-    }
-    node.addEventListener('keydown', keydown);
-    update(active);
-    return { update, destroy() { node.removeEventListener('keydown', keydown); } };
-  }
 
   // Track active nav in local state. Query-only library navigations
   // (/app ↔ /app?view=favorites) keep this page mounted, so we update
@@ -131,7 +104,6 @@
     } else if (item?.id) {
       activeNavId = item.id;
     }
-    mobileOpen = false;
   }
 
   $: urlCategory = $page.url.searchParams.get('category') || '';
@@ -182,29 +154,14 @@
       activePlatform = selectedPlatform === id ? '' : id;
     }
     dispatch('filter', { kind, id });
-    mobileOpen = false;
   }
 </script>
 
-{#if mobileOpen}
-  <div
-    class="fixed inset-0 z-40 bg-[color-mix(in_oklab,var(--color-ink)_40%,transparent)] lg:hidden"
-    transition:fade={{ duration: 150 }}
-    on:click={() => (mobileOpen = false)}
-    on:keydown={(e) => e.key === 'Enter' && (mobileOpen = false)}
-    role="presentation"
-  ></div>
-{/if}
-
+<!-- Desktop only: phones use the bottom tab bar and More sheet (AppShell). -->
 <aside
-  use:drawerFocus={mobileOpen}
-  role={mobileOpen ? 'dialog' : undefined}
-  aria-modal={mobileOpen ? 'true' : undefined}
-  class="flex h-full shrink-0 flex-col transition-[width,box-shadow,transform] duration-200 lg:static lg:z-auto {collapsed
-    ? 'lg:w-[72px]'
-    : 'lg:w-[260px]'} {mobileOpen
-    ? 'fixed inset-y-0 left-0 z-50 w-[280px] rounded-none border-r border-[var(--color-line)] bg-[var(--color-paper)]'
-    : 'max-lg:hidden'} {$$props.class || ''}"
+  class="flex h-full shrink-0 flex-col transition-[width,box-shadow] duration-200 max-lg:hidden {collapsed
+    ? 'w-[72px]'
+    : 'w-[260px]'} {$$props.class || ''}"
   aria-label="Vault navigation"
 >
     <div
@@ -228,13 +185,9 @@
         <IconButton
           label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           size="sm"
-          class="max-lg:hidden"
           on:click={() => (collapsed = !collapsed)}
         >
           <IconLayoutSidebar size={17} stroke={1.7} />
-        </IconButton>
-        <IconButton label="Close menu" size="sm" class="lg:hidden" on:click={() => (mobileOpen = false)}>
-          <IconX size={17} stroke={1.7} />
         </IconButton>
       </div>
     </div>
@@ -401,7 +354,7 @@
               <a
                 href="/app/settings?tab=plan"
                 class="mt-3 flex w-full items-center justify-center gap-1.5 rounded-full border border-[var(--color-line)] px-3 py-2 text-[13px] font-medium text-ink transition-colors duration-150 hover:bg-[var(--color-paper-2)]"
-                on:click={() => (mobileOpen = false)}
+               
               >
                 <IconCrown size={15} stroke={1.8} />
                 Manage plan
@@ -418,7 +371,7 @@
               <a
                 href="/app/settings?tab=rewards"
                 class="mt-2 flex items-center justify-center gap-1.5 text-[12px] font-medium text-ink-2 underline-offset-2 hover:underline"
-                on:click={() => (mobileOpen = false)}
+               
               >
                 <IconGift size={14} stroke={1.8} />
                 Get Premium free

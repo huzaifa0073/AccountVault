@@ -1,0 +1,20 @@
+/**
+ * Data-driven blog posts, newest first. To add a post: create <slug>.js next to
+ * this file (see format.js and docs/blog-autopilot.md), render its hero image
+ * with `node scripts/render-blog-image.mjs <slug>`, import it here, and run
+ * `npm test` (the quality gate) and `npm run build`.
+ */
+import { toBlogPost } from './format.js';
+import keepTrackOfGamingUsernamesAndPasswords from './keep-track-of-gaming-usernames-and-passwords.js';
+import epicGames2faLoop from './epic-games-2fa-loop.js';
+import fortniteEmailChangedToRamblerRu from './fortnite-email-changed-to-rambler-ru.js';
+import steamGuardNotSendingCode from './steam-guard-not-sending-code.js';
+import discordAccountHackedWith2faEnabled from './discord-account-hacked-with-2fa-enabled.js';
+import robloxAccountHackedRobuxSpent from './roblox-account-hacked-robux-spent.js';
+import recoverSteamAccountWithoutEmail from './recover-steam-account-without-email.js';
+import valorantAccountRecovery from './valorant-account-recovery.js';
+import minecraftAccountRecovery from './minecraft-account-recovery.js';
+
+export const contentPostSources = [minecraftAccountRecovery, valorantAccountRecovery, recoverSteamAccountWithoutEmail, robloxAccountHackedRobuxSpent, discordAccountHackedWith2faEnabled, fortniteEmailChangedToRamblerRu, epicGames2faLoop, steamGuardNotSendingCode, keepTrackOfGamingUsernamesAndPasswords];
+
+export const contentPosts = contentPostSources.map(toBlogPost);

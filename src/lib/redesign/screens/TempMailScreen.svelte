@@ -10,6 +10,7 @@
   import CopyButton from '../components/CopyButton.svelte';
   import EmptyState from '../components/EmptyState.svelte';
   import IconButton from '../components/IconButton.svelte';
+  import { backLayer } from '../back-layers.js';
   import Toast from '../components/Toast.svelte';
   import ImportVaultDialog from '../panels/ImportVaultDialog.svelte';
   import PaywallDialog from '../panels/PaywallDialog.svelte';
@@ -24,7 +25,6 @@
     IconChevronLeft,
     IconCornerUpLeft,
     IconMail,
-    IconMenu2,
     IconPlus,
     IconSearch,
     IconRefresh,
@@ -612,6 +612,11 @@
     }
   }
 
+  // Phones show one pane at a time; Back steps from a message (or the mailbox list) to the inbox.
+  const narrowMail = () => window.matchMedia('(max-width: 767px)').matches;
+  const mailPaneLayer = backLayer(() => returnToList(), narrowMail);
+  $: mailPaneLayer.sync(mobileView !== 'inbox');
+
   function returnToList() {
     selectedMessageId = '';
     mobileView = 'inbox';
@@ -655,9 +660,6 @@
 >
   <header class="tm-page-header">
     <div class="flex min-w-0 items-center gap-2">
-      <IconButton label="Open menu" class="lg:hidden" on:click={() => (sidebarOpen = true)}>
-        <IconMenu2 size={18} stroke={1.7} />
-      </IconButton>
       <div class="min-w-0">
         <h1 class="flex items-center gap-2 truncate text-[20px] font-semibold tracking-[-0.03em] text-ink">
           Temp mail
@@ -676,7 +678,7 @@
       </Button>
       <Button variant="secondary" on:click={() => openCompose()}>
         <IconSend size={15} stroke={1.8} />
-        <span>New message</span>
+        <span class="tm-compose-label">New message</span>
       </Button>
       <IconButton label={sentBusy ? 'Refreshing sent messages' : busy ? 'Checking inbox' : mailView === 'sent' ? 'Refresh sent messages' : 'Refresh inbox'} class="tm-page-refresh-icon" disabled={busy || sentBusy} on:click={refreshCurrentView}>
         <IconRefresh size={16} stroke={1.7} />
@@ -696,8 +698,9 @@
   </header>
 
   {#if !paidPlan}
+    <!-- Phones skip this strip: the empty inbox below already offers the upgrade. -->
     <div
-      class="border-b border-[var(--color-line)] bg-[color-mix(in_oklab,var(--color-warn)_10%,transparent)] px-5 py-2 text-[12px] text-ink-2"
+      class="border-b border-[var(--color-line)] bg-[color-mix(in_oklab,var(--color-warn)_10%,transparent)] px-5 py-2 text-[12px] text-ink-2 max-lg:hidden"
     >
       Private disposable inboxes are included with Premium.
       <button type="button" class="ml-1 font-medium text-ink underline" on:click={openUpgrade}>
@@ -1568,5 +1571,40 @@
 
   @media (prefers-reduced-motion: reduce) {
     .tm-address, .tm-message-row, article { transition: none !important; }
+  }
+
+  /* Phones: round icon actions, the same as every other tab. */
+  @media (max-width: 1023px) {
+    /* Line the inbox up with the 16px page edge the header uses. */
+    .tm-inbox-heading { padding-inline: 12px 16px; }
+    .tm-inbox-controls { padding-inline: 16px; }
+    .tm-page-actions { gap: 8px; padding-bottom: 2px; }
+    .tm-page-actions :global(button) {
+      width: 42px;
+      height: 42px;
+      min-height: 42px;
+      padding: 0;
+      border-radius: 999px;
+    }
+    :global(.tm-page-refresh) { display: none !important; }
+    :global(.tm-page-refresh-icon) {
+      display: inline-flex !important;
+      width: 42px !important;
+      height: 42px !important;
+      border: 1px solid var(--color-line);
+      background: var(--color-paper);
+    }
+    /* Visually hidden, still read by screen readers. */
+    .tm-short-label { display: none; }
+    .tm-compose-label,
+    .tm-full-label {
+      display: inline-block;
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
   }
 </style>

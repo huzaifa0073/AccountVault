@@ -106,3 +106,9 @@
 # Link-preview images (scripts/render-og-images.mjs). Short TTL so a re-render shows up within a day.
 /og/*
   Cache-Control: public, max-age=86400
+
+# Android app link check (Trusted Web Activity). Must be plain JSON, no redirect.
+/.well-known/assetlinks.json
+  Content-Type: application/json
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=3600
