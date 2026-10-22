@@ -10,7 +10,7 @@
 
 {#if message}
   <div
-    class="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4"
+    class="rd-toast pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4"
     transition:fly={{ y: 12, duration: 200, easing: cubicOut }}
     role="status"
     aria-live="polite"

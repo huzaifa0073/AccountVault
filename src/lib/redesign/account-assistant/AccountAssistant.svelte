@@ -46,7 +46,7 @@
   $: snap = $state ?? {};
   $: access = assistantPlanAccess({
     billingReady: snap.billingReady,
-    billingError: snap.billingError,
+    billingStatusError: snap.billingStatusError,
     billing: snap.billing
   });
   $: credentials = snap.mailCredentials || { username: '', authHash: '' };

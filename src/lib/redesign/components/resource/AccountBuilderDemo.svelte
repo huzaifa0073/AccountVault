@@ -59,7 +59,7 @@
     </div>
     <div>
       <Label forId="demo-password" hint="Not saved">Password</Label>
-      <PasswordField id="demo-password" bind:value={password} />
+      <PasswordField id="demo-password" autocomplete="new-password" bind:value={password} />
     </div>
     <p class="text-[13px] leading-relaxed text-mute">
       This demo stays in the browser. It does not create a {platform} account, and nothing is stored until you open a vault.

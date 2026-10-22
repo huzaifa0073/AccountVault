@@ -138,8 +138,8 @@ async function loadCountries(env) {
     const payload = await fivesimFetch(env, '/guest/countries', { auth: false });
     const countries = normalizeCountries(payload);
     if (countries.length) return countries;
-  } catch {
-    // Fall through to popular list.
+  } catch (err) {
+    console.warn('5sim /guest/countries failed; trying /countries', err?.status || '', err?.message || err);
   }
 
   try {
@@ -226,7 +226,33 @@ async function refundClosedUnusedOrders(env, userId) {
   return outcomes.map((outcome) => (outcome.status === 'fulfilled' ? outcome.value : null)).filter(Boolean);
 }
 
-export async function onRequestPost({ request, env }) {
+/** Don't let catch-up refunds hold the first page load past a few seconds. */
+const BOOTSTRAP_REFUND_WAIT_MS = 4000;
+
+async function refundsBeforeAction(env, userId, action, waitUntil) {
+  if (!['bootstrap', 'buy', 'quota', 'profile'].includes(action)) return [];
+  const work = refundClosedUnusedOrders(env, userId);
+  if (action !== 'bootstrap') return work;
+
+  let timer;
+  const finished = await Promise.race([
+    work.then((refunds) => ({ refunds })).catch(() => ({ refunds: [] })),
+    new Promise((resolve) => {
+      timer = setTimeout(() => resolve({ timedOut: true }), BOOTSTRAP_REFUND_WAIT_MS);
+    })
+  ]);
+  clearTimeout(timer);
+  if (!finished.timedOut) return finished.refunds;
+  // Pages can finish the writes after the response; tests have no waitUntil,
+  // so keep awaiting and still return any refunds that land.
+  if (typeof waitUntil === 'function') {
+    waitUntil(work.catch(() => []));
+    return [];
+  }
+  return work.catch(() => []);
+}
+
+export async function onRequestPost({ request, env, waitUntil }) {
   let body = {};
   try {
     body = await request.json();
@@ -243,9 +269,7 @@ export async function onRequestPost({ request, env }) {
   try {
     // Opening the page, refreshing the balance or buying first refunds numbers
     // that closed without a code while nobody was watching.
-    const refunds = ['bootstrap', 'buy', 'quota', 'profile'].includes(action)
-      ? await refundClosedUnusedOrders(env, user.userId)
-      : [];
+    const refunds = await refundsBeforeAction(env, user.userId, action, waitUntil);
     const refundNotice = refunds.length ? { refunds } : {};
     // Checking an activation must not trigger quota repair or another order's
     // provider lookup. Only purchasing and explicit quota refresh reconcile it.

@@ -123,7 +123,7 @@ export async function confirmSave(vault, draft) {
 export function planFromVaultSnap(snap) {
   return assistantPlanAccess({
     billingReady: snap?.billingReady,
-    billingError: snap?.billingError,
+    billingStatusError: snap?.billingStatusError,
     billing: snap?.billing
   });
 }

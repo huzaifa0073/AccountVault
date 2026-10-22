@@ -8,12 +8,13 @@
   import Button from '../components/Button.svelte';
   import EmptyState from '../components/EmptyState.svelte';
   import IconButton from '../components/IconButton.svelte';
+  import { backLayer, isCompactScreen } from '../back-layers.js';
   import Toast from '../components/Toast.svelte';
   import ImportVaultDialog from '../panels/ImportVaultDialog.svelte';
   import PaywallDialog from '../panels/PaywallDialog.svelte';
   import { appNav, categoryGroups, platformGroups } from '../nav.js';
   import { readToolStore, writeToolStore } from '../tool-storage.js';
-  import { IconMenu2, IconNotes, IconPlus, IconTrash } from '../icons.js';
+  import { IconNotes, IconPlus, IconTrash } from '../icons.js';
 
   const STORE_KEY = 'account-vault.notes.v1';
 
@@ -110,6 +111,10 @@
     draftColor = note.color;
   }
 
+  // Phones: Back saves and closes the open note.
+  const editorLayer = backLayer(() => closeEditor(), isCompactScreen);
+  $: editorLayer.sync(Boolean(active));
+
   function closeEditor() {
     if (active) saveActive();
     activeId = '';
@@ -176,18 +181,18 @@
     class="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-line)] bg-[var(--color-paper)] px-5 py-4"
   >
     <div class="flex min-w-0 items-center gap-2">
-      <IconButton label="Open menu" class="lg:hidden" on:click={() => (sidebarOpen = true)}>
-        <IconMenu2 size={18} stroke={1.7} />
-      </IconButton>
       <div class="min-w-0">
         <h1 class="truncate text-[20px] font-semibold tracking-[-0.03em] text-ink">Notes</h1>
         <p class="truncate text-[13px] text-mute">Sticky pads with Keep-style colors — local to this device.</p>
       </div>
     </div>
-    <Button on:click={createNote}>
+    <Button class="max-lg:hidden" on:click={createNote}>
       <IconPlus size={16} stroke={1.9} />
       New note
     </Button>
+    <button type="button" class="rd-m-round rd-btn-primary mb-0.5 lg:hidden" aria-label="New note" on:click={createNote}>
+      <IconPlus size={21} stroke={2.2} />
+    </button>
   </header>
 
   <div class="min-h-0 flex-1 overflow-y-auto px-5 py-5">

@@ -6,6 +6,7 @@
   import { fly } from 'svelte/transition';
   import { trackProductEvent } from '$lib/logrocket.js';
   import { IconX } from '../icons.js';
+  import { backLayer, isCompactScreen } from '../back-layers.js';
   import ChatComposer from '../chat/ChatComposer.svelte';
   import ChatHeader from '../chat/ChatHeader.svelte';
   import ChatMessage from '../chat/ChatMessage.svelte';
@@ -326,6 +327,7 @@
     }
     const snap = get(vault.state) || {};
     if (snap.atAccountLimit) {
+      vault.openUpgrade?.('account_limit');
       await addMessage(createMessage('assistant', 'Your vault is at its account limit. Open Plans to add more room.'), true);
       return;
     }
@@ -399,7 +401,17 @@
       );
       const saved = await vault.addAccount();
       const error = get(vault.accountCredentialError) || get(vault.platformFieldError);
-      if (saved === false || error) throw new Error(error || 'Could not save this account.');
+      if (saved === false || error) {
+        if (get(vault.state)?.accountLimitPromptOpen) {
+          accountSaveBusy = false;
+          messages = messages.map((message) =>
+            message.kind === 'account-draft' ? { ...message, busy: false } : message
+          );
+          persist();
+          return true;
+        }
+        throw new Error(error || 'Could not save this account.');
+      }
       const platform = accountDraft.platform;
       lastAccountSaveAt = Date.now();
       removeDraftCards();
@@ -653,6 +665,10 @@
     await tick();
     composer?.focus();
   }
+
+  // Phones: Back closes the chat.
+  const chatLayer = backLayer(() => void closeChat(), isCompactScreen);
+  $: chatLayer.sync(open);
 
   async function closeChat() {
     open = false;
@@ -1096,6 +1112,9 @@
     .burner-widget .sales-trigger-avatar { width: 100%; height: 100%; --chat-avatar-size: 100%; }
     .burner-widget .sales-trigger .sales-trigger-avatar :global(.chat-agent-avatar) { border: 0; box-shadow: none; }
   }
+  /* Typing on a phone: the closed launcher would ride on top of the keyboard. An open chat stays. */
+  :global(html[data-keyboard]) .sales-widget:not(.sales-widget-open) { display: none; }
+
   @media (prefers-reduced-motion: reduce) {
     .sales-trigger { transition: none; }
     .sales-attention-badge { animation: none; }

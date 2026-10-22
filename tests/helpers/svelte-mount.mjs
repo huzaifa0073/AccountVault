@@ -39,7 +39,11 @@ export function installDom() {
   assign('sessionStorage', happy.sessionStorage);
   assign('localStorage', happy.localStorage);
   for (const name of Object.getOwnPropertyNames(happy)) {
-    if (/^[A-Z]/.test(name) && typeof happy[name] === 'function') assign(name, happy[name]);
+    if (!/^[A-Z]/.test(name) || typeof happy[name] !== 'function') continue;
+    // Node already owns URL, AbortController, typed arrays, etc. Redefining
+    // those with happy-dom constructors aborts this host (isolate_data).
+    if (name in globalThis) continue;
+    assign(name, happy[name]);
   }
   globalThis.matchMedia =
     happy.matchMedia?.bind(happy) ||
@@ -243,7 +247,7 @@ export async function loadSvelte(relOrAbs) {
 export function testVault(overrides = {}) {
   const state = writable({
     billingReady: true,
-    billingError: '',
+    billingStatusError: '',
     billing: { plan: 'free', status: 'inactive' },
     billingBusy: '',
     billingMessage: '',

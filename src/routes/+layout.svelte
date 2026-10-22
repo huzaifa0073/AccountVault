@@ -10,6 +10,7 @@
   import { captureReferral } from '$lib/referral.js';
   import { isVaultPath } from '$lib/seo.js';
   import SalesAssistant from '$redesign/components/SalesAssistant.svelte';
+  import { installKeyboardFlag } from '../app/keyboard-flag.js';
   import {
     APPEARANCE_KEY,
     persistAppearancePrefs,
@@ -26,6 +27,8 @@
     // Present as soon as the app module runs. Reveal CSS hides content only
     // when a node is also `reveal-ready`, so this class alone cannot blank the page.
     document.documentElement.classList.add('rd-js');
+    // <html data-keyboard> while a phone keyboard is up (hides the tab bar and Lilly's button).
+    installKeyboardFlag(window);
   }
 
   // Start from what app.html's inline script already applied to <html>, so
