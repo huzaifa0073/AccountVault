@@ -1,4 +1,5 @@
 <script>
+  import PremiumFeatureGate from '$redesign/components/PremiumFeatureGate.svelte';
   import BurnerNumberScreen from '$redesign/screens/BurnerNumberScreen.svelte';
 </script>
 
@@ -6,4 +7,6 @@
   <title>Burner number · LoginScout</title>
 </svelte:head>
 
-<BurnerNumberScreen />
+<PremiumFeatureGate feature="burner">
+  <BurnerNumberScreen />
+</PremiumFeatureGate>

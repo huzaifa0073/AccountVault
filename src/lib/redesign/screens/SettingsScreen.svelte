@@ -35,7 +35,6 @@
     IconLock,
     IconLockOpen,
     IconLogout,
-    IconMenu2,
     IconPhoto,
     IconSettings,
     IconShieldLock,
@@ -233,9 +232,6 @@
     class="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-line)] bg-[var(--color-paper)] px-5 py-4"
   >
     <div class="flex min-w-0 items-center gap-2">
-      <IconButton label="Open menu" class="lg:hidden" on:click={() => (sidebarOpen = true)}>
-        <IconMenu2 size={18} stroke={1.7} />
-      </IconButton>
       <div class="min-w-0">
         <h1 class="truncate text-[20px] font-semibold tracking-[-0.03em] text-ink">Settings</h1>
         <p class="truncate text-[13px] text-mute">Account, security, and vault preferences.</p>
@@ -628,7 +624,7 @@
                       <p class="text-[14px] font-medium text-ink">Log out</p>
                       <p class="mt-0.5 text-[13px] text-mute">End this session on this device</p>
                     </div>
-                    <Button variant="danger" size="sm" on:click={() => vault.signOutAccount()}>
+                    <Button variant="danger" size="sm" class="shrink-0 whitespace-nowrap" on:click={() => vault.signOutAccount()}>
                       <IconLogout size={15} stroke={1.7} />
                       Log out
                     </Button>

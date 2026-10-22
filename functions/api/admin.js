@@ -29,6 +29,7 @@ import {
   listNumberCreditBalances,
   listNumberOrders,
   listPermanentMailboxes,
+  updateMailboxAppearance,
   removeAdminNumber,
   listSharedAccounts,
   loadPermanentInbox,
@@ -613,6 +614,12 @@ export async function onRequestPost({ request, env }) {
       const deleted = await deletePermanentMailbox(env, body.address);
       bust('admin:mailboxes', 'admin:inbox:');
       return json({ ok: true, ...deleted, mailboxes: await listPermanentMailboxes(env) });
+    }
+
+    if (action === 'updateMailboxAppearance') {
+      const updated = await updateMailboxAppearance(env, admin.email, body);
+      bust('admin:mailboxes');
+      return json({ ok: true, ...updated, mailboxes: await listPermanentMailboxes(env) });
     }
 
     if (action === 'markPermanentRead') {
