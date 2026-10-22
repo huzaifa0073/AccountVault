@@ -50,6 +50,7 @@ export function buildAssistantDraft({
   password = '',
   notes = '',
   phone = '',
+  burnerOrderId = '',
   keepInbox = false
 }) {
   const name = String(platform?.name || platform || '').trim();
@@ -64,6 +65,7 @@ export function buildAssistantDraft({
     password: password || generateAssistantPassword(),
     notes: notes || assistantNotes(name),
     phone: String(phone || '').trim(),
+    burnerOrderId: String(burnerOrderId || '').trim(),
     keepInbox: Boolean(keepInbox),
     mintedInbox: false,
     websiteUrl: officialSignupUrl(name),
@@ -85,6 +87,7 @@ export function publicAssistantDraft(draft = {}) {
     username: draft.username || '',
     email: draft.email || '',
     phone: draft.phone || '',
+    burnerOrderId: draft.burnerOrderId || '',
     notes: draft.notes || '',
     signupUrl: draft.signupUrl || '',
     hasPassword: Boolean(draft.password)

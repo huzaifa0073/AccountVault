@@ -18,11 +18,15 @@ export async function callJsonApi(url, body, fetcher = globalThis.fetch) {
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const error = /** @type {Error & { status?: number, code?: string }} */ (
+    const error = /** @type {Error & { status?: number, code?: string, retryAfter?: string }} */ (
       new Error(data.error || 'Request failed.')
     );
     error.status = response.status;
     error.code = data.code || '';
+    error.retryAfter =
+      (typeof response.headers?.get === 'function' && response.headers.get('Retry-After')) ||
+      data.retryAfter ||
+      '';
     throw error;
   }
   return data;

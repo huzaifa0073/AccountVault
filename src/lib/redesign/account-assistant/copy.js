@@ -52,8 +52,32 @@ export const COPY = Object.freeze({
   sampleLabel: 'Example',
   composerHelp: 'Press Enter to send. Shift and Enter starts a new line.',
   needEmail: 'Add the email you will use on the official signup, then save.',
-  youCompleteSignup: 'You complete signup on the official site. LoginScout never submits that form.'
+  youCompleteSignup: 'You complete signup on the official site. LoginScout never submits that form.',
+  watchOfferLabel: "I've signed up, watch for my code",
+  watchOfferNote:
+    'After you finish signup on the official site, I can watch this LoginScout inbox for a confirmation code or link.',
+  watchLocked:
+    'Watching this inbox for a confirmation code is included with Premium. Free can preview the step, then start a yearly 3-day trial.',
+  watchingInbox: 'Watching your LoginScout inbox for a confirmation code…',
+  watchingSms: 'Also watching the burner number for an SMS code…',
+  watchTimeout: 'Stopped watching after 10 minutes. Open the inbox if you still need the code, or retry.',
+  watchError: 'Could not reach your inbox. Watching stops after 10 minutes. Retry when you are back online.',
+  watchFoundEmail: 'Confirmation code from email',
+  watchFoundSms: 'Confirmation code from SMS',
+  watchFoundLink: 'Confirmation link',
+  watchFoundSaved:
+    'Saved to this card\'s vault notes. Notes are end-to-end encrypted on this device and sync with your vault.',
+  verifyForMe: 'Verify for me',
+  copyCodeLabel: 'Copy code',
+  copyLinkLabel: 'Copy link',
+  verifiedBadge: 'Verified',
+  sampleCode: '483291'
 });
+
+export function verifyDomainNote(domain) {
+  const host = String(domain || '').trim() || 'the official site';
+  return `This opens ${host} in a new tab in your browser. LoginScout does not visit that page for you.`;
+}
 
 export const REFUSAL_COPY = COPY.refusal;
 

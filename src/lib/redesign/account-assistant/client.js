@@ -11,6 +11,8 @@ import {
 } from './draft.js';
 import { applyAiIntentHint, intentRequestBody, parseAssistantIntent } from './intent.js';
 import { mintBurnerIfPaid, mintInboxIfPaid } from './mint.js';
+import { isLoginScoutInbox } from './extract.js';
+import { markVaultEntryVerified } from './verified.js';
 
 export async function requestIntentEnhancement(text, platform, credentials, fetcher = globalThis.fetch) {
   const response = await fetcher('/api/assistant/intent', {
@@ -124,4 +126,12 @@ export function planFromVaultSnap(snap) {
     billingStatusError: snap?.billingStatusError,
     billing: snap?.billing
   });
+}
+
+export function draftCanWatch(draft) {
+  return Boolean(isLoginScoutInbox(draft?.email) || String(draft?.burnerOrderId || '').trim());
+}
+
+export function markSavedEntryVerified(vault, accountId, payload) {
+  return markVaultEntryVerified(vault, accountId, payload);
 }

@@ -42,6 +42,24 @@ export function tempMailDomains(env) {
 export const TEMP_MAIL_PREVIEW_LIMIT = 20;
 export const TEMP_MAIL_INBOX_LIMIT = 50;
 export const TEMP_MAIL_UNREAD_CAP = 99;
+
+/**
+ * Cheap poll cursor for owned-inbox reads. Accepts ISO timestamps or epoch ms.
+ * Invalid values are ignored so callers cannot widen the query.
+ */
+export function parseMailSince(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return '';
+  if (/^\d{10,13}$/.test(raw)) {
+    const ms = raw.length <= 10 ? Number(raw) * 1000 : Number(raw);
+    const date = new Date(ms);
+    return Number.isFinite(date.getTime()) ? date.toISOString() : '';
+  }
+  if (!/^\d{4}-\d{2}-\d{2}T/.test(raw)) return '';
+  const date = new Date(raw);
+  if (!Number.isFinite(date.getTime())) return '';
+  return date.toISOString();
+}
 export const TEMP_MAIL_SCHEMA_VERSION = 3;
 const PURGE_TTL_MS = 10 * 60 * 1000;
 

@@ -1,8 +1,10 @@
 <script>
   import { createEventDispatcher } from 'svelte';
   import AccountCard from '../components/AccountCard.svelte';
+  import Badge from '../components/Badge.svelte';
   import { COPY } from './copy.js';
   import { isJustAdded } from './focus.js';
+  import { isAccountVerified } from './verified.js';
 
   /** @type {any[]} */
   export let accounts = [];
@@ -29,6 +31,11 @@
           class:just-added={isJustAdded(account.id, highlightIds)}
           data-account-id={account.id}
         >
+          {#if isAccountVerified(account)}
+            <span class="verified-badge">
+              <Badge tone="ok">{COPY.verifiedBadge}</Badge>
+            </span>
+          {/if}
           <AccountCard
             {account}
             layout="grid"
@@ -59,7 +66,14 @@
     overflow-x: auto;
     padding-bottom: 4px;
   }
-  .recent-item { min-width: 0; }
+  .recent-item { position: relative; min-width: 0; }
+  .verified-badge {
+    position: absolute;
+    top: 10px;
+    right: 44px;
+    z-index: 1;
+    pointer-events: none;
+  }
   .just-added {
     animation: aa-highlight 2.4s ease-out;
     border-radius: 18px;

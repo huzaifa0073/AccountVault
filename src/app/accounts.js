@@ -76,6 +76,7 @@ export function normalizeAccount(account) {
     expiresAt: account.expiresAt ?? '',
     recovery: account.recovery ?? '',
     notes: account.notes ?? '',
+    verifiedAt: account.verifiedAt ? String(account.verifiedAt) : '',
     favorite: Boolean(account.favorite),
     createdAt: account.createdAt ?? account.updatedAt ?? new Date().toISOString(),
     updatedAt: account.updatedAt ?? account.createdAt ?? new Date().toISOString(),
