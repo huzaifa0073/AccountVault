@@ -31,11 +31,16 @@
     class="mx-auto mt-12 flex max-w-6xl flex-wrap items-center justify-between gap-3 border-t border-[var(--color-line)] pt-6 text-[12px] text-mute"
   >
     <span>© {new Date().getFullYear()} LoginScout</span>
-    <a
-      class="transition-colors hover:text-ink"
-      href="https://www.instagram.com/login_scout"
-      target="_blank"
-      rel="noopener noreferrer">@login_scout</a
-    >
+    <span class="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <a class="transition-colors hover:text-ink" href="https://fazier.com" target="_blank" rel="noopener"
+        >Featured on Fazier</a
+      >
+      <a
+        class="transition-colors hover:text-ink"
+        href="https://www.instagram.com/login_scout"
+        target="_blank"
+        rel="noopener noreferrer">@login_scout</a
+      >
+    </span>
   </div>
 </footer>

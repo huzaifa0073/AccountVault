@@ -110,7 +110,9 @@ test('blog posts ship FAQs and a WebP on-page image', () => {
   for (const post of blogPosts) {
     assert.ok(post.faqs?.length >= 3, post.slug);
     assert.ok(post.imageWebp?.endsWith('.webp'), post.slug);
-    assert.ok(contentLastmod(post).startsWith('2026-09-15'), post.slug);
+    // The original hand-written posts were all refreshed on 2026-09-15; data-driven
+    // posts (with a body) carry their own dates, checked in blog-content.test.mjs.
+    if (!post.body) assert.ok(contentLastmod(post).startsWith('2026-09-15'), post.slug);
   }
 });
 
@@ -122,6 +124,19 @@ test('footer exposes the previously orphaned integrations URL and signup tools',
   assert.match(navSource, /href: '\/burner-numbers'/);
   assert.match(navSource, /href: '\/compare\/loginscout-vs-temp-mail'/);
   assert.match(navSource, /href: '\/compare\/loginscout-vs-receive-sms'/);
+});
+
+test('marketing footer includes a plain-text Featured on Fazier link', () => {
+  const footer = readFileSync(
+    join(dirname(fileURLToPath(import.meta.url)), '../src/lib/redesign/components/LandingFooter.svelte'),
+    'utf8'
+  );
+  const fazierLink = footer.match(/<a\b[^>]*href="https:\/\/fazier\.com"[^>]*>[\s\S]*?<\/a\s*>/);
+  assert.ok(fazierLink, 'expected a Featured on Fazier anchor');
+  assert.match(fazierLink[0], />Featured on Fazier</);
+  assert.doesNotMatch(fazierLink[0], /nofollow/i);
+  assert.doesNotMatch(fazierLink[0], /<img/i);
+  assert.doesNotMatch(fazierLink[0], /<script/i);
 });
 
 test('integrations title names the real providers', () => {

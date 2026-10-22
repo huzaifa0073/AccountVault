@@ -7,7 +7,8 @@ import {
   deletePermanentMailbox,
   ensurePermanentMailboxes,
   listPermanentMailboxes,
-  loadPermanentInbox
+  loadPermanentInbox,
+  updateMailboxAppearance
 } from '../functions/_shared/admin-ops.js';
 import { ensureTempMailTables } from '../functions/_shared/temp-mail.js';
 import { onRequestPost as ingestMail } from '../functions/api/mail/ingest.js';
@@ -167,4 +168,30 @@ test('missing permanent inbox returns 404 JSON instead of an unhandled rejection
   assert.deepEqual(await response.json(), { error: 'Inbox not found.' });
   assert.match(response.headers.get('cache-control') || '', /private/);
   assert.match(response.headers.get('cache-control') || '', /no-store/);
+});
+
+test('mailbox appearance saves a logo and name, validates input, and is removed with the mailbox', async () => {
+  const env = await fixture();
+  await updateMailboxAppearance(env, 'admin@example.com', { address: 'support@loginscout.com', label: 'Help desk', icon: 'lifebuoy', color: 'amber' });
+  let list = await listPermanentMailboxes(env);
+  const support = list.find((box) => box.address === 'support@loginscout.com');
+  assert.equal(support.label, 'Help desk');
+  assert.deepEqual(support.appearance, { icon: 'lifebuoy', color: 'amber', image: '' });
+  assert.equal(list.find((box) => box.address === 'main@loginscout.com').appearance, null);
+
+  const image = 'data:image/png;base64,iVBORw0KGgo=';
+  await updateMailboxAppearance(env, 'admin@example.com', { address: 'support@loginscout.com', image });
+  list = await listPermanentMailboxes(env);
+  assert.equal(list.find((box) => box.address === 'support@loginscout.com').appearance.image, image);
+  assert.equal(list.find((box) => box.address === 'support@loginscout.com').label, 'Help desk', 'omitting label keeps the name');
+
+  await assert.rejects(() => updateMailboxAppearance(env, 'a', { address: 'support@loginscout.com', icon: 'skull' }), /listed icons/);
+  await assert.rejects(() => updateMailboxAppearance(env, 'a', { address: 'support@loginscout.com', color: 'red; x' }), /listed colours/);
+  await assert.rejects(() => updateMailboxAppearance(env, 'a', { address: 'support@loginscout.com', image: 'javascript:alert(1)' }), /PNG, JPG or WebP/);
+  await assert.rejects(() => updateMailboxAppearance(env, 'a', { address: 'support@loginscout.com', image: 'data:image/svg+xml;base64,PHN2Zz4=' }), /PNG, JPG or WebP/);
+  await assert.rejects(() => updateMailboxAppearance(env, 'a', { address: 'ha-1@loginscout.com', icon: 'mail' }), /not found/);
+
+  await deletePermanentMailbox(env, 'support@loginscout.com');
+  const left = env.DB.database.prepare("SELECT COUNT(*) AS n FROM admin_mailbox_appearance WHERE address = 'support@loginscout.com'").get();
+  assert.equal(left.n, 0);
 });

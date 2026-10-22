@@ -1,0 +1,25 @@
+name = "loginscout-ops"
+main = "src/index.js"
+compatibility_date = "2026-07-21"
+account_id = "6ad108657877669406a41cc47fe2b254"
+workers_dev = true
+
+# Always-on site upkeep (see src/index.js):
+#   */5 * * * *  uptime checks; incidents logged in D1 and alerted
+#   0 6 * * *    IndexNow ping for sitemap URLs updated in the last 2 days
+#
+#   npm run deploy:ops
+#
+# Alerts go to every channel that is configured (none are required):
+#   npx wrangler secret put ALERT_DISCORD_WEBHOOK -c workers/ops/wrangler.toml
+#   npx wrangler secret put RESEND_API_KEY -c workers/ops/wrangler.toml   (+ ALERT_EMAIL)
+#
+# Status: https://loginscout-ops.bluep0073.workers.dev/status
+
+[[d1_databases]]
+binding = "DB"
+database_name = "account-vault-db"
+database_id = "dc2c1849-a6ec-4a90-b5cb-5643bfa57a1e"
+
+[triggers]
+crons = ["*/5 * * * *", "0 6 * * *"]

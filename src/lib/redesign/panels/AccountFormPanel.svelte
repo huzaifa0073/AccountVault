@@ -784,7 +784,9 @@
 
     <div>
       <Label forId="rd-form-password" hint="Stored encrypted">Password</Label>
-      <PasswordField id="rd-form-password" bind:value={form.password} on:input={touch} />
+      <!-- new-password: Chrome ignores "off" on password boxes and would treat this as a sign-in form,
+           opening its "Use saved password?" sheet over the keyboard when Email is tapped. -->
+      <PasswordField id="rd-form-password" autocomplete="new-password" bind:value={form.password} on:input={touch} />
     </div>
 
     <Field

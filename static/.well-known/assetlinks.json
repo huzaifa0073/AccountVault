@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.loginscout.app",
+      "sha256_cert_fingerprints": [
+        "B0:B0:DE:AE:0D:B5:E3:CF:E7:3B:25:E9:A9:71:A7:37:69:1D:FF:20:BE:C8:B5:84:83:C3:BC:9F:28:E2:64:E7"
+      ]
+    }
+  }
+]

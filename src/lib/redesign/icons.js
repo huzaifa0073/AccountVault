@@ -82,5 +82,12 @@ export {
   IconUser,
   IconUsers,
   IconWorld,
-  IconX
+  IconX,
+  IconBolt,
+  IconCode,
+  IconCompass,
+  IconLifebuoy,
+  IconShield,
+  IconShoppingBag,
+  IconSpeakerphone
 } from '@tabler/icons-svelte';

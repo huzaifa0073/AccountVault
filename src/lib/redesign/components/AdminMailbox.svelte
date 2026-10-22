@@ -3,16 +3,21 @@
   import Field from './Field.svelte';
   import IconButton from './IconButton.svelte';
   import TempMailHtmlBody from '$components/TempMailHtmlBody.svelte';
+  import MailboxLogo from './MailboxLogo.svelte';
+  import { displayName, resolveAppearance } from '../mailbox-appearance.js';
   import { formatListDate, formatMessageCount, receivedAtMs } from '../admin-mailbox-read.js';
   import {
     IconCheck,
     IconChevronLeft,
     IconCopy,
     IconCornerUpLeft,
+    IconDots,
     IconKey,
+    IconLock,
     IconMail,
     IconPaperclip,
     IconPencil,
+    IconPhoto,
     IconPlus,
     IconRefresh,
     IconTrash,
@@ -49,6 +54,8 @@
   let copyStatus = '';
   let copyStatusKey = '';
   let copyTimer;
+  /** Address whose "more actions" menu is open. */
+  let menuFor = '';
 
   onDestroy(() => clearTimeout(copyTimer));
 
@@ -142,6 +149,13 @@
   }
 </script>
 
+<svelte:window
+  on:click={() => (menuFor = '')}
+  on:keydown={(event) => {
+    if (event.key === 'Escape') menuFor = '';
+  }}
+/>
+
 <section class="mail-section">
   <div class="mail-toolbar">
     <div class="mail-heading">
@@ -196,56 +210,103 @@
         {#each mailboxes as box (box.address)}
           {@const active = String(selectedAddress).toLowerCase() === String(box.address).toLowerCase()}
           {@const unread = unreadFor(box, messages, loadedSelected)}
-          <div class="mail-box" class:active class:has-unread={unread > 0}>
+          <div class="mail-box" class:active class:has-unread={unread > 0} class:menu-open={menuFor === box.address}>
             <button type="button" class="mail-box-main" on:click={() => dispatch('open', box.address)}>
-              <span class="mail-avatar">{localPart(box.address).slice(0, 1).toUpperCase()}</span>
+              <MailboxLogo appearance={resolveAppearance(box)} size={34} badge={unread > 0 ? countLabel(unread, box) : ''} />
               <span class="mail-box-copy">
                 <span class="mail-box-name">
-                  <span class="mail-local">{box.label || localPart(box.address)}</span>
-                  {#if unread > 0}
-                    <span class="mail-unread">{countLabel(unread, box)}</span>
+                  <span class="mail-local">{displayName(box)}</span>
+                  {#if box.protected}
+                    <span class="mail-system" title="Required system mailbox — cannot be deleted"><IconLock size={10} stroke={2} />System</span>
+                  {/if}
+                  {#if box.latestReceivedAt}
+                    <span class="mail-box-time">{formatListDate(box.latestReceivedAt)}</span>
                   {/if}
                 </span>
-                <span class="mail-box-domain">{box.address}</span>
-                <span class="mail-box-preview">{box.latestSubject || 'No messages yet'}</span>
+                <span class="mail-box-domain">{localPart(box.address)}<span class="mail-box-at">@{box.address.split('@')[1] || ''}</span></span>
+                <span class="mail-box-preview" class:empty={!box.latestReceivedAt}>{box.latestSubject || 'No messages yet'}</span>
               </span>
             </button>
             <div class="mail-box-actions">
               <IconButton
-                label="Mark all as read"
-                size="sm"
-                disabled={busy || unread <= 0}
-                on:click={(event) => markInboxRead(box.address, event)}
-              >
-                <IconCheck size={14} stroke={1.7} />
-              </IconButton>
-              <IconButton
-                label={copiedKey === box.address ? 'Address copied' : 'Copy address'}
+                label={copiedKey === box.address ? 'Address copied' : `Copy ${box.address}`}
                 size="sm"
                 disabled={busy}
                 on:click={() => copyValue(box.address, box.address, `Copied ${box.address}`)}
               >
-                <IconCopy size={14} stroke={1.7} />
+                {#if copiedKey === box.address}
+                  <IconCheck size={14} stroke={1.9} />
+                {:else}
+                  <IconCopy size={14} stroke={1.7} />
+                {/if}
               </IconButton>
               <IconButton
-                label="Assign owner"
+                label={`More actions for ${box.address}`}
                 size="sm"
-                disabled={busy}
-                on:click={() => dispatch('assign', box.address)}
+                active={menuFor === box.address}
+                on:click={(event) => {
+                  event?.stopPropagation?.();
+                  menuFor = menuFor === box.address ? '' : box.address;
+                }}
               >
-                <IconKey size={14} stroke={1.7} />
+                <IconDots size={15} stroke={1.8} />
               </IconButton>
-              {#if !box.protected}
-                <IconButton
-                  label={`Delete ${box.address}`}
-                  size="sm"
-                  disabled={busy}
-                  on:click={() => dispatch('deleteRequest', box.address)}
-                >
-                  <IconTrash size={14} stroke={1.7} />
-                </IconButton>
-              {:else}
-                <span class="mail-system-lock" title="Required system mailbox — cannot be deleted" aria-label="Required system mailbox"><IconKey size={13} stroke={1.7} /></span>
+              {#if menuFor === box.address}
+                <!-- svelte-ignore a11y_click_events_have_key_events -->
+                <div class="mail-menu" role="menu" tabindex="-1" on:click|stopPropagation>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={busy || unread <= 0}
+                    on:click={(event) => {
+                      menuFor = '';
+                      markInboxRead(box.address, event);
+                    }}
+                  >
+                    <IconCheck size={15} stroke={1.7} />
+                    Mark all as read
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={busy}
+                    on:click={() => {
+                      menuFor = '';
+                      dispatch('appearanceRequest', box.address);
+                    }}
+                  >
+                    <IconPhoto size={15} stroke={1.7} />
+                    Change logo…
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={busy}
+                    on:click={() => {
+                      menuFor = '';
+                      dispatch('assign', box.address);
+                    }}
+                  >
+                    <IconKey size={15} stroke={1.7} />
+                    Assign owner
+                  </button>
+                  {#if !box.protected}
+                    <span class="mail-menu-sep" aria-hidden="true"></span>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      class="danger"
+                      disabled={busy}
+                      on:click={() => {
+                        menuFor = '';
+                        dispatch('deleteRequest', box.address);
+                      }}
+                    >
+                      <IconTrash size={15} stroke={1.7} />
+                      Delete mailbox
+                    </button>
+                  {/if}
+                </div>
               {/if}
             </div>
           </div>
@@ -626,7 +687,7 @@
 
   @media (min-width: 1100px) {
     .mail-shell {
-      grid-template-columns: minmax(220px, 270px) minmax(300px, 390px) minmax(0, 1fr);
+      grid-template-columns: minmax(240px, 300px) minmax(300px, 390px) minmax(0, 1fr);
     }
   }
 
@@ -834,6 +895,11 @@
 
   .mail-box.active {
     background: var(--color-paper-2);
+    box-shadow: inset 3px 0 0 var(--color-ok);
+  }
+
+  .mail-box:hover {
+    background: var(--color-paper-2);
   }
 
   .mail-row.active {
@@ -852,36 +918,66 @@
     grid-template-columns: auto minmax(0, 1fr);
     gap: 10px;
     align-items: center;
-    padding: 10px 116px 10px 12px;
-  }
-
-  .mail-avatar {
-    display: inline-flex;
-    height: 34px;
-    width: 34px;
-    align-items: center;
-    justify-content: center;
-    border-radius: 10px;
-    background: color-mix(in oklab, var(--color-accent) 16%, var(--color-paper-3));
-    color: var(--color-ink);
-    font-size: 12px;
-    font-weight: 700;
+    padding: 8px 12px;
   }
 
   .mail-box-copy {
     display: grid;
     min-width: 0;
-    gap: 1px;
+    gap: 0;
+    line-height: 1.3;
   }
 
   .mail-box-name {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    display: flex;
+    min-width: 0;
     align-items: center;
     gap: 6px;
     color: var(--color-ink);
     font-size: 13px;
-    font-weight: 650;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  .mail-system {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 3px;
+    padding: 1px 6px;
+    border: 1px solid var(--color-line);
+    border-radius: 999px;
+    color: var(--color-mute);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .mail-box-time {
+    margin-left: auto;
+    flex-shrink: 0;
+    color: var(--color-mute-2);
+    font-size: 11px;
+    font-weight: 500;
+  }
+
+  .mail-box .mail-box-domain {
+    color: color-mix(in oklab, var(--color-ink) 82%, var(--color-mute));
+    font-size: 11.5px;
+  }
+
+  .mail-box-at {
+    color: var(--color-mute-2);
+  }
+
+  .mail-box .mail-box-preview {
+    font-size: 11.5px;
+  }
+
+  .mail-box .mail-box-preview.empty {
+    color: var(--color-mute-2);
+    font-style: italic;
   }
 
   .mail-local,
@@ -938,20 +1034,82 @@
 
   .mail-box-actions {
     position: absolute;
-    top: 8px;
-    right: 6px;
-    z-index: 1;
+    top: 50%;
+    right: 10px;
+    z-index: 2;
     flex-direction: row;
-    gap: 0;
-    padding: 0;
+    gap: 2px;
+    padding: 3px;
+    border: 1px solid var(--color-line);
+    border-radius: 10px;
+    background: var(--color-paper-3);
+    opacity: 0;
+    transform: translateY(-50%);
+    transition: opacity 120ms ease;
+  }
+
+  .mail-box:hover .mail-box-actions,
+  .mail-box:focus-within .mail-box-actions,
+  .mail-box.menu-open .mail-box-actions {
+    opacity: 1;
+  }
+
+  @media (hover: none) {
+    .mail-box-actions {
+      opacity: 1;
+    }
   }
 
   .mail-box-actions :global(button) {
-    height: 26px;
-    width: 26px;
+    height: 28px;
+    width: 28px;
+    border-radius: 7px;
   }
 
-  .mail-system-lock { display: inline-flex; width: 26px; height: 26px; align-items: center; justify-content: center; color: var(--color-mute); }
+  .mail-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 5;
+    display: grid;
+    min-width: 190px;
+    padding: 5px;
+    border: 1px solid var(--color-line);
+    border-radius: 12px;
+    background: var(--color-paper);
+    box-shadow: 0 16px 40px rgb(0 0 0 / 0.45);
+  }
+
+  .mail-box-actions .mail-menu button {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    height: auto;
+    padding: 7px 9px;
+    border-radius: 8px;
+    color: var(--color-ink);
+    font-size: 13px;
+    text-align: left;
+  }
+
+  .mail-menu button:hover:not(:disabled) {
+    background: var(--color-paper-3);
+  }
+
+  .mail-menu button:disabled {
+    opacity: 0.45;
+  }
+
+  .mail-menu button.danger {
+    color: var(--color-danger);
+  }
+
+  .mail-menu-sep {
+    height: 1px;
+    margin: 4px 2px;
+    background: var(--color-line);
+  }
 
   .mail-row-actions {
     border-left: 1px solid var(--color-line);
@@ -1026,8 +1184,8 @@
   }
 
   .mail-box:not(.has-unread) .mail-local {
-    color: var(--color-mute);
-    font-weight: 550;
+    color: var(--color-ink);
+    font-weight: 650;
   }
 
   .mail-box.has-unread .mail-box-preview {

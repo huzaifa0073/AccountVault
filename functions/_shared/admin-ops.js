@@ -50,7 +50,7 @@ export function permanentMailDomain(env) {
 }
 
 export function permanentMailboxLocals(env) {
-  const raw = String(env.PERMANENT_MAILBOX_LOCALS || 'main,huz')
+  const raw = String(env.PERMANENT_MAILBOX_LOCALS || 'main,huz,scoutark')
     .split(',')
     .map((entry) =>
       String(entry || '')
@@ -59,7 +59,7 @@ export function permanentMailboxLocals(env) {
         .replace(/[^a-z0-9._+-]/g, '')
     )
     .filter(Boolean);
-  return raw.length ? [...new Set(raw)] : ['main', 'huz'];
+  return raw.length ? [...new Set(raw)] : ['main', 'huz', 'scoutark'];
 }
 
 export function numberCreditPacks(env) {
@@ -169,6 +169,7 @@ export async function listPermanentMailboxes(env, { limit = 50 } = {}) {
     .all();
 
   const boxes = results || [];
+  const appearances = await loadMailboxAppearances(env);
   const previews = await latestMessagesForAddresses(
     env,
     boxes.map((row) => row.address),
@@ -183,6 +184,7 @@ export async function listPermanentMailboxes(env, { limit = 50 } = {}) {
       userId: row.user_id || '',
       label: row.label || address.split('@')[0],
       protected: protectedAddresses.has(address),
+      appearance: appearances.get(address) || null,
       messageCount: summary.messageCount,
       messageCountCapped: summary.messageCountCapped,
       // Read state lives on the server (read_at), so badges are right on every
@@ -388,12 +390,85 @@ export async function deletePermanentMailbox(env, address) {
   );
   if (protectedAddresses.has(normalized)) fail('This is a required system mailbox and cannot be deleted.', 403);
 
+  await ensureMailboxAppearanceTable(env);
   await env.DB.batch([
+    env.DB.prepare('DELETE FROM admin_mailbox_appearance WHERE address = ?').bind(normalized),
     env.DB.prepare('DELETE FROM temp_mail_messages WHERE address = ?').bind(normalized),
     env.DB.prepare('DELETE FROM temp_mailboxes WHERE address = ? AND COALESCE(permanent, 0) = 1')
       .bind(normalized)
   ]);
   return { address: normalized };
+}
+
+export const MAILBOX_ICONS = Object.freeze([
+  'mail', 'crown', 'user', 'lifebuoy', 'compass', 'shield', 'bolt', 'gamepad', 'star', 'bag', 'megaphone', 'code'
+]);
+export const MAILBOX_COLORS = Object.freeze(['green', 'blue', 'violet', 'amber', 'rose', 'teal', 'slate', 'ink']);
+// Uploads are shrunk to a small square in the browser first; this caps the stored data URL.
+export const MAILBOX_IMAGE_MAX = 60_000;
+const MAILBOX_IMAGE_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
+
+async function ensureMailboxAppearanceTable(env) {
+  return ensureSchema(env, 'admin-mailbox-appearance', 1, async () => {
+    await env.DB.prepare(
+      `CREATE TABLE IF NOT EXISTS admin_mailbox_appearance (
+        address TEXT PRIMARY KEY,
+        icon TEXT NOT NULL DEFAULT '',
+        color TEXT NOT NULL DEFAULT '',
+        image TEXT NOT NULL DEFAULT '',
+        updated_at TEXT NOT NULL DEFAULT '',
+        updated_by TEXT NOT NULL DEFAULT ''
+      )`
+    ).run();
+  });
+}
+
+async function loadMailboxAppearances(env) {
+  await ensureMailboxAppearanceTable(env);
+  const { results } = await env.DB.prepare('SELECT address, icon, color, image FROM admin_mailbox_appearance').all();
+  return new Map(
+    (results || []).map((row) => [row.address, { icon: row.icon || '', color: row.color || '', image: row.image || '' }])
+  );
+}
+
+/** Logo (icon + colour, or an uploaded image) and display name for a permanent mailbox. */
+export async function updateMailboxAppearance(env, adminEmail, { address, label, icon = '', color = '', image = '' } = {}) {
+  const normalized = normalizeRecipientAddress(address);
+  if (!normalized) fail('Inbox address is required.');
+  const row = await env.DB.prepare(
+    'SELECT address FROM temp_mailboxes WHERE address = ? AND COALESCE(permanent, 0) = 1'
+  ).bind(normalized).first();
+  if (!row) fail('Permanent mailbox not found.', 404);
+
+  const nextIcon = String(icon || '');
+  const nextColor = String(color || '');
+  const nextImage = String(image || '');
+  if (nextIcon && !MAILBOX_ICONS.includes(nextIcon)) fail('Choose one of the listed icons.');
+  if (nextColor && !MAILBOX_COLORS.includes(nextColor)) fail('Choose one of the listed colours.');
+  if (nextImage && (nextImage.length > MAILBOX_IMAGE_MAX || !MAILBOX_IMAGE_RE.test(nextImage))) {
+    fail('Use a PNG, JPG or WebP image under 60 KB.');
+  }
+
+  if (label != null) {
+    const name = String(label).replace(/[\r\n<>]/g, ' ').trim().slice(0, 80);
+    if (name) {
+      await env.DB.prepare('UPDATE temp_mailboxes SET label = ? WHERE address = ? AND COALESCE(permanent, 0) = 1')
+        .bind(name, normalized)
+        .run();
+    }
+  }
+
+  await ensureMailboxAppearanceTable(env);
+  await env.DB.prepare(
+    `INSERT INTO admin_mailbox_appearance (address, icon, color, image, updated_at, updated_by)
+     VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT(address) DO UPDATE SET
+       icon = excluded.icon, color = excluded.color, image = excluded.image,
+       updated_at = excluded.updated_at, updated_by = excluded.updated_by`
+  )
+    .bind(normalized, nextIcon, nextColor, nextImage, nowIso(), normalizeUsername(adminEmail))
+    .run();
+  return { address: normalized, appearance: { icon: nextIcon, color: nextColor, image: nextImage } };
 }
 
 function publicSharedAccount(row) {

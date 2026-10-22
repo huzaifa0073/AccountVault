@@ -19,7 +19,6 @@
     IconChevronRight,
     IconClock,
     IconCopy,
-    IconMenu2,
     IconMessage,
     IconPhone,
     IconPlus,
@@ -699,9 +698,6 @@
   on:signout={() => vault.signOutAccount()}
 >
   <header class="burner-header">
-    <IconButton label="Open menu" class="lg:hidden" on:click={() => (sidebarOpen = true)}>
-      <IconMenu2 size={20} stroke={1.8} />
-    </IconButton>
     <div><h1>Burner number</h1><p>Disposable numbers for SMS verification</p></div>
   </header>
 
@@ -931,11 +927,9 @@
   .sms-arrived { animation:sms-arrived 300ms ease-out; }
   @keyframes sms-arrived { from { opacity:.6; transform:translateY(3px); } to { opacity:1; transform:translateY(0); } }
   @media(max-width:1100px) { .burner-grid { grid-template-columns:minmax(0,1fr); } .number-panel,.buy-panel,.recent-panel,.burner-grid:not(.has-selection) .buy-panel,.burner-grid:not(.has-selection) .recent-panel { grid-column:1; grid-row:auto; } .number-panel { order:0; } .recent-panel { order:1; } .buy-panel { order:2; } .burner-grid:not(.has-selection) .buy-panel { order:0; } }
-  @media(max-width:1023px) { .burner-scroll { margin-bottom:calc(68px + env(safe-area-inset-bottom)); } }
   @media(max-width:639px) {
     .burner-header { padding:14px 12px 8px; gap:8px; } h1 { font-size:19px; } .burner-header p { font-size:11px; }
-    .burner-content { padding:0 12px calc(22px + env(safe-area-inset-bottom)); }
-    .burner-scroll { margin-bottom:calc(68px + env(safe-area-inset-bottom)); }
+    .burner-content { padding:0 16px calc(22px + env(safe-area-inset-bottom)); }
     .quota-bar { margin-bottom:12px; padding-bottom:8px; gap:6px; } .balances { gap:12px; font-size:12px; }
     .burner-grid { gap:12px; } .number-panel,.buy-panel,.recent-panel { padding:16px; } .sms-panel { padding:14px; }
     .phone-row { margin-top:14px; gap:4px; justify-content:space-between; } .phone-row h2 { font-size:25px; }

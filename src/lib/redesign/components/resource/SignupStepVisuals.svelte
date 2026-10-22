@@ -29,7 +29,7 @@
     </div>
     <div>
       <Label forId="walkthrough-password" hint="Stored encrypted">Password</Label>
-      <PasswordField id="walkthrough-password" bind:value={password} />
+      <PasswordField id="walkthrough-password" autocomplete="new-password" bind:value={password} />
     </div>
   </div>
 {:else if index === 1}
