@@ -1,6 +1,7 @@
 import { writable, get } from 'svelte/store';
 import { PLAN_DETAILS, SESSION_AUTH_KEY } from '../constants.js';
 import { createBillingClient } from '../billing-service.js';
+import { ACCOUNT_LIMIT_UPGRADE_REASON, canOpenAccountLimitPrompt } from './account-limit.js';
 
 /**
  * Normalize checkout arguments. Paywalls dispatch only the interval ('yearly' | 'monthly');
@@ -35,18 +36,19 @@ export function createBillingController({ getCredentials, getReturnTo = () => 's
   const billingReady = writable(false);
   const billingBusy = writable('');
   const billingMessage = writable('');
-  const billingStatusError = writable('');
   const upgradeOpen = writable(false);
+  const accountLimitPromptOpen = writable(false);
+  const billingStatusError = writable('');
   const billingInterval = writable('yearly');
 
   const billingApi = createBillingClient({ getCredentials });
 
   async function loadBillingStatus() {
     billingLoading.set(true);
-    billingStatusError.set('');
     try {
       const next = await billingApi('status');
       billing.set(next);
+      billingReady.set(true);
       billingStatusError.set('');
       const message = get(billingMessage);
       if (message.includes('Payment received') && next.plan !== 'free') {
@@ -54,16 +56,16 @@ export function createBillingController({ getCredentials, getReturnTo = () => 's
       }
       return next;
     } catch (error) {
-      const text =
+      billingReady.set(false);
+      accountLimitPromptOpen.set(false);
+      billingStatusError.set(
         error.status === 503
-          ? 'Billing setup is not finished yet. Your vault remains on the Free plan.'
-          : 'Could not refresh your plan. Try again shortly.';
-      billingMessage.set(text);
-      billingStatusError.set(text);
+          ? 'Billing setup is not finished yet. Try again shortly.'
+          : 'Could not refresh your plan. Try again shortly.'
+      );
       return get(billing);
     } finally {
       billingLoading.set(false);
-      billingReady.set(true);
     }
   }
 
@@ -71,16 +73,34 @@ export function createBillingController({ getCredentials, getReturnTo = () => 's
     billing.set(initialBilling());
     billingReady.set(false);
     billingLoading.set(false);
+    upgradeOpen.set(false);
+    accountLimitPromptOpen.set(false);
     billingStatusError.set('');
   }
 
-  function openUpgrade() {
-    upgradeOpen.set(true);
+  /**
+   * Open the upgrade UI. Pass `'account_limit'` for the Free-plan "out of room"
+   * prompt (yearly trial CTA). Any other reason still opens the full paywall.
+   * Paid, trialing, and not-yet-loaded billing never get that prompt.
+   * @param {string} [reason]
+   * @returns {boolean}
+   */
+  function openUpgrade(reason = '') {
+    if (reason === ACCOUNT_LIMIT_UPGRADE_REASON) {
+      if (!canOpenAccountLimitPrompt(get(billingReady), get(billing))) return false;
+      billingMessage.set('');
+      accountLimitPromptOpen.set(true);
+      return true;
+    }
     billingMessage.set('');
+    upgradeOpen.set(true);
+    return true;
   }
 
   function closeUpgrade() {
-    if (!get(billingBusy)) upgradeOpen.set(false);
+    if (get(billingBusy)) return;
+    upgradeOpen.set(false);
+    accountLimitPromptOpen.set(false);
   }
 
   async function beginCheckout(requestedPlan, requestedInterval = get(billingInterval)) {
@@ -130,8 +150,9 @@ export function createBillingController({ getCredentials, getReturnTo = () => 's
     billingReady,
     billingBusy,
     billingMessage,
-    billingStatusError,
     upgradeOpen,
+    accountLimitPromptOpen,
+    billingStatusError,
     billingInterval,
     loadBillingStatus,
     resetBilling,

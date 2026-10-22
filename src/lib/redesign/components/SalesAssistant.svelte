@@ -327,6 +327,7 @@
     }
     const snap = get(vault.state) || {};
     if (snap.atAccountLimit) {
+      vault.openUpgrade?.('account_limit');
       await addMessage(createMessage('assistant', 'Your vault is at its account limit. Open Plans to add more room.'), true);
       return;
     }
@@ -400,7 +401,17 @@
       );
       const saved = await vault.addAccount();
       const error = get(vault.accountCredentialError) || get(vault.platformFieldError);
-      if (saved === false || error) throw new Error(error || 'Could not save this account.');
+      if (saved === false || error) {
+        if (get(vault.state)?.accountLimitPromptOpen) {
+          accountSaveBusy = false;
+          messages = messages.map((message) =>
+            message.kind === 'account-draft' ? { ...message, busy: false } : message
+          );
+          persist();
+          return true;
+        }
+        throw new Error(error || 'Could not save this account.');
+      }
       const platform = accountDraft.platform;
       lastAccountSaveAt = Date.now();
       removeDraftCards();
