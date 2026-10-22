@@ -3,6 +3,7 @@ import { canStoreAccountCount, recordVaultUsage } from '../_shared/billing.js';
 import { pinLockedMessage, verifyPinAttempt } from '../_shared/pin-guard.js';
 import { recordSignupSource } from '../_shared/signup-sources.js';
 import { applyReferralAtSignup, maybeRewardReferrer } from '../_shared/rewards.js';
+import { scheduleWelcomeEmail } from '../_shared/welcome-email.js';
 import { isValidVaultUsername, usernameProblem } from '../../src/lib/username-rules.js';
 
 /** Returns an error response when the PIN is wrong or guessing is locked, else null. */
@@ -112,7 +113,7 @@ function conflictResponse(user) {
   );
 }
 
-export async function onRequestPost({ request, env }) {
+export async function onRequestPost({ request, env, waitUntil }) {
   if (!env.DB) {
     return json({ error: 'D1 database binding DB is not configured.' }, 500);
   }
@@ -298,13 +299,22 @@ export async function onRequestPost({ request, env }) {
     }
 
     await recordVaultUsage(env, username, accountCount);
+    const signupProvider = googleUser ? session.provider || 'google' : 'pin';
     await recordSignupSource(env, username, body.attribution, {
-      provider: googleUser ? session.provider || 'google' : 'pin'
+      provider: signupProvider
     });
     const referred = await applyReferralAtSignup(env, username, body.referral).catch((error) => {
       console.error('referral at signup failed', error?.message || error);
       return false;
     });
+    // First Google signup only. waitUntil keeps the send alive; signup still returns.
+    if (signupProvider === 'google') {
+      scheduleWelcomeEmail(waitUntil, env, {
+        userId: username,
+        email: username,
+        provider: signupProvider
+      });
+    }
 
     return json({ ok: true, revision, referred });
   }
