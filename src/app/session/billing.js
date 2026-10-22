@@ -35,6 +35,7 @@ export function createBillingController({ getCredentials, getReturnTo = () => 's
   const billingReady = writable(false);
   const billingBusy = writable('');
   const billingMessage = writable('');
+  const billingStatusError = writable('');
   const upgradeOpen = writable(false);
   const billingInterval = writable('yearly');
 
@@ -42,20 +43,23 @@ export function createBillingController({ getCredentials, getReturnTo = () => 's
 
   async function loadBillingStatus() {
     billingLoading.set(true);
+    billingStatusError.set('');
     try {
       const next = await billingApi('status');
       billing.set(next);
+      billingStatusError.set('');
       const message = get(billingMessage);
       if (message.includes('Payment received') && next.plan !== 'free') {
         billingMessage.set(`${PLAN_DETAILS[next.plan]?.name || 'Paid'} is active.`);
       }
       return next;
     } catch (error) {
-      billingMessage.set(
+      const text =
         error.status === 503
           ? 'Billing setup is not finished yet. Your vault remains on the Free plan.'
-          : 'Could not refresh your plan. Try again shortly.'
-      );
+          : 'Could not refresh your plan. Try again shortly.';
+      billingMessage.set(text);
+      billingStatusError.set(text);
       return get(billing);
     } finally {
       billingLoading.set(false);
@@ -67,6 +71,7 @@ export function createBillingController({ getCredentials, getReturnTo = () => 's
     billing.set(initialBilling());
     billingReady.set(false);
     billingLoading.set(false);
+    billingStatusError.set('');
   }
 
   function openUpgrade() {
@@ -125,6 +130,7 @@ export function createBillingController({ getCredentials, getReturnTo = () => 's
     billingReady,
     billingBusy,
     billingMessage,
+    billingStatusError,
     upgradeOpen,
     billingInterval,
     loadBillingStatus,
