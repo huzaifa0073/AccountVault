@@ -12,6 +12,7 @@ export const SCHEMA_KEYS = Object.freeze({
   outbound: 'outbound-mail',
   phone: 'phone-line',
   rewards: 'rewards',
+  assistant: 'assistant',
   welcome: 'welcome-email'
 });
 

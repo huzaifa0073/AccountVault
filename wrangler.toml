@@ -9,3 +9,11 @@ account_id = "6ad108657877669406a41cc47fe2b254"
 binding = "DB"
 database_name = "account-vault-db"
 database_id = "dc2c1849-a6ec-4a90-b5cb-5643bfa57a1e"
+
+# Workers AI is optional for Account Assistant intent hints and is intentionally
+# unbound here so the default deploy has zero AI cost. The /api/assistant/intent
+# path uses env.AI only when that binding exists (Pages > Settings > Bindings >
+# Workers AI, name AI). Without it, intent stays on the free deterministic parser.
+# If you enable AI later, stay on the Workers AI free daily neuron cap; the
+# endpoint also rate-limits per user and IP and never sends passwords or vault
+# contents. Local opt-in: wrangler pages dev --ai AI

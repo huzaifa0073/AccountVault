@@ -208,12 +208,13 @@ export function createAddAccountFormController(deps) {
       return false;
     }
     if (!form.loginEmail.trim()) {
-      deps.setAccountCredentialError('Email is required.');
-      await deps.tick();
-      deps.getAddPanelElement()?.querySelector('.email-field input')?.focus();
-      return false;
-    }
-    if (!isValidEmail(form.loginEmail)) {
+      if (!form.allowEmptyEmail) {
+        deps.setAccountCredentialError('Email is required.');
+        await deps.tick();
+        deps.getAddPanelElement()?.querySelector('.email-field input')?.focus();
+        return false;
+      }
+    } else if (!isValidEmail(form.loginEmail)) {
       deps.setAccountCredentialError('Enter a valid email address.');
       await deps.tick();
       deps.getAddPanelElement()?.querySelector('.email-field input')?.focus();
@@ -264,7 +265,7 @@ export function createAddAccountFormController(deps) {
         deps.setSyncStatus(
           prompted
             ? 'Your Free plan is full. Upgrade to add another account.'
-            : 'Could not encrypt this account. Your form is still open—please try again.'
+            : 'Could not encrypt this account. Your form is still open. Please try again.'
         );
         deps.setAccountCredentialError(prompted ? '' : 'Could not save this account. Please try again.');
         try {
@@ -275,7 +276,7 @@ export function createAddAccountFormController(deps) {
         return false;
       }
       deps.setAccounts(previousAccounts);
-      deps.setSyncStatus('Could not encrypt this account. Your form is still open—please try again.');
+      deps.setSyncStatus('Could not encrypt this account. Your form is still open. Please try again.');
       deps.setAccountCredentialError('Could not save this account. Please try again.');
       return false;
     } finally {

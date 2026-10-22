@@ -64,6 +64,10 @@ export const PURGE_STEPS = Object.freeze([
   byUser('phone_usage'),
   byUser('phone_rate_limits'),
   byUser('phone_sms_recipients'),
+  {
+    needs: ['assistant_rate_limits'],
+    sql: `DELETE FROM assistant_rate_limits WHERE bucket = 'user:' || ?1`
+  },
 
   byUser('burner_orders'),
   byUser('burner_usage'),

@@ -44,9 +44,15 @@
     IconPlus,
     IconSearch,
     IconSortAscendingLetters,
+    IconSparkles,
     IconStar,
     IconX
   } from '../icons.js';
+  import AccountAssistant from '../account-assistant/AccountAssistant.svelte';
+  import RecentlyAdded from '../account-assistant/RecentlyAdded.svelte';
+  import { COPY as ASSISTANT_COPY } from '../account-assistant/copy.js';
+  import { justAddedIds, vaultFocusAccountId } from '../account-assistant/focus.js';
+  import { recentlyAddedAccounts } from '../account-assistant/recently-added.js';
 
   const vault = getVaultContext();
   const { state, search, libraryLayout, sortMode, form } = vault;
@@ -94,6 +100,7 @@
   let deleteTarget = null;
   let paywallOpen = false;
   let importOpen = false;
+  let assistantOpen = false;
   let toast = '';
   /** @type {'ok' | 'info' | 'danger'} */
   let toastTone = 'ok';
@@ -166,6 +173,8 @@
   });
   $: visible =
     sort === 'name' ? [...filtered].sort((a, b) => a.title.localeCompare(b.title)) : filtered;
+  $: recentAccounts = recentlyAddedAccounts(vaultAccounts).map(toUiAccount);
+  $: highlightIds = $justAddedIds;
   $: heading = favoritesView ? 'Favorites' : 'Saved accounts';
   // Phones swap the sidebar filters for one row of chips; one filter at a time.
   $: filterChips = [
@@ -197,6 +206,14 @@
   $: if (detailAccount) {
     const fresh = accounts.find((a) => a.id === detailAccount.id);
     if (fresh && fresh !== detailAccount) detailAccount = fresh;
+  }
+
+  $: if (browser && $vaultFocusAccountId) {
+    const focused = accounts.find((item) => item.id === $vaultFocusAccountId);
+    if (focused) {
+      openDetail(focused);
+      vaultFocusAccountId.set('');
+    }
   }
 
   $: if (detailAccount || formOpen) {
@@ -577,6 +594,11 @@
         on:change={(e) => setLayout(e.detail)}
       />
 
+      <Button variant="secondary" on:click={() => (assistantOpen = true)}>
+        <IconSparkles size={16} stroke={1.8} />
+        <span class="max-sm:hidden">{ASSISTANT_COPY.title}</span>
+      </Button>
+
       <Button on:click={openAdd} disabled={saveBusy}>
         <IconPlus size={16} stroke={1.9} />
         Add account
@@ -640,6 +662,15 @@
 
   <div class="flex min-h-0 flex-1">
     <div class="rd-m-scroll min-w-0 flex-1 overflow-y-auto px-5 py-5 max-lg:px-4 max-lg:pb-6 max-lg:pt-3">
+      {#if recentAccounts.length}
+        <RecentlyAdded
+          accounts={recentAccounts}
+          {highlightIds}
+          selectedId={detailAccount?.id || ''}
+          on:open={(e) => openDetail(e.detail)}
+          on:favorite={(e) => toggleFavorite(e.detail)}
+        />
+      {/if}
       <div
         class={!isDesktop
           ? 'grid gap-2'
@@ -650,6 +681,7 @@
         {#each visible as account (account.id)}
           <div
             class="min-w-0"
+            class:just-added={highlightIds.includes(account.id)}
             animate:flip={{ duration: 300, easing: cubicOut }}
             in:fly|local={{ y: 12, duration: 240, easing: cubicOut, opacity: 0 }}
             out:fade|local={{ duration: 160 }}
@@ -806,9 +838,27 @@
   }}
 />
 
+<AccountAssistant bind:open={assistantOpen} />
+
 <Toast message={toast} tone={toastTone} />
 
 <style>
+  :global(.just-added) {
+    animation: aa-library-highlight 2.4s ease-out;
+    border-radius: 18px;
+  }
+  @keyframes aa-library-highlight {
+    0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-ok) 55%, transparent); }
+    100% { box-shadow: 0 0 0 10px transparent; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :global(.just-added) {
+      animation: none;
+      outline: 2px solid var(--color-ok);
+      outline-offset: 2px;
+    }
+  }
+
   .rd-m-header {
     position: relative;
     z-index: 30;
