@@ -81,3 +81,8 @@ FIVESIM_API_KEY=
 # Automatic complimentary Premium (no Stripe) for these usernames/emails
 # FREE_PREMIUM_ALLOWLIST=hatchenberg,vip@example.com
 
+# Welcome email after Google signup. Off unless WELCOME_EMAIL_ENABLED is the
+# exact string true. Also needs a real street address, not the placeholder.
+# WELCOME_EMAIL_ENABLED=true
+# WELCOME_POSTAL_ADDRESS=123 Example St, Austin, TX 78701
+

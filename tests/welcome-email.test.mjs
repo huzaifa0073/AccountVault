@@ -7,6 +7,7 @@ import { PREMIUM_YEARLY_TRIAL_DAYS, signupHrefFor } from '../src/lib/redesign/pr
 import { createSessionCookie } from '../functions/_shared/auth.js';
 import { PLAN_LIMITS } from '../functions/_shared/billing.js';
 import { BURNER_MONTHLY_LIMITS } from '../functions/_shared/burner-quota.js';
+import { PURGE_STEPS } from '../functions/_shared/account-deletion.js';
 import { checkoutSessionParams } from '../functions/api/billing/checkout.js';
 import { onRequestPost as vaultPost } from '../functions/api/vault.js';
 import { onRequestGet as unsubscribeGet, onRequestPost as unsubscribePost } from '../functions/api/email/unsubscribe.js';
@@ -16,6 +17,7 @@ import {
   PREMIUM_TRIAL_DAYS,
   SITE,
   WELCOME_APP_URL,
+  WELCOME_EMAIL_ENABLED_VALUE,
   WELCOME_FROM,
   WELCOME_POSTAL_ADDRESS,
   YEARLY_CHECKOUT_PATH,
@@ -26,7 +28,8 @@ import {
   recordEmailOptOut,
   signUnsubscribeToken,
   unsubscribeUrlFor,
-  verifyUnsubscribeToken
+  verifyUnsubscribeToken,
+  welcomeEmailEnabled
 } from '../functions/_shared/welcome-email.js';
 
 class D1TestDatabase {
@@ -98,6 +101,16 @@ function testEnv(overrides = {}) {
     OUTBOUND_EMAIL_TEST_MODE: '1',
     ...overrides
   };
+}
+
+const REAL_POSTAL_ADDRESS = '123 Example St, Austin, TX 78701';
+
+function sendingEnv(overrides = {}) {
+  return testEnv({
+    WELCOME_EMAIL_ENABLED: WELCOME_EMAIL_ENABLED_VALUE,
+    WELCOME_POSTAL_ADDRESS: REAL_POSTAL_ADDRESS,
+    ...overrides
+  });
 }
 
 function welcomeRow(env, userId) {
@@ -208,7 +221,7 @@ test('Google-only: PIN, Apple, Discord, Microsoft, and non-emails never send', a
 });
 
 test('sends once for a Google signup and records the welcome_emails row', async () => {
-  const env = testEnv();
+  const env = sendingEnv();
   const result = await maybeSendWelcomeEmail(env, {
     userId: 'Scout@Gmail.com',
     email: 'Scout@Gmail.com',
@@ -219,11 +232,13 @@ test('sends once for a Google signup and records the welcome_emails row', async 
   assert.equal(env._welcomeEmails[0].from, WELCOME_FROM);
   assert.deepEqual(env._welcomeEmails[0].to, ['scout@gmail.com']);
   assert.match(env._welcomeEmails[0].html, /Add your first gaming login/);
+  assert.match(env._welcomeEmails[0].text, /123 Example St, Austin, TX 78701/);
+  assert.doesNotMatch(env._welcomeEmails[0].text, /\[PLACEHOLDER:/);
   assert.equal(welcomeRow(env, 'scout@gmail.com').email, 'scout@gmail.com');
 });
 
 test('idempotent: a second or concurrent send never calls Resend twice', async () => {
-  const env = testEnv();
+  const env = sendingEnv();
   const payload = { userId: 'owner@example.com', email: 'owner@example.com', provider: 'google' };
   const first = await maybeSendWelcomeEmail(env, payload);
   const second = await maybeSendWelcomeEmail(env, payload);
@@ -232,7 +247,7 @@ test('idempotent: a second or concurrent send never calls Resend twice', async (
   assert.equal(second.reason, 'already_sent');
   assert.equal(env._welcomeEmails.length, 1);
 
-  const raced = testEnv();
+  const raced = sendingEnv();
   const [a, b] = await Promise.all([
     maybeSendWelcomeEmail(raced, payload),
     maybeSendWelcomeEmail(raced, payload)
@@ -247,7 +262,7 @@ test('idempotent: a second or concurrent send never calls Resend twice', async (
 });
 
 test('insert-before-send: a delivery failure still blocks a second send', async () => {
-  const env = testEnv({
+  const env = sendingEnv({
     MOCK_OUTBOUND_SENDER: async () => {
       throw new Error('resend down');
     }
@@ -270,7 +285,7 @@ test('insert-before-send: a delivery failure still blocks a second send', async 
 });
 
 test('opt-out is recorded and blocks welcome (and future marketing) mail', async () => {
-  const env = testEnv();
+  const env = sendingEnv();
   const userId = 'owner@example.com';
   assert.equal(await hasEmailOptOut(env, userId), false);
   assert.equal(await recordEmailOptOut(env, userId, userId, 'welcome'), true);
@@ -312,7 +327,7 @@ test('signed unsubscribe token endpoint records opt-out and is idempotent', asyn
 });
 
 test('welcome email includes a working unsubscribe URL for that user', async () => {
-  const env = testEnv();
+  const env = sendingEnv();
   await maybeSendWelcomeEmail(env, {
     userId: 'owner@example.com',
     email: 'owner@example.com',
@@ -330,7 +345,7 @@ test('welcome email includes a working unsubscribe URL for that user', async () 
 });
 
 test('missing Resend config skips send without claiming the row', async () => {
-  const env = testEnv({ OUTBOUND_EMAIL_TEST_MODE: '0' });
+  const env = sendingEnv({ OUTBOUND_EMAIL_TEST_MODE: '0' });
   delete env.OUTBOUND_EMAIL_TEST_MODE;
   const result = await maybeSendWelcomeEmail(env, {
     userId: 'owner@example.com',
@@ -343,7 +358,7 @@ test('missing Resend config skips send without claiming the row', async () => {
 });
 
 test('vault register fires welcome via waitUntil for Google only, without blocking signup', async () => {
-  const env = testEnv();
+  const env = sendingEnv();
   const cookie = await createSessionCookie('owner@example.com', env.SESSION_SECRET, { provider: 'google' });
   const pending = [];
   const register = await vaultPost({
@@ -411,7 +426,7 @@ test('vault register fires welcome via waitUntil for Google only, without blocki
 });
 
 test('signup still succeeds when the welcome send throws', async () => {
-  const env = testEnv({
+  const env = sendingEnv({
     MOCK_OUTBOUND_SENDER: async () => {
       throw new Error('boom');
     }
@@ -443,4 +458,120 @@ test('vault register uses waitUntil and does not await the send on the signup pa
   assert.match(vault, /if \(signupProvider === 'google'\)/);
   assert.doesNotMatch(vault, /await scheduleWelcomeEmail/);
   assert.doesNotMatch(vault, /await maybeSendWelcomeEmail/);
+});
+
+test('WELCOME_EMAIL_ENABLED defaults off and only the exact string true turns sending on', async () => {
+  assert.equal(WELCOME_EMAIL_ENABLED_VALUE, 'true');
+  assert.equal(welcomeEmailEnabled({}), false);
+  assert.equal(welcomeEmailEnabled({ WELCOME_EMAIL_ENABLED: '' }), false);
+  assert.equal(welcomeEmailEnabled({ WELCOME_EMAIL_ENABLED: 'false' }), false);
+  assert.equal(welcomeEmailEnabled({ WELCOME_EMAIL_ENABLED: 'TRUE' }), false);
+  assert.equal(welcomeEmailEnabled({ WELCOME_EMAIL_ENABLED: '1' }), false);
+  assert.equal(welcomeEmailEnabled({ WELCOME_EMAIL_ENABLED: 'true ' }), false);
+  assert.equal(welcomeEmailEnabled({ WELCOME_EMAIL_ENABLED: 'true' }), true);
+
+  const payload = { userId: 'owner@example.com', email: 'owner@example.com', provider: 'google' };
+  for (const flag of [undefined, '', 'false', 'TRUE', '1', 'yes']) {
+    const env = testEnv(flag === undefined ? {} : { WELCOME_EMAIL_ENABLED: flag, WELCOME_POSTAL_ADDRESS: REAL_POSTAL_ADDRESS });
+    const result = await maybeSendWelcomeEmail(env, payload);
+    assert.equal(result.sent, false, `flag ${JSON.stringify(flag)}`);
+    assert.equal(result.reason, 'disabled', `flag ${JSON.stringify(flag)}`);
+    assert.equal(env._welcomeEmails, undefined);
+    assert.equal(welcomeRow(env, 'owner@example.com'), undefined);
+  }
+});
+
+test('flag on with the placeholder postal address sends nothing', async () => {
+  const payload = { userId: 'owner@example.com', email: 'owner@example.com', provider: 'google' };
+
+  const unset = testEnv({ WELCOME_EMAIL_ENABLED: 'true' });
+  const unsetResult = await maybeSendWelcomeEmail(unset, payload);
+  assert.equal(unsetResult.sent, false);
+  assert.equal(unsetResult.reason, 'no_postal_address');
+  assert.equal(unset._welcomeEmails, undefined);
+  assert.equal(welcomeRow(unset, 'owner@example.com'), undefined);
+
+  const placeholder = testEnv({
+    WELCOME_EMAIL_ENABLED: 'true',
+    WELCOME_POSTAL_ADDRESS: WELCOME_POSTAL_ADDRESS
+  });
+  const placeholderResult = await maybeSendWelcomeEmail(placeholder, payload);
+  assert.equal(placeholderResult.sent, false);
+  assert.equal(placeholderResult.reason, 'no_postal_address');
+  assert.equal(placeholder._welcomeEmails, undefined);
+  assert.equal(welcomeRow(placeholder, 'owner@example.com'), undefined);
+
+  const blank = testEnv({
+    WELCOME_EMAIL_ENABLED: 'true',
+    WELCOME_POSTAL_ADDRESS: '   '
+  });
+  const blankResult = await maybeSendWelcomeEmail(blank, payload);
+  assert.equal(blankResult.sent, false);
+  assert.equal(blankResult.reason, 'no_postal_address');
+  assert.equal(welcomeRow(blank, 'owner@example.com'), undefined);
+});
+
+test('flag on with a real postal address sends', async () => {
+  const env = sendingEnv();
+  const result = await maybeSendWelcomeEmail(env, {
+    userId: 'owner@example.com',
+    email: 'owner@example.com',
+    provider: 'google'
+  });
+  assert.equal(result.sent, true);
+  assert.equal(env._welcomeEmails.length, 1);
+  assert.match(env._welcomeEmails[0].text, /123 Example St, Austin, TX 78701/);
+  assert.match(env._welcomeEmails[0].html, /123 Example St, Austin, TX 78701/);
+  assert.doesNotMatch(env._welcomeEmails[0].text, /\[PLACEHOLDER:/);
+  assert.ok(welcomeRow(env, 'owner@example.com'));
+});
+
+test('signup still succeeds with no email and no error when sending is off', async () => {
+  const env = testEnv();
+  const cookie = await createSessionCookie('owner@example.com', env.SESSION_SECRET, { provider: 'google' });
+  const pending = [];
+  const register = await vaultPost({
+    request: new Request('https://loginscout.com/api/vault', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        origin: 'https://loginscout.com',
+        cookie: `av_session=${encodeURIComponent(cookie)}`
+      },
+      body: JSON.stringify({ action: 'register', vault: googleVault, accountCount: 0 })
+    }),
+    env,
+    waitUntil: (task) => pending.push(task)
+  });
+  assert.equal(register.status, 200);
+  const body = await register.json();
+  assert.equal(body.ok, true);
+  assert.equal(body.error, undefined);
+  await Promise.all(pending);
+  assert.equal(env._welcomeEmails, undefined);
+  assert.equal(welcomeRow(env, 'owner@example.com'), undefined);
+});
+
+test('PURGE_STEPS covers welcome_emails and email_opt_outs; migration 0003 is additive', () => {
+  const covered = new Set(PURGE_STEPS.flatMap((step) => step.needs));
+  assert.ok(covered.has('welcome_emails'), 'welcome_emails must stay in PURGE_STEPS');
+  assert.ok(covered.has('email_opt_outs'), 'email_opt_outs must stay in PURGE_STEPS');
+  assert.match(read('functions/_shared/account-deletion.js'), /byUser\('welcome_emails'\)/);
+  assert.match(read('functions/_shared/account-deletion.js'), /byUser\('email_opt_outs'\)/);
+
+  const sql = read('migrations/0003_welcome_emails.sql');
+  const sqlBody = sql
+    .split('\n')
+    .filter((line) => !line.trim().startsWith('--'))
+    .join('\n');
+  assert.match(sql, /CREATE TABLE IF NOT EXISTS welcome_emails/);
+  assert.match(sql, /CREATE TABLE IF NOT EXISTS email_opt_outs/);
+  assert.match(sql, /INSERT OR IGNORE INTO schema_meta/);
+  assert.doesNotMatch(sqlBody, /\bDROP\b/i);
+  assert.doesNotMatch(sqlBody, /\bALTER TABLE\b/i);
+
+  const source = read('functions/_shared/welcome-email.js');
+  assert.match(source, /String\(env\?\.WELCOME_EMAIL_ENABLED \?\? ''\) === WELCOME_EMAIL_ENABLED_VALUE/);
+  assert.match(source, /if \(!welcomeEmailEnabled\(env\)\) return \{ sent: false, reason: 'disabled' \}/);
+  assert.match(source, /if \(!welcomePostalAddressReady\(env\)\) return \{ sent: false, reason: 'no_postal_address' \}/);
 });

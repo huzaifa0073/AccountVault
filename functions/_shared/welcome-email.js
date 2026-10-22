@@ -28,9 +28,35 @@ export const PREMIUM_TRIAL_DAYS = PREMIUM_YEARLY_TRIAL_DAYS;
 /**
  * Public pages only say "Texas, USA" and explicitly do not publish a street
  * address. CAN-SPAM still wants a physical postal line in commercial mail.
+ * Sending stays off until env.WELCOME_POSTAL_ADDRESS is a real street address.
  */
 export const WELCOME_POSTAL_ADDRESS =
   '[PLACEHOLDER: LoginScout physical mailing address — Texas, USA. Replace with a street address before treating this as a legal postal line.]';
+
+/** Exact env value that turns sending on. Anything else, including unset, is off. */
+export const WELCOME_EMAIL_ENABLED_VALUE = 'true';
+
+export function welcomeEmailEnabled(env) {
+  return String(env?.WELCOME_EMAIL_ENABLED ?? '') === WELCOME_EMAIL_ENABLED_VALUE;
+}
+
+export function resolvedWelcomePostalAddress(env) {
+  const fromEnv = String(env?.WELCOME_POSTAL_ADDRESS ?? '').trim();
+  if (fromEnv) return fromEnv;
+  return String(WELCOME_POSTAL_ADDRESS || '').trim();
+}
+
+export function isPlaceholderPostalAddress(value) {
+  const addr = String(value || '').trim();
+  if (!addr) return true;
+  if (addr === WELCOME_POSTAL_ADDRESS) return true;
+  if (/\[PLACEHOLDER:/i.test(addr)) return true;
+  return false;
+}
+
+export function welcomePostalAddressReady(env) {
+  return !isPlaceholderPostalAddress(resolvedWelcomePostalAddress(env));
+}
 
 const UNSUB_PURPOSE = 'email-unsub';
 
@@ -102,15 +128,16 @@ export function unsubscribeUrlFor(token) {
 }
 
 /**
- * @param {{ unsubscribeUrl: string }} opts
+ * @param {{ unsubscribeUrl: string, postalAddress?: string }} opts
  */
-export function buildWelcomeEmail({ unsubscribeUrl }) {
+export function buildWelcomeEmail({ unsubscribeUrl, postalAddress = WELCOME_POSTAL_ADDRESS }) {
   const accounts = PREMIUM_ACCOUNT_LIMIT;
   const burners = PREMIUM_BURNER_QUOTA;
   const trialDays = PREMIUM_TRIAL_DAYS;
   const burnerLine = `${burners} burner number${burners === 1 ? '' : 's'} per month`;
   const firstAction = 'Add your first gaming login';
   const trialLabel = 'Start 3-day free trial';
+  const postal = String(postalAddress || WELCOME_POSTAL_ADDRESS);
 
   const subject = 'Welcome to LoginScout';
   const text = [
@@ -137,7 +164,7 @@ export function buildWelcomeEmail({ unsubscribeUrl }) {
     'Unsubscribe from LoginScout emails:',
     unsubscribeUrl,
     '',
-    WELCOME_POSTAL_ADDRESS
+    postal
   ].join('\n');
 
   const html = `<div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;font-size:15px;line-height:1.5;color:#111;max-width:560px">
@@ -157,7 +184,7 @@ export function buildWelcomeEmail({ unsubscribeUrl }) {
   <p style="margin:0 0 24px;color:#444;font-size:13px">The ${trialDays}-day free trial is on the yearly Premium plan only and asks for a card. Cancel before it ends to avoid being charged.</p>
   <p style="margin:24px 0 0;padding-top:16px;border-top:1px solid #e2e8f0;color:#64748b;font-size:12px">
     <a href="${escapeHtml(unsubscribeUrl)}" style="color:#64748b">Unsubscribe</a> from LoginScout emails.<br>
-    ${escapeHtml(WELCOME_POSTAL_ADDRESS)}
+    ${escapeHtml(postal)}
   </p>
 </div>`;
 
@@ -259,6 +286,8 @@ export async function maybeSendWelcomeEmail(env, { userId, email, provider } = {
     const to = normalizeUsername(email || userId);
     if (!id || !EMAIL_REGEX.test(to)) return { sent: false, reason: 'no_email' };
     if (!String(env?.SESSION_SECRET || '')) return { sent: false, reason: 'no_secret' };
+    if (!welcomeEmailEnabled(env)) return { sent: false, reason: 'disabled' };
+    if (!welcomePostalAddressReady(env)) return { sent: false, reason: 'no_postal_address' };
     if (!outboundReady(env)) return { sent: false, reason: 'not_configured' };
 
     await ensureWelcomeEmailTables(env);
@@ -269,7 +298,10 @@ export async function maybeSendWelcomeEmail(env, { userId, email, provider } = {
 
     const token = await signUnsubscribeToken(env, id);
     const unsub = unsubscribeUrlFor(token);
-    const content = buildWelcomeEmail({ unsubscribeUrl: unsub });
+    const content = buildWelcomeEmail({
+      unsubscribeUrl: unsub,
+      postalAddress: resolvedWelcomePostalAddress(env)
+    });
     await deliverWelcome(env, { to, unsubscribeUrl: unsub, ...content });
     return { sent: true };
   } catch (error) {
