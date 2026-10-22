@@ -104,7 +104,11 @@
   $: credentials = snap.mailCredentials || { username: '', authHash: '' };
   $: paidPlan = snap.billing?.plan === 'premium' || snap.billing?.plan === 'pro';
   $: preferredAddress = $tempMailPreferredAddress || '';
-  $: if (mounted && String(preferredAddress || '').trim().toLowerCase() !== seenPreferred) {
+  $: if (
+    mounted &&
+    paidPlan &&
+    String(preferredAddress || '').trim().toLowerCase() !== seenPreferred
+  ) {
     void startSession();
   }
   $: messages = mailbox?.messages || [];
@@ -125,6 +129,7 @@
     mounted = true;
     void startSession();
     pollTimer = startVisiblePoll(() => {
+      if (!paidPlan) return;
       if (mailView === 'sent') return loadSentMessages(mailbox?.address);
       return refreshInbox({ silent: true });
     }, { intervalMs: MAIL_POLL_MS });
@@ -255,6 +260,7 @@
   }
 
   async function startSession() {
+    if (!paidPlan) return;
     inboxGeneration += 1;
     const adopted = await adoptFreeInbox();
     const target = String(adopted || preferredAddress || '').trim().toLowerCase();
