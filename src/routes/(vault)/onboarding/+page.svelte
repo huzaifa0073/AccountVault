@@ -1,4 +1,6 @@
 <script>
+  import { goto } from '$app/navigation';
+  import { shouldSkipOnboardingForAppLaunch } from '../../../app/onboarding-route.js';
   import OnboardingScreen from '$redesign/screens/OnboardingScreen.svelte';
   import { getVaultContext } from '$lib/vault-context.js';
 
@@ -6,13 +8,17 @@
   const { state, onboardingStartStep } = vault;
   $: snap = $state ?? {};
   $: step = $onboardingStartStep || 0;
+
+  // Android app opens here every launch; returning users go to their vault.
+  const skipToVault = shouldSkipOnboardingForAppLaunch(window.location, localStorage);
+  if (skipToVault) void goto('/app', { replaceState: true });
 </script>
 
 <svelte:head>
   <title>Tour · LoginScout</title>
 </svelte:head>
 
-{#if !snap.appBooting}
+{#if !snap.appBooting && !skipToVault}
   <OnboardingScreen
     bind:step
     isUnlocked={snap.isUnlocked}

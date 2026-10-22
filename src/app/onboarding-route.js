@@ -58,3 +58,17 @@ export function resumeOnboardingIfNeeded(openOnboardingFn) {
   sessionStorage.removeItem(ONBOARDING_RESUME_KEY);
   openOnboardingFn(resumeStep);
 }
+
+/** `?source=` value the Android app adds to its start URL. */
+export const ANDROID_APP_SOURCE = 'android';
+
+/**
+ * The Android app always opens on /onboarding. Returning users who already
+ * finished the tour should land in their vault instead.
+ * @param {{ search: string }} location
+ * @param {{ getItem: (key: string) => string | null }} storage
+ */
+export function shouldSkipOnboardingForAppLaunch(location, storage) {
+  const fromApp = new URLSearchParams(location.search).get('source') === ANDROID_APP_SOURCE;
+  return fromApp && storage.getItem(ONBOARDING_KEY) === 'complete';
+}

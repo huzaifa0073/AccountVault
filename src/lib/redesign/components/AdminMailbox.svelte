@@ -212,7 +212,7 @@
           {@const unread = unreadFor(box, messages, loadedSelected)}
           <div class="mail-box" class:active class:has-unread={unread > 0} class:menu-open={menuFor === box.address}>
             <button type="button" class="mail-box-main" on:click={() => dispatch('open', box.address)}>
-              <MailboxLogo appearance={resolveAppearance(box)} size={42} badge={unread > 0 ? countLabel(unread, box) : ''} />
+              <MailboxLogo appearance={resolveAppearance(box)} size={34} badge={unread > 0 ? countLabel(unread, box) : ''} />
               <span class="mail-box-copy">
                 <span class="mail-box-name">
                   <span class="mail-local">{displayName(box)}</span>
@@ -687,7 +687,7 @@
 
   @media (min-width: 1100px) {
     .mail-shell {
-      grid-template-columns: minmax(260px, 330px) minmax(300px, 390px) minmax(0, 1fr);
+      grid-template-columns: minmax(240px, 300px) minmax(300px, 390px) minmax(0, 1fr);
     }
   }
 
@@ -916,15 +916,16 @@
   .mail-box-main {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
-    gap: 12px;
+    gap: 10px;
     align-items: center;
-    padding: 12px 14px;
+    padding: 8px 12px;
   }
 
   .mail-box-copy {
     display: grid;
     min-width: 0;
-    gap: 1px;
+    gap: 0;
+    line-height: 1.3;
   }
 
   .mail-box-name {
@@ -933,7 +934,7 @@
     align-items: center;
     gap: 6px;
     color: var(--color-ink);
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 700;
     letter-spacing: -0.01em;
   }
@@ -947,7 +948,7 @@
     border: 1px solid var(--color-line);
     border-radius: 999px;
     color: var(--color-mute);
-    font-size: 9.5px;
+    font-size: 9px;
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -963,7 +964,7 @@
 
   .mail-box .mail-box-domain {
     color: color-mix(in oklab, var(--color-ink) 82%, var(--color-mute));
-    font-size: 12px;
+    font-size: 11.5px;
   }
 
   .mail-box-at {
@@ -971,7 +972,7 @@
   }
 
   .mail-box .mail-box-preview {
-    font-size: 12px;
+    font-size: 11.5px;
   }
 
   .mail-box .mail-box-preview.empty {

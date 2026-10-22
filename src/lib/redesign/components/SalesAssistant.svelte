@@ -6,6 +6,7 @@
   import { fly } from 'svelte/transition';
   import { trackProductEvent } from '$lib/logrocket.js';
   import { IconX } from '../icons.js';
+  import { backLayer, isCompactScreen } from '../back-layers.js';
   import ChatComposer from '../chat/ChatComposer.svelte';
   import ChatHeader from '../chat/ChatHeader.svelte';
   import ChatMessage from '../chat/ChatMessage.svelte';
@@ -665,6 +666,10 @@
     composer?.focus();
   }
 
+  // Phones: Back closes the chat.
+  const chatLayer = backLayer(() => void closeChat(), isCompactScreen);
+  $: chatLayer.sync(open);
+
   async function closeChat() {
     open = false;
     typing = false;
@@ -1107,6 +1112,9 @@
     .burner-widget .sales-trigger-avatar { width: 100%; height: 100%; --chat-avatar-size: 100%; }
     .burner-widget .sales-trigger .sales-trigger-avatar :global(.chat-agent-avatar) { border: 0; box-shadow: none; }
   }
+  /* Typing on a phone: the closed launcher would ride on top of the keyboard. An open chat stays. */
+  :global(html[data-keyboard]) .sales-widget:not(.sales-widget-open) { display: none; }
+
   @media (prefers-reduced-motion: reduce) {
     .sales-trigger { transition: none; }
     .sales-attention-badge { animation: none; }

@@ -1,6 +1,8 @@
 {
+  "id": "/",
   "name": "LoginScout",
   "short_name": "LoginScout",
+  "description": "Save every gaming login in one encrypted vault, with 2FA codes, temp mail and notes.",
   "icons": [
     {
       "src": "/favicon.ico",
@@ -26,10 +28,29 @@
       "src": "/login-scout-mark.png",
       "sizes": "128x128",
       "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ],
   "theme_color": "#040B01",
   "background_color": "#040B01",
   "display": "standalone",
-  "start_url": "/"
+  "start_url": "/",
+  "scope": "/"
 }

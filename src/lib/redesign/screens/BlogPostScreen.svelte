@@ -6,6 +6,7 @@
   import LandingHeader from '../components/LandingHeader.svelte';
   import { blogBodies, getBlogPost } from '../landing-content.js';
   import { formatPostDate } from '$lib/seo.js';
+  import { linkSegments } from '../../../content/blog/format.js';
 
   $: slug = $page.params.slug || '';
   $: post = getBlogPost(slug);
@@ -69,11 +70,40 @@
     </div>
 
     <main class="mx-auto max-w-2xl px-5 py-12 md:py-16">
-      <div class="grid gap-5">
-        {#each paragraphs as paragraph}
-          <p class="text-[16px] leading-[1.7] text-ink-2">{paragraph}</p>
-        {/each}
-      </div>
+      {#if post.body}
+        <div class="grid gap-5">
+          {#each post.body as block}
+            {#if block.type === 'h2'}
+              <h2 class="mt-6 text-[22px] font-semibold tracking-[-0.03em] text-ink">{block.text}</h2>
+            {:else if block.type === 'h3'}
+              <h3 class="mt-2 text-[17px] font-semibold tracking-[-0.02em] text-ink">{block.text}</h3>
+            {:else if block.type === 'ul' || block.type === 'ol'}
+              <svelte:element
+                this={block.type}
+                class="grid gap-2 pl-5 text-[16px] leading-[1.7] text-ink-2 {block.type === 'ol' ? 'list-decimal' : 'list-disc'}"
+              >
+                {#each block.items as item}
+                  <li>{#each linkSegments(item) as seg}{#if 'href' in seg}<a class="text-ink underline underline-offset-4" href={seg.href}>{seg.text}</a>{:else}{seg.text}{/if}{/each}</li>
+                {/each}
+              </svelte:element>
+            {:else if block.type === 'tip'}
+              <p class="rounded-[14px] border border-[var(--color-line)] bg-[var(--color-paper-2)] px-4 py-3 text-[15px] leading-[1.65] text-ink">
+                {#each linkSegments(block.text) as seg}{#if 'href' in seg}<a class="underline underline-offset-4" href={seg.href}>{seg.text}</a>{:else}{seg.text}{/if}{/each}
+              </p>
+            {:else}
+              <p class="text-[16px] leading-[1.7] text-ink-2">
+                {#each linkSegments(block.text) as seg}{#if 'href' in seg}<a class="text-ink underline underline-offset-4" href={seg.href}>{seg.text}</a>{:else}{seg.text}{/if}{/each}
+              </p>
+            {/if}
+          {/each}
+        </div>
+      {:else}
+        <div class="grid gap-5">
+          {#each paragraphs as paragraph}
+            <p class="text-[16px] leading-[1.7] text-ink-2">{paragraph}</p>
+          {/each}
+        </div>
+      {/if}
       {#if post.faqs?.length}
         <section class="mt-12" aria-labelledby="post-faq-heading">
           <h2 id="post-faq-heading" class="text-[20px] font-semibold tracking-[-0.04em] text-ink">
@@ -100,7 +130,12 @@
           <Button variant="secondary" href="/burner-numbers">Burner numbers</Button>
           <Button variant="secondary" href="/guides">Guides</Button>
         </div>
-        {#if post.slug === 'organize-gaming-logins'}
+        {#if post.related?.length}
+          <p class="mt-4 text-[13px] text-mute">
+            Related:
+            {#each post.related as link, i}{#if i}{' · '}{/if}<a class="underline underline-offset-4 hover:text-ink" href={link.href}>{link.label}</a>{/each}
+          </p>
+        {:else if post.slug === 'organize-gaming-logins'}
           <p class="mt-4 text-[13px] text-mute">
             Related:
             <a class="underline underline-offset-4 hover:text-ink" href="/guides/organize-gaming-alt-accounts"

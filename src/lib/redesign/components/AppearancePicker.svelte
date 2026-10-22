@@ -152,7 +152,7 @@
   </button>
 {/snippet}
 
-<section class="grid gap-7">
+<section class="grid grid-cols-[minmax(0,1fr)] gap-7">
   <div>
     <h3 class="text-[13px] font-medium text-ink">Mode</h3>
     <p class="mt-0.5 text-[12px] text-mute">Light, dark, or match your device.</p>

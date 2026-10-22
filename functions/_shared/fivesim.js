@@ -91,7 +91,9 @@ export async function fivesimFetch(
   }
 
   let response;
-  // A stalled provider must never hold a request (or the admin dashboard) open.
+  // A stalled provider must never hold a request, the admin dashboard, or the
+  // burner bootstrap open. Timeouts take the same 502/provider path as any
+  // other failed fetch, so refunds stay off.
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -105,8 +107,10 @@ export async function fivesimFetch(
     });
   } catch (err) {
     clearTimeout(timer);
+    const timedOut =
+      controller.signal.aborted || err?.name === 'AbortError' || err?.name === 'TimeoutError';
     const error = new Error(
-      controller.signal.aborted ? '5sim did not answer in time. Try again.' : err?.message || 'Could not reach 5sim.'
+      timedOut ? '5sim did not answer in time. Try again.' : err?.message || 'Could not reach 5sim.'
     );
     error.status = 502;
     error.provider = true;

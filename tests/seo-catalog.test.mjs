@@ -110,7 +110,9 @@ test('blog posts ship FAQs and a WebP on-page image', () => {
   for (const post of blogPosts) {
     assert.ok(post.faqs?.length >= 3, post.slug);
     assert.ok(post.imageWebp?.endsWith('.webp'), post.slug);
-    assert.ok(contentLastmod(post).startsWith('2026-09-15'), post.slug);
+    // The original hand-written posts were all refreshed on 2026-09-15; data-driven
+    // posts (with a body) carry their own dates, checked in blog-content.test.mjs.
+    if (!post.body) assert.ok(contentLastmod(post).startsWith('2026-09-15'), post.slug);
   }
 });
 
