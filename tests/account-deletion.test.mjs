@@ -87,6 +87,8 @@ const SCHEMA = `
   CREATE TABLE number_credits (user_id TEXT PRIMARY KEY, credits INTEGER);
   CREATE TABLE admin_number_orders (id TEXT PRIMARY KEY, user_id TEXT NOT NULL);
   CREATE TABLE assistant_rate_limits (bucket TEXT NOT NULL, window_start INTEGER NOT NULL, count INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (bucket, window_start));
+  CREATE TABLE welcome_emails (user_id TEXT PRIMARY KEY, email TEXT NOT NULL, sent_at TEXT NOT NULL);
+  CREATE TABLE email_opt_outs (user_id TEXT PRIMARY KEY, email TEXT NOT NULL, opted_out_at TEXT NOT NULL, source TEXT NOT NULL DEFAULT 'welcome');
 `;
 
 const HASH = 'a'.repeat(64);
@@ -122,6 +124,8 @@ function seedUser(db, user, n) {
   run('INSERT INTO number_credits VALUES (?, 2)', user);
   run('INSERT INTO admin_number_orders VALUES (?, ?)', `n${n}`, user);
   run('INSERT INTO assistant_rate_limits VALUES (?, ?, ?)', `user:${user}`, 1_700_000_000_000, 4);
+  run('INSERT INTO welcome_emails VALUES (?, ?, ?)', user, `${user}@example.com`, 'x');
+  run('INSERT INTO email_opt_outs VALUES (?, ?, ?, ?)', user, `${user}@example.com`, 'x', 'welcome');
 }
 
 const TABLES = [...SCHEMA.matchAll(/CREATE TABLE (\w+)/g)].map((m) => m[1]);

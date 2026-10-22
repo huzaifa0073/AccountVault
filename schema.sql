@@ -84,3 +84,17 @@ CREATE INDEX IF NOT EXISTS idx_temp_mail_messages_user_unread
 CREATE INDEX IF NOT EXISTS idx_temp_mail_messages_address_unread
   ON temp_mail_messages(address, received_at DESC)
   WHERE read_at IS NULL OR read_at = '';
+
+-- One-time Google-signup welcome mail and marketing opt-outs (see migrations/0003_welcome_emails.sql).
+CREATE TABLE IF NOT EXISTS welcome_emails (
+  user_id TEXT PRIMARY KEY,
+  email TEXT NOT NULL,
+  sent_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS email_opt_outs (
+  user_id TEXT PRIMARY KEY,
+  email TEXT NOT NULL,
+  opted_out_at TEXT NOT NULL,
+  source TEXT NOT NULL DEFAULT 'welcome'
+);
