@@ -37,7 +37,7 @@ import {
   parseEncryptedBackupText,
   mergeConflictingVaults
 } from '../sync.js';
-import { identifyVaultUser, resetLogRocketSession } from '../../lib/logrocket.js';
+import { resetLogRocketSession } from '../../lib/logrocket.js';
 import { readFirstTouch } from '../../lib/attribution.js';
 import { clearReferral, readReferral } from '../../lib/referral.js';
 import { forgetTrustedDevice } from '../../lib/trustedDevice.js';
@@ -648,12 +648,6 @@ export function createVaultSession(hooks = {}) {
           cloudUsername: identity.email
         });
         localStorage.setItem(USERNAME_KEY, identity.email);
-        identifyVaultUser(identity.email, {
-          name: accessProfileName || displayNameFromIdentity(identity.email),
-          email: identity.email,
-          accountType: 'google',
-          stage: 'auth'
-        });
 
         if (typeof identity.hasVault === 'boolean') {
           patch({
@@ -1133,16 +1127,6 @@ export function createVaultSession(hooks = {}) {
     }
   }
 
-  function syncAuthLogRocketUser() {
-    const username = snapshot().cloudUsername.trim().toLowerCase();
-    if (username.length >= 3) {
-      identifyVaultUser(username, {
-        name: displayNameFromIdentity(username),
-        stage: 'auth'
-      });
-    }
-  }
-
   function initFromStorage() {
     patch({
       cloudUsername: localStorage.getItem(USERNAME_KEY) ?? '',
@@ -1223,7 +1207,6 @@ export function createVaultSession(hooks = {}) {
     cacheProfile,
     mergeProfileWithCache,
     cachedProfileKey,
-    syncAuthLogRocketUser,
     initFromStorage,
     setAppBooting,
     setAuthError,

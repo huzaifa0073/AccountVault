@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { FIRST_TOUCH_KEY, FIRST_TOUCH_MAX_AGE_MS, captureFirstTouch, readFirstTouch, touchFromVisit } from '../src/lib/attribution.js';
 import { channelFor, cleanAttribution, recordSignupSource, summarizeSignupSources } from '../functions/_shared/signup-sources.js';
-import { logRocketOptions, dropBodyAndCredentials } from '../src/lib/logrocket-privacy.js';
+import { logRocketOptions, dropBodyAndCredentials, stripIdentifierQuery } from '../src/lib/logrocket-privacy.js';
 
 class D1TestDatabase {
   constructor() {
@@ -135,6 +135,31 @@ test('session replay masks inputs and text and drops request and response bodies
   assert.equal(request.headers['content-type'], 'application/json');
   const provider = readFileSync(new URL('../src/lib/VaultAppProvider.svelte', import.meta.url), 'utf8');
   assert.match(provider, /LogRocket\.init\(LOGROCKET_APP_ID, logRocketOptions\(\)\)/);
+});
+
+test('session replay never identifies a vault username or email to LogRocket', () => {
+  const identified = dropBodyAndCredentials({
+    url: 'https://r.logr-in.com/i?u=vault-user&is=IDENTIFIED',
+    body: '{"email":"user@example.com"}',
+    headers: {}
+  });
+  assert.equal(identified.body, null);
+  assert.equal(identified.url, 'https://r.logr-in.com/i?is=IDENTIFIED');
+  assert.ok(!identified.url.includes('vault-user'));
+  assert.equal(
+    stripIdentifierQuery('https://r.logr-in.com/i?u=alice&email=alice@example.com&is=IDENTIFIED'),
+    'https://r.logr-in.com/i?is=IDENTIFIED'
+  );
+
+  const logrocket = readFileSync(new URL('../src/lib/logrocket.js', import.meta.url), 'utf8');
+  const provider = readFileSync(new URL('../src/lib/VaultAppProvider.svelte', import.meta.url), 'utf8');
+  const session = readFileSync(new URL('../src/app/session/vault-session.js', import.meta.url), 'utf8');
+  const authScreen = readFileSync(new URL('../src/components/AuthScreen.svelte', import.meta.url), 'utf8');
+  for (const source of [logrocket, provider, session, authScreen]) {
+    assert.doesNotMatch(source, /LogRocket\.identify/);
+    assert.doesNotMatch(source, /identifyVaultUser/);
+    assert.doesNotMatch(source, /syncAuthLogRocketUser|onSyncAuthLogRocketUser/);
+  }
 });
 
 test('in-app checkout and the billing portal return to the vault, not the homepage', () => {

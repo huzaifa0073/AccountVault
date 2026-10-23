@@ -35,7 +35,6 @@
   export let onSignOutGoogle = () => {};
   export let onToggleTheme = () => {};
   export let onOpenOnboarding = () => {};
-  export let onSyncAuthLogRocketUser = () => {};
   export let onSwitchToUnlock = () => {};
   export let onSwitchToSetup = () => {};
 
@@ -174,7 +173,6 @@
               autocapitalize="none"
               autocomplete="username"
               placeholder="your-name"
-              on:blur={onSyncAuthLogRocketUser}
             />
           </label>
         {/if}

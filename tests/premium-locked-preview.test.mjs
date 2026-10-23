@@ -12,6 +12,7 @@ import { createBillingController } from '../src/app/session/billing.js';
 import {
   BURNER_PREVIEW,
   BURNER_PREVIEW_SAMPLE,
+  FREE_BURNER_MONTHLY,
   PREMIUM_BURNER_MONTHLY,
   PREMIUM_PREVIEW_BENEFITS,
   PREMIUM_PREVIEW_CTA,
@@ -140,6 +141,7 @@ test('preview copy matches BURNER_MONTHLY_LIMITS and names the yearly trial hone
   assert.equal(isPaidVaultPlan('premium'), true);
   assert.equal(isPaidVaultPlan('pro'), true);
   assert.equal(BURNER_MONTHLY_LIMITS.free, 0);
+  assert.equal(BURNER_MONTHLY_LIMITS.free, FREE_BURNER_MONTHLY);
   assert.equal(BURNER_MONTHLY_LIMITS.premium, PREMIUM_BURNER_MONTHLY);
   assert.equal(BURNER_MONTHLY_LIMITS.pro, PREMIUM_BURNER_MONTHLY);
   assert.equal(PREMIUM_PREVIEW_CTA, 'Start 3-day free trial');
@@ -164,7 +166,10 @@ test('preview copy matches BURNER_MONTHLY_LIMITS and names the yearly trial hone
   assert.equal(TEMP_MAIL_PREVIEW_SAMPLE.domain, '@example.com');
   assert.doesNotMatch(TEMP_MAIL_PREVIEW_SAMPLE.address, /loginscout\.com/);
   assert.equal(BURNER_PREVIEW_SAMPLE.exampleLabel, 'Example');
-  assert.equal(BURNER_PREVIEW_SAMPLE.monthlyLimit, BURNER_MONTHLY_LIMITS.premium);
+  assert.equal(BURNER_PREVIEW_SAMPLE.monthlyLimit, BURNER_MONTHLY_LIMITS.free);
+  assert.equal(BURNER_PREVIEW_SAMPLE.monthlyRemaining, BURNER_MONTHLY_LIMITS.free);
+  assert.equal(BURNER_PREVIEW_SAMPLE.quotaLabel, 'Premium only');
+  assert.doesNotMatch(BURNER_PREVIEW_SAMPLE.quotaLabel, /—/);
   assert.equal(PREMIUM_PREVIEW_LOCK_LABEL, 'Locked: Premium feature');
 });
 
@@ -264,6 +269,9 @@ test('Free users see the locked preview and never mount the live temp-mail or bu
   assert.match(gate, /\{mailSample\.exampleLabel\}/);
   assert.match(gate, /\{mailSample\.local\}/);
   assert.match(gate, /\{burnerSample\.phone\}/);
+  assert.match(gate, /Monthly <strong>\{burnerSample\.quotaLabel\}<\/strong>/);
+  assert.doesNotMatch(gate, /monthlyRemaining\}\/\{burnerSample\.monthlyLimit/);
+  assert.doesNotMatch(gate, /Monthly <strong>1\/1<\/strong>/);
   assert.match(previewJs, /inbox@example\.com/);
   assert.doesNotMatch(previewJs, /scout-demo@loginscout\.com|@loginscout\.com/);
   assert.match(previewJs, /\+1 \(555\) 010-0199/);

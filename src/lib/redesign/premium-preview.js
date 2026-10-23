@@ -5,10 +5,11 @@
 import { PREMIUM_YEARLY_PRICE, PREMIUM_YEARLY_TRIAL_DAYS, formatMoney } from './pricing.js';
 
 /**
- * Premium monthly burner buys. Must stay equal to BURNER_MONTHLY_LIMITS.premium
- * (functions/_shared/burner-quota.js). Tests pin the two together so this
+ * Monthly burner buys. Must stay equal to BURNER_MONTHLY_LIMITS in
+ * functions/_shared/burner-quota.js. Tests pin the two together so this
  * copy cannot drift if the quota changes.
  */
+export const FREE_BURNER_MONTHLY = 0;
 export const PREMIUM_BURNER_MONTHLY = 1;
 
 export const PREMIUM_PREVIEW_CTA = 'Start 3-day free trial';
@@ -113,8 +114,9 @@ export const BURNER_PREVIEW_SAMPLE = Object.freeze({
   code: '482193',
   smsFrom: 'Steam',
   smsText: 'Your Steam verification code is 482193. Do not share it.',
-  monthlyRemaining: PREMIUM_BURNER_MONTHLY,
-  monthlyLimit: PREMIUM_BURNER_MONTHLY
+  monthlyRemaining: FREE_BURNER_MONTHLY,
+  monthlyLimit: FREE_BURNER_MONTHLY,
+  quotaLabel: 'Premium only'
 });
 
 /** @param {'temp-mail' | 'burner'} feature */

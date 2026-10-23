@@ -117,7 +117,7 @@
       {#if feature === 'burner'}
         <div class="pp-burner">
           <div class="pp-quota">
-            <span>Monthly <strong>{burnerSample.monthlyRemaining}/{burnerSample.monthlyLimit}</strong></span>
+            <span>Monthly <strong>{burnerSample.quotaLabel}</strong></span>
             <span>Credits <strong>0</strong></span>
           </div>
           <div class="pp-grid">
