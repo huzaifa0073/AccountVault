@@ -196,6 +196,7 @@ export const billingOptions = [
   {
     id: 'monthly',
     name: 'Monthly',
+    badge: 'No trial',
     detail: 'Pay month to month with no trial',
     price: `${monthlyPricing.perMonthLabel}/mo`
   }

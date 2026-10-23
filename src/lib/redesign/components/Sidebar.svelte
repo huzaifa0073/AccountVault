@@ -19,6 +19,7 @@
   import { getRedesignTheme } from '../theme.js';
   import { displayPlatformLogo, platformLogoTileClass } from '../../../app/catalog.js';
   import { sidebarGreeting, vaultCreatedThisSession } from '../../../app/session/new-vault-greeting.js';
+  import { canCallVaultTempMail } from '../account-assistant/billing-gate.js';
   import {
     IconArchive,
     IconCategory,
@@ -121,7 +122,12 @@
   onMount(() => {
     void loadPrivateNumberFlag();
     const pollUnread = async () => {
-      const credentials = get(vault.state)?.mailCredentials || {};
+      const snap = get(vault.state) || {};
+      if (!canCallVaultTempMail(snap)) {
+        tempMailUnread.set(0);
+        return;
+      }
+      const credentials = snap.mailCredentials || {};
       try {
         const response = await fetch('/api/mail/temp', {
           method: 'POST',

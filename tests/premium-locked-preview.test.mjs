@@ -156,6 +156,9 @@ test('preview copy matches BURNER_MONTHLY_LIMITS and names the yearly trial hone
   assert.match(BURNER_PREVIEW.body, /cannot buy or browse/i);
   assert.equal(premiumPreviewFor('temp-mail'), TEMP_MAIL_PREVIEW);
   assert.equal(premiumPreviewFor('burner'), BURNER_PREVIEW);
+  assert.doesNotMatch(PREMIUM_PREVIEW_BENEFITS.join('\n'), /—/);
+  assert.doesNotMatch(TEMP_MAIL_PREVIEW.body, /—/);
+  assert.doesNotMatch(TEMP_MAIL_PREVIEW_SAMPLE.reader.body, /—/);
   assert.equal(TEMP_MAIL_PREVIEW_SAMPLE.exampleLabel, 'Example');
   assert.equal(TEMP_MAIL_PREVIEW_SAMPLE.address, 'inbox@example.com');
   assert.equal(TEMP_MAIL_PREVIEW_SAMPLE.domain, '@example.com');
@@ -249,7 +252,9 @@ test('Free users see the locked preview and never mount the live temp-mail or bu
 
   assert.match(overlay, /PREMIUM_PREVIEW_CTA/);
   assert.match(overlay, /: ctaLabel\}/);
-  assert.match(overlay, /Example preview — not a real inbox or number/);
+  assert.match(overlay, /Example preview: not a real inbox or number/i);
+  assert.doesNotMatch(overlay, /Example preview —/);
+  assert.doesNotMatch(overlay, /—/);
   assert.match(overlay, /filter: blur/);
   assert.match(overlay, /prefers-reduced-motion: reduce/);
   assert.match(overlay, /filter: none/);
@@ -283,7 +288,8 @@ test('Free users see the locked preview and never mount the live temp-mail or bu
   assert.match(gate, /prefers-reduced-motion: reduce/);
 
   assert.match(tempScreen, /async function startSession\(\) \{\s*if \(!paidPlan\) return;/);
-  assert.match(tempScreen, /if \(!paidPlan\) return;\s*if \(mailView === 'sent'\)/);
+  assert.match(tempScreen, /if \(!paidPlan\) return;\s*if \(!canCallVaultTempMail\(snap\)\) return;/);
+  assert.match(tempScreen, /if \(!paidPlan\) return;\s*if \(!canCallVaultTempMail\(snap\)\) return;\s*if \(mailView === 'sent'\)/);
   assert.doesNotMatch(burnerScreen, /PremiumFeatureGate|PremiumLockedPreview|isPaidVaultPlan/);
   assert.match(burnerScreen, /burnerApi\('bootstrap'/);
 });
@@ -486,4 +492,28 @@ test('the locked preview does not import checkout, auth, Stripe, or vault crypto
     /finally \{[\s\S]*billingReady\.set\(true\)/,
     'billingReady is set only after a successful status load'
   );
+});
+
+test('Free and unknown billing never call POST /api/mail/temp from the client', () => {
+  const sidebar = read('../src/lib/redesign/components/Sidebar.svelte');
+  const provider = read('../src/lib/VaultAppProvider.svelte');
+  const form = read('../src/lib/redesign/panels/AccountFormPanel.svelte');
+  const helper = read('../src/components/TempMailHelper.svelte');
+  const page = read('../src/components/TempMailPage.svelte');
+  const keep = provider.slice(
+    provider.indexOf('onTempMailKeep:'),
+    provider.indexOf('onOpenAddPanel:')
+  );
+
+  assert.match(sidebar, /canCallVaultTempMail\(snap\)/);
+  assert.match(sidebar, /if \(!canCallVaultTempMail\(snap\)\) \{\s*tempMailUnread\.set\(0\);\s*return;/);
+  assert.match(keep, /canCallVaultTempMail\(/);
+  assert.match(keep, /return;/);
+  assert.ok(keep.indexOf('canCallVaultTempMail') < keep.indexOf("fetch('/api/mail/temp'"));
+  assert.match(form, /assistantPlanAccess\(\$state/);
+  assert.match(form, /paidPlan = mailAccess\.canMint/);
+  assert.match(form, /if \(!paidPlan\) \{\s*const nextError = new Error/);
+  assert.match(helper, /async function startSession\(\) \{\s*if \(!canCreate\) return;/);
+  assert.match(page, /async function startSession\(\) \{\s*if \(!paidPlan\) return;/);
+  assert.match(page, /if \(!paidPlan\) return;\s*if \(!silent\)/);
 });

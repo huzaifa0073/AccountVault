@@ -94,6 +94,7 @@
   }
 
   async function startSession() {
+    if (!canCreate) return;
     if (busy) return;
     busy = true;
     error = '';
@@ -148,7 +149,7 @@
   }
 
   async function refreshInbox({ silent = false } = {}) {
-    if (!open) return;
+    if (!canCreate || !open) return;
     if (!silent) {
       busy = true;
       error = '';

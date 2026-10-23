@@ -21,7 +21,7 @@
 
 <div class="pp-frame" data-premium-preview>
   <div class="pp-sample" aria-hidden="true" inert>
-    <p class="pp-example-banner">Example preview — not a real inbox or number</p>
+    <p class="pp-example-banner">Example preview: not a real inbox or number</p>
     <slot />
   </div>
   <div class="pp-veil" aria-hidden="true"></div>

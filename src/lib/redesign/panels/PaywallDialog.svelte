@@ -4,7 +4,7 @@
   import Modal from '../components/Modal.svelte';
   import { billingOptions, paywallFeatures } from '../demo-data.js';
   import { IconCheck, IconLock } from '../icons.js';
-  import { PREMIUM_YEARLY_PRICE, PREMIUM_YEARLY_TRIAL_DAYS, formatMoney } from '../pricing.js';
+  import { PREMIUM_MONTHLY_PRICE, PREMIUM_YEARLY_PRICE, PREMIUM_YEARLY_TRIAL_DAYS, formatMoney } from '../pricing.js';
 
   export let open = false;
   export let selected = 'yearly';
@@ -24,7 +24,7 @@
   $: checkoutHint =
     selected === 'yearly'
       ? `Then ${formatMoney(PREMIUM_YEARLY_PRICE, { trimZeros: true })}/year. Cancel before the trial ends and you won't be charged.`
-      : 'Cancel anytime.';
+      : `No trial. ${formatMoney(PREMIUM_MONTHLY_PRICE)}/month. Cancel anytime.`;
 
   // The detail is the billing interval; the plan is always Premium.
   function checkout() {

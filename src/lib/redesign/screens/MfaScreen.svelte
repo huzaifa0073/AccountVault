@@ -237,7 +237,7 @@
       <div class="min-w-0">
         <h1 class="truncate text-[20px] font-semibold tracking-[-0.03em] text-ink"><span class="lg:hidden">2FA codes</span><span class="max-lg:hidden">MFA</span></h1>
         <p class="truncate text-[13px] text-mute">
-          Authenticator codes — import, export, or scan a new otpauth secret.
+          Authenticator codes: import, export, or scan a new otpauth secret.
         </p>
       </div>
     </div>
@@ -382,7 +382,7 @@
 <Modal
   bind:open={scanOpen}
   title="Scan or paste"
-  subtitle="Camera scan is coming — paste an otpauth:// link or secret from a QR for now."
+  subtitle="Camera scan is coming. Paste an otpauth:// link or secret from a QR for now."
   width="max-w-md"
   on:close={() => {
     scanOpen = false;

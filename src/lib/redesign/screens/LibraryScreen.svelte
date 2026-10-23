@@ -52,7 +52,7 @@
   import RecentlyAdded from '../account-assistant/RecentlyAdded.svelte';
   import { COPY as ASSISTANT_COPY } from '../account-assistant/copy.js';
   import { justAddedIds, vaultFocusAccountId } from '../account-assistant/focus.js';
-  import { recentlyAddedAccounts } from '../account-assistant/recently-added.js';
+  import { accountsExcludingIds, recentlyAddedStrip } from '../account-assistant/recently-added.js';
 
   const vault = getVaultContext();
   const { state, search, libraryLayout, sortMode, form } = vault;
@@ -171,9 +171,14 @@
     const haystack = `${a.title} ${a.platform} ${a.email} ${a.username} ${a.displayName || ''} ${(a.tags || []).join(' ')}`.toLowerCase();
     return haystack.includes(query.toLowerCase());
   });
+  $: recentAccounts =
+    !query && !favoritesView && !activeCategory && !activePlatform
+      ? recentlyAddedStrip(vaultAccounts, { visibleCount: filtered.length }).map(toUiAccount)
+      : [];
+  $: recentIds = new Set(recentAccounts.map((account) => account.id));
+  $: gridAccounts = recentAccounts.length ? accountsExcludingIds(filtered, recentIds) : filtered;
   $: visible =
-    sort === 'name' ? [...filtered].sort((a, b) => a.title.localeCompare(b.title)) : filtered;
-  $: recentAccounts = recentlyAddedAccounts(vaultAccounts).map(toUiAccount);
+    sort === 'name' ? [...gridAccounts].sort((a, b) => a.title.localeCompare(b.title)) : gridAccounts;
   $: highlightIds = $justAddedIds;
   $: heading = favoritesView ? 'Favorites' : 'Saved accounts';
   // Phones swap the sidebar filters for one row of chips; one filter at a time.
@@ -190,7 +195,7 @@
       : activePlatform
         ? `platform:${activePlatform}`
         : 'all';
-  $: countLabel = `${visible.length} ${visible.length === 1 ? 'account' : 'accounts'}${
+  $: countLabel = `${filtered.length} ${filtered.length === 1 ? 'account' : 'accounts'}${
     query ? ` matching “${query}”` : ''
   }`;
   $: sortLabel = sortOptions.find((o) => o.id === sort)?.label || '';
@@ -198,7 +203,8 @@
   // Phones: Back closes account details or the add/edit form.
   const panelLayer = backLayer(() => closePanels());
   $: panelLayer.sync(browser && !isDesktop && panelOpen);
-  $: if (snap.upgradeOpen) paywallOpen = true;
+  $: if (snap.upgradeOpen && !snap.accountLimitPromptOpen) paywallOpen = true;
+  $: if (snap.accountLimitPromptOpen) paywallOpen = false;
   $: if (browser && vaultAccounts.length) {
     void hydrateMissingAccountLogos(vaultAccounts);
   }
@@ -302,7 +308,14 @@
 
   function closePanels() {
     detailAccount = null;
+    closeFormPanel();
+  }
+
+  function closeFormPanel() {
     formOpen = false;
+    shellFormOpen = false;
+    shellFormAccount = null;
+    formPrefill = null;
   }
 
   function closeMobileOverlay() {
@@ -423,7 +436,8 @@
   }
 
   async function onSaved(event) {
-    const saved = event.detail;
+    const saved = event.detail || {};
+    const complete = typeof saved.onComplete === 'function' ? saved.onComplete : () => {};
     saveBusy = true;
     try {
       if (formMode === 'edit' && formAccount) {
@@ -440,22 +454,28 @@
           }
         }
         await vault.flushPendingAccountEdits?.();
+        complete(true);
         flash(`${saved.title || saved.platform} updated`);
       } else {
         form.set(toAddForm(saved));
         const savedOk = await vault.addAccount();
         const err = get(vault.accountCredentialError) || get(vault.platformFieldError);
         if (savedOk === false || err) {
+          complete(false);
           if (get(vault.state)?.accountLimitPromptOpen || atLimit) {
-            formOpen = false;
+            closeFormPanel();
             return;
           }
           flash(err || 'Could not save this account. Please try again.');
           return;
         }
+        complete(true);
         flash(`${saved.title || saved.platform} added`);
       }
-      formOpen = false;
+      closeFormPanel();
+    } catch (err) {
+      complete(false);
+      flash(err?.message || 'Could not save this account. Please try again.');
     } finally {
       saveBusy = false;
     }

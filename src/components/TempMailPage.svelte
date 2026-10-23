@@ -33,14 +33,21 @@
   $: selectedMessage =
     mailbox?.messages?.find((message) => message.id === selectedMessageId) || null;
   $: readerOpen = Boolean(selectedMessage);
-  $: if (mounted && String(preferredAddress || '').trim().toLowerCase() !== seenPreferred) {
+  $: if (
+    mounted &&
+    paidPlan &&
+    String(preferredAddress || '').trim().toLowerCase() !== seenPreferred
+  ) {
     void startSession();
   }
 
   onMount(() => {
     mounted = true;
     void startSession();
-    pollTimer = startVisiblePoll(() => refreshInbox({ silent: true }), { intervalMs: MAIL_POLL_MS });
+    pollTimer = startVisiblePoll(() => {
+      if (!paidPlan) return;
+      return refreshInbox({ silent: true });
+    }, { intervalMs: MAIL_POLL_MS });
     return () => {
       mounted = false;
       stopPolling();
@@ -179,6 +186,7 @@
   }
 
   async function startSession() {
+    if (!paidPlan) return;
     const target = String(preferredAddress || '').trim().toLowerCase();
     seenPreferred = target;
     busy = true;
@@ -202,6 +210,7 @@
   }
 
   async function refreshInbox({ silent = false } = {}) {
+    if (!paidPlan) return;
     if (!silent) {
       busy = true;
       error = '';

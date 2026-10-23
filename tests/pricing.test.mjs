@@ -159,6 +159,8 @@ test('onboarding and paywall plan copy comes from pricing.js and stays accurate'
   assert.equal(option('yearly').save, yearly.savingsLabel);
   assert.equal(option('yearly').badge, `${yearly.trialDays} days free`);
   assert.equal(option('monthly').price, `${monthly.perMonthLabel}/mo`);
+  assert.equal(option('monthly').badge, 'No trial');
+  assert.match(option('monthly').detail, /no trial/i);
   assert.equal(paywallFeatures.some((f) => /reminder/i.test(f)), false, 'reminders are not a Premium feature');
 
   // Vaults unlock with a 4-digit PIN or Google sign-in; sync is Premium-only.

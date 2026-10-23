@@ -34,3 +34,11 @@ test('the paywall does not fake a checkout delay', () => {
   const source = readFileSync(new URL('../src/lib/redesign/panels/PaywallDialog.svelte', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /setTimeout/);
 });
+
+test('monthly on the paywall is labeled as no trial', () => {
+  const source = readFileSync(new URL('../src/lib/redesign/panels/PaywallDialog.svelte', import.meta.url), 'utf8');
+  assert.match(source, /PREMIUM_MONTHLY_PRICE/);
+  assert.match(source, /No trial\. \$\{formatMoney\(PREMIUM_MONTHLY_PRICE\)\}\/month/);
+  const yearlyCta = source.match(/checkoutLabel = selected === 'yearly' \? `Try Premium free for \$\{PREMIUM_YEARLY_TRIAL_DAYS\} days` : 'Continue to checkout'/);
+  assert.ok(yearlyCta, 'yearly keeps the trial CTA; monthly does not');
+});

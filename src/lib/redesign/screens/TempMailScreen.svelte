@@ -20,6 +20,7 @@
   import { appNav, categoryGroups, platformGroups } from '../nav.js';
   import { tempMailUnread } from '$lib/temp-mail-unread.js';
   import { clearFreeTempMail, readFreeTempMail } from '../free-temp-mail-client.js';
+  import { canCallVaultTempMail } from '../account-assistant/billing-gate.js';
   import {
     IconBookmark,
     IconChevronLeft,
@@ -130,6 +131,7 @@
     void startSession();
     pollTimer = startVisiblePoll(() => {
       if (!paidPlan) return;
+      if (!canCallVaultTempMail(snap)) return;
       if (mailView === 'sent') return loadSentMessages(mailbox?.address);
       return refreshInbox({ silent: true });
     }, { intervalMs: MAIL_POLL_MS });
@@ -159,6 +161,12 @@
   }
 
   async function tempMailApi(action, payload = {}) {
+    if (!canCallVaultTempMail(snap)) {
+      const nextError = new Error('Temporary mail is unavailable.');
+      nextError.status = 403;
+      nextError.code = 'premium_required';
+      throw nextError;
+    }
     const response = await fetch('/api/mail/temp', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -261,6 +269,7 @@
 
   async function startSession() {
     if (!paidPlan) return;
+    if (!canCallVaultTempMail(snap)) return;
     inboxGeneration += 1;
     const adopted = await adoptFreeInbox();
     const target = String(adopted || preferredAddress || '').trim().toLowerCase();

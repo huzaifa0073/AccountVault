@@ -602,7 +602,7 @@
         <section class="panel intro">
           <span class="intro-icon"><IconDeviceMobile size={22} stroke={1.7} /></span>
           <h2>Private numbers are almost here</h2>
-          <p>Soon you’ll be able to get a US/Canada number that stays yours — texts and calls in LoginScout.</p>
+          <p>Soon you’ll be able to get a US/Canada number that stays yours, with texts and calls in LoginScout.</p>
         </section>
       {:else if line}
         {@const badge = stateBadge(lineState)}
@@ -643,7 +643,7 @@
           <p class="meta">Yours since {formatDate(line.createdAt)}{#if usage} · {usageLabel()}{/if}</p>
           <p class="notice warn emergency" role="note">
             <IconAlertTriangle size={18} stroke={1.8} />
-            <span>Emergency calling is not supported. This number cannot call 911. Use your regular phone for emergencies. Texts and calls are US and Canada geographic numbers only — Caribbean NANP and toll-free (800, 888, …) are blocked.</span>
+            <span>Emergency calling is not supported. This number cannot call 911. Use your regular phone for emergencies. Texts and calls are US and Canada geographic numbers only. Caribbean NANP and toll-free (800, 888, …) are blocked.</span>
           </p>
           {#if lineState === 'activating'}
             <p class="notice"><span class="waiting-dot"></span>Setting up your number. This usually takes less than a minute.</p>
