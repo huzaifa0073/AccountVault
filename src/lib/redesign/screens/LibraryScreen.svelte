@@ -173,9 +173,16 @@
   });
   $: visible =
     sort === 'name' ? [...filtered].sort((a, b) => a.title.localeCompare(b.title)) : filtered;
-  $: recentAccounts = recentlyAddedAccounts(vaultAccounts).map(toUiAccount);
+  // Only on the plain "All accounts" view: inside a filter or search it would list
+  // accounts that don't match what was picked.
+  $: showRecent = !favoritesView && !activeCategory && !activePlatform && !query;
+  $: recentAccounts = showRecent ? recentlyAddedAccounts(vaultAccounts).map(toUiAccount) : [];
   $: highlightIds = $justAddedIds;
-  $: heading = favoritesView ? 'Favorites' : 'Saved accounts';
+  $: heading = favoritesView
+    ? 'Favorites'
+    : (activeCategory && categories.find((c) => c.id === activeCategory)?.label) ||
+      (activePlatform && platforms.find((p) => p.id === activePlatform)?.label) ||
+      'Saved accounts';
   // Phones swap the sidebar filters for one row of chips; one filter at a time.
   $: filterChips = [
     { key: 'all', label: 'All', href: '/app', count: vaultAccounts.length },

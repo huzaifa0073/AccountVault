@@ -71,7 +71,9 @@
     const nextPath = url.pathname;
     const nextView = url.searchParams.get('view');
     if (nextPath === '/app' || nextPath === '/redesign/app') {
-      return nextView === 'favorites' ? 'favorites' : 'all';
+      if (nextView === 'favorites') return 'favorites';
+      // A category or platform filter is selected below; "All accounts" isn't.
+      return url.searchParams.get('category') || url.searchParams.get('platform') ? '' : 'all';
     }
     for (const item of nav) {
       if (!item?.href || item.id === 'all' || item.id === 'favorites') continue;
@@ -111,10 +113,6 @@
   $: onLibrary = $page.url.pathname === '/app' || $page.url.pathname === '/redesign/app';
   $: selectedCategory = onLibrary ? urlCategory || activeCategory : '';
   $: selectedPlatform = onLibrary ? urlPlatform || activePlatform : '';
-
-  function filterActive(kind, id) {
-    return kind === 'category' ? selectedCategory === id : selectedPlatform === id;
-  }
 
   $: shownNav = visibleAppNav(nav, $privateNumberEnabled);
 
@@ -241,13 +239,10 @@
             <li>
               <a
                 href={libraryFilterHref($page.url, 'category', item.id)}
-                class="flex w-full items-center gap-2.5 rounded-[var(--radius-md)] px-3 py-2 text-left text-[13px] transition-colors duration-150 {filterActive(
-                  'category',
-                  item.id
-                )
-                  ? 'bg-[var(--color-paper-3)] font-medium text-ink'
+                class="flex w-full items-center gap-2.5 rounded-[var(--radius-md)] px-3 py-2 text-left text-[13px] transition-colors duration-150 {selectedCategory === item.id
+                  ? 'rd-nav-link-active font-medium'
                   : 'text-ink-2 hover:bg-[var(--color-paper-2)]'}"
-                aria-current={filterActive('category', item.id) ? 'page' : undefined}
+                aria-current={selectedCategory === item.id ? 'page' : undefined}
                 on:click={() => toggleFilter('category', item.id)}
               >
                 <IconCategory size={16} stroke={1.7} class="shrink-0 text-mute" />
@@ -268,13 +263,10 @@
             <li>
               <a
                 href={libraryFilterHref($page.url, 'platform', item.id)}
-                class="flex w-full items-center gap-2.5 rounded-[var(--radius-md)] px-3 py-2 text-left text-[13px] transition-colors duration-150 {filterActive(
-                  'platform',
-                  item.id
-                )
-                  ? 'bg-[var(--color-paper-3)] font-medium text-ink'
+                class="flex w-full items-center gap-2.5 rounded-[var(--radius-md)] px-3 py-2 text-left text-[13px] transition-colors duration-150 {selectedPlatform === item.id
+                  ? 'rd-nav-link-active font-medium'
                   : 'text-ink-2 hover:bg-[var(--color-paper-2)]'}"
-                aria-current={filterActive('platform', item.id) ? 'page' : undefined}
+                aria-current={selectedPlatform === item.id ? 'page' : undefined}
                 on:click={() => toggleFilter('platform', item.id)}
               >
                 {#if item.logo}
