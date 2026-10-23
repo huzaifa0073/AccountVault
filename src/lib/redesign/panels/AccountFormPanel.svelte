@@ -49,6 +49,7 @@
     IconWorld,
     IconX
   } from '../icons.js';
+  import { assistantPlanAccess } from '../account-assistant/billing-gate.js';
 
   const popularPlatformNames = new Set(
     catalogPlatforms.filter((p) => p.name !== 'Other / Custom').map((p) => p.name)
@@ -126,7 +127,8 @@
   let websiteEditing = false;
 
   $: credentials = ($state ?? {}).mailCredentials || { username: '', authHash: '' };
-  $: paidPlan = ($state ?? {}).billing?.plan === 'premium' || ($state ?? {}).billing?.plan === 'pro';
+  $: mailAccess = assistantPlanAccess($state ?? {});
+  $: paidPlan = mailAccess.canMint;
   $: vaultAccounts = ($state?.accounts || []).filter((entry) => entry.id !== account?.id);
   $: savedAccountOptions = vaultAccounts.map((entry) => ({
     value: entry.id,
@@ -204,6 +206,8 @@
     }
   } else if (!open && wasOpen) {
     wasOpen = false;
+    saveState = 'clean';
+    error = '';
     resetTempMailSession();
   }
 
@@ -253,6 +257,12 @@
   }
 
   async function tempMailApi(action, payload = {}) {
+    if (!paidPlan) {
+      const nextError = new Error('Temporary mail is unavailable.');
+      nextError.status = 403;
+      nextError.code = 'premium_required';
+      throw nextError;
+    }
     const response = await fetch('/api/mail/temp', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -275,6 +285,7 @@
   }
 
   async function refreshTempMail({ silent = false } = {}) {
+    if (!paidPlan) return;
     if (!mailbox?.address && !form.email) return;
     if (!silent) {
       tempMailBusy = true;
@@ -295,7 +306,7 @@
   async function provisionTempMail() {
     if (!paidPlan) {
       useTempMail = false;
-      vault.openUpgrade?.();
+      if (mailAccess.showPaywall) vault.openUpgrade?.();
       return;
     }
     if (tempMailBusy) return;
@@ -342,7 +353,7 @@
   function onTempMailChange(enabled) {
     if (enabled && !paidPlan) {
       useTempMail = false;
-      vault.openUpgrade?.();
+      if (mailAccess.showPaywall) vault.openUpgrade?.();
       return;
     }
     useTempMail = enabled;
@@ -571,8 +582,13 @@
       return;
     }
     saveState = 'saving';
-    dispatch('save', { ...form, title: form.title || form.platform });
-    saveState = 'saved';
+    dispatch('save', {
+      ...form,
+      title: form.title || form.platform,
+      onComplete(ok) {
+        saveState = ok ? 'saved' : saveState === 'saving' ? 'unsaved' : saveState;
+      }
+    });
   }
 </script>
 

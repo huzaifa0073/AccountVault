@@ -183,7 +183,7 @@
     <div class="flex min-w-0 items-center gap-2">
       <div class="min-w-0">
         <h1 class="truncate text-[20px] font-semibold tracking-[-0.03em] text-ink">Notes</h1>
-        <p class="truncate text-[13px] text-mute">Sticky pads with Keep-style colors — local to this device.</p>
+        <p class="truncate text-[13px] text-mute">Sticky pads with Keep-style colors, local to this device.</p>
       </div>
     </div>
     <Button class="max-lg:hidden" on:click={createNote}>

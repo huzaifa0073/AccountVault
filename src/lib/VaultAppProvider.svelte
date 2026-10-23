@@ -17,6 +17,7 @@
     ACCOUNT_LIMIT_CHECKOUT_PLAN,
     isConfirmedFreeAtLimit
   } from '../app/session/account-limit.js';
+  import { canCallVaultTempMail } from './redesign/account-assistant/billing-gate.js';
   import {
     applyAppearanceToElement,
     DEFAULT_APPEARANCE,
@@ -356,6 +357,15 @@
       showAccountEditor = true;
     },
     onTempMailKeep: async (address, label = '') => {
+      if (
+        !canCallVaultTempMail({
+          billingReady: get(billingReadyStore),
+          billingStatusError: get(billingStatusErrorStore),
+          billing: get(billingStore)
+        })
+      ) {
+        return;
+      }
       const credentials = billingCredentialsFromSession({
         username: normalizedCloudUsername(),
         cloudAuthHash: get(sessionStore).cloudAuthHash

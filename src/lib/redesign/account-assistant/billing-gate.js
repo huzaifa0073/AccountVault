@@ -76,3 +76,12 @@ export function assistantPlanAccess(snap = {}) {
     code: 'billing_retry'
   };
 }
+
+/**
+ * Client gate for POST /api/mail/temp. Premium/Pro (and trialing) only, and
+ * only after billing has loaded successfully. Unknown or failed status must
+ * not call the inbox API. Minting stays opt-in at each call site.
+ */
+export function canCallVaultTempMail(snap = {}) {
+  return assistantPlanAccess(snap).canMint;
+}

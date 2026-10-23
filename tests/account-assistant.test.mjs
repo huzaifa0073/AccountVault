@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { assistantPlanAccess } from '../src/lib/redesign/account-assistant/billing-gate.js';
+import { assistantPlanAccess, canCallVaultTempMail } from '../src/lib/redesign/account-assistant/billing-gate.js';
 import {
   confirmSave,
   draftCanWatch,
@@ -36,8 +36,10 @@ import {
   mintPayload
 } from '../src/lib/redesign/account-assistant/mint.js';
 import {
+  accountsExcludingIds,
   recencyMs,
-  recentlyAddedAccounts
+  recentlyAddedAccounts,
+  recentlyAddedStrip
 } from '../src/lib/redesign/account-assistant/recently-added.js';
 import { officialSignupUrl } from '../src/lib/redesign/account-assistant/signup-links.js';
 import {
@@ -250,6 +252,10 @@ test('assistantPlanAccess only treats Free after billing loaded successfully', (
 
   assert.equal(assistantPlanAccess({ billingReady: true, billing: { plan: 'premium', status: 'trialing' } }).canMint, true);
   assert.equal(assistantPlanAccess({ billingReady: true, billing: { plan: 'pro', status: 'active' } }).canMint, true);
+  assert.equal(canCallVaultTempMail({ billingReady: false, billing: { plan: 'premium' } }), false);
+  assert.equal(canCallVaultTempMail({ billingReady: true, billingStatusError: 'down', billing: { plan: 'premium' } }), false);
+  assert.equal(canCallVaultTempMail({ billingReady: true, billing: { plan: 'free' } }), false);
+  assert.equal(canCallVaultTempMail({ billingReady: true, billing: { plan: 'premium' } }), true);
   const unknown = assistantPlanAccess({ billingReady: true, billing: { plan: 'mystery' } });
   assert.equal(unknown.mode, 'retry');
   assert.equal(unknown.showPaywall, false);
@@ -519,6 +525,19 @@ test('vault save uses the existing addAccount path', async () => {
   assert.match(cardUi, /draftSaveControl/);
   assert.match(cardUi, /disabled=\{saveControl\.disabled\}/);
   assert.equal(COPY.savedLabel, 'Saved');
+
+  const formPanel = read('src/lib/redesign/panels/AccountFormPanel.svelte');
+  const library = read('src/lib/redesign/screens/LibraryScreen.svelte');
+  assert.match(formPanel, /onComplete\(ok\)/);
+  assert.match(formPanel, /saveState = ok \? 'saved'/);
+  assert.doesNotMatch(
+    formPanel,
+    /saveState = 'saving';\s*dispatch\('save', \{ \.\.\.form, title: form\.title \|\| form\.platform \}\);\s*saveState = 'saved';/
+  );
+  assert.match(library, /function closeFormPanel\(\)/);
+  assert.match(library, /complete\(true\);/);
+  assert.match(library, /closeFormPanel\(\);/);
+  assert.match(library, /shellFormOpen = false;/);
 });
 
 test('recently added orders newest first and appears instantly from the same list', () => {
@@ -536,8 +555,24 @@ test('recently added orders newest first and appears instantly from the same lis
   );
   assert.ok(recencyMs(fresh) > recencyMs(older));
 
+  const five = ['a', 'b', 'c', 'd', 'e'].map((id, index) => ({
+    id,
+    createdAt: `2026-01-0${index + 1}T00:00:00.000Z`
+  }));
+  assert.equal(recentlyAddedStrip(five, { visibleCount: 5 }).length, 0);
+  assert.equal(recentlyAddedStrip([...five, { id: 'f', createdAt: '2026-02-01T00:00:00.000Z' }, { id: 'g', createdAt: '2026-03-01T00:00:00.000Z' }], { visibleCount: 7 }).length, 6);
+  const grid = accountsExcludingIds(five, new Set(['a', 'b']));
+  assert.deepEqual(grid.map((item) => item.id), ['c', 'd', 'e']);
+
   const library = read('src/lib/redesign/screens/LibraryScreen.svelte');
-  assert.match(library, /recentlyAddedAccounts\(vaultAccounts\)/);
+  assert.match(library, /showRecent = !favoritesView && !activeCategory && !activePlatform && !query/);
+  assert.match(library, /recentlyAddedStrip\(vaultAccounts/);
+  assert.match(library, /accountsExcludingIds\(filtered, recentIds\)/);
+  assert.match(library, /countLabel = `\$\{filtered\.length\}/);
+  assert.match(
+    library,
+    /heading = favoritesView[\s\S]*activeCategory[\s\S]*activePlatform[\s\S]*'Saved accounts'/
+  );
   assert.match(library, /markJustAdded|justAddedIds|highlightIds/);
   assert.match(library, /RecentlyAdded/);
   const recentUi = read('src/lib/redesign/account-assistant/RecentlyAdded.svelte');

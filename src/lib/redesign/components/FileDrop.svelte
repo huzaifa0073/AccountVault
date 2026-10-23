@@ -3,7 +3,7 @@
   import { IconPhoto, IconUpload } from '../icons.js';
 
   export let label = 'Upload picture';
-  export let hint = 'PNG, JPG, WEBP or SVG — resized for cloud sync';
+  export let hint = 'PNG, JPG, WEBP or SVG, resized for cloud sync';
   export let preview = '';
   export let accept = 'image/png,image/jpeg,image/webp,image/svg+xml';
 

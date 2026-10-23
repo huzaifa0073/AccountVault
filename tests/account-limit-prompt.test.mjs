@@ -230,8 +230,18 @@ test('adding an account at the Free limit opens the prompt instead of a bare err
   const form = read('../src/app/ui/add-account-form.js');
   const provider = read('../src/lib/VaultAppProvider.svelte');
   const billing = read('../src/app/session/billing.js');
+  const assistant = read('../src/lib/redesign/account-assistant/AccountAssistant.svelte');
+  const saveFn = assistant.slice(
+    assistant.indexOf('async function handleSave()'),
+    assistant.indexOf('async function handleMintInbox()')
+  );
   assert.match(library, /if \(atLimit\) \{\s*vault\.openUpgrade\('account_limit'\);/);
   assert.match(library, /accountLimitPromptOpen \|\| atLimit/);
+  assert.match(library, /if \(snap\.upgradeOpen && !snap\.accountLimitPromptOpen\) paywallOpen = true;/);
+  assert.match(library, /if \(snap\.accountLimitPromptOpen\) paywallOpen = false;/);
+  assert.match(saveFn, /accountLimitPromptOpen/);
+  assert.match(saveFn, /openUpgrade\?\.\('account_limit'\)/);
+  assert.doesNotMatch(saveFn, /openUpgrade\?\.\(\)/);
   assert.match(form, /openUpgrade\(ACCOUNT_LIMIT_UPGRADE_REASON\)/);
   assert.match(form, /isAccountLimitError\(error\)/);
   assert.match(form, /getAccounts\(\)\.filter\(\(account\) => account\?\.id !== newAccount\.id\)/);

@@ -415,7 +415,7 @@
                       <p
                         class="rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-paper-2)] px-3 py-2 text-[12px] text-mute"
                       >
-                        Using an uploaded image. It stays private in your encrypted vault — not shown as a
+                        Using an uploaded image. It stays private in your encrypted vault, not shown as a
                         raw link below.
                       </p>
                     {/if}

@@ -105,7 +105,7 @@
           <p class="eyebrow">Private by design</p>
           <h2>Your accounts. Encrypted on this device.</h2>
           <p>
-            A PIN-protected library for game logins, recovery codes, and notes — without sending secrets
+            A PIN-protected library for game logins, recovery codes, and notes, without sending secrets
             to the server in plaintext.
           </p>
         </div>

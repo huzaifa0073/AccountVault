@@ -1,6 +1,6 @@
 /**
  * Locked-preview copy and sample content for Premium-only app screens.
- * Display only — this module never talks to mail, phone, or Stripe APIs.
+ * Display only. This module never talks to mail, phone, or Stripe APIs.
  */
 import { PREMIUM_YEARLY_PRICE, PREMIUM_YEARLY_TRIAL_DAYS, formatMoney } from './pricing.js';
 
@@ -45,7 +45,7 @@ export function premiumPreviewFinePrint() {
 }
 
 export const PREMIUM_PREVIEW_BENEFITS = Object.freeze([
-  'A private temp inbox tied to your vault — not a public dump',
+  'A private temp inbox tied to your vault, not a public dump',
   `${PREMIUM_BURNER_MONTHLY} burner number each month for SMS verification`
 ]);
 
@@ -54,7 +54,7 @@ export const TEMP_MAIL_PREVIEW = Object.freeze({
   pageTitle: 'Temp inbox',
   pageSubtitle: 'Disposable inboxes for sign-ups and verification codes.',
   headline: 'See your private temp inbox',
-  body: 'Premium issues a private mailbox for this vault. Free does not include a LoginScout-issued inbox — you can still save any recovery email on an account card.'
+  body: 'Premium issues a private mailbox for this vault. Free does not include a LoginScout-issued inbox. You can still save any recovery email on an account card.'
 });
 
 export const BURNER_PREVIEW = Object.freeze({
@@ -100,7 +100,7 @@ export const TEMP_MAIL_PREVIEW_SAMPLE = Object.freeze({
     from: 'Steam Support <noreply@steampowered.com>',
     subject: 'Steam Guard code',
     code: '847291',
-    body: 'Use this code to sign in. LoginScout is showing an example message — this inbox is not real.'
+    body: 'Use this code to sign in. LoginScout is showing an example message. This inbox is not real.'
   })
 });
 

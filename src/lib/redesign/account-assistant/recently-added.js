@@ -20,3 +20,23 @@ export function recentlyAddedAccounts(accounts, { limit = RECENTLY_ADDED_LIMIT }
     .sort((a, b) => recencyMs(b) - recencyMs(a) || String(a.id).localeCompare(String(b.id)))
     .slice(0, Math.max(0, Number(limit) || RECENTLY_ADDED_LIMIT));
 }
+
+/**
+ * Recently-added strip for the library grid. Hidden when it would duplicate
+ * the whole visible list (e.g. 5 of 5 on Free).
+ * @param {any[]} accounts
+ * @param {{ visibleCount?: number, limit?: number }} [options]
+ */
+export function recentlyAddedStrip(accounts, { visibleCount, limit = RECENTLY_ADDED_LIMIT } = {}) {
+  const recent = recentlyAddedAccounts(accounts, { limit });
+  const total = Number(visibleCount);
+  if (!recent.length) return [];
+  if (Number.isFinite(total) && recent.length >= total) return [];
+  return recent;
+}
+
+/** Drop accounts already shown in the recently-added strip so each id appears once. */
+export function accountsExcludingIds(accounts, ids) {
+  if (!ids || typeof ids.has !== 'function' || ids.size === 0) return accounts || [];
+  return (accounts || []).filter((account) => account?.id && !ids.has(account.id));
+}

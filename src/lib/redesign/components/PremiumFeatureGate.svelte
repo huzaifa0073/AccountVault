@@ -131,7 +131,7 @@
               <div class="pp-sms">
                 <p class="pp-kicker">{burnerSample.status}</p>
                 <p class="pp-code">{burnerSample.code}</p>
-                <p><strong>{burnerSample.smsFrom}</strong> — {burnerSample.smsText}</p>
+                <p><strong>{burnerSample.smsFrom}</strong>: {burnerSample.smsText}</p>
               </div>
             </section>
             <section>

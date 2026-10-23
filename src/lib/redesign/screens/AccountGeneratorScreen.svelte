@@ -26,7 +26,7 @@
     {
       title: 'Create the account card',
       body: 'Add the platform, generate a password, and name the account so you can search it later.',
-      caption: 'Platform, username, and generate on the password field — the same controls as a new vault card.',
+      caption: 'Platform, username, and generate on the password field: the same controls as a new vault card.',
       annotation: 'Account card'
     },
     {
@@ -43,7 +43,7 @@
     },
     {
       title: 'Save everything together',
-      body: 'If the service offers authenticator setup, save the secret in LoginScout MFA. Put recovery codes in notes — that is how you avoid lockouts.',
+      body: 'If the service offers authenticator setup, save the secret in LoginScout MFA. Put recovery codes in notes. That is how you avoid lockouts.',
       caption: 'Username, private email, masked password, and MFA on one saved card.',
       annotation: 'Saved card'
     }

@@ -148,7 +148,9 @@
     } catch (err) {
       error = err?.message || COPY.limitPrompt;
       if (snap.atAccountLimit || /account limit/i.test(error)) {
-        vault.openUpgrade?.();
+        if (!get(vault.state)?.accountLimitPromptOpen) {
+          vault.openUpgrade?.('account_limit');
+        }
         vault.form?.set?.(blankForm());
       }
       push('assistant', { kind: 'text', text: error });
