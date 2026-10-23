@@ -565,9 +565,14 @@ test('recently added orders newest first and appears instantly from the same lis
   assert.deepEqual(grid.map((item) => item.id), ['c', 'd', 'e']);
 
   const library = read('src/lib/redesign/screens/LibraryScreen.svelte');
+  assert.match(library, /showRecent = !favoritesView && !activeCategory && !activePlatform && !query/);
   assert.match(library, /recentlyAddedStrip\(vaultAccounts/);
   assert.match(library, /accountsExcludingIds\(filtered, recentIds\)/);
   assert.match(library, /countLabel = `\$\{filtered\.length\}/);
+  assert.match(
+    library,
+    /heading = favoritesView[\s\S]*activeCategory[\s\S]*activePlatform[\s\S]*'Saved accounts'/
+  );
   assert.match(library, /markJustAdded|justAddedIds|highlightIds/);
   assert.match(library, /RecentlyAdded/);
   const recentUi = read('src/lib/redesign/account-assistant/RecentlyAdded.svelte');

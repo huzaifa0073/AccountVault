@@ -171,16 +171,22 @@
     const haystack = `${a.title} ${a.platform} ${a.email} ${a.username} ${a.displayName || ''} ${(a.tags || []).join(' ')}`.toLowerCase();
     return haystack.includes(query.toLowerCase());
   });
-  $: recentAccounts =
-    !query && !favoritesView && !activeCategory && !activePlatform
-      ? recentlyAddedStrip(vaultAccounts, { visibleCount: filtered.length }).map(toUiAccount)
-      : [];
+  // Only on the plain "All accounts" view: inside a filter or search it would list
+  // accounts that don't match what was picked.
+  $: showRecent = !favoritesView && !activeCategory && !activePlatform && !query;
+  $: recentAccounts = showRecent
+    ? recentlyAddedStrip(vaultAccounts, { visibleCount: filtered.length }).map(toUiAccount)
+    : [];
   $: recentIds = new Set(recentAccounts.map((account) => account.id));
   $: gridAccounts = recentAccounts.length ? accountsExcludingIds(filtered, recentIds) : filtered;
   $: visible =
     sort === 'name' ? [...gridAccounts].sort((a, b) => a.title.localeCompare(b.title)) : gridAccounts;
   $: highlightIds = $justAddedIds;
-  $: heading = favoritesView ? 'Favorites' : 'Saved accounts';
+  $: heading = favoritesView
+    ? 'Favorites'
+    : (activeCategory && categories.find((c) => c.id === activeCategory)?.label) ||
+      (activePlatform && platforms.find((p) => p.id === activePlatform)?.label) ||
+      'Saved accounts';
   // Phones swap the sidebar filters for one row of chips; one filter at a time.
   $: filterChips = [
     { key: 'all', label: 'All', href: '/app', count: vaultAccounts.length },

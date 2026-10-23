@@ -14,7 +14,8 @@ import robloxAccountHackedRobuxSpent from './roblox-account-hacked-robux-spent.j
 import recoverSteamAccountWithoutEmail from './recover-steam-account-without-email.js';
 import valorantAccountRecovery from './valorant-account-recovery.js';
 import minecraftAccountRecovery from './minecraft-account-recovery.js';
+import epicGames2faEmailNotSending from './epic-games-2fa-email-not-sending.js';
 
-export const contentPostSources = [minecraftAccountRecovery, valorantAccountRecovery, recoverSteamAccountWithoutEmail, robloxAccountHackedRobuxSpent, discordAccountHackedWith2faEnabled, fortniteEmailChangedToRamblerRu, epicGames2faLoop, steamGuardNotSendingCode, keepTrackOfGamingUsernamesAndPasswords];
+export const contentPostSources = [epicGames2faEmailNotSending, minecraftAccountRecovery, valorantAccountRecovery, recoverSteamAccountWithoutEmail, robloxAccountHackedRobuxSpent, discordAccountHackedWith2faEnabled, fortniteEmailChangedToRamblerRu, epicGames2faLoop, steamGuardNotSendingCode, keepTrackOfGamingUsernamesAndPasswords];
 
 export const contentPosts = contentPostSources.map(toBlogPost);
