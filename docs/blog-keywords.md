@@ -19,7 +19,7 @@ published, skipped (say why).
 | published 2026-10-21 (valorant-account-recovery) | valorant account recovery | Riot recovery paths and what to prepare | /how-to-recover-a-hacked-riot-account |
 | published 2026-10-22 (minecraft-account-recovery) | minecraft account recovery | Microsoft account migration pitfalls and recovery | /how-to-recover-a-hacked-minecraft-account |
 | published 2026-10-23 (epic-games-2fa-email-not-sending) | epic games 2fa email not sending | spam folders, typos, rate limits, and the fallback | /2fa-code-generator |
-| todo | how to make an alt account on discord with the same email | what Discord allows, and the clean way to run two accounts | /guides/organize-gaming-alt-accounts |
+| published 2026-10-24 (discord-alt-account-same-email) | how to make an alt account on discord with the same email | what Discord allows, and the clean way to run two accounts | /guides/organize-gaming-alt-accounts |
 | todo | fortnite account hacked and skins gone | what Epic can restore and how long it takes | /how-to-recover-a-hacked-epic-games-account |
 | todo | how to keep track of passwords safely | paper vs notes app vs vault, risks of each | /password-strength-checker |
 | todo | riot username vs riot id | which one you sign in with, and why mixing them up locks people out | /how-to-make-a-valorant-account |
