@@ -95,8 +95,9 @@
       overflow: hidden;
       overscroll-behavior-y: none;
     }
-    /* Room under the last item so Lilly's button never covers it. */
-    :global(.rd-app-shell > .rd-shell-main .overflow-y-auto::after),
+    /* Room under the last item so Lilly's button never covers it.
+       (Not in bottom sheets: Lilly steps aside while one is open.) */
+    :global(.rd-app-shell > .rd-shell-main .overflow-y-auto:not(.rd-slide-sheet-body)::after),
     :global(.rd-app-shell > .rd-shell-main .burner-scroll::after),
     :global(.rd-app-shell > .rd-shell-main .number-scroll::after),
     :global(.rd-app-shell > .rd-shell-main .tm-message-list-scroll::after) {

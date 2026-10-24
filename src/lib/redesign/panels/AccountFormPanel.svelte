@@ -62,6 +62,8 @@
   export let backdropClass = '';
   /** @type {'overlay' | 'docked'} */
   export let slideMode = 'overlay';
+  /** Phones: a compact bottom sheet instead of a full-screen form. */
+  $: compact = slideMode === 'overlay';
   /** @type {Record<string, any>} */
   export let account = null;
   /** Starting values for a new card, e.g. a password made in a free tool before signup. */
@@ -210,6 +212,9 @@
     error = '';
     resetTempMailSession();
   }
+
+  // One-tap picks for the platforms most people save, shown as logos above the search.
+  $: quickPicks = catalogPlatforms.filter((p) => p.name !== 'Other / Custom' && p.logoUrl).slice(0, 10);
 
   $: platformMatch = platformCatalog.find((p) => p.name === form.platform);
   $: detectedPlatform = form.platform ? resolvePlatform(form.platform) : null;
@@ -598,6 +603,7 @@
   {backdropClass}
   mode={slideMode}
   width="max-w-[460px]"
+  sheet={compact}
   title={heading}
   subtitle={mode === 'edit' ? 'Update the details saved in your vault.' : 'Save a login with everything you need to get back in.'}
   on:close={() => dispatch('close')}
@@ -612,16 +618,36 @@
     {/if}
   </svelte:fragment>
 
-  <div class="grid gap-4">
-    <div>
-      <Label forId="rd-form-platform" hint={detectedPlatform ? 'Recognised' : ''}>Game or platform</Label>
+  <!-- minmax(0, 1fr): the sideways logo row must not widen the form. -->
+  <div class="grid grid-cols-[minmax(0,1fr)] {compact ? 'gap-3' : 'gap-4'}">
+    <div class="min-w-0">
+      <Label forId="rd-form-platform" hint={detectedPlatform ? 'Recognised' : ''} class={compact ? 'sr-only' : ''}>Game or platform</Label>
+      {#if compact && mode === 'add'}
+        <div class="rd-quickpick" role="list" aria-label="Popular platforms">
+          {#each quickPicks as pick (pick.name)}
+            <button
+              type="button"
+              role="listitem"
+              class="rd-quickpick-item"
+              class:rd-quickpick-on={form.platform === pick.name}
+              aria-pressed={form.platform === pick.name}
+              on:click={() => onPlatform(pick.name)}
+            >
+              <span class="rd-quickpick-logo {platformLogoTileClass(pick.logoUrl, pick.name)}">
+                <img src={displayPlatformLogo(pick.logoUrl, pick.name)} alt="" loading="lazy" />
+              </span>
+              <span class="rd-quickpick-name">{pick.name}</span>
+            </button>
+          {/each}
+        </div>
+      {/if}
       <Combobox
         options={platformCatalog}
         value={form.platform}
         on:select={(e) => onPlatform(e.detail)}
         placeholder="Search games and platforms"
       />
-      {#if detectedPlatform}
+      {#if detectedPlatform && !(compact && mode === 'add' && !websiteEditing)}
         <div
           class="mt-2 flex min-w-0 items-center gap-2.5 rounded-[var(--radius-md)] border border-[var(--color-line)] bg-[var(--color-paper-2)] py-2 pl-2 pr-3"
           aria-live="polite"
@@ -654,7 +680,7 @@
             </button>
           {/if}
         </div>
-        {#if !websiteEditing}
+        {#if !websiteEditing && !compact}
           <p class="mt-1.5 text-[12px] text-mute">Shown as the logo and an Open link on this account.</p>
         {/if}
       {:else if showUnknownPlatformHint}
@@ -662,7 +688,7 @@
       {/if}
     </div>
 
-    {#if !detectedPlatform || websiteEditing}
+    {#if (!detectedPlatform && (!compact || form.platform)) || websiteEditing}
       <div>
         <Label forId="rd-form-website" hint="Optional">Where do you sign in?</Label>
         <div class="flex items-center gap-2.5">
@@ -710,12 +736,12 @@
     {/if}
 
     <div>
-      <Label forId="rd-form-email">Email</Label>
+      <Label forId="rd-form-email" class={compact ? 'sr-only' : ''}>Email</Label>
       <div class="flex gap-2">
         <Input
           id="rd-form-email"
           class="flex-1"
-          placeholder="account@gmail.com"
+          placeholder={compact ? 'Email' : 'account@gmail.com'}
           bind:value={form.email}
           disabled={useTempMail}
           on:input={touch}
@@ -742,10 +768,12 @@
         class="mt-2.5"
         bind:checked={useTempMail}
         disabled={tempMailBusy}
-        label="Use a temp mail address"
-        detail={paidPlan
-          ? 'Create a disposable inbox and save it with this account.'
-          : 'Premium is required to issue a LoginScout disposable inbox.'}
+        label={compact && !paidPlan ? 'Use a temp mail address (Premium)' : 'Use a temp mail address'}
+        detail={compact
+          ? ''
+          : paidPlan
+            ? 'Create a disposable inbox and save it with this account.'
+            : 'Premium is required to issue a LoginScout disposable inbox.'}
         on:change={(e) => onTempMailChange(Boolean(e.detail))}
       />
       {#if useTempMail || tempMailError}
@@ -799,22 +827,31 @@
     </div>
 
     <div>
-      <Label forId="rd-form-password" hint="Stored encrypted">Password</Label>
+      <Label forId="rd-form-password" hint="Stored encrypted" class={compact ? 'sr-only' : ''}>Password</Label>
       <!-- new-password: Chrome ignores "off" on password boxes and would treat this as a sign-in form,
            opening its "Use saved password?" sheet over the keyboard when Email is tapped. -->
       <PasswordField id="rd-form-password" autocomplete="new-password" bind:value={form.password} on:input={touch} />
     </div>
 
-    <Field
-      id="rd-form-username"
-      label="Username or ID"
-      hint="Optional"
-      placeholder="e.g. PlayerOne"
-      bind:value={form.username}
-      on:input={touch}
-    />
+    {#if compact}
+      <div>
+        <Label forId="rd-form-username" class="sr-only">Username or ID (optional)</Label>
+        <Input id="rd-form-username" placeholder="Username or ID (optional)" bind:value={form.username} on:input={touch} />
+      </div>
+    {:else}
+      <Field
+        id="rd-form-username"
+        label="Username or ID"
+        hint="Optional"
+        placeholder="e.g. PlayerOne"
+        bind:value={form.username}
+        on:input={touch}
+      />
+    {/if}
 
-    <div class="grid gap-4 sm:grid-cols-2">
+    <!-- Phones: Gaming / Active are good defaults, so these wait under "More details". -->
+    {#if !compact || detail === 'advanced'}
+    <div class="grid {compact ? 'grid-cols-2 gap-3' : 'gap-4 sm:grid-cols-2'}">
       <div>
         <Label>Category</Label>
         <Select options={categoryOptions} bind:value={form.category} ariaLabel="Account category" />
@@ -824,6 +861,7 @@
         <Select options={statusOptions} bind:value={form.status} ariaLabel="Account status" />
       </div>
     </div>
+    {/if}
 
     {#if detail === 'advanced'}
       <div>
@@ -946,7 +984,7 @@
         on:click={() => (detail = 'advanced')}
       >
         <IconPlus size={15} stroke={1.8} />
-        Add tags, linked accounts, quick links, recovery, and notes
+        {compact ? 'More details (tags, notes, recovery…)' : 'Add tags, linked accounts, quick links, recovery, and notes'}
       </button>
     {/if}
 
@@ -970,7 +1008,72 @@
         {/if}
         {saveLabel}
       </Button>
-      <Button variant="secondary" on:click={() => dispatch('close')}>Cancel</Button>
+      {#if !compact}
+        <Button variant="secondary" on:click={() => dispatch('close')}>Cancel</Button>
+      {/if}
     </div>
   </svelte:fragment>
 </SlideOver>
+
+<style>
+  /* Phones: a row of popular platform logos, one tap to pick. */
+  .rd-quickpick {
+    display: flex;
+    gap: 8px;
+    margin: 0 -20px 2px;
+    padding: 2px 20px 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: 20px;
+  }
+  .rd-quickpick::-webkit-scrollbar {
+    display: none;
+  }
+  .rd-quickpick-item {
+    display: flex;
+    flex-shrink: 0;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    width: 62px;
+    scroll-snap-align: start;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 120ms ease;
+  }
+  .rd-quickpick-item:active {
+    transform: scale(0.95);
+  }
+  .rd-quickpick-logo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 50px;
+    height: 50px;
+    overflow: hidden;
+    border-radius: 15px;
+    border: 1px solid var(--color-line);
+    transition: box-shadow 150ms ease, border-color 150ms ease;
+  }
+  .rd-quickpick-logo img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  .rd-quickpick-name {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 11px;
+    color: var(--color-mute);
+  }
+  .rd-quickpick-on .rd-quickpick-logo {
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 2px var(--color-accent);
+  }
+  .rd-quickpick-on .rd-quickpick-name {
+    color: var(--color-ink);
+    font-weight: 600;
+  }
+</style>
