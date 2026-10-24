@@ -85,9 +85,14 @@
       display: none;
     }
     /* No pull-to-refresh inside the vault: pulling a list down past the top would
-       reload the page (and can lock the vault), which an app never does. */
+       reload the page (and can lock the vault), which an app never does.
+       The page itself never scrolls either, only the lists inside it. 100dvh can be
+       a fraction of a pixel taller than the screen, and a swipe that scrolls the page
+       by that much makes Chrome slide its bottom bar away, which stretches the page
+       under Android's gesture bar and hides the tab bar's labels. */
     :global(html:has(.rd-app-shell)),
     :global(body:has(.rd-app-shell)) {
+      overflow: hidden;
       overscroll-behavior-y: none;
     }
     /* Room under the last item so Lilly's button never covers it. */
