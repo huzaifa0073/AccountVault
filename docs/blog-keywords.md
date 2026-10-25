@@ -1,6 +1,6 @@
 # Blog keyword backlog
 
-Real searches from Google autocomplete (2026-10-15). Rows added 2026-10-21 came from
+Real searches from Google autocomplete (2026-10-15). Rows added 2026-10-21 and 2026-10-25 came from
 WebSearch result titles and questions, because the sandbox blocked the autocomplete endpoint. The blog routine takes the
 top `todo` row each run (see docs/blog-autopilot.md). Statuses: todo, writing,
 published, skipped (say why).
@@ -20,7 +20,7 @@ published, skipped (say why).
 | published 2026-10-22 (minecraft-account-recovery) | minecraft account recovery | Microsoft account migration pitfalls and recovery | /how-to-recover-a-hacked-minecraft-account |
 | published 2026-10-23 (epic-games-2fa-email-not-sending) | epic games 2fa email not sending | spam folders, typos, rate limits, and the fallback | /2fa-code-generator |
 | published 2026-10-24 (discord-alt-account-same-email) | how to make an alt account on discord with the same email | what Discord allows, and the clean way to run two accounts | /guides/organize-gaming-alt-accounts |
-| todo | fortnite account hacked and skins gone | what Epic can restore and how long it takes | /how-to-recover-a-hacked-epic-games-account |
+| published 2026-10-25 (fortnite-account-hacked-skins-gone) | fortnite account hacked and skins gone | what Epic can restore and how long it takes | /how-to-recover-a-hacked-epic-games-account |
 | todo | how to keep track of passwords safely | paper vs notes app vs vault, risks of each | /password-strength-checker |
 | todo | riot username vs riot id | which one you sign in with, and why mixing them up locks people out | /how-to-make-a-valorant-account |
 | todo | battle.net authenticator lost phone | Blizzard recovery when the authenticator phone is gone | /how-to-recover-a-hacked-battle-net-account |
@@ -28,3 +28,6 @@ published, skipped (say why).
 | todo | xbox account recovery form | filling in Microsoft's recovery form so it actually succeeds | /how-to-recover-a-hacked-xbox-account |
 | todo | nintendo account 2 step verification lost phone | backup codes and what Nintendo support can do | /how-to-recover-a-hacked-nintendo-account |
 | todo | psn account locked | why PlayStation locks accounts and the official unlock path | /how-to-recover-a-hacked-playstation-account |
+| todo | how to unlink epic account from console | what unlinking does to skins and progress, and the once-a-year linking restriction | /how-to-recover-a-hacked-epic-games-account |
+| todo | steam account locked out | temporary login lockouts vs a Support lock, and the official way back in | /how-to-recover-a-hacked-steam-account |
+| todo | roblox 2 step verification code not sending | email vs authenticator codes, spam folders, and backup codes | /how-to-recover-a-hacked-roblox-account |
