@@ -21,9 +21,9 @@ published, skipped (say why).
 | published 2026-10-23 (epic-games-2fa-email-not-sending) | epic games 2fa email not sending | spam folders, typos, rate limits, and the fallback | /2fa-code-generator |
 | published 2026-10-24 (discord-alt-account-same-email) | how to make an alt account on discord with the same email | what Discord allows, and the clean way to run two accounts | /guides/organize-gaming-alt-accounts |
 | published 2026-10-25 (fortnite-account-hacked-skins-gone) | fortnite account hacked and skins gone | what Epic can restore and how long it takes | /how-to-recover-a-hacked-epic-games-account |
-| todo | how to keep track of passwords safely | paper vs notes app vs vault, risks of each | /password-strength-checker |
-| todo | riot username vs riot id | which one you sign in with, and why mixing them up locks people out | /how-to-make-a-valorant-account |
-| todo | battle.net authenticator lost phone | Blizzard recovery when the authenticator phone is gone | /how-to-recover-a-hacked-battle-net-account |
+| skipped (2026-10-26: same intent as the published keep-track-of-gaming-usernames-and-passwords post, which already compares paper, notes apps and vaults) | how to keep track of passwords safely | paper vs notes app vs vault, risks of each | /password-strength-checker |
+| skipped (2026-10-26: already answered by valorant-account-recovery and /how-to-make-a-valorant-account) | riot username vs riot id | which one you sign in with, and why mixing them up locks people out | /how-to-make-a-valorant-account |
+| published 2026-10-26 (battle-net-authenticator-lost-phone) | battle.net authenticator lost phone | Blizzard recovery when the authenticator phone is gone | /how-to-recover-a-hacked-battle-net-account |
 | todo | ea account hacked email changed | what EA support asks for when the email was swapped | /how-to-recover-a-hacked-ea-account |
 | todo | xbox account recovery form | filling in Microsoft's recovery form so it actually succeeds | /how-to-recover-a-hacked-xbox-account |
 | todo | nintendo account 2 step verification lost phone | backup codes and what Nintendo support can do | /how-to-recover-a-hacked-nintendo-account |
