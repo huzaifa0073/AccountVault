@@ -7,7 +7,7 @@
   import { goto } from '$app/navigation';
   import { browser } from '$app/environment';
   import LogRocket from 'logrocket';
-  import { identifyVaultUser, resetLogRocketSession } from './logrocket.js';
+  import { resetLogRocketSession } from './logrocket.js';
   import { LOGROCKET_APP_ID, logRocketOptions } from './logrocket-privacy.js';
   import LogoMark from './redesign/components/LogoMark.svelte';
   import AccountLimitDialog from './redesign/panels/AccountLimitDialog.svelte';
@@ -177,7 +177,6 @@
     refreshVaultFromCloud,
     exportEncryptedBackup,
     importEncryptedBackup,
-    syncAuthLogRocketUser,
     initFromStorage,
     setAppBooting,
     setAuthError,
@@ -598,13 +597,6 @@
   });
   $: cloudBackupSummary = summarizeCloudBackup(syncStatus);
 
-  $: if (isUnlocked && normalizedCloudUsername()) {
-    identifyVaultUser(normalizedCloudUsername(), {
-      name: currentProfileName,
-      email: accessEmail || undefined,
-      accountType: accessEmail ? 'google' : 'username'
-    });
-  }
   $: filteredAccounts = filterAccounts({
     accounts,
     search,
@@ -1200,7 +1192,6 @@
     exportEncryptedBackup,
     importEncryptedBackup,
     mergeImportedAccounts,
-    syncAuthLogRocketUser,
     setVaultMode,
     setForceCloudUnlock,
     setAuthError,
