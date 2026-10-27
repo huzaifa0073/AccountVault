@@ -47,8 +47,28 @@ public class LauncherActivity
         // Get the original launch Url.
         Uri uri = super.getLaunchingUrl();
 
-        
+        return withAppSource(uri);
+    }
 
-        return uri;
+    /** Must match ANDROID_APP_SOURCE in src/app/onboarding-route.js. */
+    static final String APP_SOURCE = "android";
+
+    /**
+     * Adds source=android to every launch URL, links opened from other apps included
+     * (Gmail, Discord, ...), which open the exact page, for example /pricing. The site
+     * then always knows it is inside the app and hides buying and prices (Google Play
+     * rules), without relying on Chrome passing the app as the referrer.
+     */
+    static Uri withAppSource(Uri uri) {
+        if (uri == null || uri.isOpaque()) return uri;
+        if (APP_SOURCE.equals(uri.getQueryParameter("source"))) return uri;
+        Uri.Builder builder = uri.buildUpon().clearQuery();
+        for (String name : uri.getQueryParameterNames()) {
+            if ("source".equals(name)) continue;
+            for (String value : uri.getQueryParameters(name)) {
+                builder.appendQueryParameter(name, value);
+            }
+        }
+        return builder.appendQueryParameter("source", APP_SOURCE).build();
     }
 }

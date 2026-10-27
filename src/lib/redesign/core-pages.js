@@ -54,7 +54,7 @@ export const corePages = {
       },
       {
         title: 'Turn on extra tools when you need them',
-        body: 'Use MFA for logins that already have TOTP. Upgrade to Premium if you need a larger library, cloud sync, a private temp mailbox, or burner numbers.'
+        body: 'Use MFA for logins that already have TOTP. Upgrade to Premium if you need a larger library, a private temp mailbox, or burner numbers.'
       }
     ],
     sections: [
@@ -112,9 +112,9 @@ export const corePages = {
     title: 'How LoginScout works: create a vault, save logins, unlock on this device',
     metaTitle: 'How LoginScout works: create a vault and save logins',
     description:
-      'Create a PIN-protected vault, add gaming and service logins, then search them later. Optional Premium sync stores ciphertext. There is no PIN reset inbox.',
+      'Create a PIN-protected vault, add gaming and service logins, then search them later. The vault is encrypted on your device before it syncs. There is no PIN reset inbox.',
     lede:
-      'LoginScout is a browser vault you unlock locally. You add accounts you own. You search them when you need them. Cloud sync, when you turn it on, moves encrypted data — not a readable password list.',
+      'LoginScout is a browser vault you unlock locally. You add accounts you own. You search them when you need them. Your vault is encrypted on your device with AES-256-GCM before it is saved to your account.',
     primaryCta: 'Create a free vault',
     primaryHref: '/signup',
     secondaryCta: 'Security details',
@@ -128,20 +128,20 @@ export const corePages = {
     benefitsHeading: 'The loop',
     howTo: {
       name: 'How LoginScout works',
-      description: 'Create a vault, store logins with notes and MFA, unlock on this device, optionally sync ciphertext.'
+      description: 'Create a vault, store logins with notes and MFA, unlock on this device, and sync the encrypted vault.'
     },
     benefits: [
       {
         title: 'Unlock on the device in front of you',
-        body: 'Username and PIN vaults derive a key in the browser. We cannot read a PIN-protected vault, and we cannot reset a forgotten PIN.'
+        body: 'Username and PIN vaults derive a key from your PIN in the browser, then encrypt the vault with AES-256-GCM. We do not reset forgotten PINs.'
       },
       {
         title: 'Google convenience mode is different',
         body: 'If you sign in with Google convenience mode, we store a vault key and release it only to your authenticated Google session on this site. That mode is not zero-knowledge. Privacy Policy has the exact wording.'
       },
       {
-        title: 'Premium sync is ciphertext',
-        body: 'Encrypted cloud sync, when enabled on a paid plan, stores the encrypted blob — not your unlocked password list.'
+        title: 'Sync stores the encrypted vault',
+        body: 'Every vault, free or paid, is saved to your account in encrypted form so it can sync. 2FA codes and quick notes are saved only on this device.'
       },
       {
         title: 'You bring the accounts',
@@ -163,14 +163,14 @@ export const corePages = {
       },
       {
         title: 'Export a backup before you change devices',
-        body: 'Import restores the encrypted package. You unlock with the same PIN. If you forget the PIN, there is no backdoor.'
+        body: 'Import restores the encrypted package. You unlock with the same PIN. If you forget the PIN, we do not reset it.'
       }
     ],
     sections: [
       {
         heading: 'Free vs Premium in this flow',
         paragraphs: [
-          'Free: up to five accounts, local encryption, notes and authenticator codes, recovery email stored on each card, encrypted backups. Premium: up to 100 accounts, encrypted cloud sync, a private vault-tied disposable inbox, quick links, and burner numbers via 5sim with a monthly quota.',
+          'Free: up to five accounts, local encryption, encrypted cloud sync, quick links, notes and authenticator codes, recovery email stored on each card, encrypted backups. Premium: up to 100 accounts, a private vault-tied disposable inbox, and burner numbers via 5sim with a monthly quota.',
           'Prices are on the pricing page. Features and limits can change; Terms says so explicitly.'
         ],
         links: [
@@ -183,7 +183,7 @@ export const corePages = {
       {
         question: 'Where is my data stored?',
         answer:
-          'PIN vaults encrypt in the browser before storage. Optional cloud sync stores ciphertext. Google convenience mode stores a vault key for that Google session. See Privacy and Security.'
+          'Your vault is encrypted on your device with AES-256-GCM, then saved to your account on our servers so it can sync. Google convenience mode also stores a vault key for that Google session. 2FA codes and quick notes are saved only on this device. See Privacy and Security.'
       },
       {
         question: 'Can support recover my PIN?',
@@ -212,7 +212,7 @@ export const corePages = {
   security: {
     path: '/security',
     kicker: 'Security',
-    title: 'LoginScout security: on-device encryption, PIN unlock, and what we cannot read',
+    title: 'LoginScout security: on-device encryption, PIN unlock, and its limits',
     metaTitle: 'Security and encryption | LoginScout',
     description:
       'How LoginScout encrypts vault contents in the browser, what Google convenience mode changes, and which claims we do not make. No invented certifications.',
@@ -232,20 +232,20 @@ export const corePages = {
     stepsHeading: 'How the vault is protected',
     steps: [
       {
-        title: 'Vault items encrypt in the browser',
-        body: 'Logins, notes, MFA secrets, and other vault items are encrypted before they are stored. We cannot read a PIN-protected vault.'
+        title: 'Vault items encrypt on your device',
+        body: 'Your vault (logins, card notes, recovery details, and profile) is encrypted on your device with AES-256-GCM before it is saved to your account.'
       },
       {
-        title: 'Your PIN stays in the browser',
-        body: 'For username and PIN vaults, the PIN never leaves the browser. There is no PIN-reset email.'
+        title: 'A 4-digit PIN has limits',
+        body: 'To sign you in, we store a check value made from your username and PIN. A 4-digit PIN is short, so someone with our database could guess it. There is no PIN-reset email.'
       },
       {
-        title: 'Cloud sync is optional ciphertext',
-        body: 'When Premium sync is on, the encrypted blob can be stored for that account. Unlocked contents are not uploaded as a readable list.'
+        title: 'Every vault syncs encrypted',
+        body: 'Free and paid vaults are saved to your account in encrypted form so they can sync. 2FA codes and quick notes are not in the vault; they are saved only on this device.'
       },
       {
         title: 'Google convenience mode is not zero-knowledge',
-        body: 'We store a random vault key and release it only to your authenticated Google session on this site. Use a PIN vault if you need the stricter model.'
+        body: 'We store a random vault key and release it only to your authenticated Google session on this site.'
       }
     ],
     benefits: [
@@ -283,7 +283,7 @@ export const corePages = {
       {
         question: 'Is LoginScout zero-knowledge?',
         answer:
-          'PIN-protected vaults are encrypted in the browser and we cannot read them. Google convenience mode stores a vault key for that Google session, so it is not zero-knowledge. Say which mode you use before calling the product “zero-knowledge.”'
+          'No. Vaults are encrypted on your device before they are saved, but we store a check value made from your username and 4-digit PIN, and Google convenience mode stores a vault key on our servers. So neither mode is zero-knowledge.'
       },
       {
         question: 'Do you have a bug bounty?',
@@ -339,7 +339,7 @@ export const corePages = {
       },
       {
         title: 'Premium',
-        body: '$4.99 per month or $49 per year as shown on the pricing page. Yearly billing currently advertises a 3-day free trial. Up to 100 accounts, encrypted cloud sync, private temp mailbox, quick links, burner SMS quota via 5sim.'
+        body: '$4.99 per month or $49 per year as shown on the pricing page. Yearly billing currently advertises a 3-day free trial. Up to 100 accounts, private temp mailbox, burner SMS quota via 5sim.'
       },
       {
         title: 'Account generator?',
@@ -367,7 +367,10 @@ export const corePages = {
       {
         question: 'What is LoginScout?',
         answer:
-          'LoginScout is a private library for gaming and service logins. It stores accounts on your device with encryption, and optional Premium tools add temporary email, burner numbers, and a larger library.'
+          'LoginScout is a private library for gaming and service logins. It stores accounts on your device with encryption, and optional Premium tools add temporary email, burner numbers, and a larger library.',
+        /** Android app (Google Play): burner numbers are not in the app. */
+        appAnswer:
+          'LoginScout is a private library for gaming and service logins. It stores accounts on your device with encryption, and optional Premium tools add temporary email and a larger library.'
       },
       {
         question: 'I searched “login scout” — is this Scouts Canada?',
@@ -382,22 +385,28 @@ export const corePages = {
       {
         question: 'Is temp mail on the free plan?',
         answer:
-          'No. A LoginScout-issued disposable inbox and burner numbers are Premium. The free vault still stores logins, notes, authenticator codes, and the recovery email you put on each library card.'
+          'No. A LoginScout-issued disposable inbox and burner numbers are Premium. The free vault still stores logins, notes, authenticator codes, and the recovery email you put on each library card.',
+        appAnswer:
+          'No. A LoginScout-issued disposable inbox is Premium. The free vault still stores logins, notes, authenticator codes, and the recovery email you put on each library card.'
       },
       {
         question: 'Can I get a burner number for SMS verification?',
         answer:
-          'Premium includes a monthly burner-number quota for SMS codes through 5sim. Numbers are short-lived verification lines, not a personal phone plan, and they are meant for accounts you own.'
+          'Premium includes a monthly burner-number quota for SMS codes through 5sim. Numbers are short-lived verification lines, not a personal phone plan, and they are meant for accounts you own.',
+        /** Android app: burner numbers are not in the app, so this question is left out. */
+        appHidden: true
       },
       {
         question: 'Is LoginScout an account generator?',
         answer:
-          'It is a signup kit and a vault — passwords, temp email, optional SMS, and storage — not a shop that generates or sells Steam, Fortnite, or streaming accounts.'
+          'It is a signup kit and a vault — passwords, temp email, optional SMS, and storage — not a shop that generates or sells Steam, Fortnite, or streaming accounts.',
+        appAnswer:
+          'It is a signup kit and a vault — passwords, temp email, and storage — not a shop that generates or sells Steam, Fortnite, or streaming accounts.'
       },
       {
         question: 'Is my vault encrypted?',
         answer:
-          'Username and PIN vaults are encrypted in the browser before they are stored. Optional cloud sync stores ciphertext. Google convenience mode is not zero-knowledge; it keeps a vault key for that Google session.'
+          'Yes. Your vault is encrypted on your device with AES-256-GCM before it is saved to your account. It is not zero-knowledge: a 4-digit PIN can be guessed by someone with our database, and Google convenience mode keeps a vault key for that Google session. 2FA codes and quick notes are saved only on this device.'
       },
       {
         question: 'Does LoginScout auto-fill Steam or the browser?',
@@ -405,12 +414,15 @@ export const corePages = {
       },
       {
         question: 'Where is LoginScout based?',
-        answer: 'LoginScout is made in Texas, USA. Contact: hello@loginscout.com and Instagram @login_scout.'
+        answer: 'LoginScout is made in Toronto, Canada. Contact: hello@loginscout.com and Instagram @login_scout.'
       },
       {
         question: 'Is LoginScout the same as Proton Hide my email or Guerrilla Mail?',
         answer:
-          'No. Proton Pass hide-my-email aliases typically forward into Proton Mail. Guerrilla Mail and Temp-Mail.org are public dumps. LoginScout Premium issues a private vault-tied inbox; Free only stores the address you type. See the Proton Pass and public temp-mail compare pages.'
+          'No. Proton Pass hide-my-email aliases typically forward into Proton Mail. Guerrilla Mail and Temp-Mail.org are public dumps. LoginScout Premium issues a private vault-tied inbox; Free only stores the address you type. See the Proton Pass and public temp-mail compare pages.',
+        /** Android app: the compare pages are not in the app. */
+        appAnswer:
+          'No. Proton Pass hide-my-email aliases typically forward into Proton Mail. Guerrilla Mail and Temp-Mail.org are public dumps. LoginScout Premium issues a private vault-tied inbox; Free only stores the address you type.'
       }
     ],
     related: [
@@ -517,10 +529,10 @@ export const corePages = {
   authenticator: {
     path: '/authenticator',
     kicker: 'Authenticator',
-    title: 'Authenticator codes in LoginScout: TOTP next to the login',
+    title: 'Authenticator codes in LoginScout: TOTP in the same app',
     metaTitle: 'Authenticator and TOTP codes | LoginScout',
     description:
-      'Keep TOTP authenticator codes in the same LoginScout vault as the password. Import otpauth secrets, verify codes, and store recovery codes in notes.',
+      'Keep TOTP authenticator codes in the same app as your logins. Codes in the 2FA tab are saved only on this device. Store recovery codes in card notes.',
     lede:
       'LoginScout MFA is for secrets you import. It is not Google Authenticator as a downloadable mobile OS app, and it will not log you into Steam by itself.',
     primaryCta: 'Create a free vault',
@@ -536,12 +548,12 @@ export const corePages = {
     ],
     howTo: {
       name: 'How to move authenticator codes into LoginScout',
-      description: 'Export otpauth secrets, import them, match codes, then retire the old app.'
+      description: 'Export otpauth secrets, import them, match codes, and keep a copy.'
     },
-    benefitsHeading: 'Why keep TOTP in the vault',
+    benefitsHeading: 'Why keep TOTP in LoginScout',
     benefits: [
       {
-        title: 'The code sits on the same card',
+        title: 'Codes in the same app',
         body: 'You are not hunting a second app named something you forgot while the login is in a spreadsheet.'
       },
       {
@@ -567,8 +579,8 @@ export const corePages = {
         body: 'Paste otpauth URIs or use a JSON export. Name each entry so search works.'
       },
       {
-        title: 'Match codes, then retire the old app',
-        body: 'One source of truth beats two half-updated lists.'
+        title: 'Match codes, and keep a copy',
+        body: '2FA codes are saved only on this device and are not in your vault backup. Use Export in the 2FA tab, or keep your old app, before you rely on LoginScout alone.'
       }
     ],
     sections: [

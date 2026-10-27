@@ -5,6 +5,7 @@
   import { get } from 'svelte/store';
   import { fly } from 'svelte/transition';
   import { trackProductEvent } from '$lib/logrocket.js';
+  import { androidApp, isAndroidApp } from '../../../app/android-app-mode.js';
   import { IconX } from '../icons.js';
   import { backLayer, isCompactScreen } from '../back-layers.js';
   import ChatComposer from '../chat/ChatComposer.svelte';
@@ -92,7 +93,9 @@
         : context.zone === 'dashboard'
           ? 'Need help adding or managing accounts?'
         : context.zone === 'settings'
-          ? 'Need help with billing, PIN, or vault settings?'
+          ? $androidApp
+            ? 'Need help with your PIN or vault settings?'
+            : 'Need help with billing, PIN, or vault settings?'
         : context.zone === 'onboarding'
           ? 'Want a quick walkthrough of setup?'
             : 'Not sure where to start? I can point you in the right direction.';
@@ -328,7 +331,11 @@
     const snap = get(vault.state) || {};
     if (snap.atAccountLimit) {
       vault.openUpgrade?.('account_limit');
-      await addMessage(createMessage('assistant', 'Your vault is at its account limit. Open Plans to add more room.'), true);
+      // The Android app shows no plans (Google Play rules).
+      const limitText = isAndroidApp()
+        ? 'Your vault is at its account limit.'
+        : 'Your vault is at its account limit. Open Plans to add more room.';
+      await addMessage(createMessage('assistant', limitText), true);
       return;
     }
     clearAccountDraft();

@@ -4,6 +4,7 @@
   import CopyButton from '../components/CopyButton.svelte';
   import { COPY, verifyDomainNote } from './copy.js';
   import { verificationOpenPlan } from './verify-link.js';
+  import { androidApp } from '../../../app/android-app-mode.js';
 
   /** @type {'locked' | 'offer' | 'watching' | 'found' | 'timeout' | 'error'} */
   export let phase = 'offer';
@@ -23,7 +24,14 @@
 </script>
 
 <article class="aa-watch" aria-label="Watch for confirmation">
-  {#if phase === 'locked'}
+  {#if phase === 'locked' && $androidApp}
+    <!-- Android app (Google Play): no trial, price, or checkout button. -->
+    <div class="aa-lock" data-assistant-lock="E001">
+      <p class="sr-only">{COPY.lockedControl}</p>
+      <p class="aa-kicker">Watch for my code</p>
+      <p>{COPY.appWatchLocked}</p>
+    </div>
+  {:else if phase === 'locked'}
     <div class="aa-lock" data-assistant-lock="E001">
       <p class="sr-only">{COPY.lockedControl}</p>
       <p class="aa-kicker">Watch for my code</p>

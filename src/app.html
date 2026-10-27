@@ -56,6 +56,8 @@
       html[data-theme='light'] { color-scheme: light; }
       body { background: #040b01; color: #f3faee; }
       html[data-theme='light'] body { background: #f6f8f6; color: #122018; }
+      /* Android app: the HTML is the website version until the app's scripts run. Hidden until then. */
+      html.android-app:not(.android-app-ready) body { visibility: hidden; }
     </style>
     <link rel="icon" href="%sveltekit.assets%/favicon.ico" sizes="48x48" />
     <link rel="icon" type="image/png" sizes="32x32" href="%sveltekit.assets%/favicon-32.png" />
@@ -64,7 +66,43 @@
     <link rel="icon" type="image/png" sizes="192x192" href="%sveltekit.assets%/favicon-192.png" />
     <link rel="apple-touch-icon" href="%sveltekit.assets%/apple-touch-icon.png" />
     <link rel="manifest" href="%sveltekit.assets%/site.webmanifest" />
-    <script src="https://analytics.ahrefs.com/analytics.js" data-key="x870UWDOgSgB/TyOrl02mQ" async></script>
+    <script>
+      // Ahrefs analytics, skipped inside the Android app. Same check as
+      // src/app/android-app-mode.js (?source=android, the app as referrer, or this tab already marked).
+      (() => {
+        const KEY = 'loginscout.android-app.v1';
+        let fromApp =
+          new URLSearchParams(location.search).get('source') === 'android' ||
+          document.referrer.startsWith('android-app://com.loginscout.app');
+        try {
+          if (sessionStorage.getItem(KEY) === '1') fromApp = true;
+          else if (fromApp) sessionStorage.setItem(KEY, '1');
+        } catch {
+          /* Blocked storage: the URL and referrer still decide. */
+        }
+        if (fromApp) {
+          // The page HTML is the website version (links to pricing and burner numbers). Keep it
+          // hidden until src/routes/+layout.svelte has drawn the app version and adds
+          // android-app-ready. If the scripts never load, show it anyway after 10 seconds.
+          const root = document.documentElement;
+          root.classList.add('android-app');
+          setTimeout(() => root.classList.add('android-app-ready'), 10000);
+          // Pages that sell or show prices are not part of the app (Google Play rules): open the
+          // vault before they show. Same lists as androidAppRedirect in src/app/android-app-mode.js.
+          const path = location.pathname.replace(/\/+$/, '') || '/';
+          const under = (base) => path === base || path.startsWith(base + '/');
+          const openPages = ['/privacy', '/terms', '/contact', '/delete-account', '/help', '/faq'];
+          const vaultPages = ['/app', '/login', '/signup', '/onboarding', '/admin'];
+          if (under('/app/burner') || (!vaultPages.some(under) && !openPages.includes(path))) location.replace('/app');
+          return;
+        }
+        const script = document.createElement('script');
+        script.src = 'https://analytics.ahrefs.com/analytics.js';
+        script.dataset.key = 'x870UWDOgSgB/TyOrl02mQ';
+        script.async = true;
+        document.head.appendChild(script);
+      })();
+    </script>
     %sveltekit.head%
   </head>
   <body data-sveltekit-preload-data="hover" style="margin:0;min-height:100dvh">

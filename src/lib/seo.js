@@ -4,7 +4,7 @@ export const SITE_NAME = 'LoginScout';
 export const DEFAULT_TITLE =
   'LoginScout | Account Login Vault (Free for 5 Accounts)';
 export const DEFAULT_DESCRIPTION =
-  'Keep email, social, work, and gaming logins together with passwords, 2FA, and recovery notes. Free for 5 accounts. Premium adds cloud sync, a private temp mailbox, and burner SMS.';
+  'Keep email, social, work, and gaming logins together with passwords, 2FA, and recovery notes. Free for 5 accounts with encrypted sync. Premium adds a private temp mailbox and burner SMS.';
 export const OG_IMAGE = '/og/loginscout.jpg?v=20261006-accounts';
 export const OG_IMAGE_WIDTH = 1200;
 export const OG_IMAGE_HEIGHT = 630;
@@ -133,8 +133,9 @@ export function organizationNode() {
     },
     address: {
       '@type': 'PostalAddress',
-      addressRegion: 'TX',
-      addressCountry: 'US'
+      addressLocality: 'Toronto',
+      addressRegion: 'ON',
+      addressCountry: 'CA'
     }
   };
 }

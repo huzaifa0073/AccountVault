@@ -1,6 +1,7 @@
 import { writable, get } from 'svelte/store';
 import { PLAN_DETAILS, SESSION_AUTH_KEY } from '../constants.js';
 import { createBillingClient } from '../billing-service.js';
+import { ANDROID_APP_NO_PURCHASE, isAndroidApp } from '../android-app-mode.js';
 import { ACCOUNT_LIMIT_UPGRADE_REASON, canOpenAccountLimitPrompt } from './account-limit.js';
 
 /**
@@ -104,6 +105,11 @@ export function createBillingController({ getCredentials, getReturnTo = () => 's
   }
 
   async function beginCheckout(requestedPlan, requestedInterval = get(billingInterval)) {
+    // Google Play: nothing is sold inside the Android app.
+    if (isAndroidApp()) {
+      billingMessage.set(ANDROID_APP_NO_PURCHASE);
+      return false;
+    }
     const { plan, interval } = checkoutArgs(requestedPlan, requestedInterval);
     billingInterval.set(interval);
     billingBusy.set(plan);
@@ -129,6 +135,10 @@ export function createBillingController({ getCredentials, getReturnTo = () => 's
   }
 
   async function openBillingPortal() {
+    if (isAndroidApp()) {
+      billingMessage.set(ANDROID_APP_NO_PURCHASE);
+      return;
+    }
     billingBusy.set('portal');
     billingMessage.set('');
     try {

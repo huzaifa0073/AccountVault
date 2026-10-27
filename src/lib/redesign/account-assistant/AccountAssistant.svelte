@@ -23,6 +23,7 @@
   import { captureWatchBinding, startVerificationWatch } from './watch.js';
   import { openVerificationLink } from './verify-link.js';
   import { blankForm } from '../../../app/accounts.js';
+  import { isAndroidApp } from '../../../app/android-app-mode.js';
 
   export let open = false;
 
@@ -107,7 +108,9 @@
         displayName: snap.currentProfileName || '',
         identityEmail: snap.accessEmail || '',
         mintInbox: false,
-        keepInbox: false
+        keepInbox: false,
+        // The Android app skips AI name ideas; local suggestions still show.
+        aiNames: !isAndroidApp()
       });
       draft = prepared.draft;
       savedId = '';
@@ -146,7 +149,8 @@
         push('assistant', { kind: 'watch', phase: 'offer' });
       }
     } catch (err) {
-      error = err?.message || COPY.limitPrompt;
+      // The Android app shows no plans (Google Play rules).
+      error = err?.message || (isAndroidApp() ? COPY.appLimitPrompt : COPY.limitPrompt);
       if (snap.atAccountLimit || /account limit/i.test(error)) {
         if (!get(vault.state)?.accountLimitPromptOpen) {
           vault.openUpgrade?.('account_limit');
@@ -194,7 +198,8 @@
   }
 
   async function handleMintBurner() {
-    if (!access.canMint || minting) return;
+    // No burner numbers in the Android app.
+    if (!access.canMint || minting || isAndroidApp()) return;
     minting = 'burner';
     try {
       const minted = await offerBurner(access, credentials, draft?.platform || '');
@@ -212,6 +217,7 @@
   }
 
   function startTrial() {
+    if (isAndroidApp()) return;
     vault.beginCheckout?.('premium', 'yearly');
   }
 

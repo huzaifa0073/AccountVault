@@ -237,7 +237,7 @@
       <div class="min-w-0">
         <h1 class="truncate text-[20px] font-semibold tracking-[-0.03em] text-ink"><span class="lg:hidden">2FA codes</span><span class="max-lg:hidden">MFA</span></h1>
         <p class="truncate text-[13px] text-mute">
-          Authenticator codes: import, export, or scan a new otpauth secret.
+          Authenticator codes, saved only on this device. Export them to keep a copy.
         </p>
       </div>
     </div>
@@ -423,7 +423,7 @@
 
 <PaywallDialog
   bind:open={paywallOpen}
-  reason="Unlock synced MFA with Premium."
+  reason="Unlock 100 accounts, a private temp mailbox, and burner numbers."
   busy={snap.billingBusy}
   message={snap.billingMessage}
   on:close={() => {

@@ -1,6 +1,7 @@
 <script>
   import Seo from '$redesign/components/Seo.svelte';
   import MarketingDocScreen from '$redesign/screens/MarketingDocScreen.svelte';
+  import { androidApp } from '../../app/android-app-mode.js';
 
   const crumbs = [
     { href: '/', name: 'Home' },
@@ -33,6 +34,15 @@
   </p>
 
   <h2 class="text-[18px] font-semibold tracking-[-0.03em] text-ink">Help first</h2>
+  {#if $androidApp}
+    <!-- Android app: only pages the app shows (Google Play rules). -->
+    <p>
+      How-to answers:
+      <a class="font-medium text-ink underline underline-offset-4" href="/help">Help Center</a>
+      and
+      <a class="font-medium text-ink underline underline-offset-4" href="/faq">FAQ</a>.
+    </p>
+  {:else}
   <p>
     How-to and product docs:
     <a class="font-medium text-ink underline underline-offset-4" href="/help">Help Center</a>,
@@ -48,7 +58,8 @@
     Company facts we can document live on
     <a class="font-medium text-ink underline underline-offset-4" href="/about">About</a>.
   </p>
+  {/if}
 
   <h2 class="text-[18px] font-semibold tracking-[-0.03em] text-ink">Where LoginScout is made</h2>
-  <p>LoginScout is made in Texas, USA. We do not publish a public street address or phone number on this page.</p>
+  <p>LoginScout is made in Toronto, Canada. We do not publish a public street address or phone number on this page.</p>
 </MarketingDocScreen>

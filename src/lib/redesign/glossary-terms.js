@@ -75,7 +75,7 @@ export const glossaryTerms = [
     id: 'totp',
     term: 'TOTP / authenticator code',
     definition:
-      'A 6-digit code that rotates from a shared secret (often an otpauth:// URI). LoginScout can store those secrets next to the login. Recovery codes from the original site are still the spare key.',
+      'A 6-digit code that rotates from a shared secret (often an otpauth:// URI). LoginScout can keep those secrets in its Authenticator tab, saved only on this device. Recovery codes from the original site are still the spare key.',
     href: '/authenticator',
     linkLabel: 'Authenticator page'
   },
@@ -83,7 +83,7 @@ export const glossaryTerms = [
     id: 'pin-vault',
     term: 'PIN vault',
     definition:
-      'A LoginScout vault unlocked with a username and PIN. Contents are encrypted in the browser. The PIN does not leave the browser, and support cannot reset it.'
+      'A LoginScout vault unlocked with a username and 4-digit PIN. Contents are encrypted in the browser with a key made from the PIN. We store a check value made from the username and PIN to sign you in, and support cannot reset the PIN.'
   },
   {
     id: 'google-convenience-mode',
@@ -97,7 +97,7 @@ export const glossaryTerms = [
     id: 'ciphertext-sync',
     term: 'Encrypted cloud sync',
     definition:
-      'Premium option that stores the encrypted vault blob so you can use another device. It is not an unlocked password list in the cloud.'
+      'Every LoginScout vault, free or paid, is saved to your account in encrypted form so you can use it on another device. It is not an unlocked password list in the cloud. 2FA codes and quick notes are not synced; they stay on the device.'
   },
   {
     id: 'account-generator',

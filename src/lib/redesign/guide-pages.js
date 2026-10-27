@@ -118,7 +118,7 @@ export const guidePages = {
       },
       {
         title: 'Premium',
-        body: 'Room for a larger library, optional encrypted sync, a private disposable inbox bound to the vault, and burner SMS. Upgrade only if you need an issued mailbox or a line — not to “unlock” notes or MFA.'
+        body: 'Room for a larger library, a private disposable inbox bound to the vault, and burner SMS. Upgrade only if you need an issued mailbox or a line — not to “unlock” notes or MFA.'
       }
     ],
     sections: [
@@ -151,7 +151,7 @@ export const guidePages = {
       {
         heading: 'Where LoginScout fits',
         paragraphs: [
-          'Free vaults hold a small library with on-device encryption. Premium adds room, optional encrypted sync, temp mail, and burner SMS when a signup needs them. Copy credentials out of the vault — it does not auto-fill the Steam client.',
+          'Free vaults hold a small library with on-device encryption. Premium adds room, temp mail, and burner SMS when a signup needs them. Copy credentials out of the vault — it does not auto-fill the Steam client.',
           'If you already use Bitwarden or 1Password for banks, keep doing that. Use LoginScout for the gaming library and the messy context those managers usually leave in a notes app.'
         ],
         links: [

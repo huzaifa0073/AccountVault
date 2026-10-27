@@ -4,7 +4,9 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { PURGE_STEPS, deleteAccount } from '../functions/_shared/account-deletion.js';
+import { createSessionCookie } from '../functions/_shared/auth.js';
 import { onRequestPost as deleteEndpoint } from '../functions/api/account/delete.js';
+import { deleteUserAsAdmin, onRequestPost as adminPost } from '../functions/api/admin.js';
 import { isEndedForMissingAccount } from '../functions/api/billing/webhook.js';
 import {
   ACCOUNT_DELETED_NOTICE_KEY,
@@ -89,6 +91,7 @@ const SCHEMA = `
   CREATE TABLE assistant_rate_limits (bucket TEXT NOT NULL, window_start INTEGER NOT NULL, count INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (bucket, window_start));
   CREATE TABLE welcome_emails (user_id TEXT PRIMARY KEY, email TEXT NOT NULL, sent_at TEXT NOT NULL);
   CREATE TABLE email_opt_outs (user_id TEXT PRIMARY KEY, email TEXT NOT NULL, opted_out_at TEXT NOT NULL, source TEXT NOT NULL DEFAULT 'welcome');
+  CREATE TABLE pin_attempts (key TEXT PRIMARY KEY, failures INTEGER NOT NULL DEFAULT 0, last_failed_at INTEGER NOT NULL DEFAULT 0, locked_until INTEGER NOT NULL DEFAULT 0);
 `;
 
 const HASH = 'a'.repeat(64);
@@ -126,6 +129,10 @@ function seedUser(db, user, n) {
   run('INSERT INTO assistant_rate_limits VALUES (?, ?, ?)', `user:${user}`, 1_700_000_000_000, 4);
   run('INSERT INTO welcome_emails VALUES (?, ?, ?)', user, `${user}@example.com`, 'x');
   run('INSERT INTO email_opt_outs VALUES (?, ?, ?, ?)', user, `${user}@example.com`, 'x', 'welcome');
+  // Same key shapes as pin-guard.js: user:<name>, pair:<name>|<ip>, and ip:<ip> (not tied to a user).
+  run('INSERT INTO pin_attempts VALUES (?, 3, 1, 0)', `user:${user}`);
+  run('INSERT INTO pin_attempts VALUES (?, 3, 1, 0)', `pair:${user}|10.0.0.${n}`);
+  run('INSERT INTO pin_attempts VALUES (?, 3, 1, 0)', `ip:10.0.0.${n}`);
 }
 
 const TABLES = [...SCHEMA.matchAll(/CREATE TABLE (\w+)/g)].map((m) => m[1]);
@@ -191,6 +198,26 @@ test('deletion cancels live subscriptions, releases the number, and erases every
   assert.ok(result.rowsDeleted >= TABLES.length);
   assert.equal(db.prepare(`SELECT COUNT(*) AS n FROM assistant_rate_limits WHERE bucket = 'user:alice'`).get().n, 0);
   assert.equal(db.prepare(`SELECT COUNT(*) AS n FROM assistant_rate_limits WHERE bucket = 'user:bob'`).get().n, 1);
+  assert.deepEqual(
+    db.prepare('SELECT key FROM pin_attempts ORDER BY key').all().map((row) => row.key),
+    ['ip:10.0.0.1', 'ip:10.0.0.2', 'pair:bob|10.0.0.2', 'user:bob'],
+    "alice's PIN counters are gone; IP-only counters and bob's stay"
+  );
+});
+
+test('PIN counter purge matches the whole username, not a prefix', async () => {
+  const { db, env, stripe, phoneProvider } = fixture();
+  db.prepare('INSERT INTO vault_users VALUES (?, ?, ?, ?, ?)').run('ali', HASH, '{}', 'x', 'x');
+  const keys = ['user:ali', 'pair:ali|10.0.0.9', 'pair:ali|2001:db8::1', 'user:ali.x', 'pair:ali.x|10.0.0.9', 'ip:10.0.0.9'];
+  for (const key of keys) db.prepare('INSERT INTO pin_attempts VALUES (?, 3, 1, 0)').run(key);
+
+  await deleteAccount(env, ' ALI ', { stripe, phoneProvider });
+
+  const left = new Set(db.prepare('SELECT key FROM pin_attempts').all().map((row) => row.key));
+  for (const key of ['user:ali', 'pair:ali|10.0.0.9', 'pair:ali|2001:db8::1']) assert.ok(!left.has(key), `${key} deleted`);
+  for (const key of ['user:ali.x', 'pair:ali.x|10.0.0.9', 'ip:10.0.0.9', 'user:alice', 'pair:alice|10.0.0.1']) {
+    assert.ok(left.has(key), `${key} kept`);
+  }
 });
 
 test('if Stripe fails nothing is released or deleted', async () => {
@@ -255,6 +282,11 @@ test('every table with a user column is covered by the purge', () => {
   assert.ok(assistant, 'assistant_rate_limits must be in PURGE_STEPS');
   assert.match(assistant.sql, /DELETE FROM assistant_rate_limits/);
   assert.match(assistant.sql, /bucket = 'user:' \|\| \?1/);
+
+  const pins = PURGE_STEPS.find((step) => step.needs.includes('pin_attempts'));
+  assert.ok(pins, 'pin_attempts must be in PURGE_STEPS');
+  assert.match(pins.sql, /DELETE FROM pin_attempts/);
+  assert.match(read('../functions/_shared/pin-guard.js'), /pair: `\$\{prefix\}pair:\$\{username\}\|\$\{address\}`,\s+user: `\$\{prefix\}user:\$\{username\}`/, 'key shapes the purge relies on');
 });
 
 test('the endpoint needs DELETE, a valid PIN, and a same-site origin for cookie sessions', async () => {
@@ -286,6 +318,99 @@ test('the endpoint needs DELETE, a valid PIN, and a same-site origin for cookie 
   assert.equal((await response.json()).code, 'delete_billing');
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM vault_users WHERE username = ?').get('alice').n, 1);
   void stripe;
+});
+
+const vaultRows = (db, user) => db.prepare('SELECT COUNT(*) AS n FROM vault_users WHERE username = ?').get(user).n;
+
+test('admin deleteUser: Google admins only, typed confirmation, then the same full deletion', async () => {
+  const { db, env, calls, stripe, released, phoneProvider } = fixture();
+  const deps = { stripe, phoneProvider };
+  const admin = { email: 'owner@gmail.com' };
+  const bobBefore = rowsMentioning(db, 'bob');
+
+  await assert.rejects(
+    deleteUserAsAdmin(env, { ...admin, delegated: true }, { userId: 'alice', confirm: 'alice' }, deps),
+    { status: 403, code: 'admin_forbidden' },
+    'emergency password logins cannot delete accounts'
+  );
+  await assert.rejects(deleteUserAsAdmin(env, admin, { userId: 'alice', confirm: 'bob' }, deps), {
+    status: 400,
+    code: 'confirmation_required'
+  });
+  await assert.rejects(deleteUserAsAdmin(env, admin, { userId: '', confirm: '' }, deps), { status: 400 });
+  await assert.rejects(
+    deleteUserAsAdmin({ ...env, ADMIN_EMAILS: 'alice' }, admin, { userId: 'alice', confirm: 'alice' }, deps),
+    { status: 400 },
+    'admins are not deleted from the dashboard'
+  );
+  assert.deepEqual(calls, [], 'refused requests never reach Stripe');
+  assert.equal(vaultRows(db, 'alice'), 1);
+
+  const result = await deleteUserAsAdmin(env, admin, { userId: ' Alice ', confirm: 'alice' }, deps);
+  assert.equal(result.userId, 'alice');
+  assert.deepEqual(result.cancelledSubscriptions, ['sub_live_cus_alice']);
+  assert.deepEqual(released, ['credential:cred1', '+15550000001']);
+  assert.deepEqual(rowsMentioning(db, 'alice'), {}, 'same purge as self-service deletion');
+  assert.deepEqual(rowsMentioning(db, 'bob'), bobBefore);
+
+  await assert.rejects(deleteUserAsAdmin(env, admin, { userId: 'alice', confirm: 'alice' }, deps), { status: 404 });
+});
+
+test('admin API deleteUser is admin-only and calls deleteAccount', async () => {
+  const { db, env } = fixture();
+  Object.assign(env, { SESSION_SECRET: 'test-secret', ADMIN_EMAILS: 'owner@gmail.com' });
+  db.prepare('INSERT INTO vault_users VALUES (?, ?, ?, ?, ?)').run('carol', HASH, '{}', 'x', 'x');
+
+  const call = async (body, email, origin = 'https://loginscout.com') => {
+    const headers = { 'content-type': 'application/json' };
+    if (origin) headers.origin = origin;
+    if (email) {
+      const session = await createSessionCookie(email, env.SESSION_SECRET, { provider: 'google' });
+      headers.cookie = `av_session=${encodeURIComponent(session)}`;
+    }
+    const response = await adminPost({
+      request: new Request('https://loginscout.com/api/admin', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ action: 'deleteUser', ...body })
+      }),
+      env
+    });
+    return { status: response.status, data: await response.json() };
+  };
+
+  assert.equal((await call({ userId: 'carol', confirm: 'carol' })).status, 401);
+  assert.equal((await call({ userId: 'carol', confirm: 'carol' }, 'someone@gmail.com')).status, 403);
+  assert.equal((await call({ userId: 'carol' }, 'owner@gmail.com')).status, 400, 'confirm is required');
+  const crossSite = await call({ userId: 'carol', confirm: 'carol' }, 'owner@gmail.com', 'https://evil.example');
+  assert.equal(crossSite.status, 403, 'another site cannot use the admin cookie to delete');
+  assert.equal(crossSite.data.error, 'Account deletion must be requested from LoginScout itself.');
+  assert.equal((await call({ userId: 'carol', confirm: 'carol' }, 'owner@gmail.com', '')).status, 403, 'no Origin header');
+  assert.equal(vaultRows(db, 'carol'), 1);
+
+  const ok = await call({ userId: 'carol', confirm: 'carol' }, 'owner@gmail.com');
+  assert.equal(ok.status, 200);
+  assert.equal(ok.data.deleted.userId, 'carol');
+  assert.ok(ok.data.deleted.rowsDeleted >= 1);
+  assert.equal(vaultRows(db, 'carol'), 0);
+  assert.equal(vaultRows(db, 'alice'), 1, 'other users untouched');
+
+  // A paying user reaches deleteAccount's billing step; with no Stripe key nothing is deleted.
+  const billing = await call({ userId: 'alice', confirm: 'alice' }, 'owner@gmail.com');
+  assert.equal(billing.status, 502);
+  assert.equal(vaultRows(db, 'alice'), 1);
+
+  const ui = read('../src/lib/redesign/components/AdminUserList.svelte');
+  assert.match(ui, /deleteTyped\.trim\(\)\.toLowerCase\(\) === deleteTarget\.toLowerCase\(\)/, 'UI asks for the username again');
+  assert.match(read('../src/lib/redesign/screens/AdminScreen.svelte'), /adminApi\('deleteUser', \{ userId, confirm \}\)/);
+  assert.match(
+    read('../src/lib/redesign/screens/AdminScreen.svelte'),
+    /ondelete=\{adminDelegated \? null : deleteUser\}/,
+    'emergency password logins do not see Delete'
+  );
+  assert.match(ui, /export let ondelete = null;/);
+  assert.match(ui, /\{#if ondelete && !user\.isAdmin\}<Button size="sm" variant="danger"/, 'no Delete on admin rows');
+  assert.match(read('../functions/api/admin.js'), /isAdmin: isAdminIdentity\(env, row\.user_id\)/);
 });
 
 test('Stripe webhooks do not recreate billing rows for deleted accounts', async () => {

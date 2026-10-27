@@ -6,6 +6,7 @@
   import Label from './Label.svelte';
   import Textarea from './Textarea.svelte';
   import { IconCheck, IconGift, IconStar } from '../icons.js';
+  import { androidApp } from '../../../app/android-app-mode.js';
 
   /** { username, authHash } for PIN vaults; Google vaults use their session cookie. */
   export let credentials = {};
@@ -199,7 +200,12 @@
   {/if}
 
   <p class="mt-4 text-[12px] text-mute">
-    Earned Premium includes everything in Premium except burner SMS numbers and sending email, which need a paid plan.
+    {#if $androidApp}
+      <!-- Android app (Google Play): no mention of paid plans or burner numbers. -->
+      Earned Premium includes everything in Premium except sending email.
+    {:else}
+      Earned Premium includes everything in Premium except burner SMS numbers and sending email, which need a paid plan.
+    {/if}
   </p>
 {/if}
 

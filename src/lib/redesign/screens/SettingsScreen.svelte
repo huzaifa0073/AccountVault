@@ -1,4 +1,5 @@
 <script>
+  import { tick } from 'svelte';
   import { fly } from 'svelte/transition';
   import { cubicOut } from 'svelte/easing';
   import { goto } from '$app/navigation';
@@ -27,6 +28,7 @@
   import { compressAvatarDataUrl } from '../../../app/ui/profile-image.js';
   import { DEFAULT_APPEARANCE } from '../appearance.js';
   import { appNav, categoryGroups, platformGroups } from '../nav.js';
+  import { androidApp } from '../../../app/android-app-mode.js';
   import {
     IconCreditCard,
     IconDownload,
@@ -159,6 +161,12 @@
     setTimeout(() => (toast = ''), 2000);
   }
 
+  let tabStrip;
+  // Keep the picked tab in view on phones (the strip scrolls sideways).
+  $: if (tabStrip && activeTab) void tick().then(() => {
+    tabStrip?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+  });
+
   function selectTab(id) {
     activeTab = id;
     const target = `${$page.url.pathname}${id === 'support' ? '?tab=support' : ''}`;
@@ -270,7 +278,7 @@
             type="button"
             class="flex w-full items-center gap-2.5 rounded-[var(--radius-md)] px-2.5 py-2 text-left text-[13px] transition-colors duration-150 {activeTab ===
             tab.id
-              ? 'bg-[var(--color-paper-3)] font-medium text-ink'
+              ? 'bg-[color-mix(in_oklab,var(--color-accent)_22%,var(--color-paper))] font-medium text-ink'
               : 'text-ink-2 hover:bg-[var(--color-paper-2)]'}"
             aria-current={activeTab === tab.id ? 'page' : undefined}
             on:click={() => selectTab(tab.id)}
@@ -299,7 +307,8 @@
     <!-- Mobile tab strip -->
     <div class="flex min-w-0 flex-1 flex-col">
       <div
-        class="flex gap-1 overflow-x-auto border-b border-[var(--color-line)] bg-[var(--color-paper)] px-3 py-2 md:hidden"
+        bind:this={tabStrip}
+        class="rd-settings-tabs md:hidden"
         role="tablist"
         aria-label="Settings sections"
       >
@@ -308,15 +317,15 @@
             type="button"
             role="tab"
             aria-selected={activeTab === tab.id}
-            class="shrink-0 rounded-full px-3 py-1.5 text-[12px] transition-colors duration-150 {activeTab ===
-            tab.id
-              ? 'bg-[var(--color-ink)] text-paper'
-              : 'bg-[var(--color-paper-2)] text-ink-2'}"
+            class="rd-settings-tab"
             on:click={() => selectTab(tab.id)}
           >
-            {tab.label}
+            <span class="rd-settings-tab-icon">
+              <svelte:component this={tab.icon} size={19} stroke={1.8} />
+            </span>
+            <span class="rd-settings-tab-label">{tab.label}</span>
             {#if tab.id === 'support' && supportBadge}
-              <span class="ml-1 inline-flex min-w-[1.05rem] items-center justify-center rounded-full bg-[#e11d48] px-1 text-[10px] font-bold leading-[1.05rem] text-white" aria-label="{supportBadge} new">{supportBadge}</span>
+              <span class="rd-settings-tab-badge inline-flex min-w-[1.05rem] items-center justify-center rounded-full bg-[#e11d48] px-1 text-[10px] font-bold leading-[1.05rem] text-white" aria-label="{supportBadge} new">{supportBadge}</span>
             {/if}
           </button>
         {/each}
@@ -326,7 +335,7 @@
         <div class="mx-auto max-w-[680px]">
           {#key activeTab}
             <div in:fly={{ y: 8, duration: 200, easing: cubicOut }}>
-              <h2 class="text-[22px] font-semibold tracking-[-0.03em] text-ink">{activeMeta.label}</h2>
+              <h2 class="text-[22px] font-semibold tracking-[-0.03em] text-ink max-md:sr-only">{activeMeta.label}</h2>
 
               {#if activeTab === 'general'}
                 <p class="mt-1 text-[13px] text-mute">A quick look at this vault and how you sign in.</p>
@@ -466,13 +475,22 @@
                   </div>
                 {/if}
                 <p class="mt-1 text-[13px] text-mute">
-                  {#if snap.billing?.rewardOnly}
+                  {#if $androidApp}
+                    <!-- Android app (Google Play): the plan you have, with no upgrade, price, or billing link. -->
+                    {#if snap.billing?.rewardOnly}
+                      You have free Premium until {new Date(snap.billing.rewardUntil).toLocaleDateString()}, earned through rewards.
+                    {:else if paidPlan}
+                      You are on the {planName} plan, with room for {accountLimit} accounts.
+                    {:else}
+                      You are on the {planName} plan, with room for {accountLimit} accounts. Room for 100 accounts and a private temp mailbox are part of LoginScout Premium.
+                    {/if}
+                  {:else if snap.billing?.rewardOnly}
                     You have free Premium until {new Date(snap.billing.rewardUntil).toLocaleDateString()}, earned through
                     rewards. Upgrade any time to keep it, and to add burner numbers and email sending.
                   {:else if paidPlan}
-                    You are on the {planName} plan, with room for {accountLimit} accounts and encrypted cloud sync.
+                    You are on the {planName} plan, with room for {accountLimit} accounts.
                   {:else}
-                    You are on the {planName} plan. Upgrade for 100 accounts and encrypted cloud sync.
+                    You are on the {planName} plan. Upgrade for 100 accounts, a private temp mailbox, and burner numbers.
                   {/if}
                 </p>
 
@@ -501,6 +519,7 @@
                     </div>
                   </div>
 
+                  {#if !$androidApp}
                   <div class="mt-4 flex flex-wrap gap-2">
                     {#if !paidPlan || snap.billing?.rewardOnly}
                       <Button
@@ -517,6 +536,7 @@
                       Manage billing
                     </Button>
                   </div>
+                  {/if}
                 </div>
               {:else if activeTab === 'security'}
                 <p class="mt-1 text-[13px] text-mute">
@@ -621,6 +641,10 @@
                     Delete account
                   </Button>
                 </div>
+                <p class="mt-2 text-[12px] text-mute">
+                  <a class="underline underline-offset-4 hover:text-ink" href="/delete-account">Can't sign in? Request deletion</a>
+                  · 2FA codes and quick notes are saved only on this device and are not in the export.
+                </p>
               {:else if activeTab === 'support'}
                 <SupportPanel credentials={snap.mailCredentials || {}} />
               {:else if activeTab === 'session'}
@@ -658,7 +682,7 @@
 
 <PaywallDialog
   bind:open={paywallOpen}
-  reason="Unlock 100 accounts and encrypted cloud sync."
+  reason="Unlock 100 accounts, a private temp mailbox, and burner numbers."
   busy={snap.billingBusy}
   message={snap.billingMessage}
   on:close={() => {
@@ -688,3 +712,85 @@
 />
 
 <Toast message={toast} />
+
+<style>
+  /* Phones: icon tabs that scroll sideways; the picked one lights up green. */
+  .rd-settings-tabs {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 10px 14px 12px;
+    border-bottom: 1px solid var(--color-line);
+    background: var(--color-paper);
+    scroll-padding-inline: 14px;
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 22px), transparent);
+    mask-image: linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 22px), transparent);
+  }
+  .rd-settings-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  @media (min-width: 768px) {
+    .rd-settings-tabs {
+      display: none;
+    }
+  }
+  .rd-settings-tab {
+    position: relative;
+    display: flex;
+    flex-shrink: 0;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    min-width: 74px;
+    padding: 8px 10px 7px;
+    border-radius: 16px;
+    border: 1px solid transparent;
+    color: var(--color-mute);
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      background-color 160ms ease,
+      border-color 160ms ease,
+      color 160ms ease,
+      transform 120ms ease;
+  }
+  .rd-settings-tab:active {
+    transform: scale(0.96);
+  }
+  .rd-settings-tab-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+    background: var(--color-paper-2);
+    border: 1px solid var(--color-line);
+    transition:
+      background-color 160ms ease,
+      color 160ms ease;
+  }
+  .rd-settings-tab-label {
+    font-size: 11.5px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .rd-settings-tab[aria-selected='true'] {
+    color: var(--color-ink);
+    background: color-mix(in oklab, var(--color-accent) 14%, transparent);
+    border-color: color-mix(in oklab, var(--color-accent) 40%, transparent);
+  }
+  .rd-settings-tab[aria-selected='true'] .rd-settings-tab-icon {
+    background: var(--color-accent);
+    border-color: transparent;
+    color: #04130a;
+  }
+  .rd-settings-tab[aria-selected='true'] .rd-settings-tab-label {
+    font-weight: 650;
+  }
+  .rd-settings-tab-badge {
+    position: absolute;
+    top: 4px;
+    right: 12px;
+  }
+</style>

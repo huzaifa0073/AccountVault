@@ -120,7 +120,7 @@ export default {
     },
     {
       type: 'p',
-      text: 'That is what LoginScout is for. Each account gets one card with the login, password, recovery email, 2FA codes and notes like "backup codes saved, passkey on main phone", encrypted on your device. It works as a [gaming password manager](/gaming-password-manager) for Discord, Steam, Epic, Riot and the rest, so your recovery info is not scattered across screenshots and old notes.'
+      text: 'That is what LoginScout is for. Each account gets one card with the login, password, recovery email, 2FA backup codes and notes like "backup codes saved, passkey on main phone", encrypted on your device. It works as a [gaming password manager](/gaming-password-manager) for Discord, Steam, Epic, Riot and the rest, so your recovery info is not scattered across screenshots and old notes.'
     },
     { type: 'h2', text: 'The short version' },
     {

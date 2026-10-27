@@ -34,7 +34,7 @@
     {
       icon: IconShieldLock,
       title: 'Encrypted on this device',
-      body: 'Your PIN encrypts the vault in the browser. Secrets never leave plaintext for the server.'
+      body: 'Your vault is encrypted on your device with AES-256-GCM before it is saved to your account.'
     },
     {
       icon: IconDeviceDesktop,
@@ -48,8 +48,8 @@
     },
     {
       icon: IconCloudLock,
-      title: 'Optional encrypted sync',
-      body: 'Back up a ciphertext blob to the cloud. Unlock still happens locally with your PIN.'
+      title: 'Encrypted sync',
+      body: 'Your vault syncs to your account in encrypted form. Unlock still happens on your device.'
     }
   ];
 
@@ -60,7 +60,7 @@
       price: '$0',
       period: 'forever',
       blurb: 'Start a private library with everything you need for a handful of accounts.',
-      features: ['Up to 5 accounts', 'Local PIN encryption', 'Notes & authenticator codes', 'Encrypted backups'],
+      features: ['Up to 5 accounts', 'Local PIN encryption', 'Encrypted cloud sync', 'Notes & authenticator codes', 'Encrypted backups'],
       cta: 'Create free vault',
       featured: false
     },
@@ -70,10 +70,9 @@
       price: '$4.99',
       period: '/month',
       note: 'or $49/year · 3-day free trial',
-      blurb: 'Room for a full gaming and services library with encrypted cloud sync.',
+      blurb: 'Room for a full gaming and services library, plus a private inbox and burner numbers.',
       features: [
         'Up to 100 accounts',
-        'Encrypted cloud sync',
         'Private temp mailbox',
         'Burner SMS numbers'
       ],
@@ -275,7 +274,7 @@
           <span>02</span>
           <div>
             <h3>Set a 4-digit PIN</h3>
-            <p>Your PIN encrypts the vault in the browser and never leaves the device in plaintext.</p>
+            <p>Your PIN unlocks the vault on this device.</p>
           </div>
         </li>
         <li>
@@ -373,7 +372,7 @@
         </div>
         <div>
           <h4>Trust</h4>
-          <p>Vault ciphertext only. PIN stays on your device.</p>
+          <p>Vault encrypted on your device before it is saved.</p>
           <p>Checkout powered by Stripe.</p>
         </div>
       </div>

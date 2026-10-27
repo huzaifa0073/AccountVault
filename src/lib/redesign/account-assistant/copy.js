@@ -34,6 +34,11 @@ export const COPY = Object.freeze({
   freeInboxLock: 'A LoginScout inbox and burner number are included with Premium.',
   trialCta: 'Start 3-day free trial',
   trialFinePrint: 'Yearly plan only ($49/yr). Checkout asks for a card. Cancel before the trial ends and you are not charged.',
+  /** Android app (Google Play): no trial, price, checkout, or burner number. */
+  appInboxLock: 'A LoginScout inbox is part of LoginScout Premium.',
+  appWatchLocked: 'Watching this inbox for a confirmation code is part of LoginScout Premium.',
+  appBillingRetry: 'Could not confirm your plan. Retry, then I can offer a private inbox.',
+  appLimitPrompt: 'Your vault is at its account limit.',
   mintInboxLabel: 'Use a LoginScout inbox',
   keepInboxLabel: 'Keep this inbox',
   mintBurnerLabel: 'Add a burner number',
@@ -66,7 +71,7 @@ export const COPY = Object.freeze({
   watchFoundSms: 'Confirmation code from SMS',
   watchFoundLink: 'Confirmation link',
   watchFoundSaved:
-    'Saved to this card\'s vault notes. Notes are end-to-end encrypted on this device and sync with your vault.',
+    'Saved to this card\'s notes. Card notes are encrypted on this device with your vault and sync with it.',
   verifyForMe: 'Verify for me',
   copyCodeLabel: 'Copy code',
   copyLinkLabel: 'Copy link',

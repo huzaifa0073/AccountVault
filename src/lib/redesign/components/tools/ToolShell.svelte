@@ -109,7 +109,7 @@
         <h2 class="text-[clamp(1.6rem,3vw,2.2rem)] font-semibold tracking-[-0.04em] text-ink">Keep the login, not just the idea</h2>
         <p class="mt-4 text-[16px] leading-[1.75] text-ink-2">
           LoginScout is a private vault for gaming logins. Keep every Steam, Epic, Roblox, and Riot account with its password,
-          2FA codes, and recovery notes, encrypted on your device. Free for 5 accounts.
+          2FA backup codes, and recovery notes, encrypted on your device. Free for 5 accounts.
         </p>
         <div class="mt-8 flex flex-wrap gap-3">
           <Button href="/signup">Create free vault</Button>

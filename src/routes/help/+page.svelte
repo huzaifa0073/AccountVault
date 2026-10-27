@@ -2,6 +2,7 @@
   import Seo from '$redesign/components/Seo.svelte';
   import MarketingDocScreen from '$redesign/screens/MarketingDocScreen.svelte';
   import { canonicalUrl, faqJsonLd } from '$lib/seo.js';
+  import { androidApp } from '../../app/android-app-mode.js';
 
   const crumbs = [
     { href: '/', name: 'Home' },
@@ -17,12 +18,15 @@
     {
       question: 'Is my vault encrypted?',
       answer:
-        'Username and PIN vaults are encrypted on this device. Your PIN never leaves the browser. Optional cloud sync stores ciphertext only. Google convenience mode stores a vault key on our servers for that Google session — it is not zero-knowledge.'
+        'Yes. Your vault is encrypted on your device with AES-256-GCM before it is saved to your account. It is not zero-knowledge: we store a check value made from your username and 4-digit PIN, and Google convenience mode stores a vault key on our servers for that Google session. 2FA codes and quick notes are saved only on this device.'
     },
     {
       question: 'What is Premium for?',
       answer:
-        'Premium raises your account limit and unlocks a private vault-tied disposable inbox and burner numbers. Free still stores notes, authenticator codes, and the recovery email you save on each card. Plans and prices are on the pricing page.'
+        'Premium raises your account limit and unlocks a private vault-tied disposable inbox and burner numbers. Free still stores notes, authenticator codes, and the recovery email you save on each card. Plans and prices are on the pricing page.',
+      /** Android app (Google Play): no pointer to plans or prices. */
+      appAnswer:
+        'Premium raises your account limit and unlocks a private vault-tied disposable inbox. Free still stores notes, authenticator codes, and the recovery email you save on each card.'
     },
     {
       question: 'Does Free include a LoginScout-issued temp inbox?',
@@ -32,24 +36,42 @@
     {
       question: 'How does temporary email work in LoginScout?',
       answer:
-        'Premium vaults can create a disposable inbox for sign-ups. Verification messages land next to the saved password so you are not hunting through a public temp-mail site. See the temporary email page and the temp email for game signups guide.'
+        'Premium vaults can create a disposable inbox for sign-ups. Verification messages land next to the saved password so you are not hunting through a public temp-mail site. See the temporary email page and the temp email for game signups guide.',
+      /** Android app: those pages are not in the app. */
+      appAnswer:
+        'Premium vaults can create a disposable inbox for sign-ups. Verification messages land next to the saved password so you are not hunting through a public temp-mail site.'
     },
     {
       question: 'How do burner numbers work?',
       answer:
-        'When a site wants SMS, Premium can buy a short-lived line through 5sim and show the text in your vault. That is for accounts you own — not spam or stolen logins.'
+        'When a site wants SMS, Premium can buy a short-lived line through 5sim and show the text in your vault. That is for accounts you own — not spam or stolen logins.',
+      /** Android app: burner numbers are not in the app (Google Play rules). */
+      appHidden: true
     },
     {
       question: 'Is this an account generator?',
       answer:
-        'LoginScout is a signup kit and a vault: passwords, disposable email, optional SMS, and storage. It does not create or sell Steam, Fortnite, or streaming accounts.'
+        'LoginScout is a signup kit and a vault: passwords, disposable email, optional SMS, and storage. It does not create or sell Steam, Fortnite, or streaming accounts.',
+      appAnswer:
+        'LoginScout is a signup kit and a vault: passwords, disposable email, and storage. It does not create or sell Steam, Fortnite, or streaming accounts.'
     },
     {
       question: 'Is LoginScout a replacement for Proton Pass or Guerrilla Mail?',
       answer:
-        'No. Proton Pass is a general password manager with hide-my-email aliases. Guerrilla Mail and Temp-Mail.org are public dumps. LoginScout is a gaming vault; only Premium issues a private inbox. See the compare pages.'
+        'No. Proton Pass is a general password manager with hide-my-email aliases. Guerrilla Mail and Temp-Mail.org are public dumps. LoginScout is a gaming vault; only Premium issues a private inbox. See the compare pages.',
+      /** Android app: the compare pages are not in the app. */
+      appAnswer:
+        'No. Proton Pass is a general password manager with hide-my-email aliases. Guerrilla Mail and Temp-Mail.org are public dumps. LoginScout is a gaming vault; only Premium issues a private inbox.'
+    },
+    {
+      question: 'How do I delete my account?',
+      answer:
+        'Sign in, open Settings, then Vault data, and press Delete account. It is deleted right away. If you cannot sign in, email huz@loginscout.com. If you sign in with Google or another provider, send it from that email address. For username + PIN accounts, include your username, and we may ask a few questions to check it is yours before we delete it. We reply and finish within 30 days. The Delete account page (loginscout.com/delete-account) lists what we delete and what we keep.'
     }
   ];
+
+  // The Android app leaves out answers about things it does not show (Google Play rules).
+  $: shownFaqs = $androidApp ? faqs.filter((f) => !f.appHidden) : faqs;
 </script>
 
 <Seo
@@ -67,15 +89,26 @@
   breadcrumbs={crumbs}
 >
   <dl class="grid gap-6">
-    {#each faqs as item}
+    {#each shownFaqs as item}
       <div>
         <dt class="text-[18px] font-semibold tracking-[-0.03em] text-ink">{item.question}</dt>
-        <dd class="mt-2">{item.answer}</dd>
+        <dd class="mt-2">{($androidApp && item.appAnswer) || item.answer}</dd>
       </div>
     {/each}
   </dl>
 
   <h2 class="mt-4 text-[18px] font-semibold tracking-[-0.03em] text-ink">Where to go next</h2>
+  {#if $androidApp}
+    <!-- Android app: only pages the app shows, no pricing (Google Play rules). -->
+    <p>
+      More answers are in the
+      <a class="font-medium text-ink underline underline-offset-4" href="/faq">FAQ</a>.
+      Still stuck? Visit
+      <a class="font-medium text-ink underline underline-offset-4" href="/contact">Contact us</a>
+      or message
+      <a class="font-medium text-ink underline underline-offset-4" href="https://www.instagram.com/login_scout" target="_blank" rel="noopener noreferrer">@login_scout</a>.
+    </p>
+  {:else}
   <p>
     Create a free vault from the
     <a class="font-medium text-ink underline underline-offset-4" href="/">homepage</a>
@@ -98,4 +131,5 @@
     or message
     <a class="font-medium text-ink underline underline-offset-4" href="https://www.instagram.com/login_scout" target="_blank" rel="noopener noreferrer">@login_scout</a>.
   </p>
+  {/if}
 </MarketingDocScreen>

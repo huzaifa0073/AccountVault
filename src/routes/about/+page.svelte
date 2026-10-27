@@ -10,7 +10,7 @@
 
 <Seo
   title="About LoginScout — private vault for gaming logins"
-  description="LoginScout is account-storage software made in Texas. Contact hello@loginscout.com or Instagram @login_scout. We do not invent a founding myth on this page."
+  description="LoginScout is account-storage software made in Toronto, Canada. Contact hello@loginscout.com or Instagram @login_scout. We do not invent a founding myth on this page."
   path="/about"
   pageType="AboutPage"
   breadcrumbs={crumbs}
@@ -38,7 +38,7 @@
 
   <h2 class="text-[18px] font-semibold tracking-[-0.03em] text-ink">Where LoginScout is made</h2>
   <p>
-    LoginScout is made in Texas, USA. That is the location already stated on the
+    LoginScout is made in Toronto, Canada. That is the location already stated on the
     <a class="font-medium text-ink underline underline-offset-4" href="/contact">contact</a>
     page.
   </p>

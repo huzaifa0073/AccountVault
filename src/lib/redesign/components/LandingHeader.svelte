@@ -7,13 +7,15 @@
   import { getRedesignTheme } from '../theme.js';
   import { headerLinks } from '../nav.js';
   import { ensureMarketingAuth, headerAuthButtons, marketingAuth } from '$lib/auth-session.js';
+  import { androidApp, androidAppLinks } from '../../../app/android-app-mode.js';
 
   const { theme, toggleTheme } = getRedesignTheme();
   let menuOpen = false;
   let scrollSentinel;
   let scrolled = false;
 
-  const links = headerLinks;
+  // The Android app leaves out marketing pages like Pricing (Google Play rules).
+  $: links = androidAppLinks(headerLinks, $androidApp);
 
   // Signed-out buttons show right away; a known session swaps them for "My vault".
   $: auth = $marketingAuth;

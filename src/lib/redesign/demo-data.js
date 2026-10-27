@@ -164,7 +164,7 @@ export const demoProfile = {
 export const demoFeatures = [
   {
     title: 'Encrypted on device',
-    body: 'Your password encrypts the vault in the browser. Secrets never leave plaintext for the server.'
+    body: 'Your vault is encrypted on your device with AES-256-GCM before it is saved to your account.'
   },
   {
     title: 'Built for libraries',
@@ -175,8 +175,8 @@ export const demoFeatures = [
     body: 'Spin up disposable inboxes for sign-ups and verification codes, then save them to an account.'
   },
   {
-    title: 'Optional cloud sync',
-    body: 'Back up a ciphertext blob to the cloud. Unlock still happens locally on your device.'
+    title: 'Encrypted cloud sync',
+    body: 'Your vault syncs to your account in encrypted form, and unlocks on your device.'
   }
 ];
 
@@ -205,14 +205,15 @@ export const billingOptions = [
 /** Premium highlights for the in-app paywall. Keep in step with pricingPlans in pricing.js. */
 export const paywallFeatures = [
   'Room for 100 accounts, every alt included',
-  'Your vault on your phone and PC, synced and encrypted',
-  'Private inbox and burner numbers for verification codes',
-  'Quick links straight to each login page'
+  'A private inbox for verification emails',
+  'Burner numbers for SMS verification codes'
 ];
 
 /**
- * The /onboarding tour. Security wording mirrors the homepage and /security:
- * PIN vaults are zero-knowledge, Google sign-in is a convenience mode, sync is Premium.
+ * The /onboarding tour (also the Android app's welcome). Security wording mirrors the
+ * homepage, /security and /privacy: the vault is encrypted on the device before it is
+ * saved, Google sign-in keeps the vault key on our servers, and 2FA codes and quick
+ * notes stay on the device. Never claim "zero-knowledge" or "we cannot read it".
  * `icon` keys are mapped to icons in OnboardingScreen.
  */
 export const onboardingSteps = [
@@ -232,21 +233,21 @@ export const onboardingSteps = [
     cards: [
       { icon: 'search', title: 'Find it fast', body: 'Search by platform, email, tag, or note.' },
       { icon: 'notes', title: 'Keep the context', body: 'Recovery details and linked profiles sit beside each login.' },
-      { icon: 'key', title: '2FA in one place', body: 'Authenticator codes live next to the account they unlock.' }
+      { icon: 'key', title: '2FA in one place', body: 'Authenticator codes sit in the same app as your logins.' }
     ]
   },
   {
     id: 'security',
     label: 'Security',
     kicker: 'Security you control',
-    title: 'Encrypted in your browser before it is stored.',
-    body: 'Logins, notes, and authenticator secrets are encrypted on this device first. We cannot read a PIN-protected vault.',
+    title: 'Encrypted on your device before it is saved.',
+    body: 'Your vault is encrypted on your device with AES-256-GCM before it is saved to your account. 2FA codes and quick notes are saved only on this device.',
     bullets: [
       { icon: 'lock', text: 'AES-256-GCM encryption, done on your device' },
-      { icon: 'key', text: 'Your PIN never leaves the browser' },
-      { icon: 'shield', text: 'Premium sync stores only the encrypted vault' }
+      { icon: 'key', text: 'Unlock with your PIN or Google sign-in' },
+      { icon: 'shield', text: 'Your vault syncs to your account only in encrypted form' }
     ],
-    note: 'Google sign-in is a convenience mode, not zero-knowledge. Choose a PIN vault for the strictest setup.'
+    note: 'Google sign-in is a convenience mode: we keep your vault key on our servers. A 4-digit PIN is short, so use one you do not use anywhere else.'
   },
   {
     id: 'setup',
@@ -256,7 +257,8 @@ export const onboardingSteps = [
     body: 'Pick a vault username and a 4-digit PIN, or continue with Google.',
     bullets: [
       { icon: 'check', text: 'Takes about a minute' },
-      { icon: 'check', text: 'No card required' },
+      // Left out in the Android app: it hints at a paid plan (Google Play rules).
+      { icon: 'check', text: 'No card required', appHidden: true },
       { icon: 'check', text: '5 accounts free, forever' }
     ]
   },

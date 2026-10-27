@@ -20,6 +20,7 @@
   import { displayPlatformLogo, platformLogoTileClass } from '../../../app/catalog.js';
   import { sidebarGreeting, vaultCreatedThisSession } from '../../../app/session/new-vault-greeting.js';
   import { canCallVaultTempMail } from '../account-assistant/billing-gate.js';
+  import { androidApp, androidAppNav } from '../../../app/android-app-mode.js';
   import {
     IconArchive,
     IconCategory,
@@ -116,6 +117,8 @@
   $: selectedPlatform = onLibrary ? urlPlatform || activePlatform : '';
 
   $: shownNav = visibleAppNav(nav, $privateNumberEnabled);
+  // The Android app hides the burner number and every way to buy (Google Play rules).
+  $: navItems = androidAppNav(shownNav, $androidApp);
 
   onMount(() => {
     void loadPrivateNumberFlag();
@@ -204,7 +207,7 @@
 
     <nav class="min-h-0 flex-1 overflow-y-auto px-2 pb-3" aria-label="Library">
       <ul class="space-y-0.5">
-        {#each shownNav as item (item.id)}
+        {#each navItems as item (item.id)}
           <li>
             <a
               href={item.href}
@@ -348,6 +351,7 @@
               label="Vault capacity"
               caption="{accountCount} of {accountLimit}"
             />
+            {#if !$androidApp}
             {#if paidPlan}
               <a
                 href="/app/settings?tab=plan"
@@ -374,6 +378,7 @@
                 <IconGift size={14} stroke={1.8} />
                 Get Premium free
               </a>
+            {/if}
             {/if}
           </div>
         </div>
@@ -413,9 +418,11 @@
             <svelte:fragment slot="icon"><IconDeviceMobile size={15} stroke={1.7} /></svelte:fragment>
           </MenuItem>
         {/if}
+        {#if !$androidApp}
         <MenuItem href="/app/burner" label="Burner number" on:click={() => (userMenuOpen = false)}>
           <svelte:fragment slot="icon"><IconPhone size={15} stroke={1.7} /></svelte:fragment>
         </MenuItem>
+        {/if}
         <MenuItem href="/app/mfa" label="MFA" on:click={() => (userMenuOpen = false)}>
           <svelte:fragment slot="icon"><IconShieldLock size={15} stroke={1.7} /></svelte:fragment>
         </MenuItem>
@@ -425,6 +432,7 @@
         <MenuItem href="/app/settings" label="Settings" on:click={() => (userMenuOpen = false)}>
           <svelte:fragment slot="icon"><IconSettings size={15} stroke={1.7} /></svelte:fragment>
         </MenuItem>
+        {#if !$androidApp}
         {#if paidPlan}
           <MenuItem href="/app/settings?tab=plan" label="Manage plan" on:click={() => (userMenuOpen = false)}>
             <svelte:fragment slot="icon"><IconCrown size={15} stroke={1.7} /></svelte:fragment>
@@ -439,6 +447,7 @@
           >
             <svelte:fragment slot="icon"><IconCrown size={15} stroke={1.7} /></svelte:fragment>
           </MenuItem>
+        {/if}
         {/if}
         <MenuItem
           label="Lock vault"

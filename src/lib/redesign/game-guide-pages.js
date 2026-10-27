@@ -1174,7 +1174,7 @@ const pages = [
         ],
         links: [
           { href: '/how-to-make-a-roblox-account', label: 'How to make a Roblox account' },
-          { href: '/authenticator', label: 'Keep authenticator codes in the vault' }
+          { href: '/authenticator', label: 'Authenticator codes in LoginScout' }
         ]
       }
     ],
@@ -1426,7 +1426,7 @@ const pages = [
         ],
         links: [
           { href: '/how-to-make-a-minecraft-account', label: 'How to make a Minecraft account' },
-          { href: '/authenticator', label: 'Authenticator codes in the vault' }
+          { href: '/authenticator', label: 'Authenticator codes in LoginScout' }
         ]
       }
     ],

@@ -113,7 +113,7 @@ export default {
     },
     {
       type: 'p',
-      text: 'That last step is where most people fall down, because the details are scattered across old inboxes and receipts. It is the reason we built LoginScout. Each account gets its own card with the login, recovery email, 2FA code and notes, encrypted on your device, so your Epic account ID and invoice numbers are sitting right next to the login on the day you need them. It works as a [gaming password manager](/gaming-password-manager) for every launcher, not just Epic.'
+      text: 'That last step is where most people fall down, because the details are scattered across old inboxes and receipts. It is the reason we built LoginScout. Each account gets its own card with the login, recovery email, 2FA backup codes and notes, encrypted on your device, so your Epic account ID and invoice numbers are sitting right next to the login on the day you need them. It works as a [gaming password manager](/gaming-password-manager) for every launcher, not just Epic.'
     },
     { type: 'h2', text: 'The short version' },
     {

@@ -66,6 +66,7 @@
         { href: '/security', label: 'Security' },
         { href: '/privacy', label: 'Privacy' },
         { href: '/terms', label: 'Terms' },
+        { href: '/delete-account', label: 'Delete your account' },
         { href: '/editorial-policy', label: 'Editorial policy' },
         { href: '/about', label: 'About' },
         { href: '/contact', label: 'Contact' }

@@ -9,6 +9,7 @@
   import { billingOptions, onboardingSteps } from '../demo-data.js';
   import { trustedPlatforms } from '../landing-content.js';
   import { premiumPricing, pricingPlans, readCheckoutIntent } from '../pricing.js';
+  import { androidApp } from '../../../app/android-app-mode.js';
   import {
     IconAlertTriangle,
     IconArrowRight,
@@ -44,9 +45,13 @@
     if (intent?.interval) billing = intent.interval;
   });
 
-  $: total = onboardingSteps.length;
+  // The Android app has no plan step: nothing is sold there (Google Play rules).
+  $: steps = $androidApp ? onboardingSteps.filter((s) => s.id !== 'plan') : onboardingSteps;
+  $: total = steps.length;
   $: index = Math.min(Math.max(Number(step) || 0, 0), total - 1);
-  $: current = onboardingSteps[index];
+  $: current = steps[index];
+  // ...and no "No card required" line, which hints at a paid plan.
+  $: bullets = $androidApp ? current.bullets?.filter((b) => !b.appHidden) : current.bullets;
   $: isLast = index === total - 1;
   $: checkoutLabel = !isUnlocked
     ? 'Create my vault'
@@ -105,7 +110,7 @@
       <aside class="onb-rail">
         <p class="onb-rail-title">Getting started</p>
         <ol class="onb-steps" aria-label="Tour steps">
-          {#each onboardingSteps as s, i}
+          {#each steps as s, i}
             <li>
               <button
                 type="button"
@@ -132,7 +137,7 @@
 
       <section class="onb-main">
         <div class="onb-progress" aria-hidden="true">
-          {#each onboardingSteps as s, i}
+          {#each steps as s, i}
             <span class:is-on={i <= index}></span>
           {/each}
         </div>
@@ -174,9 +179,9 @@
               </div>
             {/if}
 
-            {#if current.bullets}
+            {#if bullets}
               <ul class="onb-bullets">
-                {#each current.bullets as bullet}
+                {#each bullets as bullet}
                   <li>
                     <span class="onb-chip onb-chip-sm" aria-hidden="true">
                       <svelte:component this={icons[bullet.icon]} size={15} stroke={bullet.icon === 'check' ? 2.4 : 1.8} />
@@ -268,7 +273,12 @@
           {/if}
 
           <div class="onb-actions">
-            {#if isLast}
+            {#if isLast && $androidApp}
+              <Button class="onb-btn" on:click={() => finish(true)}>
+                Open my vault
+                <IconArrowRight size={16} stroke={2} />
+              </Button>
+            {:else if isLast}
               <Button variant="secondary" class="onb-btn" on:click={() => finish(true)}>Start free with 5 accounts</Button>
               <Button class="onb-btn" disabled={!!billingBusy} on:click={checkout}>
                 <IconSparkles size={16} stroke={1.8} />

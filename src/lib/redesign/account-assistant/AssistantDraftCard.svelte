@@ -4,6 +4,7 @@
   import CopyButton from '../components/CopyButton.svelte';
   import { COPY } from './copy.js';
   import { draftSaveControl } from './draft.js';
+  import { androidApp } from '../../../app/android-app-mode.js';
 
   export let draft = {};
   export let busy = false;
@@ -87,8 +88,14 @@
   {:else if access.mode === 'retry'}
     <div class="aa-lock" data-assistant-plan="unknown">
       <p>{COPY.unknownPlan}</p>
-      <p>{COPY.billingRetry}</p>
+      <p>{$androidApp ? COPY.appBillingRetry : COPY.billingRetry}</p>
       <Button size="sm" variant="secondary" on:click={() => dispatch('retry-billing')}>{COPY.retryLabel}</Button>
+    </div>
+  {:else if access.showPaywall && $androidApp}
+    <!-- Android app (Google Play): no trial, price, or checkout button. -->
+    <div class="aa-lock" data-assistant-lock="E001">
+      <p class="sr-only">{COPY.lockedControl}</p>
+      <p>{COPY.appInboxLock}</p>
     </div>
   {:else if access.showPaywall}
     <div class="aa-lock" data-assistant-lock="E001">
@@ -117,7 +124,9 @@
           {minting === 'inbox' ? COPY.mintingInbox : COPY.mintInboxLabel}
         </Button>
       {/if}
-      {#if draft.phone}
+      {#if $androidApp}
+        <!-- No burner numbers in the Android app. -->
+      {:else if draft.phone}
         <p class="aa-note">{COPY.burnerReady} {draft.phone}</p>
       {:else}
         <Button size="sm" variant="ghost" disabled={Boolean(minting)} on:click={() => dispatch('mint-burner')}>

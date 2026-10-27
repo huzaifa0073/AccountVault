@@ -73,6 +73,7 @@ export const footerGroups = [
       { href: '/contact', label: 'Contact' },
       { href: '/privacy', label: 'Privacy' },
       { href: '/terms', label: 'Terms' },
+      { href: '/delete-account', label: 'Delete account' },
       { href: '/editorial-policy', label: 'Editorial policy' }
     ]
   }

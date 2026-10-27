@@ -315,7 +315,7 @@
 
 <PaywallDialog
   bind:open={paywallOpen}
-  reason="Unlock synced notes with Premium."
+  reason="Unlock 100 accounts, a private temp mailbox, and burner numbers."
   busy={snap.billingBusy}
   message={snap.billingMessage}
   on:close={() => {

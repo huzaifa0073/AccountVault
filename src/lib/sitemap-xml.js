@@ -51,6 +51,7 @@ export const FALLBACK_PUBLIC_PATHS = [
   '/editorial-policy',
   '/privacy',
   '/terms',
+  '/delete-account',
   '/blog',
   '/temporary-email',
   '/free-temp-mail',

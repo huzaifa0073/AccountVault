@@ -1,7 +1,10 @@
+import { androidAppHeaders } from './android-app-mode.js';
+
 export async function billingApi(endpoint, payload = {}, credentials = {}) {
   const response = await fetch(`/api/billing/${endpoint}`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    // The Android app marks its calls so the server refuses checkout and the billing portal.
+    headers: { 'content-type': 'application/json', ...androidAppHeaders() },
     body: JSON.stringify({ ...credentials, ...payload })
   });
   const data = await response.json().catch(() => ({}));

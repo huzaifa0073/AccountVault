@@ -111,15 +111,21 @@ test('plan content stays within the documented feature set', () => {
   assert.ok(premium.featured && !free.featured);
   assert.deepEqual(
     free.features.map((f) => f.label),
-    ['Up to 5 accounts', 'Local encryption', 'Notes & authenticator codes', 'Encrypted backups']
+    ['Up to 5 accounts', 'Local encryption', 'Encrypted cloud sync', 'Notes & authenticator codes', 'Encrypted backups']
   );
   assert.equal(
     free.features.some((f) => /temp mail|mailbox|burner/i.test(f.label)),
     false,
     'Free must not advertise temp mail or burner SMS'
   );
-  for (const label of ['Up to 100 accounts', 'Encrypted cloud sync', 'Private temp mailbox', 'Quick links']) {
+  for (const label of ['Up to 100 accounts', 'Private temp mailbox']) {
     assert.ok(premium.features.some((f) => f.label === label), `missing ${label}`);
+  }
+  // Every vault syncs and every card can hold quick links, so neither is sold as Premium.
+  for (const label of ['Encrypted cloud sync', 'Quick links']) {
+    assert.equal(premium.features.some((f) => f.label === label), false, `${label} is not Premium-only`);
+    const row = comparisonRows.find((r) => r.label === label);
+    assert.equal(row?.free, true, `${label} is free`);
   }
   assert.ok(premium.features.some((f) => /burner/i.test(f.label)), 'Premium must list burner SMS');
   const mailbox = comparisonRows.find((r) => /temp mail|mailbox/i.test(r.label));
@@ -163,9 +169,12 @@ test('onboarding and paywall plan copy comes from pricing.js and stays accurate'
   assert.match(option('monthly').detail, /no trial/i);
   assert.equal(paywallFeatures.some((f) => /reminder/i.test(f)), false, 'reminders are not a Premium feature');
 
-  // Vaults unlock with a 4-digit PIN or Google sign-in; sync is Premium-only.
+  // Vaults unlock with a 4-digit PIN or Google sign-in. No overclaims: the server holds the
+  // PIN check hash and Google vault keys, and 2FA codes and quick notes stay on the device.
   const copy = JSON.stringify(onboardingSteps);
   assert.doesNotMatch(copy, /your password|password-derived/i);
+  assert.doesNotMatch(copy, /zero-knowledge|cannot read|can't read|never leaves|end-to-end|Premium sync/i);
+  assert.doesNotMatch(JSON.stringify(paywallFeatures), /sync|quick link/i, 'sync and quick links are free');
   assert.match(copy, /PIN/);
   assert.match(copy, /Google sign-in is a convenience mode/);
   assert.equal(onboardingSteps.at(-1).id, 'plan');

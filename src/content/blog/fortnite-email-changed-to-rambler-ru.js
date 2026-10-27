@@ -155,7 +155,7 @@ export default {
     },
     {
       type: 'p',
-      text: 'That is a lot to remember for one account, and you probably have five or six. This is what LoginScout is built for. Each account gets one card with the login, password, recovery notes and 2FA details together, encrypted on your device. It works as a [gaming password manager](/gaming-password-manager), and its [authenticator codes](/authenticator) can sit right next to the login they protect.'
+      text: 'That is a lot to remember for one account, and you probably have five or six. This is what LoginScout is built for. Each account gets one card with the login, password, recovery notes and 2FA details together, encrypted on your device. It works as a [gaming password manager](/gaming-password-manager), and its [authenticator codes](/authenticator) can sit in the same app as the login they protect.'
     },
     { type: 'h2', text: 'The short version' },
     {

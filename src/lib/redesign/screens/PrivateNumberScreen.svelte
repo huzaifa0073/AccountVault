@@ -18,6 +18,7 @@
   import { formatMoney, PRIVATE_NUMBER_MONTHLY_PRICE } from '../pricing.js';
   import { classifyDestination } from '$lib/phone-destination.js';
   import { connectPrivateNumberVoice } from '$lib/private-number-voice.js';
+  import { androidApp, androidAppHeaders } from '../../../app/android-app-mode.js';
   import {
     IconAlertTriangle,
     IconArrowLeft,
@@ -204,7 +205,8 @@
   async function api(action, payload = {}) {
     const response = await fetch('/api/phone/line', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      // The Android app marks its calls so the server refuses add-on checkout there.
+      headers: { 'content-type': 'application/json', ...androidAppHeaders() },
       body: JSON.stringify({ action, ...credentials, ...payload })
     }).catch(() => {
       throw new Error('Couldn’t reach LoginScout. Check your connection and try again.');
@@ -507,7 +509,7 @@
     try {
       const response = await fetch('/api/billing/portal', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', ...androidAppHeaders() },
         body: JSON.stringify({ ...credentials, returnTo: 'number' })
       });
       const data = await response.json().catch(() => ({}));
@@ -647,6 +649,12 @@
           </p>
           {#if lineState === 'activating'}
             <p class="notice"><span class="waiting-dot"></span>Setting up your number. This usually takes less than a minute.</p>
+          {:else if lineState === 'lapsed' && $androidApp}
+            <!-- Android app (Google Play): no Renew button. -->
+            <div class="notice warn" role="status">
+              <IconAlertTriangle size={18} stroke={1.8} />
+              <p><strong>Your private number add-on has ended.</strong> This number will be released on {formatDate(line.releaseAfter)}. You can still receive texts until then.</p>
+            </div>
           {:else if lineState === 'lapsed'}
             <div class="notice warn" role="status">
               <IconAlertTriangle size={18} stroke={1.8} />
@@ -654,6 +662,8 @@
               <Button size="sm" disabled={checkoutBusy} on:click={startCheckout}>{checkoutBusy ? 'Opening…' : 'Renew'}</Button>
             </div>
             {#if checkoutError}<p class="inline-error" role="alert">{checkoutError}</p>{/if}
+          {:else if access?.cancelAtPeriodEnd && access?.currentPeriodEnd && $androidApp}
+            <p class="notice">Your add-on ends on {formatDate(access.currentPeriodEnd * 1000)}. The number is released {access.graceDays} days after that.</p>
           {:else if access?.cancelAtPeriodEnd && access?.currentPeriodEnd}
             <p class="notice">Your add-on ends on {formatDate(access.currentPeriodEnd * 1000)}. After that you have {access.graceDays} days to renew before the number is released.</p>
           {/if}
@@ -783,12 +793,12 @@
         <section class="panel" aria-label="Manage your number">
           <div class="section-heading"><h2>Manage</h2></div>
           <div class="manage-row">
-            {#if access?.subscribed}
+            {#if access?.subscribed && !$androidApp}
               <Button variant="secondary" disabled={portalBusy} on:click={openPortal}>{portalBusy ? 'Opening…' : 'Manage billing'}</Button>
             {/if}
             <Button variant="ghost" on:click={openRelease}><IconTrash size={16} stroke={1.7} />Release number</Button>
           </div>
-          <p class="fine">Releasing gives the number back right away and deletes its texts and calls. You can’t get it back. Releasing doesn’t cancel your add-on; do that in billing.</p>
+          <p class="fine">Releasing gives the number back right away and deletes its texts and calls. You can’t get it back. Releasing doesn’t cancel your add-on{#if $androidApp}.{:else}; do that in billing.{/if}</p>
         </section>
       {:else if access?.entitled}
         <section class="panel" aria-label="Choose your number">
@@ -820,6 +830,13 @@
             <p class="quiet">No numbers are available in that area code right now. Try a nearby one.</p>
           {/if}
           <p class="fine">You can choose {access.claimsLeft} more {access.claimsLeft === 1 ? 'number' : 'numbers'} in the next 30 days.</p>
+        </section>
+      {:else if $androidApp}
+        <!-- Android app (Google Play): no price or checkout. Lines bought before show above. -->
+        <section class="panel intro" aria-label="Private number">
+          <span class="intro-icon"><IconDeviceMobile size={22} stroke={1.7} /></span>
+          <h2>Private number</h2>
+          <p>A private number is a LoginScout add-on. When your account has one, its texts and calls show here.</p>
         </section>
       {:else}
         <section class="panel intro" aria-label="Get a private number">
@@ -861,7 +878,7 @@
 
 <PaywallDialog
   bind:open={paywallOpen}
-  reason="Upgrade to Premium for more accounts, cloud sync and burner numbers."
+  reason="Upgrade to Premium for more accounts, a private temp mailbox and burner numbers."
   busy={snap.billingBusy}
   message={snap.billingMessage}
   on:close={() => {

@@ -26,6 +26,7 @@
   import { toAddForm, toUiAccount, toVaultFields } from '../account-adapter.js';
   import { handoffFormFields, takeHandoff } from '../first-account-handoff.js';
   import { clearCheckoutIntent, readCheckoutIntent } from '../pricing.js';
+  import { androidApp, isAndroidApp } from '../../../app/android-app-mode.js';
   import { replaceState } from '$app/navigation';
   import {
     accountNeedsBuiltinLogo,
@@ -270,7 +271,8 @@
 
   function handleArrival() {
     // Picked Premium or the free trial before signing up: continue straight to that checkout.
-    const intent = readCheckoutIntent();
+    // The Android app never continues to checkout (Google Play rules).
+    const intent = isAndroidApp() ? null : readCheckoutIntent();
     if (intent) {
       const plan = snap.billing?.plan;
       if (plan !== 'premium' && plan !== 'pro') {
@@ -669,16 +671,22 @@
       data-capacity-nudge={capacityNudge}
     >
       <p class="min-w-0 flex-1 text-[13px] text-ink">
-        {#if capacityNudge === 'one'}
+        {#if $androidApp}
+          <!-- Android app (Google Play): say it plainly, with no button to buy. -->
+          <b>{capacityNudge === 'one' ? '1 spot left' : 'Your vault is full'}</b> ({vaultAccounts.length} of {accountLimit}).
+          Room for 100 accounts is part of LoginScout Premium.
+        {:else if capacityNudge === 'one'}
           <b>1 spot left</b> in your free vault. Premium holds 100, so your alts never run out of room.
         {:else}
           <b>Your vault is full</b> ({accountLimit} of {accountLimit}). Premium holds 100 accounts.
         {/if}
       </p>
       <div class="flex items-center gap-1">
-        <Button size="sm" on:click={openUpgradeFromNudge}>
-          {capacityNudge === 'one' ? 'See Premium' : 'Get more room'}
-        </Button>
+        {#if !$androidApp}
+          <Button size="sm" on:click={openUpgradeFromNudge}>
+            {capacityNudge === 'one' ? 'See Premium' : 'Get more room'}
+          </Button>
+        {/if}
         <IconButton label="Dismiss" on:click={() => dismissNudge(capacityNudge)}>
           <IconX size={16} stroke={1.8} />
         </IconButton>
@@ -839,7 +847,7 @@
   title={atLimit ? 'Your vault is full' : 'Upgrade to Premium'}
   reason={atLimit
     ? `The ${planName} plan holds ${accountLimit} accounts. Premium holds 100, so every alt gets a spot.`
-    : 'Room for 100 accounts, plus sync, a private inbox and burner numbers.'}
+    : 'Room for 100 accounts, plus a private inbox and burner numbers.'}
   note={atLimit ? `The ${accountLimit} accounts you already saved stay right where they are.` : ''}
   busy={snap.billingBusy}
   message={snap.billingMessage}

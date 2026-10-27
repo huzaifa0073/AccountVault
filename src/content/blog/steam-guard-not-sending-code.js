@@ -123,7 +123,7 @@ export default {
     },
     {
       type: 'p',
-      text: 'A spreadsheet works for this until it does not. This is the exact problem LoginScout was built for: each account is a card with the login, password, recovery email, notes and 2FA details together, encrypted on your device. It is a [gaming password manager](/gaming-password-manager) first, and its built in [authenticator codes](/authenticator) can sit right next to the login they protect. If you want to see how six digit codes are generated from a setup key, try the [2FA code generator](/2fa-code-generator).'
+      text: 'A spreadsheet works for this until it does not. This is the exact problem LoginScout was built for: each account is a card with the login, password, recovery email, notes and 2FA details together, encrypted on your device. It is a [gaming password manager](/gaming-password-manager) first, and its built in [authenticator codes](/authenticator) can sit in the same app as the login they protect. If you want to see how six digit codes are generated from a setup key, try the [2FA code generator](/2fa-code-generator).'
     },
     { type: 'h2', text: 'The short version' },
     {

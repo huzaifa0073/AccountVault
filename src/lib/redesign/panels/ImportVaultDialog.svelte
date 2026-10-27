@@ -2,6 +2,7 @@
   import { createEventDispatcher } from 'svelte';
   import { getVaultContext } from '$lib/vault-context.js';
   import { IMPORT_SOURCES, getImportSource, markDuplicates, parseImportFile } from '../../../app/import/index.js';
+  import { isAndroidApp } from '../../../app/android-app-mode.js';
   import Button from '../components/Button.svelte';
   import Modal from '../components/Modal.svelte';
   import {
@@ -165,7 +166,10 @@
     try {
       const result = await vault.mergeImportedAccounts(chosen);
       if (!result.ok && result.error === 'limit') {
-        error = 'You’ve reached your plan account limit. Upgrade to import more.';
+        // The Android app shows no upgrade (Google Play rules).
+        error = isAndroidApp()
+          ? 'You’ve reached your plan account limit.'
+          : 'You’ve reached your plan account limit. Upgrade to import more.';
         dispatch('limit');
         return;
       }
