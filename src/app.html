@@ -81,6 +81,9 @@
           /* Blocked storage: the URL and referrer still decide. */
         }
         if (fromApp) {
+          // The logrocket package adds LogRocket's script tag as soon as it is imported, even if
+          // init is never called. This flag makes it a no-op, so nothing loads in the app.
+          window._disableLogRocket = true;
           // The page HTML is the website version (links to pricing and burner numbers). Keep it
           // hidden until src/routes/+layout.svelte has drawn the app version and adds
           // android-app-ready. If the scripts never load, show it anyway after 10 seconds.

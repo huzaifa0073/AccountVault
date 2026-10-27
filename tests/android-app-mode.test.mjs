@@ -315,6 +315,9 @@ test('in the app, pages stay hidden until the app version is drawn', () => {
   const guard = html.slice(html.indexOf('if (fromApp) {'), html.indexOf('return;', html.indexOf('if (fromApp) {')));
   assert.match(guard, /root\.classList\.add\('android-app'\)/);
   assert.match(guard, /setTimeout\(\(\) => root\.classList\.add\('android-app-ready'\), 10000\)/, 'never stuck blank');
+  // Set before %sveltekit.head% loads the app scripts, so importing logrocket loads nothing.
+  assert.match(guard, /window\._disableLogRocket = true;/);
+  assert.ok(html.indexOf('window._disableLogRocket') < html.indexOf('%sveltekit.head%'));
   const layout = read('src/routes/+layout.svelte');
   assert.match(layout, /\$: if \(browser && \$androidApp\) void tick\(\)\.then\(showAppPage\)/);
   assert.match(layout, /if \(!isAndroidApp\(\)\) showAppPage\(\)/);
