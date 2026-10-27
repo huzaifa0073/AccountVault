@@ -83,6 +83,26 @@
     } finally { busy = false; }
   }
 
+  /** Permanent delete for deletion requests; the server checks `confirm` matches too. */
+  async function deleteUser(userId, confirm) {
+    busy = true;
+    error = '';
+    notice = '';
+    try {
+      const { deleted } = await adminApi('deleteUser', { userId, confirm });
+      const extras = [
+        deleted?.cancelledSubscriptions?.length ? `${deleted.cancelledSubscriptions.length} subscriptions cancelled` : '',
+        deleted?.releasedNumbers ? `${deleted.releasedNumbers} numbers released` : ''
+      ].filter(Boolean);
+      notice = `Deleted ${deleted?.userId || userId} and all their data${extras.length ? ` (${extras.join(', ')})` : ''}.`;
+      await reload();
+      return true;
+    } catch (err) {
+      error = err?.message || 'Could not delete that account.';
+      return false;
+    } finally { busy = false; }
+  }
+
   /** @type {any[]} */
   let permanentMailboxes = [];
   let mailboxOwner = '';
@@ -1704,7 +1724,7 @@
       </section>
 
       <AdminUserList {users} {total} {busy} offset={userOffset} bind:query bind:view={userView} bind:planFilter={userPlanFilter}
-        onreload={reload} onpage={loadUserPage} onarchive={archiveUsers} ongrant={grant} onrevoke={revoke} />
+        onreload={reload} onpage={loadUserPage} onarchive={archiveUsers} ongrant={grant} onrevoke={revoke} ondelete={adminDelegated ? null : deleteUser} />
     {/if}
   </div>
 </main>

@@ -210,7 +210,7 @@ const legacyBlogPosts = [
       {
         question: 'Is Google sign-in zero-knowledge?',
         answer:
-          'No. Google convenience mode stores a vault key for that Google session. Use a PIN vault if you need the stricter model. Security and Privacy have the exact wording.'
+          'No. Google convenience mode stores a vault key for that Google session. PIN vaults are not zero-knowledge either, because a 4-digit PIN is short. Security and Privacy have the exact wording.'
       },
       {
         question: 'Do you publish SOC 2 or ISO badges?',
@@ -235,7 +235,7 @@ const legacyBlogPosts = [
       {
         question: 'What if I delete Google Authenticator before codes match?',
         answer:
-          'The rotating codes stop. Export or photograph otpauth secrets first, confirm LoginScout matches, then retire the old app.'
+          'The rotating codes stop. Export or photograph otpauth secrets first, confirm LoginScout matches, and keep a copy. 2FA codes in LoginScout are saved only on this device.'
       },
       {
         question: 'Where do Steam Guard backup codes go?',
@@ -280,19 +280,19 @@ export const blogBodies = {
     'Launchers can still block disposable domains. If the verify message never arrives, switch to a real inbox while you still can, and keep the vault card so you remember which address the account used.'
   ],
   'local-encryption-basics': [
-    '“Encrypted on this device” means the readable vault never sits in plain localStorage. A PIN-derived key unlocks ciphertext in the browser.',
-    'Cloud sync, when enabled, moves the encrypted blob — not your unlocked password list — so a sync target without your PIN stays opaque.',
+    '“Encrypted on this device” means your vault is encrypted with AES-256-GCM before it is saved, so the readable vault never sits in plain localStorage. A PIN-derived key unlocks it in the browser.',
+    'Every vault, free or paid, is saved to your account in that encrypted form so it can sync. Be realistic about a 4-digit PIN: we store a check value made from your username and PIN to sign you in, and someone with our database could guess a PIN that short.',
     'Export a backup before you change devices. Import restores the encrypted package; you unlock with the same PIN you used when you exported.',
-    'If you forget the PIN, there is no backdoor. That is the tradeoff of a vault that cannot be reset by a support inbox.',
-    'Google convenience mode is a different contract: we store a vault key and release it only to your authenticated Google session on this site. Say which mode you use before calling the product zero-knowledge. Privacy and Security use that wording on purpose.',
-    'Premium encrypted sync is optional ciphertext for another device, not an unlocked password folder in our dashboard. Turn it off if you only want this browser.',
+    'If you forget the PIN, we do not reset it. That is the tradeoff of a vault that cannot be reset by a support inbox.',
+    'Google convenience mode is a different contract: we store a vault key and release it only to your authenticated Google session on this site. Neither mode is zero-knowledge. Privacy and Security use that wording on purpose.',
+    'The 2FA codes and quick notes tabs are different again: they are saved only on this device, without encryption, and are not part of the vault or its backup.',
     'This is not a SOC 2, ISO, or insurance page. Those claims are not published here. If that changes, link a real report — not a placeholder badge.'
   ],
   'mfa-import-checklist': [
     'Before you leave an authenticator app, export or photograph every otpauth secret you still need. Codes stop working the moment the old app is wiped.',
     'In LoginScout MFA, paste otpauth:// URIs or import a JSON export. Confirm each 6-digit code matches the old app before you remove anything.',
     'Keep a printed or offline backup of recovery codes from the original services. TOTP apps fail; recovery codes are the spare key.',
-    'When migration checks out, retire the old authenticator. One source of truth beats two half-updated lists.',
+    'When migration checks out, keep a copy anyway. 2FA codes in LoginScout are saved only on this device and are not in your vault backup, so use Export in the 2FA tab or keep the old app.',
     'Steam Guard, Epic 2FA, and Roblox 2-step each have a spare-key moment. Photographing the code in a camera roll is how it disappears. Put recovery codes on the same library card as the password.',
     'LoginScout will not auto-fill the Steam client. You copy the rotating code from the vault. That is the same “open on purpose” rule as the rest of the library.',
     'If you cannot export from a vendor’s proprietary format, do not factory-reset the old phone until you still have matching codes somewhere. The authenticator product page is the feature list; this post is the move-without-lockout order of operations.'

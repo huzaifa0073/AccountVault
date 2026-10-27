@@ -125,7 +125,7 @@ export default {
     },
     {
       type: 'p',
-      text: 'That is exactly what a [gaming password manager](/gaming-password-manager) is for. In LoginScout, each account is one card with the platform, login, password, recovery email, 2FA code and notes, encrypted on your device. Your Valorant card can hold the username, the Riot ID, the account email and the details a ticket asks for, so a lockout means opening one card instead of digging through five inboxes.'
+      text: 'That is exactly what a [gaming password manager](/gaming-password-manager) is for. In LoginScout, each account is one card with the platform, login, password, recovery email, 2FA backup codes and notes, encrypted on your device. Your Valorant card can hold the username, the Riot ID, the account email and the details a ticket asks for, so a lockout means opening one card instead of digging through five inboxes.'
     },
     { type: 'h2', text: 'The short version' },
     {
@@ -157,7 +157,7 @@ export default {
     {
       question: 'Does LoginScout recover Riot accounts?',
       answer:
-        'No. Only Riot Player Support can recover a Riot account. LoginScout stores the login, recovery email, 2FA codes and notes that make recovery much faster when you need it.'
+        'No. Only Riot Player Support can recover a Riot account. LoginScout stores the login, recovery email, 2FA backup codes and notes that make recovery much faster when you need it.'
     }
   ],
   related: [

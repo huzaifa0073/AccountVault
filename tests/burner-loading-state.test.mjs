@@ -8,7 +8,7 @@ const source = readFileSync(
 );
 
 test('buy button never says "Quota used" before the allowance has loaded', () => {
-  const label = source.match(/\$: buyLabel =([\s\S]*?);\n/)?.[1] || '';
+  const label = source.match(/\$: buyLabel =([\s\S]*?);\r?\n/)?.[1] || '';
   assert.ok(label, 'buyLabel reactive statement exists');
   const quotaUsedAt = label.indexOf("'Quota used'");
   const nullCheckAt = label.indexOf('quota == null');

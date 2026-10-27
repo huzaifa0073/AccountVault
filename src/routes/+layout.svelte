@@ -1,9 +1,9 @@
 <script>
   import '$lib/redesign/app.css';
   import { browser } from '$app/environment';
-  import { afterNavigate, beforeNavigate } from '$app/navigation';
+  import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
   import { page, updated } from '$app/stores';
-  import { onMount, setContext } from 'svelte';
+  import { onMount, setContext, tick } from 'svelte';
   import { writable } from 'svelte/store';
   import { installDeployReload, reloadWhenIdle, safeNavigate } from '$lib/deploy-reload.js';
   import { captureFirstTouch } from '$lib/attribution.js';
@@ -11,6 +11,7 @@
   import { isVaultPath } from '$lib/seo.js';
   import SalesAssistant from '$redesign/components/SalesAssistant.svelte';
   import { installKeyboardFlag } from '../app/keyboard-flag.js';
+  import { androidApp, androidAppRedirect, isAndroidApp } from '../app/android-app-mode.js';
   import {
     APPEARANCE_KEY,
     persistAppearancePrefs,
@@ -29,6 +30,8 @@
     document.documentElement.classList.add('rd-js');
     // <html data-keyboard> while a phone keyboard is up (hides the tab bar and Lilly's button).
     installKeyboardFlag(window);
+    // Android app: remember it for this tab now, before /onboarding?source=android redirects away.
+    isAndroidApp();
   }
 
   // Start from what app.html's inline script already applied to <html>, so
@@ -113,6 +116,13 @@
   // A newer version is live: load it on the next click, as a full page load,
   // but only once that page answers (not Cloudflare's mid-deploy 500).
   beforeNavigate(({ willUnload, to, cancel }) => {
+    // Android app: pages that sell or show prices are not part of the app. Open the vault instead.
+    const appTarget = !willUnload && to?.url && to.url.origin === location.origin ? androidAppRedirect(to.url.pathname) : '';
+    if (appTarget) {
+      cancel();
+      setTimeout(() => void goto(appTarget), 0);
+      return;
+    }
     if ($updated && !willUnload && to?.url && to.url.origin === location.origin) {
       cancel();
       void safeNavigate(to.url.href);
@@ -127,10 +137,27 @@
   }
 
   $: vaultShell = isVaultPath($page.url.pathname);
+
+  // A page opened straight from a link in the Android app (Google Play rules, see android-app-mode.js).
+  $: appRedirect = browser && $androidApp ? androidAppRedirect($page.url.pathname, true) : '';
+  $: if (appRedirect) void goto(appRedirect, { replaceState: true });
+
+  // app.html hides the page in the Android app until the app version is drawn (the HTML is
+  // the website version, with links to pricing). Show it once that has happened.
+  function showAppPage() {
+    const root = document.documentElement;
+    if (root.classList.contains('android-app')) root.classList.add('android-app-ready');
+  }
+  $: if (browser && $androidApp) void tick().then(showAppPage);
+  onMount(() => {
+    if (!isAndroidApp()) showAppPage();
+  });
 </script>
 
 {#if vaultShell}
   <slot />
+{:else if appRedirect}
+  <!-- Android app: leaving for the vault, so never show this page. -->
 {:else}
   <div
     class="rd-root min-h-[100dvh]"

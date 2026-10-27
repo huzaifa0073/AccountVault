@@ -54,8 +54,9 @@
         <li>Save the key and the backup codes somewhere safe. This page forgets the key when you close it.</li>
       </ol>
       <p>
-        The key is the whole secret. Anyone who has it can make your codes, so keep it as carefully as the password. The
-        <a href="/authenticator">LoginScout authenticator</a> stores it encrypted on your device, on the same card as the login.
+        The key is the whole secret. Anyone who has it can make your codes, so keep it as carefully as the password. In
+        LoginScout you can paste the key into the notes of that login’s card, where it is encrypted with your vault. The
+        <a href="/authenticator">2FA tab</a> saves codes only on this device.
       </p>
     </div>
   </section>

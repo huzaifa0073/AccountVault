@@ -19,7 +19,7 @@
     name: 'Plus',
     monthly: 4.99,
     yearly: 49,
-    features: ['Store up to 100 accounts', 'Encrypted cloud sync', 'Quick links and reminders']
+    features: ['Store up to 100 accounts', 'A private temp mailbox', 'Burner numbers for SMS codes']
   };
 
   $: yearlyMonthly = plan.yearly / 12;

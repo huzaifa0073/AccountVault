@@ -80,7 +80,7 @@ export default {
     { type: 'h3', text: 'A vault made for gaming logins' },
     {
       type: 'p',
-      text: 'This is why we built LoginScout. Every account is a card with the platform, login, password, recovery email, 2FA code and notes in one place, encrypted on your device. It is a [gaming password manager](/gaming-password-manager) first, so filtering by platform or finding "the Roblox alt from 2021" takes a second instead of a scroll.'
+      text: 'This is why we built LoginScout. Every account is a card with the platform, login, password, recovery email, 2FA backup codes and notes in one place, encrypted on your device. It is a [gaming password manager](/gaming-password-manager) first, so filtering by platform or finding "the Roblox alt from 2021" takes a second instead of a scroll.'
     },
     { type: 'h2', text: 'A 20 minute setup that actually sticks' },
     {
@@ -131,7 +131,7 @@ export default {
     {
       question: 'How many accounts does the free LoginScout plan hold?',
       answer:
-        'Five accounts, with local encryption, notes and authenticator codes. Premium raises that to 100 and adds cloud sync.'
+        'Five accounts, with local encryption, encrypted sync, notes and authenticator codes. Premium raises that to 100 and adds a private temp mailbox and burner SMS.'
     }
   ],
   related: [

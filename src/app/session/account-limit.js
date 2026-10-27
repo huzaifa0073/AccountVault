@@ -75,6 +75,8 @@ export function accountLimitPromptCopy(details = PLAN_DETAILS) {
   return {
     headline: "You're out of room",
     body: `The Free plan holds ${freeLimit} accounts. Premium holds ${premiumLimit}, so every alt gets a spot.`,
+    /** Android app (Google Play): no trial, price, or checkout. */
+    appBody: `The Free plan holds ${freeLimit} accounts. Room for ${premiumLimit} accounts is part of LoginScout Premium.`,
     cta: `Try Premium free for ${PREMIUM_YEARLY_TRIAL_DAYS} days`,
     dismiss: 'Not now',
     finePrint: `The ${PREMIUM_YEARLY_TRIAL_DAYS}-day trial is on the yearly plan (${yearly}/year) and asks for a card. Cancel before the trial ends and you won't be charged.`

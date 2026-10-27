@@ -1,6 +1,12 @@
 <script>
   import LogoMark from './LogoMark.svelte';
   import { footerGroups } from '../nav.js';
+  import { androidApp, androidAppLinks } from '../../../app/android-app-mode.js';
+
+  // The Android app leaves out marketing pages like Pricing (Google Play rules).
+  $: groups = footerGroups
+    .map((group) => ({ ...group, links: androidAppLinks(group.links, $androidApp) }))
+    .filter((group) => group.links.length);
 </script>
 
 <footer class="border-t border-[var(--color-line)] bg-[var(--color-paper)] px-5 py-12">
@@ -11,11 +17,16 @@
         <span class="text-[15px] font-semibold tracking-[-0.03em]">LoginScout</span>
       </a>
       <p class="mt-4 max-w-xs text-[14px] leading-relaxed text-mute">
-        A private account library for gaming logins, recovery context, temporary email, and burner numbers.
+        {#if $androidApp}
+          <!-- Android app: burner numbers are not in the app. -->
+          A private account library for gaming logins, recovery context, and temporary email.
+        {:else}
+          A private account library for gaming logins, recovery context, temporary email, and burner numbers.
+        {/if}
       </p>
     </div>
 
-    {#each footerGroups as group}
+    {#each groups as group}
       <div>
         <p class="text-[13px] font-semibold text-ink">{group.heading}</p>
         <nav class="mt-4 grid gap-2.5 text-[13px] text-mute" aria-label="{group.heading} links">

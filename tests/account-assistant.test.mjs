@@ -1134,7 +1134,8 @@ test('429 and network errors retry with backoff then show a timeout state with R
   assert.match(card, /COPY\.watchFoundSaved/);
   assert.match(card, /dispatch\('watch'\)/);
   assert.equal(/never sent/i.test(COPY.watchFoundSaved), false);
-  assert.match(COPY.watchFoundSaved, /end-to-end encrypted/);
+  assert.match(COPY.watchFoundSaved, /encrypted on this device with your vault/);
+  assert.doesNotMatch(COPY.watchFoundSaved, /end-to-end/i, 'the server can unlock Google vaults, so no E2E claim');
   assert.match(COPY.watchFoundSaved, /sync/i);
 
   const rejections = [];

@@ -179,7 +179,7 @@
             <div class="step-copy">
               <p class="step-kicker">Security you control</p>
               <h1>Your vault is encrypted before it syncs.</h1>
-              <p>LoginScout protects your library with device-side encryption and a PIN only you know.</p>
+              <p>LoginScout encrypts your library on your device, unlocked with your PIN.</p>
               <div class="security-points">
                 <span><IconCheck size={17} stroke={2.5} /> AES-GCM encryption</span>
                 <span><IconCheck size={17} stroke={2.5} /> PIN-derived vault key</span>

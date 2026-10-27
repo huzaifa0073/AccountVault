@@ -1,4 +1,5 @@
 import { CHAT_AGENT } from './agent.js';
+import { isAndroidApp } from '../../../app/android-app-mode.js';
 
 export const CHAT_PLANS = {
   free: {
@@ -20,7 +21,7 @@ export const CHAT_PLANS = {
     period: 'per month',
     note: '$49/year includes a 3-day trial',
     summary: 'More room and connected tools for a growing account library.',
-    features: ['Up to 100 accounts', 'Encrypted cloud sync', 'Private temp mailbox'],
+    features: ['Up to 100 accounts', 'Private temp mailbox', 'Burner SMS numbers'],
     primaryAction: 'continue-premium',
     primaryLabel: 'Start 3-day free trial',
     secondaryAction: 'compare-plans',
@@ -121,7 +122,7 @@ const nodes = {
   how: {
     messages: [
       text('Create a vault, add the account details you own, then organize them by platform, category, status, and notes.'),
-      text('Your vault unlocks locally. Optional encrypted cloud sync is available with Premium.')
+      text('Your vault unlocks locally and syncs to your account in encrypted form, on every plan.')
     ],
     replies: [
       reply('begin-onboarding', 'Help me start', 'primary'),
@@ -132,7 +133,7 @@ const nodes = {
   features: {
     messages: [
       text('The library stores credentials and recovery context. LoginScout also includes temp mail, authenticator codes, notes, and account search.'),
-      text('Premium increases capacity to 100 accounts and adds encrypted cloud sync, a private temp mailbox, and quick links.')
+      text('Premium increases capacity to 100 accounts and adds a private temp mailbox and burner SMS numbers.')
     ],
     replies: [
       reply('choose-plan', 'Which plan fits me?'),
@@ -226,8 +227,8 @@ const nodes = {
   },
   security: {
     messages: [
-      text('Your vault is encrypted locally and unlocked on your device with your PIN.'),
-      text('Premium cloud sync stores encrypted data. LoginScout still unlocks the vault locally.')
+      text('Your vault is encrypted on your device with AES-256-GCM before it is saved to your account, and it unlocks on your device.'),
+      text('2FA codes and quick notes are saved only on this device. The Security page explains the limits of a 4-digit PIN and Google sign-in.')
     ],
     replies: [reply('how-it-works', 'How it works'), reply('start-free', 'Create a free vault', 'primary'), reply('help-center', 'Read the guides')]
   },
@@ -388,25 +389,154 @@ const intents = [
   { id: 'how', pattern: /\b(how|work|what is|what does|explain|show me|product)\b/i, node: 'overview' }
 ];
 
-export function getNode(id, context = {}) {
-  const node = nodes[id] || nodes.fallback;
+/**
+ * Android app (Google Play): Lilly never shows plans, prices, trials, or checkout
+ * there, and never offers burner numbers (the app hides them). These nodes are
+ * answered by an app version, the replies below are left out, and replies that
+ * would open a marketing page stay in the chat (the app does not show those pages).
+ */
+const APP_NODE_SWAPS = {
+  pricing: 'appPremium',
+  choose: 'appPremium',
+  trial: 'appPremium',
+  freeRecommendation: 'appPremium',
+  premiumRecommendation: 'appPremium',
+  unsureRecommendation: 'appPremium',
+  onboardingSize: 'appReady',
+  handoffPremium: 'handoffSignup',
+  billing: 'appBilling',
+  signup: 'appSignup',
+  existing: 'appExisting',
+  features: 'appFeatures',
+  tempTools: 'appTempTools',
+  availability: 'appAvailability',
+  prompt: 'appPrompt'
+};
+
+const APP_HIDDEN_REPLIES = new Set([
+  'view-pricing',
+  'compare-plans',
+  'choose-plan',
+  'recommend-free',
+  'recommend-premium',
+  'trial',
+  'continue-premium',
+  'billing',
+  'size-small',
+  'size-large',
+  'size-unsure',
+  'onboarding-small',
+  'onboarding-large',
+  'onboarding-unsure'
+]);
+
+const APP_REPLY_LABELS = { 'account-settings': 'Account settings' };
+
+/** Lilly's first line in the app, by zone. Sign-in and the vault keep the website line. */
+const APP_WELCOME = {
+  settings: 'I can help with your profile, PIN, and vault backup settings.',
+  onboarding: 'I can walk you through setup and your first account.',
+  support: 'I can point you to the guides or the contact page.',
+  default: 'I can explain LoginScout or help you create your first vault. What would you like to do?'
+};
+
+const appNodes = {
+  welcome: {
+    messages: (context) => {
+      const web = nodes.welcome.messages(context);
+      if (context.zone === 'auth' || context.zone === 'dashboard') return web;
+      return [web[0], text(APP_WELCOME[context.zone] || APP_WELCOME.default)];
+    },
+    replies: nodes.welcome.replies
+  },
+  appPremium: {
+    messages: [text('The free vault holds 5 accounts. Room for 100 accounts and a private temp inbox are part of LoginScout Premium.')],
+    replies: [reply('start-free', 'Create a free vault', 'primary'), reply('ask-question', 'Ask another question')]
+  },
+  appReady: {
+    messages: (context) => [
+      nodes.onboardingSize.messages(context)[0],
+      text('Create your vault, then add your first account. The free vault holds 5 accounts.')
+    ],
+    progress: { current: 3, total: 3, label: 'Ready to begin' },
+    replies: [reply('start-free', 'Create my vault', 'primary'), reply('ask-question', 'Ask another question')]
+  },
+  appBilling: {
+    messages: [text('Your plan is in Settings, under Plan & usage, after you unlock your vault.')],
+    replies: [reply('account-settings', 'Open account settings', 'primary'), reply('sign-in', 'Sign in'), reply('contact-support', 'Contact support')]
+  },
+  appSignup: {
+    messages: [text('You can create a free vault without a card.')],
+    replies: [reply('start-free', 'Create my vault', 'primary'), reply('how-it-works', 'Show me how it works')]
+  },
+  appExisting: {
+    messages: [text('Welcome back. I can take you to your vault or point you to account help.')],
+    replies: nodes.existing.replies
+  },
+  appFeatures: {
+    messages: [
+      nodes.features.messages[0],
+      text('Room for 100 accounts and a private temp mailbox are part of LoginScout Premium.')
+    ],
+    replies: [reply('security', 'How is my vault protected?'), reply('start-free', 'Create a free vault', 'primary')]
+  },
+  appTempTools: {
+    messages: [
+      text('LoginScout includes temp mail and authenticator code management beside your account library.'),
+      text('A private temp mailbox is part of LoginScout Premium.')
+    ],
+    replies: [reply('feature-details', 'Explore features'), reply('start-free', 'Create a vault', 'primary')]
+  },
+  appAvailability: {
+    messages: [text('The LoginScout vault works in this app and in a modern browser. Temp mailbox access is built into the product.')],
+    replies: [reply('feature-details', 'See product features'), reply('start-free', 'Create a free vault', 'primary'), reply('help-center', 'Check the guides')]
+  },
+  appPrompt: {
+    messages: [text('Go ahead. Ask about features, setup, or account help.')],
+    replies: []
+  }
+};
+
+/** @param {{ id: string, label: string, tone?: string }[]} replies */
+function appReplies(replies) {
+  return replies
+    .filter((item) => !APP_HIDDEN_REPLIES.has(item.id))
+    .map((item) => (APP_REPLY_LABELS[item.id] ? { ...item, label: APP_REPLY_LABELS[item.id] } : item));
+}
+
+/**
+ * @param {string} id
+ * @param {Record<string, any>} [context]
+ * @param {boolean} [inApp] Android app mode (see android-app-mode.js)
+ */
+export function getNode(id, context = {}, inApp = isAndroidApp()) {
+  const node = (inApp && appNodes[APP_NODE_SWAPS[id] || id]) || nodes[id] || nodes.fallback;
+  const messages = typeof node.messages === 'function' ? node.messages(context) : node.messages;
+  const replies = typeof node.replies === 'function' ? node.replies(context) : node.replies || [];
   return {
     id: nodes[id] ? id : 'fallback',
-    messages: typeof node.messages === 'function' ? node.messages(context) : node.messages,
-    replies: typeof node.replies === 'function' ? node.replies(context) : node.replies || [],
+    messages: inApp ? messages.filter((message) => message.kind !== 'recommendation') : messages,
+    replies: inApp ? appReplies(replies) : replies,
     progress: typeof node.progress === 'function' ? node.progress(context) : node.progress || null
   };
 }
 
-export function getAction(id) {
-  return actions[id] || null;
+/**
+ * @param {string} id
+ * @param {boolean} [inApp] Android app mode: plan and pricing actions do not exist there.
+ */
+export function getAction(id, inApp = isAndroidApp()) {
+  const action = actions[id] || null;
+  if (!action || !inApp) return action;
+  if (APP_HIDDEN_REPLIES.has(id)) return null;
+  return { ...action, scrollTarget: undefined, label: APP_REPLY_LABELS[id] || action.label };
 }
 
-export function applyAction(id, context = {}) {
-  const action = getAction(id);
-  if (!action) return { node: getNode('fallback', context), context, action: null };
+export function applyAction(id, context = {}, inApp = isAndroidApp()) {
+  const action = getAction(id, inApp);
+  if (!action) return { node: getNode('fallback', context, inApp), context, action: null };
   const nextContext = { ...context, ...(action.set || {}) };
-  return { node: getNode(action.next || 'fallback', nextContext), context: nextContext, action };
+  return { node: getNode(action.next || 'fallback', nextContext, inApp), context: nextContext, action };
 }
 
 export function matchIntent(value) {

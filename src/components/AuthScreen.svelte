@@ -57,8 +57,8 @@
     },
     {
       icon: IconCloudLock,
-      title: 'Optional encrypted sync',
-      body: 'Back up ciphertext to the cloud. Unlock still happens locally.'
+      title: 'Encrypted sync',
+      body: 'Your vault syncs to your account in encrypted form. Unlock still happens on your device.'
     }
   ];
 
@@ -184,7 +184,7 @@
           <p>
             {accessEmail
               ? 'Convenience mode: LoginScout manages your encryption key, so Google vaults are not zero-knowledge.'
-              : 'Your username finds your vault. Your PIN encrypts it and never leaves this browser.'}
+              : 'Your username finds your vault. Your PIN unlocks it on this device.'}
           </p>
         </div>
 

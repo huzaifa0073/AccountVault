@@ -52,23 +52,23 @@
   const securityPoints = [
     {
       icon: IconLock,
-      title: 'Encrypted before it is stored',
-      body: 'Logins, notes, and authenticator secrets are encrypted in your browser first. We cannot read a PIN-protected vault.'
+      title: 'Encrypted before it is saved',
+      body: 'Your vault is encrypted on your device with AES-256-GCM before it is saved to your account.'
     },
     {
       icon: IconKey,
-      title: 'Your PIN never leaves the browser',
+      title: 'Unlocks on your device',
       body: 'Username and PIN vaults unlock on your device. There is no PIN-reset email for someone else to intercept.'
     },
     {
       icon: IconShieldLock,
       title: 'Synced vaults stay encrypted',
-      body: 'Premium cloud sync stores the encrypted vault, never a readable list of your accounts.'
+      body: 'Every vault syncs to your account in encrypted form, never as a readable list. 2FA codes and quick notes stay on this device.'
     },
     {
       icon: IconCheck,
       title: 'Honest about the trade-offs',
-      body: 'Google sign-in is a convenience mode, not zero-knowledge. Choose a PIN vault for the strictest setup. No fake badges.'
+      body: 'Not zero-knowledge: a 4-digit PIN is short, and Google sign-in keeps your vault key on our servers. No fake badges.'
     }
   ];
 
@@ -166,7 +166,7 @@
             <span class="hero-tagline">Account Login Vault</span>
           </h1>
           <p class="mt-6 max-w-[35rem] text-[17px] leading-relaxed text-mute md:text-[18px]">
-            Keep your email, social, work, and gaming logins together with their passwords, 2FA codes, and recovery notes, all in one library encrypted on your device.
+            Keep your email, social, work, and gaming logins together with their passwords, 2FA backup codes, and recovery notes, all in one library encrypted on your device.
           </p>
           <div class="mt-8 flex min-h-12 flex-wrap items-center gap-3">
             {#each heroButtons as cta (cta.label)}

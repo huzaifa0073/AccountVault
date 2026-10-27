@@ -110,7 +110,7 @@ export default {
     },
     {
       type: 'p',
-      text: 'If you use an authenticator app for the codes, the [authenticator in the vault](/authenticator) can hold them next to the login itself, so a new phone does not wipe them out.'
+      text: 'If you use an authenticator app for the codes, the [authenticator in LoginScout](/authenticator) keeps them in the same app as your logins. Those codes are saved only on that device, so export a copy before you switch phones.'
     },
     { type: 'h2', text: 'If the account was hacked' },
     {
@@ -134,7 +134,7 @@ export default {
     },
     {
       type: 'p',
-      text: 'That is what a [gaming password manager](/gaming-password-manager) is for. In LoginScout, each account is one card with the platform, login, password, recovery email, 2FA code and notes, encrypted on your device. Your Minecraft card can hold the Microsoft email, gamertag, recovery code and purchase date, so the next lockout means opening one card.'
+      text: 'That is what a [gaming password manager](/gaming-password-manager) is for. In LoginScout, each account is one card with the platform, login, password, recovery email, 2FA backup codes and notes, encrypted on your device. Your Minecraft card can hold the Microsoft email, gamertag, recovery code and purchase date, so the next lockout means opening one card.'
     },
     { type: 'h2', text: 'The short version' },
     {

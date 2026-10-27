@@ -5,9 +5,12 @@
  *   1. cancel every live Stripe subscription (stop on failure),
  *   2. release any private phone number (stop on failure),
  *   3. erase every row tied to the user in one D1 batch (all or nothing).
- * The vault itself is end-to-end encrypted, so after step 3 nothing readable
- * is left on our side. Business records that live in Stripe (invoices,
- * customer) are kept by Stripe, not here.
+ * After step 3 the encrypted vault, its PIN check hash, its PIN lock counters and
+ * any Google vault key are gone from D1. Business records that live in Stripe (invoices, customer)
+ * are kept by Stripe, not here. 2FA codes and quick notes never reach the
+ * server; they live only in each device's local storage.
+ *
+ * Used by /api/account/delete (the user) and the admin deleteUser action.
  */
 import { stripeApi } from './billing.js';
 import { getPhoneProvider } from './phone-provider.js';
@@ -67,6 +70,13 @@ export const PURGE_STEPS = Object.freeze([
   {
     needs: ['assistant_rate_limits'],
     sql: `DELETE FROM assistant_rate_limits WHERE bucket = 'user:' || ?1`
+  },
+  {
+    // PIN lock counters (pin-guard.js) keyed by the normalised username: 'user:<name>' and
+    // 'pair:<name>|<ip>'. Counters keyed only by IP address ('ip:<ip>') are not tied to a user and stay.
+    needs: ['pin_attempts'],
+    sql: `DELETE FROM pin_attempts
+      WHERE key = 'user:' || ?1 OR substr(key, 1, length('pair:' || ?1 || '|')) = 'pair:' || ?1 || '|'`
   },
 
   byUser('burner_orders'),

@@ -62,15 +62,16 @@ export async function prepareAssistantDraft({
   identityEmail = '',
   mintInbox = false,
   keepInbox = false,
+  /** False skips AI name ideas (the Android app); local suggestions still show. */
+  aiNames: useAiNames = true,
   fetcher = globalThis.fetch
 }) {
   const platform = intent.platform;
   const password = generateAssistantPassword();
   let suggestions = suggestLocalUsernames(platform.usernameId);
-  const aiNames = await suggestAiUsernames(
-    { platformId: platform.usernameId, prompt: intent.text || platform.name },
-    fetcher
-  );
+  const aiNames = useAiNames
+    ? await suggestAiUsernames({ platformId: platform.usernameId, prompt: intent.text || platform.name }, fetcher)
+    : [];
   if (aiNames.length) suggestions = aiNames;
 
   let email = '';

@@ -413,7 +413,7 @@ export const keywordPages = {
       },
       {
         title: 'Create a vault',
-        body: 'Pick a username and 4-digit PIN, or continue with Google. The library lives in the browser until you add optional sync.'
+        body: 'Pick a username and 4-digit PIN, or continue with Google. The library is encrypted in the browser, then synced to your account.'
       },
       {
         title: 'Add the accounts you already have',
@@ -488,7 +488,7 @@ export const keywordPages = {
       },
       {
         title: 'Encrypted on this device',
-        body: 'Username-and-PIN vaults encrypt in the browser before storage. Optional cloud sync stores ciphertext, not a folder of plain passwords.'
+        body: 'Your vault is encrypted on your device with AES-256-GCM before it is saved to your account, so sync stores the encrypted vault, not a folder of plain passwords.'
       },
       {
         title: 'Storage plus signup tools',
@@ -510,7 +510,7 @@ export const keywordPages = {
       },
       {
         title: 'Use it when you need to sign in',
-        body: 'Search, copy, and go. Attach MFA secrets so codes sit next to the account they unlock.'
+        body: 'Search, copy, and go. Keep 2FA backup codes in the card notes, and live codes in the 2FA tab.'
       }
     ],
     sections: [
@@ -544,7 +544,7 @@ export const keywordPages = {
       {
         question: 'Is this cloud storage for files?',
         answer:
-          'No. It stores credentials and the context around them, not photos or documents. Optional encrypted sync is for the vault file, not a Dropbox replacement.'
+          'No. It stores credentials and the context around them, not photos or documents. Encrypted sync is for the vault, not a Dropbox replacement.'
       },
       {
         question: 'Can I use it with a password manager I already have?',
@@ -584,7 +584,7 @@ export const keywordPages = {
       },
       {
         title: 'MFA next to the account',
-        body: 'Import authenticator secrets into the vault so the code that unlocks the launcher is not on a different phone than the password.'
+        body: 'Import authenticator secrets into the 2FA tab, so codes are in the same app as the password (saved on this device).'
       },
       {
         title: 'Temp mail for new launches',
@@ -1154,7 +1154,7 @@ export const keywordPages = {
       },
       {
         title: 'Premium',
-        body: 'More cards, optional encrypted sync, a private temp mailbox, and burner SMS. Use those tools for low-stakes launchers you own. Keep the GTA 6 Rockstar ID on a real inbox even after you upgrade.'
+        body: 'More cards, a private temp mailbox, and burner SMS. Use those tools for low-stakes launchers you own. Keep the GTA 6 Rockstar ID on a real inbox even after you upgrade.'
       }
     ],
     sections: [
@@ -1191,7 +1191,7 @@ export const keywordPages = {
           'Temporary email and burner SMS stay useful for throwaway launchers you own. They are a weak recovery story for the Rockstar ID you will use on launch night. Premium can still issue those tools for other cards in the same vault.'
         ],
         links: [
-          { href: '/authenticator', label: 'Authenticator codes in the vault' },
+          { href: '/authenticator', label: 'Authenticator codes in LoginScout' },
           { href: '/guides/temp-email-for-game-signups', label: 'When temp email is (and is not) a fit' },
           { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' }
         ]
@@ -1512,7 +1512,7 @@ export const homeFaqs = [
   {
     question: 'Is my vault encrypted?',
     answer:
-      'Username and PIN vaults are encrypted in the browser before they are stored. Optional cloud sync stores ciphertext. Google convenience mode is not zero-knowledge; it keeps a vault key for that Google session.'
+      'Yes. Your vault is encrypted on your device with AES-256-GCM before it is saved to your account. It is not zero-knowledge: Google convenience mode keeps a vault key for that Google session, and a 4-digit PIN is short. 2FA codes and quick notes are saved only on this device.'
   },
   {
     question: 'Can I organize gaming alt accounts in one place?',

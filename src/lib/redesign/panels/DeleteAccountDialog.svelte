@@ -59,7 +59,7 @@
       <div class="grid gap-1.5">
         <p class="font-medium text-ink">This permanently deletes your account. It can't be undone.</p>
         <ul class="list-disc space-y-0.5 pl-4">
-          <li>Your encrypted vault, MFA codes, notes and profile</li>
+          <li>Your encrypted vault and profile, plus the 2FA codes and quick notes on this device</li>
           <li>Your temp inboxes and every email in them</li>
           <li>Burner and private numbers, and your support tickets</li>
           {#if paidPlan}

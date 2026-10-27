@@ -128,7 +128,7 @@ export default {
     },
     {
       type: 'p',
-      text: 'That is what LoginScout is built for. Each account is a card with the platform, login, password, recovery email, authenticator code and notes, encrypted on your device. It is a [gaming password manager](/gaming-password-manager), so your Steam card sits next to your Epic, Riot and Discord logins instead of buried in a browser list.'
+      text: 'That is what LoginScout is built for. Each account is a card with the platform, login, password, recovery email, 2FA backup codes and notes, encrypted on your device. It is a [gaming password manager](/gaming-password-manager), so your Steam card sits next to your Epic, Riot and Discord logins instead of buried in a browser list.'
     },
     {
       type: 'p',

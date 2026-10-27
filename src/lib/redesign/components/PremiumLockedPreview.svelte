@@ -7,6 +7,7 @@
     PREMIUM_PREVIEW_LOCK_LABEL,
     premiumPreviewFinePrint
   } from '../premium-preview.js';
+  import { ANDROID_APP_PREMIUM_NOTE, androidApp } from '../../../app/android-app-mode.js';
 
   export let headline = '';
   export let body = '';
@@ -31,6 +32,10 @@
     </span>
     <h2 id="pp-headline">{headline}</h2>
     <p class="pp-body">{body}</p>
+    {#if $androidApp}
+      <!-- Android app (Google Play): no trial, price, or checkout button. -->
+      <p class="pp-body">{ANDROID_APP_PREMIUM_NOTE}</p>
+    {:else}
     <ul>
       {#each benefits as benefit}
         <li>{benefit}</li>
@@ -43,6 +48,7 @@
       {busy ? 'Opening secure checkout…' : ctaLabel}
     </Button>
     <p class="pp-fine">{finePrint}</p>
+    {/if}
   </section>
 </div>
 

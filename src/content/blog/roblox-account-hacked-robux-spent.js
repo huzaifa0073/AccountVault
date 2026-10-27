@@ -148,7 +148,7 @@ export default {
     },
     {
       type: 'p',
-      text: 'That last point is where most people get stuck. The original email from when you made the account at age ten, the receipts, the recovery codes, the authenticator on an old phone: it all ends up scattered. LoginScout is a private vault for gaming logins that keeps your Roblox username, password, 2FA codes and recovery notes together, encrypted on your device. Our [gaming password manager](/gaming-password-manager) page explains how it works.'
+      text: 'That last point is where most people get stuck. The original email from when you made the account at age ten, the receipts, the recovery codes, the authenticator on an old phone: it all ends up scattered. LoginScout is a private vault for gaming logins that keeps your Roblox username, password, 2FA backup codes and recovery notes together, encrypted on your device. Our [gaming password manager](/gaming-password-manager) page explains how it works.'
     },
     { type: 'h2', text: 'The checklist, in one place' },
     {

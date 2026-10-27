@@ -180,7 +180,7 @@ test('welcome content: first action, Premium facts, yearly trial honesty, Free a
     assert.match(body, /Add your first gaming login/);
     assert.match(body, /Start 3-day free trial/);
     assert.match(body, new RegExp(`Up to ${PREMIUM_ACCOUNT_LIMIT} accounts`));
-    assert.match(body, /Encrypted cloud sync/);
+    assert.doesNotMatch(body, /cloud sync/i, 'sync is on every plan, not a Premium extra');
     assert.match(body, /private temp inbox/i);
     assert.match(body, new RegExp(`${PREMIUM_BURNER_QUOTA} burner number per month`));
     assert.match(body, /Free vaults do not include a LoginScout-issued mailbox or burner SMS/);

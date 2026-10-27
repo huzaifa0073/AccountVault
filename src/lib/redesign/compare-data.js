@@ -491,12 +491,12 @@ export const compareRows = [
   },
   {
     label: 'TOTP authenticator',
-    loginscout: 'Yes, secrets you import, codes rotate in the vault',
+    loginscout: 'Yes, secrets you import, saved only on this device',
     other: 'Typically yes — confirm on their feature list'
   },
   {
     label: 'Encryption model (LoginScout)',
-    loginscout: 'PIN vaults encrypt in the browser; Google convenience mode is not zero-knowledge',
+    loginscout: 'Vault encrypted in the browser (AES-256-GCM); not zero-knowledge (4-digit PIN, Google mode keeps a key)',
     other: 'See their security whitepapers; we will not paraphrase them here'
   },
   {

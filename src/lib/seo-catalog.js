@@ -55,6 +55,7 @@ export const publicCatalog = [
   { path: '/editorial-policy', lastmod: TODAY, changefreq: 'yearly', priority: 0.3 },
   { path: '/privacy', lastmod: TODAY, changefreq: 'yearly', priority: 0.3 },
   { path: '/terms', lastmod: TODAY, changefreq: 'yearly', priority: 0.3 },
+  { path: '/delete-account', lastmod: '2026-10-26', changefreq: 'yearly', priority: 0.3 },
   { path: '/blog', lastmod: latestBlog, changefreq: 'weekly', priority: 0.8 },
   { path: '/free-temp-mail', lastmod: '2026-09-25', changefreq: 'weekly', priority: 0.9 },
   { path: FREE_TOOLS_HUB.path, lastmod: FREE_TOOLS_HUB.lastmod, changefreq: 'weekly', priority: 0.8 },
@@ -110,7 +111,7 @@ export const guideLinks = [
   { href: '/temporary-email', label: 'Permanent temp mail' },
   { href: '/burner-numbers', label: 'Burner numbers for SMS' },
   { href: '/account-generator', label: 'Account generator (signup kit)' },
-  { href: '/authenticator', label: 'Authenticator codes in the vault' },
+  { href: '/authenticator', label: 'Authenticator codes in LoginScout' },
   { href: '/gaming-password-manager', label: 'Gaming password manager' }
 ];
 

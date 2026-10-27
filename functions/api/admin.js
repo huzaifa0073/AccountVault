@@ -2,9 +2,12 @@ import {
   adminUnauthorized,
   canManageAdminLogins,
   complimentarySubscriptionId,
+  isAdminIdentity,
   isComplimentarySubscriptionId,
   requireAdmin
 } from '../_shared/admin.js';
+import { deleteAccount } from '../_shared/account-deletion.js';
+import { isSameSiteOrigin } from './account/delete.js';
 import { changeAdminLoginPassword, createAdminLogin, listAdminLogins, revokeAdminLogin } from '../_shared/admin-password.js';
 
 import { growthReport, summarizeSignupSources } from '../_shared/signup-sources.js';
@@ -339,6 +342,8 @@ export async function listUsers(env, { query = '', limit = 50, offset = 0, view 
         : 'username';
       return {
         userId: row.user_id,
+        // Admin accounts can't be deleted from the dashboard, so the list hides Delete for them.
+        isAdmin: isAdminIdentity(env, row.user_id),
         archived: Boolean(row.archived),
         authKind,
         createdAt: row.created_at,
@@ -447,6 +452,41 @@ async function revokeComplimentary(env, userId) {
     .run();
 
   return { userId: id, plan: 'free', status: 'inactive', complimentary: false };
+}
+
+function adminError(message, status, code) {
+  return Object.assign(new Error(message), { status, ...(code ? { code } : {}) });
+}
+
+/**
+ * Permanently deletes a user for a "please delete my account" email, using the
+ * same deleteAccount() as Settings. Google admins only (not emergency logins),
+ * and `confirm` must repeat the user id so one misclick can't delete anyone.
+ *
+ * Check ownership before you run this (the rule on /delete-account and /help):
+ * requests go to huz@loginscout.com. If the user signs in with Google or another
+ * provider, the email must come from that same address. For username + PIN
+ * accounts the email must include the username, and we may ask a few questions
+ * to check it is theirs before we delete it. We reply and finish within 30 days.
+ * @param {{ stripe?: Function, phoneProvider?: Function }} [deps] injectable for tests
+ */
+export async function deleteUserAsAdmin(env, admin, body = {}, deps = {}) {
+  if (!admin?.email || admin.delegated) {
+    throw adminError('Only an admin signed in with Google can delete accounts.', 403, 'admin_forbidden');
+  }
+  const id = normalizeUsername(body.userId || body.username);
+  if (!id) throw adminError('Enter a username or email to delete.', 400);
+  if (normalizeUsername(body.confirm) !== id) {
+    throw adminError('Type the username or email again to confirm.', 400, 'confirmation_required');
+  }
+  if (isAdminIdentity(env, id)) throw adminError("Admin accounts can't be deleted here.", 400);
+
+  const result = await deleteAccount(env, id, deps);
+  if (!result.rowsDeleted && !result.cancelledSubscriptions.length && !result.releasedNumbers) {
+    throw adminError('No account was found for that username or email. Nothing was deleted.', 404);
+  }
+  console.log('admin deleted account', id, 'by', admin.email);
+  return { userId: id, ...result };
 }
 
 /** requireAdmin, but a database outage while checking an emergency login is a 503, not "signed out". */
@@ -584,6 +624,16 @@ export async function onRequestPost({ request, env }) {
       const result = await setUserArchive(env, admin, body);
       bust('admin:users:', 'admin:stats');
       return json({ ok: true, ...result });
+    }
+
+    if (action === 'deleteUser') {
+      // The admin session is a cookie, so another site must not be able to send this.
+      if (!isSameSiteOrigin(request)) {
+        return json({ error: 'Account deletion must be requested from LoginScout itself.' }, 403);
+      }
+      const deleted = await deleteUserAsAdmin(env, admin, body);
+      bust('admin:users:', 'admin:stats', 'admin:support:', 'support:', 'admin:mailboxes', 'admin:numbers:');
+      return json({ ok: true, deleted });
     }
 
     if (action === 'grant') {

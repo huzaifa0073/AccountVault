@@ -6,6 +6,7 @@
   import { formatUnreadBadge } from '$lib/temp-mail-unread.js';
   import { supportUnread } from '$lib/support-client.js';
   import { privateNumberEnabled } from '$lib/private-number-flag.js';
+  import { androidApp } from '../../../app/android-app-mode.js';
   import Avatar from './Avatar.svelte';
   import ProgressBar from './ProgressBar.svelte';
   import ThemeToggle from './ThemeToggle.svelte';
@@ -42,7 +43,8 @@
 
   $: shortcuts = [
     { href: '/app?view=favorites', label: 'Favorites', icon: IconStar },
-    { href: '/app/burner', label: 'Burner number', icon: IconPhone },
+    // The Android app has no burner numbers (Google Play rules).
+    ...($androidApp ? [] : [{ href: '/app/burner', label: 'Burner number', icon: IconPhone }]),
     ...($privateNumberEnabled ? [{ href: '/app/number', label: 'My number', icon: IconDeviceMobile }] : []),
     { href: '/app/settings', label: 'Settings', icon: IconSettings, badge: settingsBadge }
   ];
@@ -157,7 +159,10 @@
           label="Vault capacity"
           caption="{accountCount} of {accountLimit}"
         />
-        {#if paidPlan}
+        <!-- The Android app shows no Upgrade or Manage plan (Google Play rules). -->
+        {#if $androidApp}
+          <!-- Capacity only. -->
+        {:else if paidPlan}
           <a href="/app/settings?tab=plan" class="rd-sheet-pill mt-3" on:click={go}>
             <IconCrown size={16} stroke={1.8} />
             Manage plan

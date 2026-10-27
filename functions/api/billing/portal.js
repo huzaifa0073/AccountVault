@@ -1,8 +1,11 @@
 import { billingError, ensureBillingTables, resolveBillingUser, stripeRequest } from '../../_shared/billing.js';
 import { json } from '../../_shared/auth.js';
+import { androidAppPurchaseRefused, isAndroidAppRequest } from '../../_shared/app-mode.js';
 import { getPrivateNumberAccess } from '../../_shared/phone-line.js';
 
 export async function onRequestPost({ request, env }) {
+  // Google Play: billing is not managed from the Android app.
+  if (isAndroidAppRequest(request)) return androidAppPurchaseRefused();
   try {
     const body = await request.json().catch(() => ({}));
     const user = await resolveBillingUser(request, env, body);

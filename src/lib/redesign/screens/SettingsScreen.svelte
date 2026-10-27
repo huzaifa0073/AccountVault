@@ -28,6 +28,7 @@
   import { compressAvatarDataUrl } from '../../../app/ui/profile-image.js';
   import { DEFAULT_APPEARANCE } from '../appearance.js';
   import { appNav, categoryGroups, platformGroups } from '../nav.js';
+  import { androidApp } from '../../../app/android-app-mode.js';
   import {
     IconCreditCard,
     IconDownload,
@@ -474,13 +475,22 @@
                   </div>
                 {/if}
                 <p class="mt-1 text-[13px] text-mute">
-                  {#if snap.billing?.rewardOnly}
+                  {#if $androidApp}
+                    <!-- Android app (Google Play): the plan you have, with no upgrade, price, or billing link. -->
+                    {#if snap.billing?.rewardOnly}
+                      You have free Premium until {new Date(snap.billing.rewardUntil).toLocaleDateString()}, earned through rewards.
+                    {:else if paidPlan}
+                      You are on the {planName} plan, with room for {accountLimit} accounts.
+                    {:else}
+                      You are on the {planName} plan, with room for {accountLimit} accounts. Room for 100 accounts and a private temp mailbox are part of LoginScout Premium.
+                    {/if}
+                  {:else if snap.billing?.rewardOnly}
                     You have free Premium until {new Date(snap.billing.rewardUntil).toLocaleDateString()}, earned through
                     rewards. Upgrade any time to keep it, and to add burner numbers and email sending.
                   {:else if paidPlan}
-                    You are on the {planName} plan, with room for {accountLimit} accounts and encrypted cloud sync.
+                    You are on the {planName} plan, with room for {accountLimit} accounts.
                   {:else}
-                    You are on the {planName} plan. Upgrade for 100 accounts and encrypted cloud sync.
+                    You are on the {planName} plan. Upgrade for 100 accounts, a private temp mailbox, and burner numbers.
                   {/if}
                 </p>
 
@@ -509,6 +519,7 @@
                     </div>
                   </div>
 
+                  {#if !$androidApp}
                   <div class="mt-4 flex flex-wrap gap-2">
                     {#if !paidPlan || snap.billing?.rewardOnly}
                       <Button
@@ -525,6 +536,7 @@
                       Manage billing
                     </Button>
                   </div>
+                  {/if}
                 </div>
               {:else if activeTab === 'security'}
                 <p class="mt-1 text-[13px] text-mute">
@@ -629,6 +641,10 @@
                     Delete account
                   </Button>
                 </div>
+                <p class="mt-2 text-[12px] text-mute">
+                  <a class="underline underline-offset-4 hover:text-ink" href="/delete-account">Can't sign in? Request deletion</a>
+                  · 2FA codes and quick notes are saved only on this device and are not in the export.
+                </p>
               {:else if activeTab === 'support'}
                 <SupportPanel credentials={snap.mailCredentials || {}} />
               {:else if activeTab === 'session'}
@@ -666,7 +682,7 @@
 
 <PaywallDialog
   bind:open={paywallOpen}
-  reason="Unlock 100 accounts and encrypted cloud sync."
+  reason="Unlock 100 accounts, a private temp mailbox, and burner numbers."
   busy={snap.billingBusy}
   message={snap.billingMessage}
   on:close={() => {

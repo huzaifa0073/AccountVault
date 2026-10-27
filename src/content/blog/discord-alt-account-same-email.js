@@ -113,7 +113,7 @@ export default {
     },
     {
       type: 'p',
-      text: 'This is what LoginScout is for. Each account is a card with the login, password, recovery email, authenticator code and notes, encrypted on your device. Our guide to [organizing gaming alt accounts](/guides/organize-gaming-alt-accounts) walks through a simple naming system so you can tell your main from your alt at a glance. If you already have a setup key and want to see how those six digit codes are made, try the [2FA code generator](/2fa-code-generator).'
+      text: 'This is what LoginScout is for. Each account is a card with the login, password, recovery email, 2FA backup codes and notes, encrypted on your device. Our guide to [organizing gaming alt accounts](/guides/organize-gaming-alt-accounts) walks through a simple naming system so you can tell your main from your alt at a glance. If you already have a setup key and want to see how those six digit codes are made, try the [2FA code generator](/2fa-code-generator).'
     },
     { type: 'h2', text: 'If the alt or the main gets hacked' },
     {

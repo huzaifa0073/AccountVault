@@ -5,6 +5,7 @@
   import { billingOptions, paywallFeatures } from '../demo-data.js';
   import { IconCheck, IconLock } from '../icons.js';
   import { PREMIUM_MONTHLY_PRICE, PREMIUM_YEARLY_PRICE, PREMIUM_YEARLY_TRIAL_DAYS, formatMoney } from '../pricing.js';
+  import { ANDROID_APP_PREMIUM_NOTE, androidApp } from '../../../app/android-app-mode.js';
 
   export let open = false;
   export let selected = 'yearly';
@@ -32,6 +33,18 @@
   }
 </script>
 
+{#if $androidApp}
+  <!-- Android app (Google Play): no plans, prices, or checkout. Just say what it is. -->
+  <Modal bind:open width="max-w-[480px]" title="LoginScout Premium" on:close>
+    <p class="text-[14px] leading-[1.5] text-ink">{ANDROID_APP_PREMIUM_NOTE}</p>
+    {#if note}
+      <p class="mt-3 text-[12.5px] text-mute">{note}</p>
+    {/if}
+    <svelte:fragment slot="footer">
+      <Button block size="lg" variant="secondary" on:click={() => dispatch('close')}>OK</Button>
+    </svelte:fragment>
+  </Modal>
+{:else}
 <Modal bind:open width="max-w-[480px]" {title} subtitle={reason} on:close>
   <div class="grid gap-2">
     {#each billingOptions as option (option.id)}
@@ -94,3 +107,4 @@
     </p>
   </svelte:fragment>
 </Modal>
+{/if}

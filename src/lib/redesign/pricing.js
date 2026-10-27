@@ -81,6 +81,7 @@ export const pricingPlans = [
     features: [
       { label: 'Up to 5 accounts' },
       { label: 'Local encryption' },
+      { label: 'Encrypted cloud sync' },
       { label: 'Notes & authenticator codes' },
       { label: 'Encrypted backups' }
     ],
@@ -96,9 +97,7 @@ export const pricingPlans = [
     features: [
       { label: 'Everything in Free' },
       { label: 'Up to 100 accounts', highlight: true },
-      { label: 'Encrypted cloud sync' },
       { label: 'Private temp mailbox' },
-      { label: 'Quick links' },
       { label: 'Burner SMS numbers', detail: 'monthly quota' }
     ]
   }
@@ -114,9 +113,10 @@ export const comparisonRows = [
   { label: 'Encrypted backups', free: true, premium: true },
   { label: 'Notes and authenticator codes', free: true, premium: true },
   { label: 'Store recovery email on the card', free: true, premium: true },
+  // Cloud sync and quick links work on every plan; only list them as shared.
+  { label: 'Encrypted cloud sync', free: true, premium: true },
+  { label: 'Quick links', free: true, premium: true },
   { label: 'Private temp mailbox', free: false, premium: true },
-  { label: 'Encrypted cloud sync', free: false, premium: true },
-  { label: 'Quick links', free: false, premium: true },
   { label: 'Burner SMS numbers', free: false, premium: 'Monthly quota' },
   { label: 'Free trial', free: false, premium: `${PREMIUM_YEARLY_TRIAL_DAYS} days on annual` }
 ];

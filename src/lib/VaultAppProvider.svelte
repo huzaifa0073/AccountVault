@@ -9,6 +9,7 @@
   import LogRocket from 'logrocket';
   import { identifyVaultUser, resetLogRocketSession } from './logrocket.js';
   import { LOGROCKET_APP_ID, logRocketOptions } from './logrocket-privacy.js';
+  import { isAndroidApp } from '../app/android-app-mode.js';
   import LogoMark from './redesign/components/LogoMark.svelte';
   import AccountLimitDialog from './redesign/panels/AccountLimitDialog.svelte';
   import SalesAssistant from './redesign/components/SalesAssistant.svelte';
@@ -487,11 +488,14 @@
   }
 
   onMount(() => {
-    try {
-      // Replays mask every input and all page text, and drop request/response bodies.
-      LogRocket.init(LOGROCKET_APP_ID, logRocketOptions());
-    } catch (_) {
-      /* already initialized in HMR */
+    // No session replay inside the Android app.
+    if (!isAndroidApp()) {
+      try {
+        // Replays mask every input and all page text, and drop request/response bodies.
+        LogRocket.init(LOGROCKET_APP_ID, logRocketOptions());
+      } catch (_) {
+        /* already initialized in HMR */
+      }
     }
 
     const syncActivePage = () => {

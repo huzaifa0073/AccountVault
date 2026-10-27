@@ -1,4 +1,5 @@
 import { json } from '../../_shared/auth.js';
+import { androidAppPurchaseRefused, isAndroidAppRequest } from '../../_shared/app-mode.js';
 import { ensureBillingTables, resolveBillingUser, stripeRequest } from '../../_shared/billing.js';
 import { classifyDestination, sanitizeSmsBody } from '../../_shared/phone-guards.js';
 import { signCallInstructionToken } from '../../_shared/phone-voice-auth.js';
@@ -151,6 +152,8 @@ export async function onRequestPost({ request, env }) {
 
   try {
     if (action === 'checkout') {
+      // Google Play: the Android app never sells the add-on.
+      if (isAndroidAppRequest(request)) return androidAppPurchaseRefused();
       if (!configured) return fail('Private numbers are not available yet.', 503, 'not_configured');
       return await checkoutUrl(request, env, user);
     }

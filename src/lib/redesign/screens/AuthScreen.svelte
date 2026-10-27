@@ -12,6 +12,7 @@
   import { usernameProblem } from '../../username-rules.js';
   import { takeAccountDeletedNotice } from '../../../app/session/account-wipe.js';
   import { readReferral, referralCodeFromHref } from '../../referral.js';
+  import { androidApp, isAndroidApp } from '../../../app/android-app-mode.js';
   import {
     IconAlertTriangle,
     IconArrowRight,
@@ -52,10 +53,11 @@
   /** Remembers which way this browser signed in last, so returning PIN users see their form open. */
   const METHOD_KEY = 'loginscout.auth-method.v1';
 
-  const points = [
+  // The Android app drops "no card needed": it hints at a paid plan (Google Play rules).
+  $: points = [
     'Encrypted in your browser before it is stored',
-    'Your PIN never leaves this device',
-    'Free for 5 accounts, no card needed'
+    'Unlocks on this device with your PIN',
+    $androidApp ? 'Free for 5 accounts' : 'Free for 5 accounts, no card needed'
   ];
 
   /** Providers beyond Google appear once the server reports their keys are configured. */
@@ -92,7 +94,9 @@
         ? 'Create your vault, then start your 3-day free trial.'
         : premiumIntent === 'monthly'
           ? 'Create your vault, then finish upgrading to Premium.'
-          : 'Free for 5 accounts. No card needed.'
+          : $androidApp
+            ? 'Free for 5 accounts.'
+            : 'Free for 5 accounts. No card needed.'
       : 'Sign in to open your vault.';
   $: submitLabel = busy
     ? migrating
@@ -135,12 +139,14 @@
     reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (readMethod() === 'pin') pinOpen = true;
     // A direct /signup?plan=premium link (ads, emails) counts as picking Premium on /pricing.
+    // Never in the Android app: nothing is sold there (Google Play rules).
+    const inApp = isAndroidApp();
     const params = new URLSearchParams(window.location.search);
-    if (isSignup && params.get('plan') === 'premium') {
+    if (isSignup && !inApp && params.get('plan') === 'premium') {
       const interval = params.get('interval');
       saveCheckoutIntent({ plan: 'premium', interval: isBillingInterval(interval) ? interval : 'yearly' });
     }
-    premiumIntent = isSignup ? readCheckoutIntent()?.interval || '' : '';
+    premiumIntent = isSignup && !inApp ? readCheckoutIntent()?.interval || '' : '';
     fetch('/api/auth/providers')
       .then((response) => (response.ok ? response.json() : { providers: [] }))
       .then((data) => {
@@ -399,7 +405,7 @@
 
               <p class="auth-hint">
                 <IconLock size={14} stroke={1.9} aria-hidden="true" />
-                Your username finds the vault. Your PIN encrypts it and never leaves this browser.
+                Your username finds the vault. Your PIN unlocks it on this device. We don't reset forgotten PINs.
               </p>
 
               <Button type="submit" size="lg" block disabled={busy}>

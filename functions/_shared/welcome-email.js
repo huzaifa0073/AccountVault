@@ -26,12 +26,12 @@ export const PREMIUM_BURNER_QUOTA = BURNER_MONTHLY_LIMITS.premium;
 export const PREMIUM_TRIAL_DAYS = PREMIUM_YEARLY_TRIAL_DAYS;
 
 /**
- * Public pages only say "Texas, USA" and explicitly do not publish a street
+ * Public pages only say "Toronto, Canada" and explicitly do not publish a street
  * address. CAN-SPAM still wants a physical postal line in commercial mail.
  * Sending stays off until env.WELCOME_POSTAL_ADDRESS is a real street address.
  */
 export const WELCOME_POSTAL_ADDRESS =
-  '[PLACEHOLDER: LoginScout physical mailing address — Texas, USA. Replace with a street address before treating this as a legal postal line.]';
+  '[PLACEHOLDER: LoginScout physical mailing address — Toronto, Canada. Replace with a street address before treating this as a legal postal line.]';
 
 /** Exact env value that turns sending on. Anything else, including unset, is off. */
 export const WELCOME_EMAIL_ENABLED_VALUE = 'true';
@@ -150,7 +150,6 @@ export function buildWelcomeEmail({ unsubscribeUrl, postalAddress = WELCOME_POST
     '',
     'Premium adds:',
     `- Up to ${accounts} accounts`,
-    '- Encrypted cloud sync',
     '- A private temp inbox',
     `- ${burnerLine}`,
     '',
@@ -175,7 +174,6 @@ export function buildWelcomeEmail({ unsubscribeUrl, postalAddress = WELCOME_POST
   <p style="margin:0 0 8px;font-weight:600">Premium adds</p>
   <ul style="margin:0 0 16px;padding-left:20px">
     <li>Up to ${accounts} accounts</li>
-    <li>Encrypted cloud sync</li>
     <li>A private temp inbox</li>
     <li>${escapeHtml(burnerLine)}</li>
   </ul>

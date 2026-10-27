@@ -6,9 +6,14 @@
   import Seo from '$redesign/components/Seo.svelte';
   import { corePages } from '$redesign/core-pages.js';
   import { canonicalUrl, faqJsonLd, organizationJsonLd } from '$lib/seo.js';
+  import { androidApp, androidAppLinks } from '../../app/android-app-mode.js';
 
   const page = corePages.faq;
   const crumbs = page.breadcrumbs;
+  // The Android app leaves out marketing pages like Pricing (Google Play rules).
+  $: related = androidAppLinks(page.related, $androidApp);
+  // It also leaves out answers about things it does not show, like burner numbers.
+  $: faqs = $androidApp ? page.faqs.filter((f) => !f.appHidden) : page.faqs;
 </script>
 
 <Seo
@@ -31,10 +36,10 @@
 
   <section class="mx-auto max-w-3xl px-5 pb-16">
     <dl class="grid gap-8">
-      {#each page.faqs as item}
+      {#each faqs as item}
         <div>
           <dt class="text-[17px] font-semibold tracking-[-0.03em]">{item.question}</dt>
-          <dd class="mt-2 text-[15px] leading-relaxed text-mute">{item.answer}</dd>
+          <dd class="mt-2 text-[15px] leading-relaxed text-mute">{($androidApp && item.appAnswer) || item.answer}</dd>
         </div>
       {/each}
     </dl>
@@ -43,7 +48,7 @@
       <Button variant="secondary" href="/help">Help Center</Button>
     </div>
     <nav class="mt-8 flex flex-wrap gap-4 text-[14px] text-mute" aria-label="Related">
-      {#each page.related as link}
+      {#each related as link}
         <a class="underline underline-offset-4 hover:text-ink" href={link.href}>{link.label}</a>
       {/each}
     </nav>
