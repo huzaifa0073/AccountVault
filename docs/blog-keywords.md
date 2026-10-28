@@ -25,8 +25,8 @@ published, skipped (say why).
 | skipped (2026-10-26: already answered by valorant-account-recovery and /how-to-make-a-valorant-account) | riot username vs riot id | which one you sign in with, and why mixing them up locks people out | /how-to-make-a-valorant-account |
 | published 2026-10-26 (battle-net-authenticator-lost-phone) | battle.net authenticator lost phone | Blizzard recovery when the authenticator phone is gone | /how-to-recover-a-hacked-battle-net-account |
 | published 2026-10-27 (ea-account-hacked-email-changed) | ea account hacked email changed | what EA support asks for when the email was swapped | /how-to-recover-a-hacked-ea-account |
-| todo | xbox account recovery form | filling in Microsoft's recovery form so it actually succeeds | /how-to-recover-a-hacked-xbox-account |
-| todo | nintendo account 2 step verification lost phone | backup codes and what Nintendo support can do | /how-to-recover-a-hacked-nintendo-account |
+| skipped (2026-10-28: the minecraft-account-recovery post already walks through filling in the same Microsoft recovery form, and /how-to-recover-a-hacked-xbox-account covers the Xbox side) | xbox account recovery form | filling in Microsoft's recovery form so it actually succeeds | /how-to-recover-a-hacked-xbox-account |
+| published 2026-10-28 (nintendo-account-2-step-verification-lost-phone) | nintendo account 2 step verification lost phone | backup codes and what Nintendo support can do | /how-to-recover-a-hacked-nintendo-account |
 | todo | psn account locked | why PlayStation locks accounts and the official unlock path | /how-to-recover-a-hacked-playstation-account |
 | todo | how to unlink epic account from console | what unlinking does to skins and progress, and the once-a-year linking restriction | /how-to-recover-a-hacked-epic-games-account |
 | todo | steam account locked out | temporary login lockouts vs a Support lock, and the official way back in | /how-to-recover-a-hacked-steam-account |
