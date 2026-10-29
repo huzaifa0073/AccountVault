@@ -514,8 +514,8 @@ test('vault save uses the existing addAccount path', async () => {
   assert.match(draftSource, /vault\.addAccount\(\)/);
   const assistantUi = read('src/lib/redesign/account-assistant/AccountAssistant.svelte');
   assert.match(assistantUi, /markJustAdded\(id\)/);
-  assert.match(assistantUi, /saved=\{Boolean\(savedId\)\}/);
-  assert.match(assistantUi, /if \(!draft \|\| busy \|\| savedId\) return;/);
+  assert.match(assistantUi, /saved=\{Boolean\(card\.saved\)\}/);
+  assert.match(assistantUi, /if \(!draft \|\| draft\.saving \|\| draft\.saved\) return false;/);
 
   assert.deepEqual(draftSaveControl({}), { disabled: false, label: COPY.saveLabel });
   assert.deepEqual(draftSaveControl({ busy: true }), { disabled: true, label: COPY.savingLabel });

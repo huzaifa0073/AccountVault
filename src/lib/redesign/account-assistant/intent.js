@@ -52,12 +52,12 @@ function normalize(value) {
     .trim();
 }
 
-export function cleanIntentText(value) {
+export function cleanIntentText(value, max = INTENT_TEXT_MAX) {
   return String(value ?? '')
     .replace(/[\u0000-\u001f\u007f]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
-    .slice(0, INTENT_TEXT_MAX);
+    .slice(0, max);
 }
 
 /** Fold lookalikes before refusal matching. */
@@ -94,6 +94,71 @@ function platformFromResolved(entry) {
     url: entry.url || '',
     category: entry.category || 'Gaming'
   };
+}
+
+// Words that are never a platform on their own, even if a short alias matches.
+const NOT_A_PLATFORM = new Set([
+  'a', 'an', 'the', 'my', 'your', 'new', 'account', 'accounts', 'login', 'logins', 'user', 'username',
+  'email', 'mail', 'password', 'pass', 'notes', 'note', 'phone', 'site', 'website', 'link', 'app', 'game',
+  'service', 'platform', 'panel', 'vault', 'wallet', 'library', 'card', 'save', 'add', 'create', 'make'
+]);
+
+function resolveSlice(slice) {
+  const resolved = resolvePlatform(slice);
+  if (resolved) return platformFromResolved(resolved);
+  const id = usernamePlatformId(slice);
+  if (id !== 'any' && USERNAME_PLATFORMS[id]) {
+    const label = USERNAME_PLATFORMS[id].label.replace(/\s*\(.*\)\s*/g, '').trim();
+    const known = resolvePlatform(label) || resolvePlatform(id);
+    return platformFromResolved(known) || { name: label, usernameId: id, url: '', category: 'Gaming' };
+  }
+  return null;
+}
+
+/**
+ * First platform named in free text, reading left to right. Single letters and
+ * filler words ("my account", "the app") never count as a platform.
+ * @param {string} text
+ */
+export function findPlatformMention(text) {
+  const value = cleanIntentText(text, 4000).replace(/[^\p{L}\p{N}.+&' -]+/gu, ' ');
+  const words = value.split(' ').filter(Boolean);
+  for (let i = 0; i < words.length; i += 1) {
+    for (let size = Math.min(4, words.length - i); size >= 1; size -= 1) {
+      const parts = words.slice(i, i + size);
+      const first = parts[0].toLowerCase();
+      const last = parts[parts.length - 1].toLowerCase();
+      if (NOT_A_PLATFORM.has(first) || NOT_A_PLATFORM.has(last)) continue;
+      const slice = parts.join(' ').replace(/[.'&+-]+$/, '');
+      if (slice.length < 2) continue;
+      const found = resolveSlice(slice);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+/**
+ * Known platform for a website link, like https://discord.com/login.
+ * @param {string} url
+ */
+export function platformFromUrl(url) {
+  const value = String(url || '').trim();
+  if (!value) return null;
+  return platformFromResolved(resolvePlatform(value));
+}
+
+/**
+ * Platform for a name the user typed. Unknown names are kept as typed so a
+ * login for any app can still be saved.
+ * @param {string} name
+ */
+export function platformFromName(name) {
+  const value = cleanIntentText(name, 80).replace(/^[\s:=-]+|[\s.,;:!?]+$/g, '');
+  if (!value) return null;
+  const known = resolvePlatform(value) ? platformFromResolved(resolvePlatform(value)) : findPlatformMention(value);
+  if (known) return known;
+  return { name: value, usernameId: 'any', url: '', category: 'Gaming', custom: true };
 }
 
 function scanForPlatform(text) {

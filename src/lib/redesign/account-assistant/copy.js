@@ -6,10 +6,42 @@ export const ASSISTANT_NAME = 'Account Assistant';
 
 export const COPY = Object.freeze({
   title: ASSISTANT_NAME,
-  subtitle: 'Prepare a login, then finish signup on the official site.',
+  subtitle: 'Save logins you already have, or set up new ones.',
   greeting:
-    'Tell me which platform you need a login for, like Roblox or Discord. I will suggest a name, generate a password here on your device, and save a vault card when you confirm.',
-  placeholder: 'I need a new Roblox account',
+    'Hi! Paste a login and I will save it to your vault exactly as you typed it. Need a new account instead, like a Roblox login? Ask, and I will suggest a name and make a strong password on this device.',
+  greetingHint:
+    'Any format works, like: Discord, username NightOwl7, email you@example.com, password. You can paste several accounts at once.',
+  placeholder: 'Paste a login, or ask for a new Roblox account',
+  quickSaveLabel: 'Save a login I have',
+  quickCreateLabel: 'Set up a new account',
+  quickBatchLabel: 'Add several at once',
+  quickSaveTemplate: 'Platform: \nUsername: \nEmail: \nPassword: \nNotes: ',
+  quickCreatePrompt: 'I need a new account for ',
+  quickBatchTemplate: 'Account 1\nPlatform: \nUsername: \nPassword: \n\nAccount 2\nPlatform: \nUsername: \nPassword: ',
+  newChatLabel: 'New chat',
+  sendLabel: 'Send',
+  typingLabel: 'Account Assistant is typing',
+  privacyFootnote: 'Read on this device. Passwords are encrypted before they are saved.',
+  fromMessageKicker: 'From your message',
+  newLoginKicker: 'New login',
+  askPlatformForDetails: 'Which app or game is this login for? Type its name, like Steam or Discord.',
+  platformPlaceholder: 'Which app or game?',
+  needPlatformLabel: 'Name the app to save',
+  passwordTyped: 'Read on this device only. It is encrypted before it is saved to your vault.',
+  needPassword: 'Type the password, or make a strong one here.',
+  addPasswordLabel: 'Add a password to save',
+  emailInvalid: 'That email does not look right.',
+  fixEmailLabel: 'Fix the email to save',
+  guessedNote: 'I guessed which part is the username and which is the password. Check them before saving.',
+  saveAnywayLabel: 'Save anyway',
+  clearedNote: 'Cleared. Paste another login whenever you are ready.',
+  newPasswordNote: 'Made a new strong password on this device.',
+  discardedLabel: 'Not saved',
+  showPasswordLabel: 'Show password',
+  hidePasswordLabel: 'Hide password',
+  generatePasswordLabel: 'Make a strong password',
+  saveHint: 'Say "save", or tap Save to vault.',
+  whichCardNote: 'Use the buttons on the card you want to change.',
   openLabel: 'Open Account Assistant',
   closeLabel: 'Close Account Assistant',
   suggestionsNote: 'These names are suggestions. Availability is not guaranteed.',
@@ -85,6 +117,58 @@ export function verifyDomainNote(domain) {
 }
 
 export const REFUSAL_COPY = COPY.refusal;
+
+function platformLabel(platform) {
+  return String(platform || '').trim() || 'this';
+}
+
+export function askPasswordNote(platform) {
+  return `What is the password for this ${platformLabel(platform)} account? It stays on this device until it is encrypted into your vault.`;
+}
+
+export function readySaveNote(platform) {
+  return `Here is your ${platformLabel(platform)} login, filled in from your message. Check it, then save.`;
+}
+
+export function readyManyNote(count) {
+  return `I found ${count} logins in your message. Check each card, then save them all at once or one by one.`;
+}
+
+export function readyCreateNote(platform) {
+  return `I prepared a ${platformLabel(platform)} card. ${COPY.suggestionsNote} ${COPY.youCompleteSignup}`;
+}
+
+export function updatedNote(fields = []) {
+  const names = fields.map((field) => (field === 'website' ? 'website' : field)).filter(Boolean);
+  if (!names.length) return 'Updated the card.';
+  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+  return `Updated the ${list}.`;
+}
+
+export function savedOneNote(platform, username = '') {
+  const who = String(username || '').trim();
+  return `Saved. Your ${platformLabel(platform)} login${who ? ` (${who})` : ''} is in your vault.`;
+}
+
+export function savedManyNote(count) {
+  return `Saved ${count} logins to your vault.`;
+}
+
+export function saveAllLabel(count) {
+  return `Save all ${count}`;
+}
+
+export function duplicateNote(platform) {
+  return `You already have a ${platformLabel(platform)} login with these details in your vault.`;
+}
+
+export function truncatedNote(max) {
+  return `I can read up to ${max} logins at a time, so I took the first ${max}.`;
+}
+
+export function openSignupLabel(platform) {
+  return `Open ${platformLabel(platform)} signup`;
+}
 
 /** Draft notes stored on the vault card. */
 export function assistantNotes(platform) {
