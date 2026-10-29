@@ -88,11 +88,12 @@
 
 <style>
   .aa-watch {
-    width: min(100%, 360px);
+    width: 100%;
+    max-width: 480px;
     border: 1px solid var(--color-line);
-    border-radius: 16px;
-    background: var(--color-paper);
-    padding: 14px;
+    border-radius: 20px;
+    background: color-mix(in oklab, var(--color-paper-2) 72%, var(--color-paper));
+    padding: 16px;
   }
   .aa-kicker {
     margin: 0 0 6px;

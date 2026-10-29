@@ -1,3 +1,4 @@
+import { isValidEmail } from '../../../app/accounts.js';
 import { generateStrongPassword } from '../../../app/credentials.js';
 import { generateUsernames } from '../../free-tools/usernames.js';
 import { requestAiNames } from '../../free-tools/ai-usernames.js';
@@ -42,6 +43,13 @@ export async function suggestAiUsernames({ platformId, prompt = '' }, fetcher = 
   }
 }
 
+/**
+ * A card for the chat.
+ * - mode 'create' (default): a new login. Missing username and password are
+ *   suggested and generated on this device.
+ * - mode 'save': a login the user already has. Only what they typed is used;
+ *   nothing is invented, and a missing password is asked for.
+ */
 export function buildAssistantDraft({
   platform,
   username = '',
@@ -50,35 +58,83 @@ export function buildAssistantDraft({
   password = '',
   notes = '',
   phone = '',
+  website = '',
   burnerOrderId = '',
-  keepInbox = false
+  keepInbox = false,
+  mode = 'create',
+  guessed = {},
+  provided = []
 }) {
   const name = String(platform?.name || platform || '').trim();
-  const chosen = String(username || suggestions[0] || '').trim();
+  const create = mode !== 'save';
+  const chosen = String(username || (create ? suggestions[0] : '') || '').trim();
+  const signupUrl = officialSignupUrl(name);
   return {
+    mode: create ? 'create' : 'save',
     platform: name,
     usernameId: platform?.usernameId || 'any',
     category: platform?.category || 'Gaming',
     username: chosen,
-    suggestions: suggestions.filter(Boolean),
+    suggestions: create && !username ? suggestions.filter(Boolean) : [],
     email: String(email || '').trim(),
-    password: password || generateAssistantPassword(),
-    notes: notes || assistantNotes(name),
+    password: password || (create ? generateAssistantPassword() : ''),
+    notes: notes || (create ? assistantNotes(name) : ''),
     phone: String(phone || '').trim(),
     burnerOrderId: String(burnerOrderId || '').trim(),
     keepInbox: Boolean(keepInbox),
     mintedInbox: false,
-    websiteUrl: officialSignupUrl(name),
-    signupUrl: officialSignupUrl(name)
+    websiteUrl: create ? signupUrl : String(website || platform?.url || '').trim(),
+    signupUrl,
+    guessed: { ...guessed },
+    provided: [...provided]
   };
 }
 
+/**
+ * What still blocks saving this card, if anything.
+ * @returns {'' | 'platform' | 'password' | 'email'}
+ */
+export function missingForSave(draft = {}) {
+  if (!String(draft.platform || '').trim()) return 'platform';
+  if (!draft.password) return 'password';
+  const email = String(draft.email || '').trim();
+  if (email && email !== COPY.sampleInbox && !isValidEmail(email)) return 'email';
+  return '';
+}
+
+function norm(value) {
+  return String(value || '').trim().toLowerCase();
+}
+
+/**
+ * An account already in the vault for the same platform and login.
+ * @param {any[]} accounts vault accounts
+ * @param {{ platform?: string, username?: string, email?: string }} draft
+ */
+export function findDuplicateAccount(accounts = [], draft = {}) {
+  const platform = norm(draft.platform);
+  const username = norm(draft.username);
+  const email = norm(draft.email);
+  if (!platform || (!username && !email)) return null;
+  return (
+    (Array.isArray(accounts) ? accounts : []).find((account) => {
+      if (!account || norm(account.gameName || account.platform || account.title) !== platform) return false;
+      const theirUsername = norm(account.username || account.displayName);
+      const theirEmail = norm(account.loginEmail || account.email);
+      if (username && theirUsername && username !== theirUsername) return false;
+      return Boolean((username && username === theirUsername) || (email && email === theirEmail));
+    }) || null
+  );
+}
+
 /** Safe view for UI persistence / tests. Password stays on the live draft only. */
-export function draftSaveControl({ busy = false, saved = false } = {}) {
-  return {
-    disabled: Boolean(busy || saved),
-    label: saved ? COPY.savedLabel : busy ? COPY.savingLabel : COPY.saveLabel
-  };
+export function draftSaveControl({ busy = false, saved = false, missing = '', duplicate = false } = {}) {
+  if (saved) return { disabled: true, label: COPY.savedLabel };
+  if (busy) return { disabled: true, label: COPY.savingLabel };
+  if (missing === 'platform') return { disabled: true, label: COPY.needPlatformLabel };
+  if (missing === 'password') return { disabled: true, label: COPY.addPasswordLabel };
+  if (missing === 'email') return { disabled: true, label: COPY.fixEmailLabel };
+  return { disabled: false, label: duplicate ? COPY.saveAnywayLabel : COPY.saveLabel };
 }
 
 export function publicAssistantDraft(draft = {}) {
@@ -106,7 +162,9 @@ export function draftToAddForm(draft) {
       password: draft.password,
       category: draft.category || 'Gaming',
       notes: draft.notes,
-      websiteUrl: draft.signupUrl || draft.websiteUrl || '',
+      // A saved login keeps the site the user gave (or the platform's home page);
+      // a new one points at the official signup page.
+      websiteUrl: draft.mode === 'save' ? draft.websiteUrl || '' : draft.signupUrl || draft.websiteUrl || '',
       status: 'Active',
       recovery: phone
     }),
@@ -126,9 +184,22 @@ export async function saveDraftToVault(vault, draft) {
   vault.form.set(draftToAddForm(draft));
   const saved = await vault.addAccount();
   if (saved === false) {
-    throw new Error(COPY.limitPrompt);
+    // addAccount reports why on these stores ("Password is required.", a bad email).
+    // Only fall back to the account-limit message when it gave no reason.
+    const reason = readStore(vault.accountCredentialError) || readStore(vault.platformFieldError);
+    throw new Error(reason || COPY.limitPrompt);
   }
   return saved;
+}
+
+function readStore(store) {
+  if (!store || typeof store.subscribe !== 'function') return '';
+  let value = '';
+  const unsub = store.subscribe((next) => {
+    value = next;
+  });
+  if (typeof unsub === 'function') unsub();
+  return String(value || '');
 }
 
 export function savedAccountId(vault) {

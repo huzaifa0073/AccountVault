@@ -54,6 +54,19 @@ export async function resolveAssistantIntent(text, { credentials, fetcher, hintP
   return local;
 }
 
+/**
+ * Name-idea prompt for the AI generator. Only the user's words go out, with every
+ * login value replaced by a placeholder, so a typed password can never be sent.
+ */
+export function aiNamePrompt(intent = {}) {
+  const platformName = String(intent.platform?.name || '').trim();
+  const redacted = String(intent.redacted || '')
+    .replace(/\[(?:username|email|password|phone|notes|login)\]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return redacted || platformName;
+}
+
 export async function prepareAssistantDraft({
   intent,
   access,
@@ -64,20 +77,36 @@ export async function prepareAssistantDraft({
   keepInbox = false,
   /** False skips AI name ideas (the Android app); local suggestions still show. */
   aiNames: useAiNames = true,
+  /** 'save' keeps exactly what the user typed; 'create' fills gaps for a new login. */
+  mode = 'create',
+  /** Values the user typed for this account (read on this device). */
+  details = {},
   fetcher = globalThis.fetch
 }) {
   const platform = intent.platform;
-  const password = generateAssistantPassword();
-  let suggestions = suggestLocalUsernames(platform.usernameId);
-  const aiNames = useAiNames
-    ? await suggestAiUsernames({ platformId: platform.usernameId, prompt: intent.text || platform.name }, fetcher)
-    : [];
-  if (aiNames.length) suggestions = aiNames;
+  const typed = details || {};
+  if (mode === 'save') {
+    return {
+      draft: buildAssistantDraft({ ...typed, platform, mode: 'save' }),
+      mailbox: null,
+      mintSkipped: ''
+    };
+  }
 
-  let email = '';
+  const password = typed.password || generateAssistantPassword();
+  let suggestions = [];
+  if (!typed.username) {
+    suggestions = suggestLocalUsernames(platform.usernameId);
+    const aiNames = useAiNames
+      ? await suggestAiUsernames({ platformId: platform.usernameId, prompt: aiNamePrompt(intent) }, fetcher)
+      : [];
+    if (aiNames.length) suggestions = aiNames;
+  }
+
+  let email = String(typed.email || '').trim();
   let mailbox = null;
   let mintSkipped = '';
-  if (mintInbox) {
+  if (mintInbox && !email) {
     const minted = await mintInboxIfPaid(access, credentials, {
       keep: keepInbox,
       displayName,
@@ -94,12 +123,14 @@ export async function prepareAssistantDraft({
 
   return {
     draft: buildAssistantDraft({
+      ...typed,
       platform,
       suggestions,
       email,
       password,
       keepInbox,
-      notes: ''
+      notes: typed.notes || '',
+      mode: 'create'
     }),
     mailbox,
     mintSkipped
@@ -115,8 +146,11 @@ export async function confirmSave(vault, draft) {
   if (email === COPY.sampleInbox) {
     draft = { ...draft, email: '' };
   } else if (email && !isValidEmail(email)) {
-    throw new Error(COPY.needEmail);
+    throw new Error(draft?.mode === 'save' ? COPY.emailInvalid : COPY.needEmail);
   }
+  // Check here so the vault's add form never opens its own pickers for us.
+  if (!String(draft?.platform || '').trim()) throw new Error(COPY.askPlatformForDetails);
+  if (!draft?.password) throw new Error(COPY.needPassword);
   await saveDraftToVault(vault, draft);
   return savedAccountId(vault);
 }

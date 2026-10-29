@@ -1,10 +1,10 @@
 <script>
-  import { onDestroy } from 'svelte';
+  import { onDestroy, tick } from 'svelte';
   import { get } from 'svelte/store';
   import { getVaultContext } from '$lib/vault-context.js';
   import Button from '../components/Button.svelte';
   import IconButton from '../components/IconButton.svelte';
-  import { IconSparkles, IconX } from '../icons.js';
+  import { IconArrowUp, IconKey, IconList, IconLock, IconPlus, IconRefresh, IconSparkles, IconX } from '../icons.js';
   import AssistantDraftCard from './AssistantDraftCard.svelte';
   import AssistantSavedCard from './AssistantSavedCard.svelte';
   import AssistantWatchCard from './AssistantWatchCard.svelte';
@@ -17,9 +17,24 @@
     prepareAssistantDraft,
     resolveAssistantIntent
   } from './client.js';
-  import { COPY } from './copy.js';
+  import {
+    askPasswordNote,
+    COPY,
+    readyCreateNote,
+    readyManyNote,
+    readySaveNote,
+    saveAllLabel,
+    savedManyNote,
+    savedOneNote,
+    truncatedNote,
+    updatedNote
+  } from './copy.js';
+  import { ASSISTANT_INPUT_MAX, MAX_ACCOUNTS_PER_MESSAGE } from './details.js';
+  import { findDuplicateAccount, generateAssistantPassword, missingForSave } from './draft.js';
   import { focusVaultAccount, markJustAdded } from './focus.js';
+  import { platformFromName } from './intent.js';
   import { keepInboxIfPaid, mintInboxIfPaid } from './mint.js';
+  import { accountMode, planAssistantTurn } from './turns.js';
   import { captureWatchBinding, startVerificationWatch } from './watch.js';
   import { openVerificationLink } from './verify-link.js';
   import { blankForm } from '../../../app/accounts.js';
@@ -33,16 +48,21 @@
   let input = '';
   let busy = false;
   let minting = '';
-  let editing = false;
+  let mintDraftId = '';
   let error = '';
-  let draft = null;
-  let savedId = '';
-  let savedAt = '';
+  /** Cards by id. Each card is a draft plus its save state. */
+  let drafts = {};
+  /** Unsaved cards from the latest reply. "save", "cancel" and edits apply to these. */
+  let batch = [];
+  /** The question just asked: { field, draftId?, account?, wantsNew?, wantsSave? }. */
+  let expect = null;
   let watchStop = null;
   let watchPhase = '';
+  let watchDraftId = '';
   let watchResult = { emailCode: '', smsCode: '', link: '' };
   let messages = [];
   let listEl;
+  let inputEl;
 
   $: snap = $state ?? {};
   $: access = assistantPlanAccess({
@@ -51,13 +71,35 @@
     billing: snap.billing
   });
   $: credentials = snap.mailCredentials || { username: '', authHash: '' };
+  $: pending = batch.map((id) => drafts[id]).filter((card) => card && !card.saved && !card.discarded);
+  $: fresh = messages.length <= 1 && !busy;
+  $: watchDraft = drafts[watchDraftId] || null;
+
+  function scrollToEnd() {
+    queueMicrotask(() => {
+      if (listEl) listEl.scrollTop = listEl.scrollHeight;
+    });
+  }
 
   function push(role, payload) {
     const id = `aa-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     messages = [...messages, { id, role, ...payload }];
-    queueMicrotask(() => {
-      if (listEl) listEl.scrollTop = listEl.scrollHeight;
-    });
+    scrollToEnd();
+  }
+
+  function say(text) {
+    push('assistant', { kind: 'text', text });
+  }
+
+  function setDraft(id, patch) {
+    if (!drafts[id]) return;
+    drafts = { ...drafts, [id]: { ...drafts[id], ...patch } };
+  }
+
+  /** Move a card to the bottom of the chat so its latest state is in view. */
+  function showCardAgain(id) {
+    messages = messages.filter((message) => !(message.kind === 'draft' && message.draftId === id));
+    push('assistant', { kind: 'draft', draftId: id });
   }
 
   function stopWatch() {
@@ -68,14 +110,15 @@
   function resetThread() {
     stopWatch();
     messages = [];
-    draft = null;
-    savedId = '';
-    savedAt = '';
+    drafts = {};
+    batch = [];
+    expect = null;
     watchPhase = '';
+    watchDraftId = '';
     watchResult = { emailCode: '', smsCode: '', link: '' };
-    editing = false;
     error = '';
-    push('assistant', { kind: 'text', text: COPY.greeting });
+    input = '';
+    push('assistant', { kind: 'text', text: COPY.greeting, hint: COPY.greetingHint });
   }
 
   $: if (!open) stopWatch();
@@ -87,68 +130,305 @@
     const text = input.trim();
     if (!text || busy) return;
     stopWatch();
+    const plan = planAssistantTurn(text, {
+      pending: pending.map((card) => ({ id: card.id, platform: card.platform })),
+      expect
+    });
     input = '';
-    push('user', { kind: 'text', text });
+    tick().then(resizeInput);
+    // Passwords are shown as dots in the chat; the card has the real value.
+    push('user', { kind: 'text', text: plan.display });
     busy = true;
     error = '';
     try {
-      const intent = await resolveAssistantIntent(text, { credentials });
+      if (plan.type === 'refuse') {
+        expect = null;
+        say(COPY.refusal);
+      } else if (plan.type === 'command') {
+        await runCommand(plan.command);
+      } else if (plan.type === 'fill') {
+        applyFields(plan.draftId, plan.fields);
+      } else if (plan.type === 'platform') {
+        await answerPlatform(plan);
+      } else {
+        await startRequest(plan);
+      }
+    } catch (err) {
+      error = err?.message || 'Could not prepare that card.';
+      say(error);
+    } finally {
+      busy = false;
+      await tick();
+      inputEl?.focus();
+    }
+  }
+
+  function emptyAccount() {
+    return { platform: null, username: '', email: '', password: '', notes: '', phone: '', website: '', guessed: {}, provided: [] };
+  }
+
+  async function startRequest(plan) {
+    let accounts = plan.accounts.slice();
+    const typed = accounts.some((account) => account.provided.length);
+    if (!accounts.length || (accounts.length === 1 && !accounts[0].platform && !typed)) {
+      // Only words, no details: the server may still know the platform. It gets
+      // the message with every typed value replaced by a placeholder.
+      const intent = await resolveAssistantIntent(plan.redacted, { credentials });
       if (intent.refused) {
-        push('assistant', { kind: 'text', text: intent.reason || COPY.refusal });
+        expect = null;
+        say(intent.reason || COPY.refusal);
         return;
       }
       if (!intent.ok || !intent.platform) {
-        push('assistant', { kind: 'text', text: intent.reason || COPY.askPlatform });
+        expect = { field: 'platform', wantsNew: plan.wantsNew, wantsSave: plan.wantsSave };
+        say(intent.reason || COPY.askPlatform);
         return;
       }
-      const prepared = await prepareAssistantDraft({
-        intent,
-        access,
-        credentials,
-        displayName: snap.currentProfileName || '',
-        identityEmail: snap.accessEmail || '',
-        mintInbox: false,
-        keepInbox: false,
-        // The Android app skips AI name ideas; local suggestions still show.
-        aiNames: !isAndroidApp()
-      });
-      draft = prepared.draft;
-      savedId = '';
-      editing = false;
-      push('assistant', {
-        kind: 'text',
-        text: `I prepared a ${intent.platform.name} card. ${COPY.suggestionsNote} ${COPY.youCompleteSignup}`
-      });
-      push('assistant', { kind: 'draft' });
-    } catch (err) {
-      error = err?.message || 'Could not prepare that card.';
-      push('assistant', { kind: 'text', text: error });
+      accounts = [{ ...(accounts[0] || emptyAccount()), platform: intent.platform }];
+    }
+    if (accounts.length === 1 && !accounts[0].platform) {
+      expect = { field: 'platform', account: accounts[0], wantsNew: plan.wantsNew, wantsSave: plan.wantsSave };
+      say(COPY.askPlatformForDetails);
+      return;
+    }
+    await showDrafts(accounts, plan);
+  }
+
+  async function answerPlatform(plan) {
+    const platform = plan.platform || platformFromName(plan.platformName);
+    const asked = expect || {};
+    expect = null;
+    if (!platform) {
+      expect = asked;
+      say(COPY.askPlatformForDetails);
+      return;
+    }
+    if (asked.draftId && drafts[asked.draftId]) {
+      setPlatform(asked.draftId, platform.name);
+      say(`${updatedNote(['app'])} ${COPY.saveHint}`);
+      showCardAgain(asked.draftId);
+      return;
+    }
+    const account = { ...(asked.account || emptyAccount()), platform };
+    await showDrafts([account], { ...plan, wantsNew: asked.wantsNew, wantsSave: asked.wantsSave });
+  }
+
+  async function makeDraft(account, plan) {
+    const platform = account.platform || { name: '', usernameId: 'any', url: '', category: 'Gaming' };
+    const mode = accountMode(account, plan);
+    const prepared = await prepareAssistantDraft({
+      intent: { platform, redacted: plan.redacted },
+      access,
+      credentials,
+      displayName: snap.currentProfileName || '',
+      identityEmail: snap.accessEmail || '',
+      mintInbox: false,
+      keepInbox: false,
+      // The Android app skips AI name ideas; local suggestions still show.
+      aiNames: !isAndroidApp(),
+      mode,
+      details: account
+    });
+    const id = `card-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+    const duplicate = findDuplicateAccount(snap.accounts, prepared.draft);
+    drafts = {
+      ...drafts,
+      [id]: {
+        ...prepared.draft,
+        id,
+        needsPlatform: !account.platform,
+        wantsSignup: Boolean(plan.wantsNew),
+        duplicateId: duplicate?.id || '',
+        saved: false,
+        saving: false,
+        discarded: false,
+        accountId: '',
+        savedAt: '',
+        error: ''
+      }
+    };
+    return id;
+  }
+
+  async function showDrafts(accounts, plan) {
+    const ids = [];
+    for (const account of accounts) ids.push(await makeDraft(account, plan));
+    batch = ids;
+    expect = null;
+    if (ids.length === 1) {
+      const card = drafts[ids[0]];
+      say(card.mode === 'create' ? readyCreateNote(card.platform) : readySaveNote(card.platform));
+      push('assistant', { kind: 'draft', draftId: card.id });
+      if (missingForSave(card) === 'password') {
+        expect = { field: 'password', draftId: card.id };
+        say(askPasswordNote(card.platform));
+      }
+      return;
+    }
+    say(readyManyNote(ids.length));
+    for (const id of ids) push('assistant', { kind: 'draft', draftId: id });
+    push('assistant', { kind: 'batch', ids });
+    if (plan.truncated) say(truncatedNote(MAX_ACCOUNTS_PER_MESSAGE));
+  }
+
+  function applyFields(id, fields) {
+    const card = drafts[id];
+    if (!card || card.saved || card.discarded) return;
+    const patch = {};
+    const changed = [];
+    for (const [key, value] of Object.entries(fields || {})) {
+      if (!value) continue;
+      if (key === 'notes') {
+        // New notes replace the assistant's own note; the user's notes are kept.
+        patch.notes = card.notesEdited || card.mode === 'save' ? [card.notes, value].filter(Boolean).join('\n') : value;
+        patch.notesEdited = true;
+      } else if (key === 'website') {
+        patch.websiteUrl = value;
+      } else {
+        patch[key] = value;
+      }
+      if (key === 'username') patch.suggestions = [];
+      if (key === 'username' || key === 'password') patch.guessed = { ...card.guessed, [key]: false };
+      changed.push(key);
+    }
+    setDraft(id, { ...patch, error: '' });
+    setDraft(id, { duplicateId: findDuplicateAccount(snap.accounts, drafts[id])?.id || '' });
+    const next = drafts[id];
+    if (missingForSave(next) === 'password') {
+      expect = { field: 'password', draftId: id };
+      say(`${updatedNote(changed)} ${askPasswordNote(next.platform)}`);
+    } else {
+      expect = null;
+      say(`${updatedNote(changed)} ${COPY.saveHint}`);
+    }
+    showCardAgain(id);
+  }
+
+  function editDraft(id, { field, value }) {
+    const card = drafts[id];
+    if (!card || card.saved) return;
+    const patch = { [field]: value, error: '' };
+    if (field === 'username' || field === 'password') patch.guessed = { ...card.guessed, [field]: false };
+    if (field === 'notes') patch.notesEdited = true;
+    setDraft(id, patch);
+    if (field === 'username' || field === 'email' || field === 'platform') {
+      setDraft(id, { duplicateId: findDuplicateAccount(snap.accounts, drafts[id])?.id || '' });
+    }
+    if (field === 'password' && value && expect?.draftId === id) expect = null;
+  }
+
+  function setPlatform(id, name) {
+    const platform = platformFromName(name);
+    if (!platform) return;
+    setDraft(id, {
+      platform: platform.name,
+      usernameId: platform.usernameId || 'any',
+      category: platform.category || drafts[id]?.category || 'Gaming',
+      websiteUrl: drafts[id]?.websiteUrl || platform.url || '',
+      needsPlatform: false
+    });
+    setDraft(id, { duplicateId: findDuplicateAccount(snap.accounts, drafts[id])?.id || '' });
+  }
+
+  function newPassword(id) {
+    const card = drafts[id];
+    if (!card || card.saved) return;
+    setDraft(id, { password: generateAssistantPassword(), guessed: { ...card.guessed, password: false } });
+    if (expect?.draftId === id) expect = null;
+  }
+
+  async function runCommand(command) {
+    if (command === 'save') {
+      if (!pending.length) {
+        say(COPY.clearedNote);
+        return;
+      }
+      await saveDrafts(pending.map((card) => card.id));
+      return;
+    }
+    if (command === 'cancel') {
+      for (const card of pending) setDraft(card.id, { discarded: true });
+      batch = [];
+      expect = null;
+      say(COPY.clearedNote);
+      return;
+    }
+    if (command === 'new-password') {
+      const id = expect?.draftId || (pending.length === 1 ? pending[0].id : '');
+      if (!id) {
+        say(COPY.whichCardNote);
+        return;
+      }
+      newPassword(id);
+      say(`${COPY.newPasswordNote} ${COPY.saveHint}`);
+      showCardAgain(id);
+    }
+  }
+
+  /** "Save all" for the cards from the latest reply. */
+  async function handleSave() {
+    if (busy || !pending.length) return;
+    stopWatch();
+    busy = true;
+    try {
+      await saveDrafts(pending.map((card) => card.id));
     } finally {
       busy = false;
     }
   }
 
-  async function handleSave() {
-    if (!draft || busy || savedId) return;
-    stopWatch();
+  async function handleSaveOne(draftId) {
+    if (busy) return;
     busy = true;
-    error = '';
+    try {
+      await saveDrafts([draftId]);
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function saveDrafts(ids) {
+    stopWatch();
+    let count = 0;
+    for (const draftId of ids) {
+      if (!(await saveOne(draftId))) break;
+      count += 1;
+    }
+    if (!count) return;
+    expect = null;
+    if (ids.length === 1) {
+      const card = drafts[ids[0]];
+      say(savedOneNote(card.platform, card.username));
+      offerWatch(card);
+    } else {
+      say(savedManyNote(count));
+    }
+  }
+
+  async function saveOne(draftId) {
+    const draft = drafts[draftId];
+    if (!draft || draft.saving || draft.saved) return false;
+    const missing = missingForSave(draft);
+    if (missing) {
+      if (missing === 'password') {
+        expect = { field: 'password', draftId };
+        say(askPasswordNote(draft.platform));
+      } else {
+        say(missing === 'platform' ? COPY.askPlatformForDetails : COPY.emailInvalid);
+      }
+      return false;
+    }
+    stopWatch();
+    setDraft(draftId, { saving: true, error: '' });
     try {
       const id = await confirmSave(vault, draft);
-      savedId = id;
-      savedAt = new Date().toISOString();
+      setDraft(draftId, { saving: false, saved: true, accountId: id || '', savedAt: new Date().toISOString() });
       if (id) markJustAdded(id);
       const err = get(vault.accountCredentialError) || get(vault.platformFieldError);
       if (err) throw new Error(err);
-      push('assistant', { kind: 'saved' });
-      if (access.isFree) {
-        watchPhase = 'locked';
-        push('assistant', { kind: 'watch', phase: 'locked' });
-      } else if (draftCanWatch(draft)) {
-        watchPhase = 'offer';
-        push('assistant', { kind: 'watch', phase: 'offer' });
-      }
+      return true;
     } catch (err) {
+      setDraft(draftId, { saving: false });
       // The Android app shows no plans (Google Play rules).
       error = err?.message || (isAndroidApp() ? COPY.appLimitPrompt : COPY.limitPrompt);
       if (snap.atAccountLimit || /account limit/i.test(error)) {
@@ -157,62 +437,89 @@
         }
         vault.form?.set?.(blankForm());
       }
-      push('assistant', { kind: 'text', text: error });
-    } finally {
-      busy = false;
+      setDraft(draftId, { error });
+      say(error);
+      return false;
     }
   }
 
-  async function handleMintInbox() {
+  /** After a new login is saved: offer to watch the LoginScout inbox for the code. */
+  function offerWatch(card) {
+    const signup = card.mode === 'create' || card.wantsSignup;
+    if (!signup) return;
+    if (access.isFree) {
+      if (card.mode !== 'create' && !draftCanWatch(card)) return;
+      watchDraftId = card.id;
+      watchPhase = 'locked';
+      push('assistant', { kind: 'watch', phase: 'locked' });
+    } else if (draftCanWatch(card)) {
+      watchDraftId = card.id;
+      watchPhase = 'offer';
+      push('assistant', { kind: 'watch', phase: 'offer' });
+    }
+  }
+
+  async function handleMintInbox(draftId) {
     if (!access.canMint || minting) return;
     minting = 'inbox';
+    mintDraftId = draftId;
     try {
       const minted = await mintInboxIfPaid(access, credentials, {
         displayName: snap.currentProfileName || ''
       });
-      if (minted.mailbox?.address && draft) {
-        draft = { ...draft, email: minted.mailbox.address, mintedInbox: true };
+      if (minted.mailbox?.address && drafts[draftId]) {
+        setDraft(draftId, { email: minted.mailbox.address, mintedInbox: true });
       }
     } catch (err) {
       error = err?.message || COPY.freeInboxLock;
+      say(error);
     } finally {
       minting = '';
+      mintDraftId = '';
     }
   }
 
-  async function handleKeepInbox() {
-    if (!access.canMint || !draft?.email || minting) return;
+  async function handleKeepInbox(draftId) {
+    const card = drafts[draftId];
+    if (!access.canMint || !card?.email || minting) return;
     minting = 'inbox';
+    mintDraftId = draftId;
     try {
-      const minted = await keepInboxIfPaid(access, credentials, draft.email, {
-        label: draft.platform || ''
+      const minted = await keepInboxIfPaid(access, credentials, card.email, {
+        label: card.platform || ''
       });
       if (minted.mailbox?.address) {
-        draft = { ...draft, email: minted.mailbox.address, keepInbox: true, mintedInbox: true };
+        setDraft(draftId, { email: minted.mailbox.address, keepInbox: true, mintedInbox: true });
       }
     } catch (err) {
       error = err?.message || COPY.freeInboxLock;
+      say(error);
     } finally {
       minting = '';
+      mintDraftId = '';
     }
   }
 
-  async function handleMintBurner() {
+  async function handleMintBurner(draftId) {
     // No burner numbers in the Android app.
     if (!access.canMint || minting || isAndroidApp()) return;
     minting = 'burner';
+    mintDraftId = draftId;
     try {
-      const minted = await offerBurner(access, credentials, draft?.platform || '');
+      const minted = await offerBurner(access, credentials, drafts[draftId]?.platform || '');
       const phone = minted.order?.phone || minted.order?.number || '';
       const burnerOrderId = minted.order?.id || minted.order?.orderId || '';
-      if ((phone || burnerOrderId) && draft) draft = { ...draft, phone, burnerOrderId };
+      if ((phone || burnerOrderId) && drafts[draftId]) setDraft(draftId, { phone, burnerOrderId });
       if (minted.code === 'quota_exceeded' || minted.order == null && !minted.skipped) {
         error = COPY.burnerQuota;
+        say(error);
       }
     } catch (err) {
       error = err?.code === 'quota_exceeded' ? COPY.burnerQuota : err?.message || COPY.burnerQuota;
+      say(error);
     } finally {
       minting = '';
+      mintDraftId = '';
     }
   }
 
@@ -228,8 +535,9 @@
   function handleWatch() {
     if (!access.canMint) return;
     stopWatch();
+    const draft = watchDraft;
     const binding = captureWatchBinding({
-      accountId: savedId,
+      accountId: draft?.accountId || '',
       address: draft?.email || '',
       orderId: draft?.burnerOrderId || ''
     });
@@ -242,7 +550,7 @@
       address: binding.address,
       orderId: binding.orderId,
       platformUrl: draft?.signupUrl || '',
-      since: savedAt,
+      since: draft?.savedAt || '',
       onFound(hit) {
         watchResult = {
           emailCode: hit.emailCode || '',
@@ -278,8 +586,24 @@
   }
 
   function onOpenEntry(event) {
-    focusVaultAccount(event.detail || savedId);
+    focusVaultAccount(event.detail);
     open = false;
+  }
+
+  async function useQuick(kind) {
+    input = kind === 'save' ? COPY.quickSaveTemplate : kind === 'batch' ? COPY.quickBatchTemplate : COPY.quickCreatePrompt;
+    await tick();
+    resizeInput();
+    inputEl?.focus();
+    const lineEnd = input.indexOf('\n');
+    const caret = kind === 'create' || lineEnd === -1 ? input.length : kind === 'batch' ? input.indexOf('\n', lineEnd + 1) : lineEnd;
+    inputEl?.setSelectionRange?.(caret, caret);
+  }
+
+  function resizeInput() {
+    if (!inputEl?.style) return;
+    inputEl.style.height = 'auto';
+    if (inputEl.scrollHeight) inputEl.style.height = `${inputEl.scrollHeight + 2}px`;
   }
 
   function keydown(event) {
@@ -288,77 +612,155 @@
       handleSubmit();
     }
   }
+
+  function rootKeydown(event) {
+    if (event.key === 'Escape') open = false;
+  }
+
+  function showAvatar(index) {
+    const prev = messages[index - 1];
+    return !prev || prev.role !== 'assistant' || prev.kind !== 'text';
+  }
 </script>
 
 {#if open}
-  <div class="aa-root" role="dialog" aria-modal="true" aria-labelledby="account-assistant-title">
-    <div class="aa-panel">
+  <div
+    class="aa-root"
+    role="dialog"
+    tabindex="-1"
+    aria-modal="true"
+    aria-labelledby="account-assistant-title"
+    on:keydown={rootKeydown}
+  >
+    <button class="aa-scrim" type="button" tabindex="-1" aria-label={COPY.closeLabel} on:click={() => (open = false)}></button>
+    <section class="aa-panel">
       <header class="aa-bar">
-        <div class="aa-title">
-          <IconSparkles size={16} stroke={1.8} />
-          <div>
+        <div class="aa-brand">
+          <span class="aa-badge rd-btn-primary" aria-hidden="true"><IconSparkles size={18} stroke={1.9} /></span>
+          <div class="aa-heading">
             <h2 id="account-assistant-title">{COPY.title}</h2>
             <p>{COPY.subtitle}</p>
           </div>
         </div>
-        <IconButton label={COPY.closeLabel} on:click={() => (open = false)}>
-          <IconX size={16} stroke={1.8} />
-        </IconButton>
+        <div class="aa-bar-actions">
+          <IconButton size="sm" label={COPY.newChatLabel} on:click={resetThread}>
+            <IconRefresh size={16} stroke={1.8} />
+          </IconButton>
+          <IconButton size="sm" label={COPY.closeLabel} on:click={() => (open = false)}>
+            <IconX size={17} stroke={1.8} />
+          </IconButton>
+        </div>
       </header>
 
-      <div class="aa-thread" bind:this={listEl}>
-        {#each messages as message (message.id)}
-          {#if message.kind === 'draft' && draft}
-            <AssistantDraftCard
-              {draft}
-              {busy}
-              saved={Boolean(savedId)}
-              {editing}
-              {access}
-              {minting}
-              billingBusy={snap.billingBusy}
-              on:save={handleSave}
-              on:toggle-edit={() => (editing = !editing)}
-              on:trial={startTrial}
-              on:retry-billing={retryBilling}
-              on:mint-inbox={handleMintInbox}
-              on:keep-inbox={handleKeepInbox}
-              on:mint-burner={handleMintBurner}
-            />
-          {:else if message.kind === 'saved' && draft}
-            <AssistantSavedCard {draft} accountId={savedId} on:open-entry={onOpenEntry} />
+      <div class="aa-thread" bind:this={listEl} data-private="true">
+        {#each messages as message, index (message.id)}
+          {#if message.kind === 'draft'}
+            {@const card = drafts[message.draftId]}
+            {#if card}
+              <div class="aa-rich">
+                {#if card.saved}
+                  <AssistantSavedCard draft={card} accountId={card.accountId} on:open-entry={onOpenEntry} />
+                {:else if card.discarded}
+                  <p class="aa-muted-line">{card.platform || 'Login'} · {COPY.discardedLabel}</p>
+                {:else}
+                  <AssistantDraftCard
+                    draft={card}
+                    busy={busy || card.saving}
+                    saved={Boolean(card.saved)}
+                    {access}
+                    minting={mintDraftId === card.id ? minting : ''}
+                    billingBusy={snap.billingBusy}
+                    on:edit={(event) => editDraft(card.id, event.detail)}
+                    on:platform={(event) => setPlatform(card.id, event.detail)}
+                    on:generate={() => newPassword(card.id)}
+                    on:save={() => handleSaveOne(card.id)}
+                    on:trial={startTrial}
+                    on:retry-billing={retryBilling}
+                    on:mint-inbox={() => handleMintInbox(card.id)}
+                    on:keep-inbox={() => handleKeepInbox(card.id)}
+                    on:mint-burner={() => handleMintBurner(card.id)}
+                  />
+                {/if}
+              </div>
+            {/if}
+          {:else if message.kind === 'batch'}
+            {@const left = message.ids.filter((id) => drafts[id] && !drafts[id].saved && !drafts[id].discarded)}
+            {#if left.length > 1}
+              <div class="aa-rich aa-batch">
+                <Button disabled={busy} on:click={handleSave}>{saveAllLabel(left.length)}</Button>
+              </div>
+            {/if}
           {:else if message.kind === 'watch'}
-            <AssistantWatchCard
-              phase={message.phase || watchPhase || 'offer'}
-              {draft}
-              result={message.result || watchResult}
-              billingBusy={snap.billingBusy}
-              on:watch={handleWatch}
-              on:trial={startTrial}
-              on:verify={handleVerify}
-            />
+            <div class="aa-rich">
+              <AssistantWatchCard
+                phase={message.phase || watchPhase || 'offer'}
+                draft={watchDraft || {}}
+                result={message.result || watchResult}
+                billingBusy={snap.billingBusy}
+                on:watch={handleWatch}
+                on:trial={startTrial}
+                on:verify={handleVerify}
+              />
+            </div>
           {:else}
-            <p class:user={message.role === 'user'} class:assistant={message.role === 'assistant'}>{message.text}</p>
+            <div class="aa-row" class:user={message.role === 'user'}>
+              {#if message.role === 'assistant'}
+                <span class="aa-avatar" class:ghost={!showAvatar(index)} aria-hidden="true"><IconSparkles size={13} stroke={2} /></span>
+              {/if}
+              <div class="aa-bubble" class:user={message.role === 'user'} class:assistant={message.role === 'assistant'}>
+                <p>{message.text}</p>
+                {#if message.hint}<p class="aa-hint">{message.hint}</p>{/if}
+              </div>
+            </div>
           {/if}
         {/each}
+
+        {#if fresh}
+          <div class="aa-quick">
+            <button type="button" on:click={() => useQuick('save')}><IconKey size={15} stroke={1.9} />{COPY.quickSaveLabel}</button>
+            <button type="button" on:click={() => useQuick('create')}><IconPlus size={15} stroke={1.9} />{COPY.quickCreateLabel}</button>
+            <button type="button" on:click={() => useQuick('batch')}><IconList size={15} stroke={1.9} />{COPY.quickBatchLabel}</button>
+          </div>
+        {/if}
+
+        {#if busy}
+          <div class="aa-row" role="status" aria-label={COPY.typingLabel}>
+            <span class="aa-avatar" aria-hidden="true"><IconSparkles size={13} stroke={2} /></span>
+            <div class="aa-bubble assistant aa-typing" aria-hidden="true"><i></i><i></i><i></i></div>
+          </div>
+        {/if}
       </div>
 
       <form class="aa-composer" on:submit|preventDefault={handleSubmit}>
-        <label class="sr-only" for="account-assistant-input">{COPY.placeholder}</label>
-        <textarea
-          id="account-assistant-input"
-          bind:value={input}
-          rows="1"
-          maxlength="400"
-          placeholder={COPY.placeholder}
-          disabled={busy}
-          data-private="true"
-          on:keydown={keydown}
-        ></textarea>
-        <Button size="sm" disabled={busy || !input.trim()} type="submit">Send</Button>
-        <span class="sr-only">{COPY.composerHelp}</span>
+        <div class="aa-input">
+          <label class="sr-only" for="account-assistant-input">{COPY.placeholder}</label>
+          <textarea
+            id="account-assistant-input"
+            bind:this={inputEl}
+            bind:value={input}
+            rows="3"
+            maxlength={ASSISTANT_INPUT_MAX}
+            placeholder={COPY.placeholder}
+            disabled={busy}
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+            data-private="true"
+            aria-describedby="account-assistant-help"
+            on:keydown={keydown}
+            on:input={resizeInput}
+          ></textarea>
+          <button class="aa-send rd-btn-primary" type="submit" disabled={busy || !input.trim()} aria-label={COPY.sendLabel}>
+            <IconArrowUp size={18} stroke={2.2} />
+          </button>
+        </div>
+        <p class="aa-foot" id="account-assistant-help">
+          <IconLock size={12} stroke={2} />
+          <span>{COPY.privacyFootnote}</span>
+          <span class="sr-only">{COPY.composerHelp}</span>
+        </p>
       </form>
-    </div>
+    </section>
   </div>
 {/if}
 
@@ -369,81 +771,233 @@
     z-index: 60;
     display: flex;
     justify-content: flex-end;
-    background: color-mix(in oklab, var(--color-ink) 18%, transparent);
     padding: 12px;
   }
+  .aa-scrim {
+    position: absolute;
+    inset: 0;
+    border: 0;
+    background: color-mix(in oklab, var(--color-ink) 22%, transparent);
+    backdrop-filter: blur(2px);
+    cursor: default;
+  }
   .aa-panel {
+    position: relative;
     display: flex;
-    width: min(100%, 420px);
-    max-height: calc(100dvh - 24px);
+    width: min(100%, 600px);
+    height: calc(100dvh - 24px);
     flex-direction: column;
     overflow: hidden;
     border: 1px solid var(--color-line);
-    border-radius: 20px;
+    border-radius: 24px;
     background: var(--color-paper);
-    box-shadow: 0 18px 48px color-mix(in oklab, var(--color-ink) 16%, transparent);
+    box-shadow:
+      0 30px 80px -20px color-mix(in oklab, var(--color-ink) 35%, transparent),
+      0 0 0 1px color-mix(in oklab, var(--color-accent) 10%, transparent);
+    animation: aa-panel-in 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .aa-panel::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    height: 180px;
+    background: radial-gradient(120% 100% at 0% 0%, color-mix(in oklab, var(--color-accent) 16%, transparent), transparent 70%);
+    pointer-events: none;
   }
   .aa-bar {
+    position: relative;
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
     gap: 12px;
-    border-bottom: 1px solid var(--color-line);
-    padding: 14px 14px 12px;
+    border-bottom: 1px solid color-mix(in oklab, var(--color-line) 75%, transparent);
+    padding: 16px 14px 14px 18px;
   }
-  .aa-title { display: flex; gap: 10px; min-width: 0; }
-  .aa-title h2 { margin: 0; font-size: 15px; }
-  .aa-title p { margin: 2px 0 0; color: var(--color-mute); font-size: 12px; }
-  .aa-thread {
+  .aa-brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .aa-badge {
     display: grid;
-    align-content: start;
-    gap: 10px;
-    flex: 1;
-    overflow-y: auto;
-    padding: 14px;
-  }
-  .aa-thread p {
-    max-width: 92%;
-    margin: 0;
+    flex: 0 0 auto;
+    width: 40px;
+    height: 40px;
+    place-items: center;
     border-radius: 13px;
-    padding: 9px 11px;
-    font-size: 13px;
-    line-height: 1.45;
+    box-shadow: 0 8px 22px -8px color-mix(in oklab, var(--color-accent) 60%, transparent);
   }
-  .aa-thread p.assistant {
+  .aa-heading { min-width: 0; }
+  .aa-heading h2 { margin: 0; font-size: 16px; font-weight: 650; letter-spacing: -0.01em; }
+  .aa-heading p { margin: 2px 0 0; color: var(--color-mute); font-size: 12.5px; }
+  .aa-bar-actions { display: flex; gap: 2px; }
+  .aa-thread {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 12px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 18px 18px 22px;
+    scroll-behavior: smooth;
+  }
+  .aa-row { display: flex; align-items: flex-end; gap: 8px; }
+  .aa-row.user { justify-content: flex-end; }
+  .aa-avatar {
+    display: grid;
+    flex: 0 0 auto;
+    width: 26px;
+    height: 26px;
+    place-items: center;
+    border: 1px solid color-mix(in oklab, var(--color-accent) 35%, var(--color-line));
+    border-radius: 9px;
+    background: color-mix(in oklab, var(--color-accent) 14%, var(--color-paper));
+    color: color-mix(in oklab, var(--color-accent) 75%, var(--color-ink));
+  }
+  .aa-avatar.ghost { visibility: hidden; }
+  .aa-bubble {
+    max-width: min(86%, 470px);
+    border-radius: 18px;
+    padding: 10px 14px;
+    font-size: 14px;
+    line-height: 1.5;
+    animation: aa-msg-in 200ms ease-out;
+  }
+  .aa-bubble p { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+  .aa-bubble.assistant {
     border: 1px solid var(--color-line);
+    border-bottom-left-radius: 6px;
     background: var(--color-paper-2);
   }
-  .aa-thread p.user {
-    justify-self: end;
-    background: var(--color-ink);
-    color: var(--color-paper);
+  .aa-bubble.user {
+    border: 1px solid color-mix(in oklab, var(--color-accent) 40%, transparent);
+    border-bottom-right-radius: 6px;
+    background: color-mix(in oklab, var(--color-accent) 22%, var(--color-paper-2));
+    color: var(--color-ink);
   }
+  .aa-bubble.user p { white-space: pre-wrap; }
+  .aa-hint {
+    margin-top: 8px !important;
+    border-top: 1px dashed var(--color-line);
+    padding-top: 8px;
+    color: var(--color-mute);
+    font-size: 12.5px;
+  }
+  .aa-rich { display: flex; padding-left: 34px; }
+  .aa-batch { padding-top: 2px; }
+  .aa-muted-line { margin: 0; color: var(--color-mute); font-size: 12.5px; }
+  .aa-quick { display: flex; flex-wrap: wrap; gap: 8px; padding-left: 34px; }
+  .aa-quick button {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    border: 1px solid var(--color-line);
+    border-radius: 999px;
+    background: var(--color-paper);
+    padding: 8px 14px;
+    color: var(--color-ink);
+    font-size: 13px;
+    font-weight: 550;
+    transition: border-color 150ms ease, background-color 150ms ease, transform 150ms ease;
+  }
+  .aa-quick button:hover {
+    border-color: color-mix(in oklab, var(--color-accent) 60%, var(--color-line));
+    background: color-mix(in oklab, var(--color-accent) 10%, var(--color-paper));
+  }
+  .aa-quick button:active { transform: scale(0.98); }
+  .aa-typing { display: inline-flex; align-items: center; gap: 4px; padding: 13px 14px; }
+  .aa-typing i {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--color-mute);
+    animation: aa-dot 900ms ease-in-out infinite;
+  }
+  .aa-typing i:nth-child(2) { animation-delay: 120ms; }
+  .aa-typing i:nth-child(3) { animation-delay: 240ms; }
   .aa-composer {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 8px;
-    border-top: 1px solid var(--color-line);
-    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+    position: relative;
+    border-top: 1px solid color-mix(in oklab, var(--color-line) 75%, transparent);
+    background: var(--color-paper);
+    padding: 12px 14px calc(10px + env(safe-area-inset-bottom));
+  }
+  .aa-input {
+    position: relative;
+    border: 1px solid var(--color-line);
+    border-radius: 20px;
+    background: var(--color-paper-2);
+    transition: border-color 150ms ease, box-shadow 150ms ease;
+  }
+  .aa-input:focus-within {
+    border-color: color-mix(in oklab, var(--color-accent) 60%, var(--color-line));
+    box-shadow: 0 0 0 4px color-mix(in oklab, var(--color-accent) 15%, transparent);
   }
   textarea {
-    min-height: 44px;
-    max-height: 96px;
+    display: block;
+    width: 100%;
+    min-height: 96px;
+    max-height: min(42dvh, 300px);
     resize: none;
-    border: 1px solid var(--color-line);
-    border-radius: 12px;
-    background: var(--color-paper-2);
-    padding: 10px 12px;
+    overflow-y: auto;
+    border: 0;
+    background: transparent;
+    padding: 14px 62px 14px 16px;
     color: var(--color-ink);
     font: inherit;
-    font-size: 16px;
+    font-size: 15px;
+    line-height: 1.5;
+    outline: none;
+  }
+  textarea::placeholder { color: var(--color-mute); }
+  .aa-send {
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
+    display: grid;
+    width: 42px;
+    height: 42px;
+    place-items: center;
+    border-radius: 999px;
+    transition: transform 150ms ease, opacity 150ms ease;
+  }
+  .aa-send:active:not(:disabled) { transform: scale(0.95); }
+  .aa-send:disabled { cursor: not-allowed; opacity: 0.4; }
+  .aa-send:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  .aa-foot {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin: 8px 0 0;
+    color: var(--color-mute);
+    font-size: 11.5px;
+  }
+  @keyframes aa-panel-in {
+    from { opacity: 0; transform: translateX(18px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes aa-msg-in {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes aa-dot {
+    0%, 100% { transform: translateY(0); opacity: 0.4; }
+    50% { transform: translateY(-3px); opacity: 1; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .aa-panel, .aa-bubble { animation: none; }
+    .aa-typing i { animation: none; }
+    .aa-thread { scroll-behavior: auto; }
   }
   @media (min-width: 1024px) {
-    .aa-root { background: transparent; pointer-events: none; padding: 16px 16px 16px 0; }
-    .aa-panel { pointer-events: auto; max-height: calc(100dvh - 32px); }
+    /* Desktop: a side panel next to the vault, which stays usable behind it. */
+    .aa-root { padding: 16px; pointer-events: none; }
+    .aa-scrim { display: none; }
+    .aa-panel { height: calc(100dvh - 32px); pointer-events: auto; }
   }
   @media (max-width: 639px) {
     .aa-root { padding: 0; }
-    .aa-panel { width: 100%; max-height: 100dvh; border-radius: 0; }
+    .aa-panel { width: 100%; height: 100dvh; border-radius: 0; border: 0; }
+    .aa-thread { padding: 14px 14px 18px; }
+    .aa-rich, .aa-quick { padding-left: 0; }
+    .aa-bubble { max-width: 90%; font-size: 15px; }
+    textarea { min-height: 84px; font-size: 16px; }
   }
 </style>
