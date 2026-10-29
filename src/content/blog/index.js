@@ -5,6 +5,7 @@
  * `npm test` (the quality gate) and `npm run build`.
  */
 import { toBlogPost } from './format.js';
+import psnAccountLocked from './psn-account-locked.js';
 import nintendoAccount2StepVerificationLostPhone from './nintendo-account-2-step-verification-lost-phone.js';
 import keepTrackOfGamingUsernamesAndPasswords from './keep-track-of-gaming-usernames-and-passwords.js';
 import epicGames2faLoop from './epic-games-2fa-loop.js';
@@ -21,6 +22,6 @@ import fortniteAccountHackedSkinsGone from './fortnite-account-hacked-skins-gone
 import battleNetAuthenticatorLostPhone from './battle-net-authenticator-lost-phone.js';
 import eaAccountHackedEmailChanged from './ea-account-hacked-email-changed.js';
 
-export const contentPostSources = [nintendoAccount2StepVerificationLostPhone, eaAccountHackedEmailChanged, battleNetAuthenticatorLostPhone, fortniteAccountHackedSkinsGone, discordAltAccountSameEmail, epicGames2faEmailNotSending, minecraftAccountRecovery, valorantAccountRecovery, recoverSteamAccountWithoutEmail, robloxAccountHackedRobuxSpent, discordAccountHackedWith2faEnabled, fortniteEmailChangedToRamblerRu, epicGames2faLoop, steamGuardNotSendingCode, keepTrackOfGamingUsernamesAndPasswords];
+export const contentPostSources = [psnAccountLocked, nintendoAccount2StepVerificationLostPhone, eaAccountHackedEmailChanged, battleNetAuthenticatorLostPhone, fortniteAccountHackedSkinsGone, discordAltAccountSameEmail, epicGames2faEmailNotSending, minecraftAccountRecovery, valorantAccountRecovery, recoverSteamAccountWithoutEmail, robloxAccountHackedRobuxSpent, discordAccountHackedWith2faEnabled, fortniteEmailChangedToRamblerRu, epicGames2faLoop, steamGuardNotSendingCode, keepTrackOfGamingUsernamesAndPasswords];
 
 export const contentPosts = contentPostSources.map(toBlogPost);

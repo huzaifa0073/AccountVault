@@ -1,6 +1,6 @@
 # Blog keyword backlog
 
-Real searches from Google autocomplete (2026-10-15). Rows added 2026-10-21, 2026-10-25 and 2026-10-27 came from
+Real searches from Google autocomplete (2026-10-15). Rows added 2026-10-21, 2026-10-25, 2026-10-27 and 2026-10-29 came from
 WebSearch result titles and questions, because the sandbox blocked the autocomplete endpoint. The blog routine takes the
 top `todo` row each run (see docs/blog-autopilot.md). Statuses: todo, writing,
 published, skipped (say why).
@@ -27,7 +27,7 @@ published, skipped (say why).
 | published 2026-10-27 (ea-account-hacked-email-changed) | ea account hacked email changed | what EA support asks for when the email was swapped | /how-to-recover-a-hacked-ea-account |
 | skipped (2026-10-28: the minecraft-account-recovery post already walks through filling in the same Microsoft recovery form, and /how-to-recover-a-hacked-xbox-account covers the Xbox side) | xbox account recovery form | filling in Microsoft's recovery form so it actually succeeds | /how-to-recover-a-hacked-xbox-account |
 | published 2026-10-28 (nintendo-account-2-step-verification-lost-phone) | nintendo account 2 step verification lost phone | backup codes and what Nintendo support can do | /how-to-recover-a-hacked-nintendo-account |
-| todo | psn account locked | why PlayStation locks accounts and the official unlock path | /how-to-recover-a-hacked-playstation-account |
+| published 2026-10-29 (psn-account-locked) | psn account locked | why PlayStation locks accounts and the official unlock path | /how-to-recover-a-hacked-playstation-account |
 | todo | how to unlink epic account from console | what unlinking does to skins and progress, and the once-a-year linking restriction | /how-to-recover-a-hacked-epic-games-account |
 | todo | steam account locked out | temporary login lockouts vs a Support lock, and the official way back in | /how-to-recover-a-hacked-steam-account |
 | todo | roblox 2 step verification code not sending | email vs authenticator codes, spam folders, and backup codes | /how-to-recover-a-hacked-roblox-account |
@@ -35,3 +35,7 @@ published, skipped (say why).
 | todo | riot verification code not received | email filtering, resend timing, and Riot Mobile MFA vs email verification | /how-to-recover-a-hacked-riot-account |
 | todo | discord lost 2fa and backup codes | what Discord can and cannot do when the authenticator and backup codes are gone | /how-to-recover-a-hacked-discord-account |
 | todo | twitch account hacked | secure the email first, Twitch recovery flow, stream key and connections cleanup | /gaming-password-manager |
+| todo | epic games too many requests please try again later | why the error appears during recovery, and why only waiting clears it | /how-to-recover-a-hacked-epic-games-account |
+| todo | steam lock account unlock code | what Steam's self-lock tool does after a hijack, and why to write down the unlock code | /how-to-recover-a-hacked-steam-account |
+| todo | psn 2 step verification lost phone | backup codes, passkeys on another device, and when to contact PlayStation Support | /how-to-recover-a-hacked-playstation-account |
+| todo | microsoft account locked unusual activity | why Microsoft locks an account and the security code unlock, for Xbox and Minecraft players | /how-to-recover-a-hacked-xbox-account |
