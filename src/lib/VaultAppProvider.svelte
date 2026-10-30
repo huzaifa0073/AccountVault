@@ -464,6 +464,7 @@
     accessProvider,
     accessProfileName,
     accessAvatarUrl,
+    deviceAccounts,
     syncStatus,
     profileMessage,
     profileSaving
@@ -798,6 +799,34 @@
     lockVault();
   }
 
+  /**
+   * Switch to another account signed in on this device, then reload so every
+   * screen starts fresh with that account's vault. Throws with a message to show.
+   */
+  async function switchSignedInAccount(email) {
+    flushPendingAccountEdits({ saveImmediately: true });
+    const result = await vaultSession.switchAccount(email);
+    if (result.ok && !result.same && browser) window.location.assign('/app');
+    return result;
+  }
+
+  /** Sign in with one more account on this device (it joins the account switcher). */
+  async function addSignedInAccount(provider = 'google') {
+    flushPendingAccountEdits({ saveImmediately: true });
+    await vaultSession.settleBeforeAccountChange();
+    vaultSession.signInWith(provider);
+  }
+
+  /** Sign out of every account on this device. */
+  async function signOutAllAccounts() {
+    flushPendingAccountEdits({ saveImmediately: true });
+    await signOutGoogle({ all: true });
+  }
+
+  function forgetSignedInAccount(email) {
+    return vaultSession.forgetDeviceAccount(email);
+  }
+
   async function uploadProfilePicture(event) {
     const file = event.currentTarget.files?.[0];
     if (!file) return;
@@ -1097,6 +1126,7 @@
     accessProvider,
     accessProfileName,
     accessAvatarUrl,
+    deviceAccounts,
     syncStatus,
     profileMessage,
     profileSaving,
@@ -1200,6 +1230,10 @@
     signInWith,
     signInWithGoogle,
     signOutGoogle,
+    switchSignedInAccount,
+    addSignedInAccount,
+    signOutAllAccounts,
+    forgetSignedInAccount,
     saveProfile,
     exportEncryptedBackup,
     importEncryptedBackup,

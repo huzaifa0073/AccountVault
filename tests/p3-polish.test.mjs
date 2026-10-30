@@ -45,13 +45,18 @@ test('premium members get "Manage plan" instead of "Upgrade plan"', () => {
   const sidebar = read('../src/lib/redesign/components/Sidebar.svelte');
   assert.match(sidebar, /\$: paidPlan = String\(planName \|\| 'Free'\)\.trim\(\)\.toLowerCase\(\) !== 'free';/);
   const blocks = sidebar.match(/\{#if paidPlan\}[\s\S]*?\{\/if\}/g) || [];
-  assert.equal(blocks.length, 2, 'plan card and account menu');
-  for (const block of blocks) {
+  assert.equal(blocks.length, 1, 'plan card');
+  const menu = read('../src/lib/redesign/components/AccountMenu.svelte');
+  assert.match(menu, /\$: paidPlan = String\(planName \|\| 'Free'\)\.trim\(\)\.toLowerCase\(\) !== 'free';/);
+  const menuBlocks = menu.match(/\{#if paidPlan\}\s*<a[\s\S]*?\{\/if\}/g) || [];
+  assert.equal(menuBlocks.length, 1, 'account menu');
+  for (const block of [...blocks, ...menuBlocks]) {
     const [paid, free] = block.split('{:else}');
     assert.match(paid, /Manage plan/);
     assert.match(paid, /\/app\/settings\?tab=plan/);
-    assert.doesNotMatch(paid, /Upgrade plan|dispatch\('upgrade'\)/);
-    assert.match(free, /Upgrade plan/);
+    assert.doesNotMatch(paid, /Upgrade|dispatch\('upgrade'\)|act\('upgrade'\)/);
+    assert.match(free, /Upgrade plan|Upgrade to Premium/);
+    assert.match(free, /dispatch\('upgrade'\)|act\('upgrade'\)/);
   }
   const settings = read('../src/lib/redesign/screens/SettingsScreen.svelte');
   // Reward-only (earned) Premium can still upgrade to paid; real subscribers can't see it.

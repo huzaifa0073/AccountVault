@@ -45,6 +45,7 @@ import { cachedVaultForUser, mayOpenCachedVault } from './local-vault-owner.js';
 import { clearVaultCreatedThisSession, markVaultCreatedThisSession } from './new-vault-greeting.js';
 import { wipeLocalAccountData } from './account-wipe.js';
 import { isAccountLimitError } from './account-limit.js';
+import { normalizeDeviceAccounts } from './device-accounts.js';
 
 function createInitialSession() {
   return {
@@ -66,6 +67,8 @@ function createInitialSession() {
     accessProvider: '',
     accessProfileName: '',
     accessAvatarUrl: '',
+    /** Accounts signed in on this device, for the account switcher (no secrets). */
+    deviceAccounts: [],
     cloudAuthHash: '',
     cloudRevision: '',
     pendingGoogleMigration: null,
@@ -626,6 +629,7 @@ export function createVaultSession(hooks = {}) {
       const response = await fetch('/api/auth/session');
       if (!response.ok) return;
       const identity = await response.json();
+      patch({ deviceAccounts: normalizeDeviceAccounts(identity.accounts) });
       if (identity.authenticated && identity.email) {
         const normalizedEmail = identity.email.trim().toLowerCase();
         const previousIdentity = (localStorage.getItem(USERNAME_KEY) ?? '').trim().toLowerCase();
@@ -683,10 +687,84 @@ export function createVaultSession(hooks = {}) {
     signInWith('google');
   }
 
-  async function signOutGoogle() {
+  /**
+   * Finish saving before the signed-in account changes. Opening another account
+   * clears this device's copy of the vault, so changes that have not reached the
+   * cloud yet would be lost.
+   */
+  async function settleBeforeAccountChange() {
+    try {
+      await flushPendingAccountSave();
+    } catch {
+      /* checked just below */
+    }
+    const username = normalizedCloudUsername();
+    if (username && hasPendingCloudSync(username)) {
+      throw new Error('Your latest changes have not reached the cloud yet. Check your connection, then try again.');
+    }
+  }
+
+  /**
+   * Switch to another account that is signed in on this device. Locks this vault;
+   * the caller reloads the app so it opens the other account's vault.
+   * @returns {Promise<{ ok: true, same?: boolean }>}
+   */
+  async function switchAccount(email) {
+    const target = String(email ?? '').trim().toLowerCase();
+    if (!target) throw new Error('Pick an account to switch to.');
+    if (target === String(snapshot().accessEmail ?? '').trim().toLowerCase()) return { ok: true, same: true };
+    await settleBeforeAccountChange();
+    const response = await fetch('/api/auth/switch', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: target })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const error = /** @type {Error & { code?: string, status?: number }} */ (
+        new Error(data.error || 'Could not switch accounts. Try again.')
+      );
+      error.code = data.code || '';
+      error.status = response.status;
+      if (error.code === 'not_on_device') {
+        patch({ deviceAccounts: snapshot().deviceAccounts.filter((item) => item.email !== target) });
+      }
+      throw error;
+    }
+    resetLogRocketSession();
+    lockVault();
+    return { ok: true };
+  }
+
+  /** Forget another account on this device. The current account stays signed in. */
+  async function forgetDeviceAccount(email) {
+    const response = await fetch('/api/auth/logout', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: String(email ?? '').trim().toLowerCase() })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (response.ok) patch({ deviceAccounts: normalizeDeviceAccounts(data.accounts) });
+    return response.ok;
+  }
+
+  /**
+   * Sign out of this account, or with { all: true } of every account on this device.
+   * @param {{ all?: boolean }} [options]
+   */
+  async function signOutGoogle({ all = false } = {}) {
     const signedOutEmail = snapshot().accessEmail;
     try {
-      await fetch('/api/auth/logout', { method: 'POST' });
+      const response = await fetch('/api/auth/logout', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(all ? { scope: 'all' } : {})
+      });
+      const data = await response.json().catch(() => ({}));
+      patch({ deviceAccounts: response.ok ? normalizeDeviceAccounts(data.accounts) : all ? [] : snapshot().deviceAccounts });
     } catch {
       // The local lock still protects the vault if the sign-out request fails.
     }
@@ -1205,6 +1283,9 @@ export function createVaultSession(hooks = {}) {
     signInWith,
     signInWithGoogle,
     signOutGoogle,
+    settleBeforeAccountChange,
+    switchAccount,
+    forgetDeviceAccount,
     currentSessionPin,
     currentVaultPayload,
     writeEncryptedVault,

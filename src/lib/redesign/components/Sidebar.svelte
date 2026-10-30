@@ -9,11 +9,9 @@
   import { loadPrivateNumberFlag, privateNumberEnabled, visibleAppNav } from '$lib/private-number-flag.js';
   import { page } from '$app/stores';
   import { libraryFilterHref } from '../nav.js';
-  import Avatar from './Avatar.svelte';
+  import AccountMenu from './AccountMenu.svelte';
   import IconButton from './IconButton.svelte';
   import LogoMark from './LogoMark.svelte';
-  import Menu from './Menu.svelte';
-  import MenuItem from './MenuItem.svelte';
   import ProgressBar from './ProgressBar.svelte';
   import ThemeToggle from './ThemeToggle.svelte';
   import { getRedesignTheme } from '../theme.js';
@@ -22,21 +20,14 @@
   import { canCallVaultTempMail } from '../account-assistant/billing-gate.js';
   import { androidApp, androidAppNav } from '../../../app/android-app-mode.js';
   import {
-    IconArchive,
     IconCategory,
     IconCrown,
     IconDeviceGamepad2,
-    IconDeviceMobile,
     IconDownload,
     IconGift,
     IconLayoutSidebar,
     IconLock,
     IconLogout,
-    IconMail,
-    IconNotes,
-    IconPhone,
-    IconSettings,
-    IconShieldLock,
     IconSparkles,
     IconUpload
   } from '../icons.js';
@@ -59,8 +50,6 @@
   const dispatch = createEventDispatcher();
   const vault = getVaultContext();
   const { theme, toggleTheme } = getRedesignTheme();
-
-  let userMenuOpen = false;
 
   // Track active nav in local state. Query-only library navigations
   // (/app ↔ /app?view=favorites) keep this page mounted, so we update
@@ -91,7 +80,6 @@
 
   // Direct assignment so Svelte invalidates class bindings on query changes.
   $: activeNavId = navIdFromUrl($page.url);
-  $: planLabel = `${planName} plan · ${accountCount} of ${accountLimit}`;
   $: nearLimit = accountLimit > 0 && accountCount / accountLimit >= 0.8;
   // Paid members manage their plan instead of being asked to upgrade again.
   $: paidPlan = String(planName || 'Free').trim().toLowerCase() !== 'free';
@@ -386,88 +374,6 @@
     {/if}
 
     <div class="border-t border-[var(--color-line)] p-2">
-      <Menu bind:open={userMenuOpen} placement="up" align="start" width="w-[228px]" class="w-full">
-        <svelte:fragment slot="trigger">
-          <button
-            type="button"
-            class="flex w-full items-center gap-2.5 rounded-[var(--radius-md)] px-2 py-2 text-left transition-colors duration-150 hover:bg-[var(--color-paper-2)] {collapsed
-              ? 'justify-center'
-              : ''}"
-            aria-haspopup="menu"
-            aria-expanded={userMenuOpen}
-            on:click={() => (userMenuOpen = !userMenuOpen)}
-          >
-            <Avatar name={userName} src={userAvatar} size={30} />
-            {#if !collapsed}
-              <span class="min-w-0 flex-1">
-                <span class="block truncate text-[13px] font-medium text-ink">{userName}</span>
-                <span class="block truncate text-[11px] text-mute">{planLabel}</span>
-              </span>
-            {/if}
-          </button>
-        </svelte:fragment>
-
-        <MenuItem href="/app" label="Library" on:click={() => (userMenuOpen = false)}>
-          <svelte:fragment slot="icon"><IconArchive size={15} stroke={1.7} /></svelte:fragment>
-        </MenuItem>
-        <MenuItem href="/app/temp-mail" label="Temp mail" on:click={() => (userMenuOpen = false)}>
-          <svelte:fragment slot="icon"><IconMail size={15} stroke={1.7} /></svelte:fragment>
-        </MenuItem>
-        {#if $privateNumberEnabled}
-          <MenuItem href="/app/number" label="My number" on:click={() => (userMenuOpen = false)}>
-            <svelte:fragment slot="icon"><IconDeviceMobile size={15} stroke={1.7} /></svelte:fragment>
-          </MenuItem>
-        {/if}
-        {#if !$androidApp}
-        <MenuItem href="/app/burner" label="Burner number" on:click={() => (userMenuOpen = false)}>
-          <svelte:fragment slot="icon"><IconPhone size={15} stroke={1.7} /></svelte:fragment>
-        </MenuItem>
-        {/if}
-        <MenuItem href="/app/mfa" label="MFA" on:click={() => (userMenuOpen = false)}>
-          <svelte:fragment slot="icon"><IconShieldLock size={15} stroke={1.7} /></svelte:fragment>
-        </MenuItem>
-        <MenuItem href="/app/notes" label="Notes" on:click={() => (userMenuOpen = false)}>
-          <svelte:fragment slot="icon"><IconNotes size={15} stroke={1.7} /></svelte:fragment>
-        </MenuItem>
-        <MenuItem href="/app/settings" label="Settings" on:click={() => (userMenuOpen = false)}>
-          <svelte:fragment slot="icon"><IconSettings size={15} stroke={1.7} /></svelte:fragment>
-        </MenuItem>
-        {#if !$androidApp}
-        {#if paidPlan}
-          <MenuItem href="/app/settings?tab=plan" label="Manage plan" on:click={() => (userMenuOpen = false)}>
-            <svelte:fragment slot="icon"><IconCrown size={15} stroke={1.7} /></svelte:fragment>
-          </MenuItem>
-        {:else}
-          <MenuItem
-            label="Upgrade plan"
-            on:click={() => {
-              userMenuOpen = false;
-              dispatch('upgrade');
-            }}
-          >
-            <svelte:fragment slot="icon"><IconCrown size={15} stroke={1.7} /></svelte:fragment>
-          </MenuItem>
-        {/if}
-        {/if}
-        <MenuItem
-          label="Lock vault"
-          on:click={() => {
-            userMenuOpen = false;
-            dispatch('lock');
-          }}
-        >
-          <svelte:fragment slot="icon"><IconLock size={15} stroke={1.7} /></svelte:fragment>
-        </MenuItem>
-        <MenuItem
-          label="Sign out"
-          danger
-          on:click={() => {
-            userMenuOpen = false;
-            dispatch('signout');
-          }}
-        >
-          <svelte:fragment slot="icon"><IconLogout size={15} stroke={1.7} /></svelte:fragment>
-        </MenuItem>
-      </Menu>
+      <AccountMenu {userName} {userAvatar} {planName} {accountCount} {accountLimit} {collapsed} on:lock on:signout on:upgrade />
     </div>
 </aside>
