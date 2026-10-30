@@ -225,7 +225,11 @@ test('Lilly on the website is unchanged', () => {
 
 test('app screens hide every way to buy behind the app-mode store', () => {
   const expectations = {
-    'src/lib/redesign/components/Sidebar.svelte': [/androidAppNav\(shownNav, \$androidApp\)/, /\{#if !\$androidApp\}\s*<MenuItem href="\/app\/burner"/],
+    'src/lib/redesign/components/Sidebar.svelte': [/androidAppNav\(shownNav, \$androidApp\)/],
+    'src/lib/redesign/components/AccountMenu.svelte': [
+      /\.\.\.\(\$androidApp \? \[\] : \[\{ href: '\/app\/burner'/,
+      /\{#if !\$androidApp\}\s*\{#if paidPlan\}/
+    ],
     'src/lib/redesign/components/MobileMoreSheet.svelte': [/\$androidApp \? \[\] : \[\{ href: '\/app\/burner'/, /\{#if \$androidApp\}/],
     'src/lib/redesign/components/PremiumLockedPreview.svelte': [/\{#if \$androidApp\}/],
     'src/lib/redesign/panels/PaywallDialog.svelte': [/\{#if \$androidApp\}/],

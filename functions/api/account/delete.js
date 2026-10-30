@@ -1,4 +1,11 @@
-import { clearCookieHeader, json, readSession } from '../../_shared/auth.js';
+import {
+  clearCookieHeader,
+  DEVICE_ACCOUNTS_COOKIE,
+  deviceAccountsCookieHeader,
+  json,
+  readDeviceSessions,
+  readSession
+} from '../../_shared/auth.js';
 import { resolveBillingUser } from '../../_shared/billing.js';
 import { DELETE_CONFIRMATION_WORD, deleteAccount } from '../../_shared/account-deletion.js';
 
@@ -38,11 +45,19 @@ export async function onRequestPost({ request, env }) {
 
   try {
     const result = await deleteAccount(env, user.userId);
-    return json(
-      { ok: true, ...result },
-      200,
-      user.method === 'google' ? { 'set-cookie': clearCookieHeader('av_session') } : {}
-    );
+    const headers = new Headers({ 'content-type': 'application/json; charset=utf-8' });
+    if (user.method === 'google') {
+      headers.append('set-cookie', clearCookieHeader('av_session'));
+      // A deleted account must not stay in this device's account switcher.
+      const remaining = (await readDeviceSessions(request, env)).filter((item) => item.email !== session?.email);
+      headers.append(
+        'set-cookie',
+        remaining.length
+          ? deviceAccountsCookieHeader(remaining.map((item) => item.token))
+          : clearCookieHeader(DEVICE_ACCOUNTS_COOKIE)
+      );
+    }
+    return new Response(JSON.stringify({ ok: true, ...result }), { status: 200, headers });
   } catch (error) {
     console.error('account deletion failed', error?.stage, error?.cause?.message || error?.message);
     return json(

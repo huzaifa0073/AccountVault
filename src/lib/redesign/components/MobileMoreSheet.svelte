@@ -1,5 +1,6 @@
 <script>
   import { createEventDispatcher, onMount, tick } from 'svelte';
+  import { readable } from 'svelte/store';
   import { goto } from '$app/navigation';
   import { fade, fly } from 'svelte/transition';
   import { cubicOut } from 'svelte/easing';
@@ -7,7 +8,15 @@
   import { supportUnread } from '$lib/support-client.js';
   import { privateNumberEnabled } from '$lib/private-number-flag.js';
   import { androidApp } from '../../../app/android-app-mode.js';
+  import { getVaultContext } from '$lib/vault-context.js';
+  import {
+    canAddDeviceAccount,
+    deviceAccountName,
+    otherDeviceAccounts,
+    providerName
+  } from '../../../app/session/device-accounts.js';
   import Avatar from './Avatar.svelte';
+  import ProviderMark from './ProviderMark.svelte';
   import ProgressBar from './ProgressBar.svelte';
   import ThemeToggle from './ThemeToggle.svelte';
   import { getRedesignTheme } from '../theme.js';
@@ -21,6 +30,7 @@
     IconLock,
     IconLogout,
     IconPhone,
+    IconPlus,
     IconSettings,
     IconSparkles,
     IconStar,
@@ -36,6 +46,64 @@
 
   const dispatch = createEventDispatcher();
   const { theme, toggleTheme } = getRedesignTheme();
+  const vault = getVaultContext();
+  const vaultState = vault?.state ?? readable({});
+
+  // Accounts signed in on this device: switch to one, or add another.
+  $: vaultSnap = $vaultState ?? {};
+  $: signedInEmail = String(vaultSnap.accessEmail || '');
+  $: otherAccounts = otherDeviceAccounts(vaultSnap.deviceAccounts, signedInEmail);
+  $: roomForMore = canAddDeviceAccount(vaultSnap.deviceAccounts);
+  let addOpen = false;
+  let switching = '';
+  let adding = '';
+  let accountError = '';
+  let extraProviders = [];
+  let providersLoaded = false;
+
+  async function switchTo(account) {
+    if (switching || adding || !vault) return;
+    switching = account.email;
+    accountError = '';
+    try {
+      // Reloads into the other account's vault when it works.
+      await vault.switchSignedInAccount(account.email);
+    } catch (err) {
+      accountError = err?.message || 'Could not switch accounts. Try again.';
+      switching = '';
+    }
+  }
+
+  async function toggleAdd() {
+    addOpen = !addOpen;
+    accountError = '';
+    if (!addOpen || providersLoaded) return;
+    providersLoaded = true;
+    try {
+      const response = await fetch('/api/auth/providers');
+      const data = response.ok ? await response.json() : {};
+      extraProviders = (data?.providers ?? []).filter((id) => ['apple', 'discord', 'microsoft'].includes(id));
+    } catch {
+      extraProviders = [];
+    }
+  }
+
+  async function addWith(id) {
+    if (adding || switching || !vault) return;
+    adding = id;
+    accountError = '';
+    try {
+      // Leaves for the provider's sign-in page.
+      await vault.addSignedInAccount(id);
+    } catch (err) {
+      accountError = err?.message || 'Could not start sign-in. Try again.';
+      adding = '';
+    }
+  }
+
+  function signOutAll() {
+    closeThen(() => void vault?.signOutAllAccounts?.());
+  }
 
   $: paidPlan = String(planName || 'Free').trim().toLowerCase() !== 'free';
   $: nearLimit = accountLimit > 0 && accountCount / accountLimit >= 0.8;
@@ -144,7 +212,7 @@
         <Avatar name={userName} src={userAvatar} size={44} />
         <div class="min-w-0 flex-1">
           <p class="truncate text-[16px] font-semibold tracking-[-0.02em] text-ink">{userName}</p>
-          <p class="truncate text-[13px] text-mute">{planName} plan</p>
+          <p class="truncate text-[13px] text-mute">{planName} plan{signedInEmail ? ` · ${signedInEmail}` : ''}</p>
         </div>
         <ThemeToggle theme={$theme} on:click={toggleTheme} />
       </div>
@@ -181,6 +249,49 @@
         {/if}
       </div>
 
+      <div class="rd-sheet-card mt-3 overflow-hidden">
+        {#if accountError}<p class="rd-sheet-error" role="alert">{accountError}</p>{/if}
+        {#each otherAccounts as account (account.email)}
+          <button type="button" class="rd-sheet-row" disabled={Boolean(switching)} on:click={() => switchTo(account)}>
+            <span class="rd-sheet-acct">
+              <Avatar name={deviceAccountName(account)} src={account.picture} size={32} />
+              <span class="rd-sheet-acct-provider"><ProviderMark provider={account.provider} size={10} /></span>
+            </span>
+            <span class="min-w-0 flex-1 leading-tight">
+              <span class="block truncate font-medium">{deviceAccountName(account)}</span>
+              <span class="block truncate text-[12px] text-mute">{account.email}</span>
+            </span>
+            {#if switching === account.email}
+              <span class="rd-sheet-spinner" aria-label="Switching"></span>
+            {:else}
+              <span class="text-[12px] font-semibold text-mute">Switch</span>
+            {/if}
+          </button>
+        {/each}
+        {#if roomForMore}
+          <button type="button" class="rd-sheet-row" aria-expanded={addOpen} on:click={toggleAdd}>
+            <span class="rd-sheet-add"><IconPlus size={16} stroke={2.2} /></span>
+            <span class="flex-1">Add another account</span>
+            <IconChevronRight size={16} stroke={1.7} class="text-mute-2 transition-transform duration-150 {addOpen ? 'rotate-90' : ''}" />
+          </button>
+          {#if addOpen}
+            <div class="rd-sheet-providers">
+              <button type="button" class="rd-sheet-provider" disabled={Boolean(adding)} on:click={() => addWith('google')}>
+                <ProviderMark provider="google" size={18} />
+                {adding === 'google' ? 'Opening Google…' : 'Continue with Google'}
+              </button>
+              {#each extraProviders as id (id)}
+                <button type="button" class="rd-sheet-provider" disabled={Boolean(adding)} on:click={() => addWith(id)}>
+                  <ProviderMark provider={id} size={18} />
+                  {adding === id ? `Opening ${providerName(id)}…` : `Continue with ${providerName(id)}`}
+                </button>
+              {/each}
+              <p class="text-[12px] leading-snug text-mute">It stays signed in on this device, so you can switch back here anytime.</p>
+            </div>
+          {/if}
+        {/if}
+      </div>
+
       <div class="mt-3 grid grid-cols-2 gap-2">
         {#each shortcuts as item (item.href)}
           <a href={item.href} class="rd-sheet-tile" on:click={go}>
@@ -213,6 +324,12 @@
           <IconLogout size={19} stroke={1.7} />
           <span class="flex-1">Sign out</span>
         </button>
+        {#if otherAccounts.length}
+          <button type="button" class="rd-sheet-row rd-sheet-row-danger" on:click={signOutAll}>
+            <IconLogout size={19} stroke={1.7} />
+            <span class="flex-1">Sign out of all accounts</span>
+          </button>
+        {/if}
       </div>
     </div>
   </div>
@@ -369,6 +486,78 @@
     -webkit-tap-highlight-color: transparent;
     transition: background-color 120ms ease;
   }
+
+  .rd-sheet-row:disabled { opacity: 0.6; }
+
+  .rd-sheet-acct { position: relative; display: inline-flex; flex: none; }
+
+  .rd-sheet-acct-provider {
+    position: absolute;
+    right: -4px;
+    bottom: -4px;
+    display: grid;
+    width: 17px;
+    height: 17px;
+    place-items: center;
+    border: 1.5px solid var(--color-paper);
+    border-radius: 999px;
+    background: var(--color-paper);
+  }
+
+  .rd-sheet-add {
+    display: grid;
+    width: 32px;
+    height: 32px;
+    flex: none;
+    place-items: center;
+    border: 1.5px dashed color-mix(in oklab, var(--color-accent) 55%, var(--color-line));
+    border-radius: 999px;
+    color: color-mix(in oklab, var(--color-accent) 80%, var(--color-ink));
+  }
+
+  .rd-sheet-providers {
+    display: grid;
+    gap: 8px;
+    border-top: 1px solid var(--color-line);
+    padding: 12px 16px 14px;
+  }
+
+  .rd-sheet-provider {
+    display: flex;
+    min-height: 46px;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    border: 1px solid var(--color-line);
+    border-radius: 999px;
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  .rd-sheet-provider:disabled { opacity: 0.6; }
+
+  .rd-sheet-error {
+    margin: 12px 16px 4px;
+    border: 1px solid color-mix(in oklab, var(--color-danger) 45%, var(--color-line));
+    border-radius: 12px;
+    background: color-mix(in oklab, var(--color-danger) 10%, transparent);
+    padding: 8px 12px;
+    font-size: 13px;
+  }
+
+  .rd-sheet-spinner {
+    width: 16px;
+    height: 16px;
+    flex: none;
+    border: 2px solid color-mix(in oklab, var(--color-accent) 25%, transparent);
+    border-top-color: var(--color-accent);
+    border-radius: 999px;
+    animation: rd-sheet-spin 700ms linear infinite;
+  }
+
+  @keyframes rd-sheet-spin { to { transform: rotate(360deg); } }
 
   .rd-sheet-row + .rd-sheet-row {
     border-top: 1px solid var(--color-line);

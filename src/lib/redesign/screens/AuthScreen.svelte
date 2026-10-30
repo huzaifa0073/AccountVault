@@ -2,12 +2,15 @@
   import { createEventDispatcher, onMount, tick } from 'svelte';
   import { slide } from 'svelte/transition';
   import { cubicOut } from 'svelte/easing';
+  import Avatar from '../components/Avatar.svelte';
   import Button from '../components/Button.svelte';
   import Field from '../components/Field.svelte';
   import Label from '../components/Label.svelte';
   import LandingFooter from '../components/LandingFooter.svelte';
   import LandingHeader from '../components/LandingHeader.svelte';
   import PasswordField from '../components/PasswordField.svelte';
+  import ProviderMark from '../components/ProviderMark.svelte';
+  import { deviceAccountName } from '../../../app/session/device-accounts.js';
   import { isBillingInterval, readCheckoutIntent, saveCheckoutIntent } from '../pricing.js';
   import { usernameProblem } from '../../username-rules.js';
   import { takeAccountDeletedNotice } from '../../../app/session/account-wipe.js';
@@ -47,6 +50,25 @@
   export let onMigrateGoogle = () => {};
   /** Start sign-in with a non-Google provider, e.g. onProvider('apple'). */
   export let onProvider = () => {};
+  /** Accounts still signed in on this device (no secrets), offered as "Continue as". */
+  export let deviceAccounts = [];
+  /** Switch to one of those accounts. Throws with a message to show. */
+  export let onSwitchAccount = async () => {};
+
+  let switchingTo = '';
+  let switchError = '';
+
+  async function continueAs(account) {
+    if (switchingTo) return;
+    switchingTo = account.email;
+    switchError = '';
+    try {
+      await onSwitchAccount(account.email);
+    } catch (err) {
+      switchError = err?.message || 'Could not open that account. Sign in again.';
+      switchingTo = '';
+    }
+  }
 
   const dispatch = createEventDispatcher();
 
@@ -313,6 +335,28 @@
             <Button type="submit" size="lg" block disabled={busy}>{submitLabel}</Button>
           </form>
         {:else}
+          {#if deviceAccounts.length && !isSignup}
+            <div class="auth-device" aria-label="Accounts signed in on this device">
+              <p class="auth-device-label">Continue as</p>
+              {#if switchError}<p class="auth-device-error" role="alert">{switchError}</p>{/if}
+              {#each deviceAccounts as account (account.email)}
+                <button
+                  type="button"
+                  class="auth-device-row"
+                  disabled={Boolean(switchingTo) || busy}
+                  on:click={() => continueAs(account)}
+                >
+                  <Avatar name={deviceAccountName(account)} src={account.picture} size={36} />
+                  <span class="min-w-0 flex-1 text-left">
+                    <span class="block truncate text-[14px] font-semibold text-ink">{deviceAccountName(account)}</span>
+                    <span class="block truncate text-[12px] text-mute">{switchingTo === account.email ? 'Opening…' : account.email}</span>
+                  </span>
+                  <ProviderMark provider={account.provider} size={16} />
+                </button>
+              {/each}
+              <div class="auth-divider"><span>or use another account</span></div>
+            </div>
+          {/if}
           <div class="auth-methods">
             <button type="button" class="auth-google" disabled={redirecting || busy} on:click={google}>
               <svg class="auth-google-logo" viewBox="0 0 48 48" aria-hidden="true">
@@ -749,6 +793,51 @@
     display: grid;
     gap: 14px;
   }
+
+  .auth-device {
+    display: grid;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+
+  .auth-device-label {
+    margin: 0;
+    color: var(--color-mute);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+  }
+
+  .auth-device-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border: 1px solid var(--color-line);
+    border-radius: 16px;
+    background: color-mix(in oklab, var(--color-paper-2) 70%, transparent);
+    padding: 10px 14px;
+    transition: border-color 150ms ease, background-color 150ms ease, transform 150ms ease;
+  }
+
+  .auth-device-row:hover {
+    border-color: color-mix(in oklab, var(--color-accent) 50%, var(--color-line));
+    background: color-mix(in oklab, var(--color-accent) 9%, var(--color-paper-2));
+  }
+
+  .auth-device-row:active { transform: scale(0.99); }
+  .auth-device-row:disabled { opacity: 0.6; }
+
+  .auth-device-error {
+    margin: 0;
+    border: 1px solid color-mix(in oklab, var(--color-danger) 45%, var(--color-line));
+    border-radius: 12px;
+    background: color-mix(in oklab, var(--color-danger) 10%, transparent);
+    padding: 8px 12px;
+    font-size: 13px;
+  }
+
+  .auth-device .auth-divider { margin-top: 6px; }
 
   .auth-divider {
     display: flex;

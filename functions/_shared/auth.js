@@ -121,14 +121,15 @@ export async function createSessionCookie(email, secret, identity = {}) {
   return `${payload}.${signature}`;
 }
 
-export async function readSession(request, env) {
-  const secret = env.SESSION_SECRET;
-  if (!secret) return null;
+/**
+ * Check a signed session value (the av_session format) and read it.
+ * @returns {Promise<{ email: string, name: string, picture: string, provider: string } | null>}
+ */
+export async function verifySessionToken(token, secret) {
+  const value = String(token ?? '');
+  if (!secret || !value || !value.includes('.')) return null;
 
-  const cookie = parseCookies(request).av_session;
-  if (!cookie || !cookie.includes('.')) return null;
-
-  const [payload, signature] = cookie.split('.');
+  const [payload, signature] = value.split('.');
   const expected = await signValue(payload, secret);
   if (signature !== expected) return null;
 
@@ -144,6 +145,59 @@ export async function readSession(request, env) {
   } catch {
     return null;
   }
+}
+
+export async function readSession(request, env) {
+  return verifySessionToken(parseCookies(request).av_session, env.SESSION_SECRET);
+}
+
+/**
+ * Sign-ins kept on this device for the account switcher. The cookie holds the same
+ * signed values as av_session, newest first, so switching never needs a new sign-in
+ * while one is still valid. HttpOnly like av_session: page scripts cannot read it.
+ */
+export const DEVICE_ACCOUNTS_COOKIE = 'av_accounts';
+export const MAX_DEVICE_ACCOUNTS = 5;
+const DEVICE_ACCOUNTS_MAX_LENGTH = 3600;
+
+/**
+ * Every valid sign-in on this device, newest first, one per email. Tampered or
+ * expired values drop out.
+ * @returns {Promise<Array<{ email: string, name: string, picture: string, provider: string, token: string }>>}
+ */
+export async function readDeviceSessions(request, env) {
+  const raw = String(parseCookies(request)[DEVICE_ACCOUNTS_COOKIE] || '');
+  if (!raw || !env.SESSION_SECRET) return [];
+  const found = [];
+  for (const token of raw.split('~').slice(0, MAX_DEVICE_ACCOUNTS * 2)) {
+    const session = await verifySessionToken(token, env.SESSION_SECRET);
+    if (session && !found.some((item) => item.email === session.email)) found.push({ ...session, token });
+    if (found.length >= MAX_DEVICE_ACCOUNTS) break;
+  }
+  return found;
+}
+
+/** Set-Cookie for the device account list. Oldest sign-ins drop first if it gets too big. */
+export function deviceAccountsCookieHeader(tokens = []) {
+  const list = tokens.filter(Boolean).slice(0, MAX_DEVICE_ACCOUNTS);
+  let value = encodeURIComponent(list.join('~'));
+  while (list.length > 1 && value.length > DEVICE_ACCOUNTS_MAX_LENGTH) {
+    list.pop();
+    value = encodeURIComponent(list.join('~'));
+  }
+  if (!list.length || value.length > DEVICE_ACCOUNTS_MAX_LENGTH) return clearCookieHeader(DEVICE_ACCOUNTS_COOKIE);
+  return `${DEVICE_ACCOUNTS_COOKIE}=${value}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=2592000`;
+}
+
+/** What the account switcher may show about a device sign-in. Never the signed value. */
+export function publicDeviceAccount(session, currentEmail = '') {
+  return {
+    email: session.email,
+    name: session.name || '',
+    picture: session.picture || '',
+    provider: session.provider || 'google',
+    current: Boolean(currentEmail) && session.email === currentEmail
+  };
 }
 
 export function sessionCookieHeader(value) {

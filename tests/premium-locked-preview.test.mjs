@@ -131,8 +131,10 @@ test('app nav always includes Temp mail and Burner number for Free and Premium',
   const sidebar = read('../src/lib/redesign/components/Sidebar.svelte');
   assert.match(sidebar, /\$: shownNav = visibleAppNav\(nav, \$privateNumberEnabled\);/);
   assert.doesNotMatch(sidebar, /paidPlan[\s\S]{0,80}temp-mail|temp-mail[\s\S]{0,80}paidPlan/);
-  assert.match(sidebar, /href="\/app\/temp-mail"/);
-  assert.match(sidebar, /href="\/app\/burner"/);
+  const menu = read('../src/lib/redesign/components/AccountMenu.svelte');
+  assert.doesNotMatch(menu, /paidPlan[\s\S]{0,80}temp-mail|temp-mail[\s\S]{0,80}paidPlan/);
+  assert.match(menu, /href: '\/app\/temp-mail'/);
+  assert.match(menu, /href: '\/app\/burner'/);
 });
 
 test('preview copy matches BURNER_MONTHLY_LIMITS and names the yearly trial honestly', () => {
