@@ -28,7 +28,7 @@ published, skipped (say why).
 | skipped (2026-10-28: the minecraft-account-recovery post already walks through filling in the same Microsoft recovery form, and /how-to-recover-a-hacked-xbox-account covers the Xbox side) | xbox account recovery form | filling in Microsoft's recovery form so it actually succeeds | /how-to-recover-a-hacked-xbox-account |
 | published 2026-10-28 (nintendo-account-2-step-verification-lost-phone) | nintendo account 2 step verification lost phone | backup codes and what Nintendo support can do | /how-to-recover-a-hacked-nintendo-account |
 | published 2026-10-29 (psn-account-locked) | psn account locked | why PlayStation locks accounts and the official unlock path | /how-to-recover-a-hacked-playstation-account |
-| todo | how to unlink epic account from console | what unlinking does to skins and progress, and the once-a-year linking restriction | /how-to-recover-a-hacked-epic-games-account |
+| published 2026-10-30 (how-to-unlink-epic-account-from-console) | how to unlink epic account from console | what unlinking does to skins and progress, and the once-a-year linking restriction | /how-to-recover-a-hacked-epic-games-account |
 | todo | steam account locked out | temporary login lockouts vs a Support lock, and the official way back in | /how-to-recover-a-hacked-steam-account |
 | todo | roblox 2 step verification code not sending | email vs authenticator codes, spam folders, and backup codes | /how-to-recover-a-hacked-roblox-account |
 | todo | ea verification code not sending | spam filters, safe senders, backup codes, and when to contact EA | /how-to-recover-a-hacked-ea-account |
