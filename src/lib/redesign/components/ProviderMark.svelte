@@ -1,12 +1,14 @@
 <script>
-  import { IconBrandAppleFilled, IconBrandDiscordFilled } from '../icons.js';
+  import { IconBrandAppleFilled, IconBrandDiscordFilled, IconMail } from '../icons.js';
 
   /** google | apple | discord | microsoft */
   export let provider = 'google';
   export let size = 16;
 </script>
 
-{#if provider === 'apple'}
+{#if provider === 'email'}
+  <span class="pm pm-email" style="--pm-size:{size}px" aria-hidden="true"><IconMail size={size} stroke={2} /></span>
+{:else if provider === 'apple'}
   <span class="pm pm-apple" style="--pm-size:{size}px" aria-hidden="true"><IconBrandAppleFilled size={size} /></span>
 {:else if provider === 'discord'}
   <span class="pm pm-discord" style="--pm-size:{size}px" aria-hidden="true"><IconBrandDiscordFilled size={size} /></span>
@@ -31,6 +33,7 @@
     justify-content: center;
   }
   .pm-apple { color: var(--color-ink); }
+  .pm-email { color: color-mix(in oklab, var(--color-accent) 80%, var(--color-ink)); }
   .pm-discord { color: #5865f2; }
   .pm-ms {
     display: inline-grid;

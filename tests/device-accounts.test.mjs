@@ -328,3 +328,53 @@ test('a single account still gets Add another account, and the old menu is gone'
   assert.match(sidebar, /<AccountMenu /);
   assert.doesNotMatch(sidebar, /userMenuOpen/);
 });
+
+test('the account menu can add an account with email and password', async () => {
+  installDom();
+  globalThis.fetch = async () => new Response(JSON.stringify({ providers: [] }), { status: 200 });
+  const { default: Harness } = await loadSvelte('tests/helpers/AccountMenuHarness.svelte');
+  const { vault } = menuVault();
+  const emailCalls = [];
+  vault.signInWithEmail = async (details) => {
+    emailCalls.push(details);
+    throw new Error("That email and password don't match.");
+  };
+  vault.requestEmailCode = async (address) => emailCalls.push({ code: address });
+  vault.finishEmailSignIn = async (details) => emailCalls.push({ verify: details });
+  const host = document.createElement('div');
+  document.body.appendChild(host);
+  const app = mount(Harness, { target: host, props: { vault } });
+  await settle();
+
+  host.querySelector('.am-trigger').click();
+  await settle();
+  byText(host, /Add another account/).click();
+  await settle();
+  byText(host, /Continue with email/).click();
+  await settle();
+  const panel = host.querySelector('.am-panel');
+  assert.match(panel.textContent, /Sign in with email/);
+
+  const [emailInput, passwordInput] = panel.querySelectorAll('input');
+  emailInput.value = 'me@my-domain.dev';
+  emailInput.dispatchEvent(new window.Event('input', { bubbles: true }));
+  passwordInput.value = 'my own password';
+  passwordInput.dispatchEvent(new window.Event('input', { bubbles: true }));
+  await settle();
+  panel.querySelector('form').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+  await settle();
+  assert.deepEqual(emailCalls, [{ email: 'me@my-domain.dev', password: 'my own password' }]);
+  assert.match(panel.textContent, /don't match/, 'a wrong password shows the reason');
+
+  byText(panel, /New\? Create with email/).click();
+  await settle();
+  const sendForm = host.querySelector('.am-panel form');
+  assert.match(sendForm.textContent, /Create a login with your email/);
+  sendForm.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+  await settle();
+  assert.deepEqual(emailCalls[1], { code: 'me@my-domain.dev' });
+  assert.match(host.querySelector('.am-panel').textContent, /We sent a 6-digit code to me@my-domain\.dev/);
+
+  unmount(app);
+  host.remove();
+});

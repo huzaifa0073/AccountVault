@@ -206,6 +206,14 @@ async function checkSendingRateLimit(env, userId, limit = HOURLY_SEND_LIMIT) {
   }
 }
 
+/**
+ * Send a LoginScout system email (like a sign-in code) through the configured provider.
+ * No footer, no rate counting against a user's mailbox: callers do their own limits.
+ */
+export async function sendSystemEmail(env, { from, to, subject, text, html }) {
+  return deliverViaProvider(env, { from, to, cc: [], bcc: [], subject, text, html, attachments: [] });
+}
+
 async function deliverViaProvider(env, { from, to, cc, bcc, subject, text, html, attachments }) {
   // Test/mock mode
   if (env?.OUTBOUND_EMAIL_TEST_MODE === '1' || env?.MOCK_OUTBOUND_SENDER) {

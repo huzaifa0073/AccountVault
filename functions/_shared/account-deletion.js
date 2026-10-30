@@ -94,6 +94,15 @@ export const PURGE_STEPS = Object.freeze([
   byUser('welcome_emails'),
   byUser('email_opt_outs'),
 
+  // Email + password sign-in (password-auth.js): the password, any pending code, and its lock counters.
+  byUser('password_users', 'email'),
+  byUser('email_codes', 'email'),
+  {
+    needs: ['pin_attempts'],
+    sql: `DELETE FROM pin_attempts
+      WHERE key = 'pw:user:' || ?1 OR substr(key, 1, length('pw:pair:' || ?1 || '|')) = 'pw:pair:' || ?1 || '|'`
+  },
+
   byUser('vault_usage'),
   byUser('vault_subscriptions'),
   byUser('vault_google_keys'),
