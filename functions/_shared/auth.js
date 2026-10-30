@@ -98,8 +98,11 @@ function normalizeSessionPicture(value) {
   }
 }
 
-/** Sign-in providers that can mint a session. Cookies from before this field existed are Google. */
-export const SESSION_PROVIDERS = ['google', 'apple', 'discord', 'microsoft'];
+/**
+ * Sign-in providers that can mint a session. Cookies from before this field existed are Google.
+ * 'email' is email + password (password-auth.js).
+ */
+export const SESSION_PROVIDERS = ['google', 'apple', 'discord', 'microsoft', 'email'];
 
 function normalizeSessionProvider(value) {
   return SESSION_PROVIDERS.includes(value) ? value : 'google';

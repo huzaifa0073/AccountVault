@@ -8,7 +8,8 @@ export const PROVIDER_NAMES = Object.freeze({
   google: 'Google',
   apple: 'Apple',
   discord: 'Discord',
-  microsoft: 'Microsoft'
+  microsoft: 'Microsoft',
+  email: 'email'
 });
 
 /** Accounts kept on one device at a time (matches the server). */

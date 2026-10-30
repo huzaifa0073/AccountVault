@@ -737,6 +737,51 @@ export function createVaultSession(hooks = {}) {
     return { ok: true };
   }
 
+  async function passwordAuth(action, payload) {
+    const response = await fetch('/api/auth/password', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action, ...payload })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const error = /** @type {Error & { code?: string, status?: number }} */ (
+        new Error(data.error || 'Email sign-in failed. Try again.')
+      );
+      error.code = data.code || '';
+      error.status = response.status;
+      throw error;
+    }
+    return data;
+  }
+
+  /** Email a 6-digit code that proves this address is yours (new login or password reset). */
+  function requestEmailCode(email) {
+    return passwordAuth('code', { email: String(email ?? '').trim() });
+  }
+
+  /**
+   * Sign in with email and password. Locks this vault; the caller reloads the app
+   * so it opens that account's vault.
+   */
+  async function signInWithEmail({ email, password }) {
+    await settleBeforeAccountChange();
+    await passwordAuth('login', { email: String(email ?? '').trim(), password });
+    resetLogRocketSession();
+    lockVault();
+    return { ok: true };
+  }
+
+  /** Enter the emailed code and choose a password (creates the login, or resets it), then sign in. */
+  async function finishEmailSignIn({ email, code, password }) {
+    await settleBeforeAccountChange();
+    await passwordAuth('verify', { email: String(email ?? '').trim(), code, password });
+    resetLogRocketSession();
+    lockVault();
+    return { ok: true };
+  }
+
   /** Forget another account on this device. The current account stays signed in. */
   async function forgetDeviceAccount(email) {
     const response = await fetch('/api/auth/logout', {
@@ -1286,6 +1331,9 @@ export function createVaultSession(hooks = {}) {
     settleBeforeAccountChange,
     switchAccount,
     forgetDeviceAccount,
+    requestEmailCode,
+    signInWithEmail,
+    finishEmailSignIn,
     currentSessionPin,
     currentVaultPayload,
     writeEncryptedVault,

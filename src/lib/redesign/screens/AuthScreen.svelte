@@ -10,6 +10,7 @@
   import LandingHeader from '../components/LandingHeader.svelte';
   import PasswordField from '../components/PasswordField.svelte';
   import ProviderMark from '../components/ProviderMark.svelte';
+  import EmailSignInForm from '../components/EmailSignInForm.svelte';
   import { deviceAccountName } from '../../../app/session/device-accounts.js';
   import { isBillingInterval, readCheckoutIntent, saveCheckoutIntent } from '../pricing.js';
   import { usernameProblem } from '../../username-rules.js';
@@ -54,6 +55,12 @@
   export let deviceAccounts = [];
   /** Switch to one of those accounts. Throws with a message to show. */
   export let onSwitchAccount = async () => {};
+  /** Email + password sign-in. Each throws an Error with a message to show. */
+  export let onEmailSignIn = null;
+  export let onEmailCode = async () => {};
+  export let onEmailVerify = async () => {};
+
+  let emailOpen = false;
 
   let switchingTo = '';
   let switchError = '';
@@ -88,7 +95,7 @@
     discord: { name: 'Discord', label: 'Continue with Discord' },
     microsoft: { name: 'Microsoft', label: 'Continue with Microsoft' }
   };
-  const PROVIDER_NAMES = { google: 'Google', apple: 'Apple', discord: 'Discord', microsoft: 'Microsoft' };
+  const PROVIDER_NAMES = { google: 'Google', apple: 'Apple', discord: 'Discord', microsoft: 'Microsoft', email: 'email' };
 
   let pinOpen = false;
   let reducedMotion = false;
@@ -291,7 +298,9 @@
         {#if googleEmail}
           <div class="auth-identity">
             <span class="auth-identity-icon" aria-hidden="true">
-              {#if accessProvider === 'apple'}
+              {#if accessProvider === 'email'}
+                <ProviderMark provider="email" size={16} />
+              {:else if accessProvider === 'apple'}
                 <IconBrandAppleFilled size={16} />
               {:else if accessProvider === 'discord'}
                 <IconBrandDiscordFilled size={16} />
@@ -390,6 +399,24 @@
                   </button>
                 {/each}
               </div>
+            {/if}
+
+            {#if onEmailSignIn}
+              {#if emailOpen}
+                <div class="auth-email">
+                  <EmailSignInForm
+                    start={isSignup ? 'create' : 'signin'}
+                    onSignIn={onEmailSignIn}
+                    onSendCode={onEmailCode}
+                    onVerify={onEmailVerify}
+                  />
+                </div>
+              {:else}
+                <button type="button" class="auth-pin-toggle" on:click={() => (emailOpen = true)}>
+                  <ProviderMark provider="email" size={17} />
+                  Continue with email
+                </button>
+              {/if}
             {/if}
 
             {#if !pinOpen}
@@ -792,6 +819,13 @@
   .auth-pin-form {
     display: grid;
     gap: 14px;
+  }
+
+  .auth-email {
+    border: 1px solid var(--color-line);
+    border-radius: 18px;
+    background: color-mix(in oklab, var(--color-paper-2) 60%, transparent);
+    padding: 14px 16px 16px;
   }
 
   .auth-device {

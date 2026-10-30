@@ -17,6 +17,7 @@
   } from '../../../app/session/device-accounts.js';
   import Avatar from './Avatar.svelte';
   import ProviderMark from './ProviderMark.svelte';
+  import EmailSignInForm from './EmailSignInForm.svelte';
   import ProgressBar from './ProgressBar.svelte';
   import ThemeToggle from './ThemeToggle.svelte';
   import { getRedesignTheme } from '../theme.js';
@@ -55,6 +56,7 @@
   $: otherAccounts = otherDeviceAccounts(vaultSnap.deviceAccounts, signedInEmail);
   $: roomForMore = canAddDeviceAccount(vaultSnap.deviceAccounts);
   let addOpen = false;
+  let emailOpen = false;
   let switching = '';
   let adding = '';
   let accountError = '';
@@ -286,6 +288,21 @@
                   {adding === id ? `Opening ${providerName(id)}…` : `Continue with ${providerName(id)}`}
                 </button>
               {/each}
+              {#if emailOpen}
+                <div class="rd-sheet-email">
+                  <EmailSignInForm
+                    compact
+                    onSignIn={(details) => vault.signInWithEmail(details)}
+                    onSendCode={(address) => vault.requestEmailCode(address)}
+                    onVerify={(details) => vault.finishEmailSignIn(details)}
+                  />
+                </div>
+              {:else}
+                <button type="button" class="rd-sheet-provider" disabled={Boolean(adding)} on:click={() => (emailOpen = true)}>
+                  <ProviderMark provider="email" size={18} />
+                  Continue with email
+                </button>
+              {/if}
               <p class="text-[12px] leading-snug text-mute">It stays signed in on this device, so you can switch back here anytime.</p>
             </div>
           {/if}
@@ -537,6 +554,11 @@
   }
 
   .rd-sheet-provider:disabled { opacity: 0.6; }
+
+  .rd-sheet-email {
+    border-top: 1px solid var(--color-line);
+    padding-top: 10px;
+  }
 
   .rd-sheet-error {
     margin: 12px 16px 4px;

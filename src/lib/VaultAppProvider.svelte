@@ -827,6 +827,24 @@
     return vaultSession.forgetDeviceAccount(email);
   }
 
+  function requestEmailCode(email) {
+    return vaultSession.requestEmailCode(email);
+  }
+
+  /** Email + password sign-in (also adds the account to this device's switcher). */
+  async function signInWithEmail(details) {
+    flushPendingAccountEdits({ saveImmediately: true });
+    await vaultSession.signInWithEmail(details);
+    if (browser) window.location.assign('/app');
+  }
+
+  /** Finish an emailed-code sign-up or password reset, then open that vault. */
+  async function finishEmailSignIn(details) {
+    flushPendingAccountEdits({ saveImmediately: true });
+    await vaultSession.finishEmailSignIn(details);
+    if (browser) window.location.assign('/app');
+  }
+
   async function uploadProfilePicture(event) {
     const file = event.currentTarget.files?.[0];
     if (!file) return;
@@ -1234,6 +1252,9 @@
     addSignedInAccount,
     signOutAllAccounts,
     forgetSignedInAccount,
+    requestEmailCode,
+    signInWithEmail,
+    finishEmailSignIn,
     saveProfile,
     exportEncryptedBackup,
     importEncryptedBackup,

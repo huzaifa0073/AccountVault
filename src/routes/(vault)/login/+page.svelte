@@ -61,6 +61,9 @@
     googleBusy={snap.googleLoginBusy}
     googleEmail={snap.accessEmail || ''}
     accessProvider={snap.accessProvider || 'google'}
+    onEmailSignIn={(details) => vault.signInWithEmail(details)}
+    onEmailCode={(address) => vault.requestEmailCode(address)}
+    onEmailVerify={(details) => vault.finishEmailSignIn(details)}
     deviceAccounts={snap.accessEmail ? [] : snap.deviceAccounts || []}
     onSwitchAccount={(email) => vault.switchSignedInAccount(email)}
     vaultMode={currentVaultMode}

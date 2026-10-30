@@ -14,6 +14,7 @@
     providerName
   } from '../../../app/session/device-accounts.js';
   import Avatar from './Avatar.svelte';
+  import EmailSignInForm from './EmailSignInForm.svelte';
   import ProviderMark from './ProviderMark.svelte';
   import {
     IconArchive,
@@ -45,7 +46,7 @@
   const { state } = vault;
 
   let open = false;
-  /** 'main' | 'add' */
+  /** 'main' | 'add' | 'email' */
   let view = 'main';
   let switching = '';
   let adding = '';
@@ -116,7 +117,10 @@
     if (!open) return;
     if (event.key === 'Escape') {
       event.preventDefault();
-      if (view === 'add') {
+      if (view === 'email') {
+        view = 'add';
+        void focusFirst();
+      } else if (view === 'add') {
         view = 'main';
         void focusFirst();
       } else {
@@ -125,6 +129,8 @@
       return;
     }
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    // Arrow keys belong to a text field while typing in it.
+    if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
     const list = items();
     if (!list.length) return;
     event.preventDefault();
@@ -169,6 +175,12 @@
     } catch {
       extraProviders = [];
     }
+  }
+
+  function showEmail() {
+    view = 'email';
+    error = '';
+    void focusFirst();
   }
 
   function backToMain() {
@@ -235,7 +247,24 @@
       aria-label="Account"
       transition:fly={{ y: 8, duration: 180, easing: cubicOut }}
     >
-      {#if view === 'add'}
+      {#if view === 'email'}
+        <div class="am-add-view">
+          <button type="button" class="am-back" data-am-item role="menuitem" on:click={() => ((view = 'add'), (error = ''))}>
+            <IconChevronLeft size={16} stroke={2} />
+            Back
+          </button>
+          <p class="am-add-title">Sign in with email</p>
+          <p class="am-add-sub">Use your own email and password. New here? Create a login with a code we email you.</p>
+          <div class="am-email-form">
+            <EmailSignInForm
+              compact
+              onSignIn={(details) => vault.signInWithEmail(details)}
+              onSendCode={(address) => vault.requestEmailCode(address)}
+              onVerify={(details) => vault.finishEmailSignIn(details)}
+            />
+          </div>
+        </div>
+      {:else if view === 'add'}
         <div class="am-add-view">
           <button type="button" class="am-back" data-am-item role="menuitem" on:click={backToMain}>
             <IconChevronLeft size={16} stroke={2} />
@@ -257,6 +286,11 @@
                 <span>{adding === id ? `Opening ${providerName(id)}…` : `Continue with ${providerName(id)}`}</span>
               </button>
             {/each}
+            <div class="am-or"><span>or</span></div>
+            <button type="button" class="am-provider" data-am-item role="menuitem" disabled={Boolean(adding)} on:click={showEmail}>
+              <ProviderMark provider="email" size={18} />
+              <span>Continue with email</span>
+            </button>
           </div>
           <p class="am-fine">Up to {MAX_DEVICE_ACCOUNTS} accounts stay signed in here for 30 days. Sign out of all of them from this menu.</p>
         </div>
@@ -754,6 +788,17 @@
     padding: 10px 14px;
     font-weight: 600;
   }
+  .am-or {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 2px 6px;
+    color: var(--color-mute);
+    font-size: 11.5px;
+  }
+  .am-or::before,
+  .am-or::after { height: 1px; flex: 1; background: var(--color-line); content: ''; }
+  .am-email-form { padding: 0 6px; }
   .am-fine { margin: 12px 8px 0; color: var(--color-mute); font-size: 11px; line-height: 1.45; }
 
   @keyframes am-spin { to { transform: rotate(360deg); } }
