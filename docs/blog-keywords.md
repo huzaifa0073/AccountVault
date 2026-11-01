@@ -1,6 +1,6 @@
 # Blog keyword backlog
 
-Real searches from Google autocomplete (2026-10-15). Rows added 2026-10-21, 2026-10-25, 2026-10-27 and 2026-10-29 came from
+Real searches from Google autocomplete (2026-10-15; rows added 2026-11-01 come from the autocomplete research in seo/keywords.csv). Rows added 2026-10-21, 2026-10-25, 2026-10-27 and 2026-10-29 came from
 WebSearch result titles and questions, because the sandbox blocked the autocomplete endpoint. The blog routine takes the
 top `todo` row each run (see docs/blog-autopilot.md). Statuses: todo, writing,
 published, skipped (say why).
@@ -30,7 +30,7 @@ published, skipped (say why).
 | published 2026-10-29 (psn-account-locked) | psn account locked | why PlayStation locks accounts and the official unlock path | /how-to-recover-a-hacked-playstation-account |
 | published 2026-10-30 (how-to-unlink-epic-account-from-console) | how to unlink epic account from console | what unlinking does to skins and progress, and the once-a-year linking restriction | /how-to-recover-a-hacked-epic-games-account |
 | published 2026-10-31 (steam-account-locked-out) | steam account locked out | temporary login lockouts vs a Support lock, and the official way back in | /how-to-recover-a-hacked-steam-account |
-| todo | roblox 2 step verification code not sending | email vs authenticator codes, spam folders, and backup codes | /how-to-recover-a-hacked-roblox-account |
+| published 2026-11-01 (roblox-2-step-verification-code-not-sending) | roblox 2 step verification code not sending | email vs authenticator codes, spam folders, and backup codes | /how-to-recover-a-hacked-roblox-account |
 | todo | ea verification code not sending | spam filters, safe senders, backup codes, and when to contact EA | /how-to-recover-a-hacked-ea-account |
 | todo | riot verification code not received | email filtering, resend timing, and Riot Mobile MFA vs email verification | /how-to-recover-a-hacked-riot-account |
 | todo | discord lost 2fa and backup codes | what Discord can and cannot do when the authenticator and backup codes are gone | /how-to-recover-a-hacked-discord-account |
@@ -39,3 +39,6 @@ published, skipped (say why).
 | todo | steam lock account unlock code | what Steam's self-lock tool does after a hijack, and why to write down the unlock code | /how-to-recover-a-hacked-steam-account |
 | todo | psn 2 step verification lost phone | backup codes, passkeys on another device, and when to contact PlayStation Support | /how-to-recover-a-hacked-playstation-account |
 | todo | microsoft account locked unusual activity | why Microsoft locks an account and the security code unlock, for Xbox and Minecraft players | /how-to-recover-a-hacked-xbox-account |
+| todo | steam account hacked even with mobile authenticator | how accounts get taken despite Steam Guard (phishing, session theft) and what to lock down | /how-to-recover-a-hacked-steam-account |
+| todo | psn account recovery email not sending | spam filters, the sign-in ID email, and when to contact PlayStation Support | /how-to-recover-a-hacked-playstation-account |
+| todo | activision 2fa code not working | authenticator time codes, backup codes, and Activision support | /how-to-recover-a-hacked-activision-account |
