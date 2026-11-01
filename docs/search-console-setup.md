@@ -53,3 +53,7 @@ If production still 500s after deploy, that is usually a Cloudflare Worker isola
 - Unique titles, descriptions, canonicals, and one H1 on public catalog URLs (build `seo-check`)
 - Generated `sitemap.xml` from the catalog
 - IndexNow delta ping on `npm run deploy` (creates/updates/**deletes** of public URLs only)
+
+## Search Console access for the SEO tooling (2026-11-01)
+
+The `gsc` MCP server on the owner's machine is signed in as hm.mansoor2@gmail.com, which has no access to the loginscout.com property, so the 2026-11-01 SEO pass had no query, click or position data. To fix: in Search Console for loginscout.com, Settings, Users and permissions, add hm.mansoor2@gmail.com (Full or Restricted is enough to read data), or reconnect the MCP with the Google account that owns the property. After that, `seo_audit` with `striking_distance` / `quick_wins` lists the pages ranking 5-20 to improve first.

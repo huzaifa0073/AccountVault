@@ -4,7 +4,7 @@
   import { getContext, onDestroy, onMount, tick } from 'svelte';
   import { get } from 'svelte/store';
   import { fly } from 'svelte/transition';
-  import { trackProductEvent } from '$lib/logrocket.js';
+  import { trackProductEvent } from '$lib/product-events.js';
   import { androidApp, isAndroidApp } from '../../../app/android-app-mode.js';
   import { IconX } from '../icons.js';
   import { backLayer, isCompactScreen } from '../back-layers.js';

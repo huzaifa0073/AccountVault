@@ -348,6 +348,41 @@ export function howToJsonLd(page) {
 }
 
 /**
+ * Article node for evergreen guides and game hubs (not blog posts). `citation`
+ * lists the official pages the facts come from; `about` names the game.
+ * @param {{
+ *   path: string,
+ *   title: string,
+ *   description: string,
+ *   image?: string,
+ *   published: string,
+ *   modified?: string,
+ *   about?: Record<string, unknown>,
+ *   citations?: string[]
+ * }} page
+ */
+export function guideArticleJsonLd(page) {
+  const url = canonicalUrl(page.path);
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    '@id': `${url}#article`,
+    headline: page.title.length > 110 ? `${page.title.slice(0, 107).trimEnd()}...` : page.title,
+    description: page.description,
+    ...(page.image && isStructuredDataImage(page.image) ? { image: absoluteUrl(page.image) } : {}),
+    datePublished: page.published,
+    dateModified: page.modified || page.published,
+    mainEntityOfPage: url,
+    url,
+    inLanguage: 'en-US',
+    author: { '@id': ORG_ID },
+    publisher: { '@id': ORG_ID },
+    ...(page.about ? { about: page.about } : {}),
+    ...(page.citations?.length ? { citation: page.citations } : {})
+  };
+}
+
+/**
  * @param {{ title: string, excerpt: string, image: string, date: string, slug: string }} post
  */
 export function articleJsonLd(post) {

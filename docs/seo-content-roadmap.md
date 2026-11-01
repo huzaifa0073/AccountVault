@@ -55,3 +55,7 @@ Allowed only with a product hook (new game launch account flow, new 2FA requirem
 - Accurate vs official docs
 - Canonical + internal links + real CTA
 - No farmed accounts, no fake stats
+
+## P2b: Game hubs and platform 2FA guides (shipped 2026-11-01)
+
+12 game hubs, 9 platform 2FA and backup-code guides, the GTA 6 launch page and the spreadsheet comparison. Every fact cites an official page and shows a last-checked date. Next candidates are in `seo/game-priority.csv` (rows marked `queued`) and in the "next pages" list of the 2026-11-01 report. Re-check a hub's sources when its publisher changes 2FA or recovery rules, then bump `reviewed`.

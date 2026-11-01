@@ -5,6 +5,8 @@
  * never creates, sells, generates, or recovers platform accounts for you.
  */
 
+import { hubLinksFor } from './hubs/links.js';
+
 const IMAGE = '/blog/organize-gaming-logins.jpg';
 const OG_IMAGE = '/og/loginscout.jpg';
 
@@ -36,7 +38,7 @@ const pages = [
     title: 'How to make a Valorant account — Riot ID, Vanguard, then store it',
     metaTitle: 'How to make a Valorant account (Riot ID) and keep the login | LoginScout',
     description:
-      'Create a free Valorant account with a Riot ID, verify email, turn on 2FA, and install Vanguard. Then save the Riot login, tagline, and backup codes in LoginScout.',
+      'Create a free Valorant account with a Riot ID, verify email, turn on 2FA, and install Vanguard. Then save the Riot login, tagline, and recovery email in LoginScout.',
     lede:
       'A Valorant account is a Riot account. The same Riot ID signs you into League of Legends, Teamfight Tactics, and 2XKO, so losing it costs more than one game. Make it on Riot’s site, secure it, and keep the details somewhere you will find them again.',
     stepsHeading: 'How to make a Valorant account and save it',
@@ -105,7 +107,7 @@ const pages = [
       },
       {
         question: 'Do I need Vanguard to play Valorant?',
-        answer: 'On PC, yes. Vanguard is Riot’s required anti-cheat and needs a restart after install. Consoles do not use it.'
+        answer: 'On PC, yes. Vanguard is Riot’s required anti-cheat and needs a restart after install, and Riot requires it to be running while you play.'
       },
       {
         question: 'Does LoginScout sell Valorant accounts?',
@@ -2440,6 +2442,7 @@ function relatedFor(page) {
     .filter(([kind]) => kind !== page.kind)
     .flatMap(([, links]) => links.slice(0, 2));
   return [
+    ...hubLinksFor(page.path),
     { href: '/', label: 'LoginScout home' },
     { href: '/guides', label: 'All guides' },
     { href: '/gaming-password-manager', label: 'Gaming password manager' },

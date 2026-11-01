@@ -129,6 +129,7 @@
 <div class="resource-page min-h-[100dvh] overflow-x-clip bg-[var(--color-paper)] text-ink">
   <LandingHeader />
   <Breadcrumbs items={crumbs} />
+  <main id="main-content">
 
   <ResourceHero
     kicker="Account generator"
@@ -277,5 +278,6 @@
     secondaryCta="See pricing"
     secondaryHref="/pricing"
   />
+  </main>
   <LandingFooter />
 </div>

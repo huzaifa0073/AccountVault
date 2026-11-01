@@ -9,6 +9,9 @@
   import { guideLinks } from '$lib/seo-catalog.js';
   import { itemListJsonLd, organizationJsonLd } from '$lib/seo.js';
 
+  /** @type {{ securityGuides: { href: string, title: string, body: string }[], gameHubs: { href: string, title: string, body: string }[] }} */
+  export let data;
+
   const crumbs = [
     { href: '/', name: 'Home' },
     { href: '/guides', name: 'Guides' }
@@ -33,10 +36,12 @@
       name: 'LoginScout guides',
       description: 'Official game signups, then store the login — plus editorial guides for alts, temp email, and burner SMS.',
       path: '/guides',
-      items: [...editorialGuideLinks, ...gameGuideLinks, ...otherGuides].map((link) => ({
-        href: link.href,
-        title: link.label || link.title
-      }))
+      items: [
+        ...editorialGuideLinks.map((link) => ({ href: link.href, title: link.label || link.title })),
+        ...data.securityGuides.map((card) => ({ href: card.href, title: card.title })),
+        ...gameGuideLinks.map((link) => ({ href: link.href, title: link.label || link.title })),
+        ...otherGuides.map((link) => ({ href: link.href, title: link.label || link.title }))
+      ]
     })
   ]}
   pageType="CollectionPage"
@@ -70,6 +75,32 @@
         </li>
       {/each}
     </ul>
+
+    {#if data.securityGuides.length}
+      <h2 class="mt-12 text-[20px] font-semibold">Turn on 2FA and keep your backup codes</h2>
+      <ul class="mt-4 grid gap-3">
+        {#each data.securityGuides as card}
+          <li class="rounded-[16px] border border-[var(--color-line)] p-4">
+            <a class="text-[16px] font-semibold underline-offset-4 hover:underline" href={card.href}>{card.title}</a>
+            <p class="mt-1 text-[14px] leading-relaxed text-mute">{card.body}</p>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+
+    {#if data.gameHubs.length}
+      <h2 class="mt-12 text-[20px] font-semibold">Account security by game</h2>
+      <ul class="mt-4 grid gap-2 text-[15px] sm:grid-cols-2">
+        {#each data.gameHubs as card}
+          <li>
+            <a class="underline underline-offset-4 hover:text-ink" href={card.href}>{card.title}</a>
+          </li>
+        {/each}
+      </ul>
+      <p class="mt-3 text-[15px]">
+        <a class="underline underline-offset-4 hover:text-ink" href="/games">All game security hubs</a>
+      </p>
+    {/if}
 
     {#each gameGuideSections as section}
       <h2 class="mt-12 text-[20px] font-semibold">{section.heading}</h2>

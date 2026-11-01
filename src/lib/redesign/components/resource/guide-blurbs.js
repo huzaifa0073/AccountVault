@@ -10,6 +10,11 @@ export function describeGuide(link) {
   if (href.startsWith('/how-to-make-')) {
     return 'Create the account on the real platform, then store the login in LoginScout.';
   }
+  if (href.startsWith('/games/upcoming/')) return 'Confirmed launch facts and account prep, from the publisher’s own pages.';
+  if (href.startsWith('/games/')) return 'This game’s 2FA, backup codes, recovery path and scams in one place.';
+  if (href.startsWith('/guides/enable-') || href.startsWith('/guides/set-up-')) {
+    return 'Step-by-step 2FA setup, checked against the platform’s help pages.';
+  }
   if (href.startsWith('/guides/')) return 'A practical LoginScout guide for signups you own.';
   if (href.startsWith('/compare/')) return 'An honest look at what LoginScout does and does not replace.';
   if (href.startsWith('/blog/')) return 'A LoginScout article you can read in the browser.';
@@ -38,6 +43,11 @@ const blurbs = {
   '/how-to-make-a-gta-5-account': 'Create the Rockstar login yourself, then save it in the vault.',
   '/how-to-make-a-gta-6-account': 'What to prepare for a Rockstar login, and what LoginScout will not do.',
   '/blog/organize-gaming-logins': 'A walkthrough for filing game logins you already own.',
+  '/games': 'Account security hubs for Fortnite, Roblox, Minecraft, Valorant and more.',
+  '/guides': 'Every LoginScout guide, from game signups to 2FA setup.',
+  '/guides/back-up-2fa-codes': 'Where each gaming platform keeps its backup codes, and how to store them.',
+  '/guides/steam-guard-backup-codes': 'Steam Guard backup codes versus the R-code, and how to use them.',
+  '/2fa-code-generator': 'Generate TOTP codes from a setup key, right in the browser.',
   '/help': 'Short answers from the LoginScout help center.',
   '/pricing': 'Free vault limits, and what Premium adds.',
   '/security': 'How encryption, the PIN, and backups work.'

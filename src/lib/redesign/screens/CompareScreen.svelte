@@ -49,6 +49,7 @@
   <LandingHeader />
   <Breadcrumbs items={crumbs} />
 
+  <main id="main-content">
   <section class="mx-auto max-w-6xl px-5 pb-10 pt-8">
     <p class="text-[12px] font-medium uppercase tracking-[0.14em] text-mute">Compare</p>
     <h1 class="mt-3 max-w-4xl text-[clamp(1.75rem,3vw,2.5rem)] font-semibold tracking-[-0.035em]">{page.title}</h1>
@@ -138,6 +139,7 @@
       </nav>
     {/if}
   </section>
+  </main>
 
   <LandingFooter />
 </div>

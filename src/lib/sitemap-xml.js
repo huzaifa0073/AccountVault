@@ -112,7 +112,33 @@ export const FALLBACK_PUBLIC_PATHS = [
   ...contentPostSources.map((post) => `/blog/${post.slug}`),
   '/guides/organize-gaming-alt-accounts',
   '/guides/temp-email-for-game-signups',
-  '/guides/burner-sms-for-game-signups'
+  '/guides/burner-sms-for-game-signups',
+  '/compare/loginscout-vs-spreadsheet',
+  // Game hubs, platform 2FA guides and launch pages (src/lib/redesign/hubs). Paths only:
+  // importing the hub registry here would pull every page's copy into the Worker bundle.
+  '/games',
+  '/games/upcoming/gta-6',
+  '/games/fortnite',
+  '/games/roblox',
+  '/games/minecraft',
+  '/games/gta-5',
+  '/games/valorant',
+  '/games/league-of-legends',
+  '/games/counter-strike-2',
+  '/games/call-of-duty',
+  '/games/apex-legends',
+  '/games/ea-sports-fc',
+  '/games/overwatch-2',
+  '/games/genshin-impact',
+  '/guides/enable-fortnite-2fa',
+  '/guides/enable-steam-guard',
+  '/guides/steam-guard-backup-codes',
+  '/guides/enable-xbox-2fa',
+  '/guides/enable-psn-2fa',
+  '/guides/enable-riot-2fa',
+  '/guides/set-up-battle-net-authenticator',
+  '/guides/enable-discord-2fa',
+  '/guides/back-up-2fa-codes'
 ];
 
 const PRIVATE_PREFIXES = ['/login', '/signup', '/onboarding', '/admin', '/app', '/redesign', '/api'];

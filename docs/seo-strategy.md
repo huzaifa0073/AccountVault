@@ -93,3 +93,23 @@ Broad head terms are competitive. `/temporary-email` is the single page for temp
 ## Trending topics
 
 Only if the trend is **about storing logins, verification, MFA, or a game account signup we already document**. Process: see `docs/seo-content-roadmap.md`. No celebrity news.
+
+### Game hubs, platform 2FA guides, launch pages (added 2026-11-01)
+
+Data lives in `src/lib/redesign/hubs/` (one file per page, rules in `define.js`), rendered by `KeywordLanding`. Quality gate: `tests/game-hubs.test.mjs`. Research: `seo/`.
+
+| URL | Intent |
+| --- | --- |
+| `/games` | Hub: account security by game |
+| `/games/<game>` | One game's account security overview: the account it runs on, 2FA options, backup codes, recovery path, scams, alt rules, what to keep on a vault card |
+| `/games/upcoming/<game>` | Confirmed launch facts (date, platforms, editions, pre-load, region rules) plus account prep. Official sources only; update the same day the publisher posts news |
+| `/guides/enable-<platform>-2fa`, `/guides/set-up-battle-net-authenticator` | Step-by-step 2FA setup for one platform |
+| `/guides/steam-guard-backup-codes`, `/guides/back-up-2fa-codes` | Backup codes: one platform, and every platform side by side |
+| `/compare/loginscout-vs-spreadsheet` | Commercial investigation: Google Sheets or Excel vs a vault |
+
+Cannibalization rules for this family:
+
+- A game hub is the overview. The existing `/how-to-recover-a-hacked-*` page stays the deep dive on recovery, and `/how-to-make-*` stays the signup walkthrough. Hubs link to both; they do not repeat them (the test fails pages that share too many five-word phrases with any other page).
+- Two games on one account system (Valorant and League on Riot, Apex and EA FC on EA) get separate hubs only when the game-specific content stands on its own. The platform's 2FA steps live once, in the platform guide.
+- `/games/upcoming/gta-6` owns "GTA 6 release date / pre-load / editions". `/how-to-make-a-gta-6-account` owns the account setup walkthrough. `/can-you-get-gta-6-for-free` owns "free GTA 6" scams.
+- Do not target "gaming account manager" (results are job listings) or "store game logins" (results are login pages of shops). See `seo/competitors.csv`.

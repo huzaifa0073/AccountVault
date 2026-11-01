@@ -11,7 +11,10 @@
   import Seo from '../components/Seo.svelte';
   import Breadcrumbs from '../components/Breadcrumbs.svelte';
   import StepGuide from '../components/resource/StepGuide.svelte';
-  import { canonicalUrl, faqJsonLd, howToJsonLd, organizationJsonLd } from '$lib/seo.js';
+  import QuickFacts from '../components/resource/QuickFacts.svelte';
+  import SourceList from '../components/resource/SourceList.svelte';
+  import { formatReviewedDate } from '../hubs/define.js';
+  import { canonicalUrl, faqJsonLd, guideArticleJsonLd, howToJsonLd, organizationJsonLd } from '$lib/seo.js';
 
   /** @type {(typeof import('../seo-pages.js').keywordPages)[string]} */
   export let page;
@@ -25,8 +28,24 @@
         image: page.ogImage || page.image
       })
     : null;
+  // Game hubs, platform guides and launch pages carry a publish date and
+  // official sources; older keyword landings do not, and stay unchanged.
+  $: article = page.published
+    ? guideArticleJsonLd({
+        path: page.path,
+        title: page.title,
+        description: page.description,
+        image: page.ogImage || page.image,
+        published: page.published,
+        modified: page.reviewed,
+        about: page.about,
+        citations: (page.sources || []).map((source) => source.href)
+      })
+    : null;
+  $: reviewedLabel = formatReviewedDate(page.reviewed);
   $: jsonLd = [
     organizationJsonLd(),
+    ...(article ? [article] : []),
     faqJsonLd(page.faqs, canonicalUrl(page.path)),
     ...(howTo ? [howTo] : [])
   ];
@@ -53,12 +72,16 @@
   image={page.ogImage || page.image}
   {jsonLd}
   breadcrumbs={crumbs}
+  ogType={page.published ? 'article' : 'website'}
+  publishedTime={page.published || ''}
+  modifiedTime={page.reviewed || ''}
 />
 
 <div class="resource-page min-h-[100dvh] overflow-x-clip bg-[var(--color-paper)] text-ink">
   <LandingHeader />
   <Breadcrumbs items={crumbs} />
 
+  <main id="main-content">
   <ResourceHero
     kicker={page.kicker}
     title={page.title}
@@ -67,7 +90,12 @@
     primaryHref={page.primaryHref}
     secondaryCta={page.secondaryCta}
     secondaryHref={page.secondaryHref}
+    note={reviewedLabel ? `Last checked against official sources on ${reviewedLabel}.` : ''}
   />
+
+  {#if page.facts?.rows?.length}
+    <QuickFacts heading={page.facts.heading} intro={page.facts.intro} rows={page.facts.rows} />
+  {/if}
 
   {#each leadBlocks as block}
     {#if block === 'benefits'}
@@ -150,7 +178,7 @@
   {/if}
 
   {#each page.sections as section}
-    <section class="border-t border-[var(--color-line)] py-16 md:py-20">
+    <section id={section.id || undefined} class="scroll-mt-24 border-t border-[var(--color-line)] py-16 md:py-20">
       <div class="mx-auto max-w-3xl px-5">
         <h2 class="text-[clamp(1.45rem,2.4vw,1.85rem)] font-semibold tracking-[-0.03em] text-ink">
           {section.heading}
@@ -160,6 +188,19 @@
             <p class="text-[16px] leading-[1.75] text-ink-2">{paragraph}</p>
           {/each}
         </div>
+        {#if section.items?.length}
+          <ul class="mt-6 grid gap-3">
+            {#each section.items as item}
+              <li class="rounded-[14px] border border-[var(--color-line)] bg-[var(--color-paper)] px-5 py-4 text-[15px] leading-relaxed text-ink-2">
+                {#if typeof item === 'string'}
+                  {item}
+                {:else}
+                  <span class="font-semibold text-ink">{item.title}.</span> {item.body}
+                {/if}
+              </li>
+            {/each}
+          </ul>
+        {/if}
         {#if section.links?.length}
           <nav class="mt-6 flex flex-wrap gap-4 text-[14px] text-mute" aria-label="Related reading">
             {#each section.links as link}
@@ -173,7 +214,14 @@
     </section>
   {/each}
 
+  {#if page.hubLinks?.length}
+    <RelatedGuides heading={page.hubLinksHeading || 'More guides on this topic'} links={page.hubLinks} />
+  {/if}
+
   <FAQ items={page.faqs} />
+  {#if page.sources?.length}
+    <SourceList sources={page.sources} reviewed={reviewedLabel} />
+  {/if}
   <RelatedGuides links={page.related} />
   <BottomCTA
     title={page.closingTitle || 'Keep the identity with the login.'}
@@ -184,6 +232,7 @@
     secondaryCta={page.closingSecondaryCta || 'See pricing'}
     secondaryHref={page.closingSecondaryHref || '/pricing'}
   />
+  </main>
 
   <LandingFooter />
 </div>

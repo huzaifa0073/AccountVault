@@ -7,9 +7,16 @@
   import { blogBodies, getBlogPost } from '../landing-content.js';
   import { formatPostDate } from '$lib/seo.js';
   import { linkSegments } from '../../../content/blog/format.js';
+  import { hubLinksFor } from '../hubs/links.js';
 
   $: slug = $page.params.slug || '';
   $: post = getBlogPost(slug);
+  // The game hub or 2FA guide for this post's platform goes first, then the post's own picks.
+  $: relatedLinks = post
+    ? [...hubLinksFor(`/blog/${post.slug}`), ...(post.related || [])].filter(
+        (link, i, all) => all.findIndex((other) => other.href === link.href) === i
+      )
+    : [];
   $: paragraphs = blogBodies[slug] || [];
   $: crumbs = post
     ? [
@@ -130,10 +137,10 @@
           <Button variant="secondary" href="/burner-numbers">Burner numbers</Button>
           <Button variant="secondary" href="/guides">Guides</Button>
         </div>
-        {#if post.related?.length}
+        {#if relatedLinks.length}
           <p class="mt-4 text-[13px] text-mute">
             Related:
-            {#each post.related as link, i}{#if i}{' · '}{/if}<a class="underline underline-offset-4 hover:text-ink" href={link.href}>{link.label}</a>{/each}
+            {#each relatedLinks as link, i}{#if i}{' · '}{/if}<a class="underline underline-offset-4 hover:text-ink" href={link.href}>{link.label}</a>{/each}
           </p>
         {:else if post.slug === 'organize-gaming-logins'}
           <p class="mt-4 text-[13px] text-mute">
