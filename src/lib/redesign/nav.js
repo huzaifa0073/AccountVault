@@ -16,6 +16,7 @@ export const headerLinks = [
   { href: '/how-it-works', label: 'How it works' },
   { href: '/pricing', label: 'Pricing' },
   { href: '/free-tools', label: 'Free tools' },
+  { href: '/games', label: 'Games' },
   { href: '/resources', label: 'Resources' }
 ];
 
@@ -37,6 +38,7 @@ export const footerGroups = [
     heading: 'Resources',
     links: [
       { href: '/resources', label: 'All resources' },
+      { href: '/games', label: 'Account security by game' },
       { href: '/guides', label: 'Guides' },
       { href: '/blog', label: 'Blog' },
       { href: '/temporary-email', label: 'Permanent temp mail' },

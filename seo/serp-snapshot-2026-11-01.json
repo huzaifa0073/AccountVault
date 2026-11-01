@@ -1,0 +1,114 @@
+{
+  "capturedAt": "2026-11-01",
+  "source": "Firecrawl web search (location: United States). Google blocked automated result pages with a captcha, so positions are Firecrawl's ranking and can differ slightly from what a signed-out Google user sees.",
+  "queries": {
+    "gaming account manager": [
+      "https://www.indeed.com/q-account-manager-video-gaming-jobs.html",
+      "https://jobs.games-workshop.com/search-and-apply/account-manager",
+      "https://www.ziprecruiter.com/Jobs/Account-Manager-Gaming/--in-California",
+      "https://hitmarker.net/account-management-jobs-in-the-video-game-industry-the-ultimate-quick-guide",
+      "https://builtin.com/job/account-manager-gaming/11793980",
+      "https://uk.indeed.com/q-gaming-account-manager-jobs.html",
+      "https://www.glassdoor.com/Job/account-manager-gaming-industry-jobs-SRCH_KO0,31.htm",
+      "https://careers.playstation.com/sr-account-manager/job/6146034004",
+      "https://djinni.co/jobs/705798-account-manager-igaming-/",
+      "https://www.linkedin.com/jobs/view/account-manager-gaming-at-fandom-4482164395"
+    ],
+    "store game logins": [
+      "https://www.game.co.za/account/login",
+      "https://www.gamestore.com.kw/web/login",
+      "https://play.google.com/games/profile",
+      "https://www.junkstore.xyz/tutorials/oauth-login/",
+      "https://directgames.store/account/login",
+      "https://www.versusgamessf.com/login",
+      "https://portal.game-one.com/",
+      "https://www.epicgames.com/id/login",
+      "https://www.youtube.com/watch?v=hsJsGuDtAD8",
+      "https://www.reddit.com/r/shoptitans/comments/1p9ce6x/linked_email_to_game_now_need_to_get_a_code_every/"
+    ],
+    "manage alt accounts": [
+      "https://www.reddit.com/r/SkyChildrenOfLight/comments/17oeced/how_do_you_manage_25_alt_accounts/",
+      "https://www.facebook.com/groups/1088482618261280/posts/2359618344481028/",
+      "https://multilogin.com/glossary/alt-account/",
+      "https://steamcommunity.com/sharedfiles/filedetails/?id=2182618697",
+      "https://www.tiktok.com/@c2ctuss/video/7652608612241575175",
+      "https://community.secondlife.com/forums/topic/498218-multiple-alt-accounts-with-the-same-name-showing-everywhere/",
+      "https://www.coronium.io/blog/comprehensive-guide-to-managing-multiple-discord-accounts",
+      "https://www.youtube.com/watch?v=1uF5sq_RTR4",
+      "https://support.discord.com/hc/en-us/community/posts/360055495592-Be-able-to-combine-alt-accounts-with-one-login-with-the-option-of-keeping-alts-anonymous-hidden",
+      "https://www.blackhatworld.com/seo/how-do-people-manage-multiple-accounts-100.1766117/"
+    ],
+    "2FA for games": [
+      "https://www.epicgames.com/help/account-c-202300000001645/c-Trending_0/two-factor-authentication-2fa-and-how-to-enable-it-a202300000016452",
+      "https://www.fortnite.com/news/2fa",
+      "https://play.google.com/store/apps/details?id=com.twofasapp&hl=en_US",
+      "https://support.activision.com/articles/using-two-factor-authentication-with-an-activision-account",
+      "https://www.youtube.com/watch?v=XC99xALVodA",
+      "https://blog.typingdna.com/what-2fa-security-fortnite-epic-games-discord-callofduty-use-with-setup-examples/",
+      "https://help.twitch.tv/s/article/two-factor-authentication?language=en_US",
+      "https://www.reddit.com/r/EpicGamesPC/comments/g9sop1/twofactor_authentication_required_when_claiming/",
+      "https://www.riotgames.com/en/news/multi-factor-authentication-has-arrived",
+      "https://help.ea.com/en/articles/security-and-rules/two-factor-authentication/"
+    ],
+    "password manager for gamers": [
+      "https://neal.fun/password-game/",
+      "https://passwords.google.com/",
+      "https://www.reddit.com/r/gaming/comments/4un1s3/password_manager_that_can_be_used_with_the_myriad/",
+      "https://play.google.com/store/apps/details?id=com.x8bit.bitwarden&hl=en_US",
+      "https://www.panicvault.org/compare/best-for-gamers/",
+      "https://www.nytimes.com/wirecutter/reviews/best-password-managers/",
+      "https://www.facebook.com/fb-answers/best-password-managers-for-gamers/",
+      "https://www.staysafeonline.org/articles/password-managers",
+      "https://www.galaxywarden.com/blog/article/password-manager-gaming",
+      "https://www.lastpass.com/"
+    ],
+    "steam guard backup codes": [
+      "https://help.steampowered.com/en/faqs/view/7EFD-3CAE-64D3-1C31",
+      "https://steamcommunity.com/discussions/forum/1/601891467285293761/",
+      "https://www.youtube.com/watch?v=_tZxCF7-OxE",
+      "https://www.reddit.com/r/Steam/comments/x21iqv/how_will_i_be_able_to_use_my_backup_codes_now_as/",
+      "https://help.steampowered.com/en/faqs/view/6891-E071-C9D9-0134",
+      "https://www.youtube.com/watch?v=NtfKYr4sHBQ",
+      "https://support.exbo.net/fr/help-center/articles/71/71/475",
+      "https://eloboss.net/blog/generate-steam-backup-codes",
+      "https://www.youtube.com/watch?v=-DcXzUgcxF8",
+      "https://help.steampowered.com/en/wizard/HelpWithSteamGuardCode"
+    ],
+    "epic games 2fa": [
+      "https://www.epicgames.com/help/account-c-202300000001645/c-Trending_0/two-factor-authentication-2fa-and-how-to-enable-it-a202300000016452",
+      "https://www.fortnite.com/news/2fa",
+      "https://www.epicgames.com/help/c-45487929/c-38978022/what-two-factor-authentication-2fa-methods-are-available-to-use-with-my-epic-games-account-a11272697",
+      "https://learn.microsoft.com/en-us/answers/questions/6048101/epic-games-2fa",
+      "https://safety.epicgames.com/policies/account-security",
+      "https://www.reddit.com/r/fuckepic/comments/1wrr7eo/epic_games_2fa_has_a_massive_security_flaw_you/",
+      "https://www.youtube.com/watch?v=yJFG1SHihng",
+      "https://www.epicgames.com/help/c-Category_EpicAccount/c-AccountSecurity/my-authenticator-app-or-sms-two-factor-authentication-2fa-has-locked-me-out-of-my-account-a000084776?lang=en-US",
+      "https://www.facebook.com/fb-answers/2fa-authentication-epic-games/",
+      "https://tech-insider.org/fortnite-epic-games-2fa-setup-2026/"
+    ],
+    "riot account security": [
+      "https://www.riotgames.com/en/security",
+      "https://support.riotgames.com/en-us/riot/account/protecting-your-account",
+      "https://www.riotgames.com/en/privacy-notice",
+      "https://www.reddit.com/r/leagueoflegends/comments/f040s9/riot_games_security_a_word_of_warning/",
+      "https://tryriot.com/",
+      "https://www.facebook.com/fb-answers/riot-games-account-security-best-practices/",
+      "https://support.riotgames.com/en-us/riot/account",
+      "https://hackerone.com/riot",
+      "https://www.youtube.com/watch?v=Fr3ilW6UPcg",
+      "https://support.riotgames.com/en-us/riot/account/riot-secured-your-account-what-to-do-next"
+    ],
+    "roblox account recovery": [
+      "https://www.roblox.com/login/forgot-password-or-username",
+      "https://en.help.roblox.com/hc/en-us/articles/203313070-I-Forgot-My-Password",
+      "https://www.reddit.com/r/RobloxHelp/comments/1v5r9cm/thorough_guide_to_account_recovery_including/",
+      "https://www.roblox.com/support",
+      "https://www.youtube.com/watch?v=zlFg7DQa_Bs",
+      "https://devforum.roblox.com/t/ive-been-locked-out-of-my-account-and-i-cant-get-back-in/2512044",
+      "https://en.help.roblox.com/hc/en-us/articles/203313390-My-account-was-hacked-What-do-I-do",
+      "https://www.youtube.com/watch?v=r4Gsc3UV8PU",
+      "https://www.youtube.com/shorts/yuYrmcJT7Jk",
+      "https://devforum.roblox.com/t/i-need-your-help-i-lost-my-roblox-account/3171752"
+    ]
+  }
+}

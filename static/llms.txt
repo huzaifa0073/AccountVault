@@ -80,6 +80,36 @@ It is not Scouts Canada, MyScouts, Scoutbook, Skout, or Help Scout. Searches for
 - Compare LoginScout vs Proton Pass: https://loginscout.com/compare/loginscout-vs-proton-pass
 - Compare LoginScout vs public temp-mail: https://loginscout.com/compare/loginscout-vs-temp-mail
 - Compare LoginScout vs public receive-SMS: https://loginscout.com/compare/loginscout-vs-receive-sms
+- Compare LoginScout vs a spreadsheet (Google Sheets or Excel) for game logins: https://loginscout.com/compare/loginscout-vs-spreadsheet
+
+## Account security by game (facts from each publisher's own help pages, with sources and a last-checked date)
+
+- All game security hubs: https://loginscout.com/games
+- GTA 6 release date (November 19, 2026), pre-load, editions and account prep: https://loginscout.com/games/upcoming/gta-6
+- Fortnite account security: https://loginscout.com/games/fortnite
+- Roblox account security: https://loginscout.com/games/roblox
+- Minecraft account security: https://loginscout.com/games/minecraft
+- GTA V and GTA Online account security: https://loginscout.com/games/gta-5
+- Valorant account security: https://loginscout.com/games/valorant
+- League of Legends account security: https://loginscout.com/games/league-of-legends
+- Counter-Strike 2 account security: https://loginscout.com/games/counter-strike-2
+- Call of Duty account security: https://loginscout.com/games/call-of-duty
+- Apex Legends account security: https://loginscout.com/games/apex-legends
+- EA Sports FC account security: https://loginscout.com/games/ea-sports-fc
+- Overwatch 2 account security: https://loginscout.com/games/overwatch-2
+- Genshin Impact account security: https://loginscout.com/games/genshin-impact
+
+## Two-factor authentication guides
+
+- How to enable 2FA on Fortnite (Epic Games): https://loginscout.com/guides/enable-fortnite-2fa
+- How to enable Steam Guard: https://loginscout.com/guides/enable-steam-guard
+- Steam Guard backup codes: https://loginscout.com/guides/steam-guard-backup-codes
+- How to enable 2FA on Xbox (Microsoft account): https://loginscout.com/guides/enable-xbox-2fa
+- How to enable 2-step verification on PlayStation: https://loginscout.com/guides/enable-psn-2fa
+- How to enable Riot Games 2FA: https://loginscout.com/guides/enable-riot-2fa
+- How to set up the Battle.net Authenticator: https://loginscout.com/guides/set-up-battle-net-authenticator
+- How to enable 2FA on Discord: https://loginscout.com/guides/enable-discord-2fa
+- Where every gaming platform keeps 2FA backup codes: https://loginscout.com/guides/back-up-2fa-codes
 
 ## Contact
 

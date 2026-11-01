@@ -2,6 +2,7 @@
 
 import { editorialGuideLinks } from './guide-pages.js';
 import { gameGuidePages } from './game-guide-pages.js';
+import { hubLinksFor } from './hubs/links.js';
 
 export const gameAccountHowTos = [
   { href: '/how-to-make-a-fortnite-account', label: 'How to make a Fortnite account' },
@@ -18,6 +19,7 @@ export const gameAccountHowTos = [
 /** @param {string} path */
 export function howToRelated(path) {
   return [
+    ...hubLinksFor(path),
     { href: '/', label: 'LoginScout home' },
     { href: '/gaming-password-manager', label: 'Gaming password manager' },
     ...editorialGuideLinks,

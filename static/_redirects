@@ -118,3 +118,7 @@
 /how-to-create-an-account-on-roblox /how-to-make-a-roblox-account 301
 /how-to-sign-up-for-roblox /how-to-make-a-roblox-account 301
 /roblox-account /how-to-make-a-roblox-account 301
+
+# Game security hubs (src/lib/redesign/hubs). /games/upcoming has no page of its own.
+/games/upcoming /games 301
+/games/gta-6 /games/upcoming/gta-6 301

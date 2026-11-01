@@ -14,11 +14,6 @@ export function resetLogRocketSession() {
   LogRocket.startNewSession();
 }
 
-export function trackProductEvent(name, properties = {}) {
-  if (isAndroidApp()) return;
-  try {
-    LogRocket.track(name, properties);
-  } catch (_) {
-    /* Analytics must never interrupt a product action. */
-  }
-}
+// Product events live in product-events.js so marketing pages can send them
+// without importing (and downloading) LogRocket.
+export { trackProductEvent } from './product-events.js';

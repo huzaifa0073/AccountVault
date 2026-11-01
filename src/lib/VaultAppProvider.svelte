@@ -8,6 +8,7 @@
   import { browser } from '$app/environment';
   import LogRocket from 'logrocket';
   import { identifyVaultUser, resetLogRocketSession } from './logrocket.js';
+  import { connectProductEvents } from './product-events.js';
   import { LOGROCKET_APP_ID, logRocketOptions } from './logrocket-privacy.js';
   import { isAndroidApp } from '../app/android-app-mode.js';
   import LogoMark from './redesign/components/LogoMark.svelte';
@@ -494,6 +495,7 @@
       try {
         // Replays mask every input and all page text, and drop request/response bodies.
         LogRocket.init(LOGROCKET_APP_ID, logRocketOptions());
+        connectProductEvents(LogRocket);
       } catch (_) {
         /* already initialized in HMR */
       }

@@ -39,6 +39,11 @@ export const compareHub = {
       href: '/compare/loginscout-vs-receive-sms',
       title: 'LoginScout vs public receive-SMS',
       body: 'Shared “receive SMS online” inboxes vs a Premium 5sim burner number that lands next to the saved login.'
+    },
+    {
+      href: '/compare/loginscout-vs-spreadsheet',
+      title: 'LoginScout vs a spreadsheet',
+      body: 'Google Sheets or Excel full of game logins vs an encrypted vault with 2FA codes on each card.'
     }
   ],
   related: [
@@ -463,6 +468,128 @@ export const comparePages = {
           'Do not use a random public receive-SMS site and never write down the number. Do not mix five Discord alts into one note titled “phones.” Do not use a shared dump for money, identity, or the one Steam wallet with purchases.',
           'LoginScout is for accounts you own. A private SMS line will not make a bought login yours.'
         ]
+      }
+    ]
+  },
+  'loginscout-vs-spreadsheet': {
+    path: '/compare/loginscout-vs-spreadsheet',
+    competitor: 'Spreadsheet',
+    competitorLinks: [
+      { label: 'Google Sheets', href: 'https://www.google.com/sheets/about/' },
+      { label: 'Microsoft Excel', href: 'https://www.microsoft.com/microsoft-365/excel' }
+    ],
+    title: 'LoginScout vs a spreadsheet for game logins',
+    metaTitle: 'LoginScout vs a Spreadsheet for Game Logins | LoginScout',
+    description:
+      'Keeping game logins in Google Sheets or Excel? Where a password spreadsheet fails (sharing, version history, 2FA) and when a vault is worth switching to.',
+    lede:
+      'A spreadsheet is free, flexible and already open in another tab, which is why so many players keep their Steam, Epic and Roblox logins in one. Here is when that is fine, when it quietly puts every account at risk, and what LoginScout does differently.',
+    rows: [
+      {
+        label: 'Primary job',
+        loginscout: 'One card per login you own, with the platform, email, password, 2FA and recovery notes together',
+        other: 'Rows and columns you design yourself, for anything'
+      },
+      {
+        label: 'Who can read it',
+        loginscout: 'Encrypted in your browser (AES-256-GCM) before it syncs. Not zero-knowledge: see /security for how the PIN and Google sign-in modes work.',
+        other: 'Anyone who can open the file: your Google or Microsoft account, a share link, or a synced laptop'
+      },
+      {
+        label: '2FA codes',
+        loginscout: 'Generates authenticator (TOTP) codes from secrets you import, saved on this device',
+        other: 'Stores text only. It cannot make a code, and a pasted 2FA secret sits in plain text.'
+      },
+      {
+        label: 'Old passwords',
+        loginscout: 'Editing a password replaces it. There is no file history to share or leak.',
+        other: 'Version history can keep a password after you overwrite the cell'
+      },
+      {
+        label: 'Account limit',
+        loginscout: 'Free: 5. Premium: 100.',
+        other: 'As many rows as you like'
+      },
+      {
+        label: 'Moving in or out',
+        loginscout: 'Imports a CSV with name, URL, username, password, notes and TOTP columns; exports encrypted backups',
+        other: 'Exports to CSV'
+      },
+      {
+        label: 'Browser autofill',
+        loginscout: 'No. You copy from the vault.',
+        other: 'No'
+      },
+      {
+        label: 'Pricing',
+        loginscout: 'Free at 5 accounts; Premium $4.99/mo or $49/year as shown on /pricing',
+        other: 'Not listed here. Check Google’s and Microsoft’s own pages for current plans.'
+      }
+    ],
+    sections: [
+      {
+        heading: 'Why so many gamers keep logins in a spreadsheet',
+        paragraphs: [
+          'It starts with three accounts and a notes app, and ends with a sheet called “accounts” with columns for game, email, password and “which phone has the 2FA”. It costs nothing, you can sort it, and you can add a column for anything: the region of a Valorant account, the console linked to an Epic login, the date you made an alt.',
+          'For a small list that only you can open, that is a reasonable system. The trouble is that game libraries rarely stay small, and the sheet slowly becomes the most valuable file you own without being protected like one.'
+        ]
+      },
+      {
+        heading: 'Where a password spreadsheet lets you down',
+        paragraphs: [
+          'Everything in it is readable text. Whoever gets into the Google or Microsoft account that owns the file, or the laptop that keeps a synced copy, can read every login at once. One phished email password becomes every game account you have.',
+          'Sharing is one click away. “Anyone with the link” is a normal setting in Google Sheets, and links end up in Discord chats and screenshots. Version history is another leak people forget: changing a password in a cell does not erase the old one from earlier versions of the file.',
+          'A sheet also cannot do the part that protects accounts today: it cannot generate 2FA codes, and pasting an authenticator secret or a list of backup codes into it hands the second factor to whoever reads the first.'
+        ],
+        links: [
+          { href: '/guides/back-up-2fa-codes', label: 'Where to keep 2FA backup codes' },
+          { href: '/password-strength-checker', label: 'Check how strong your passwords are' }
+        ]
+      },
+      {
+        heading: 'If you keep the spreadsheet, harden it',
+        paragraphs: [
+          'Turn on 2FA for the Google or Microsoft account that owns the file, and never use a share link for it. In Excel on the desktop you can encrypt the workbook with a password (File, Info, Protect Workbook, Encrypt with Password); lose that password and the file is gone, so store it somewhere separate.',
+          'Keep authenticator secrets and backup codes out of the sheet entirely. Put them on paper or in a vault, so one leaked file is not a full set of keys. And when you retire an account, delete the row instead of leaving an old password lying around.'
+        ]
+      },
+      {
+        heading: 'Moving a spreadsheet into LoginScout',
+        paragraphs: [
+          'Save the sheet as a CSV file with column headers such as name, URL, username, password and notes. In LoginScout, open Import and choose Generic CSV; the importer maps those columns, plus a TOTP column if you have one, and shows a preview before anything is saved.',
+          'A CSV export is plain text, so delete it (and empty the trash) once the import is done. The free plan holds 5 accounts and Premium holds 100. If your list is bigger than that, keep the spreadsheet or a general password manager for the overflow.'
+        ],
+        links: [
+          { href: '/games', label: 'Account security by game' },
+          { href: '/gaming-password-manager', label: 'Gaming password manager' }
+        ]
+      }
+    ],
+    choiceHeading: 'Spreadsheet or vault: how to choose',
+    choiceParagraphs: [
+      'A locked-down spreadsheet is fine for a handful of accounts that never touch 2FA secrets. Once you are juggling alts across launchers, each with its own email, authenticator and recovery details, a vault that encrypts the data and keeps the 2FA codes next to the login is the safer home.',
+      'Be honest about scale. LoginScout Premium stops at 100 accounts and does not autofill your browser. If you need more than that, or you live in browser autofill, a general password manager may suit you better than either option here.'
+    ],
+    faqs: [
+      {
+        question: 'Is it safe to store passwords in Google Sheets?',
+        answer:
+          'Only as safe as the Google account and your sharing settings. Anyone who gets into that account, or receives a share link, can read every password, and version history keeps old ones. If you do it, turn on 2FA for the Google account and never share the file.'
+      },
+      {
+        question: 'Can I password-protect an Excel file of passwords?',
+        answer:
+          'Yes. Excel on the desktop can encrypt a workbook with a password from File, Info, Protect Workbook, Encrypt with Password. If you forget that password, the file cannot be opened, so keep it somewhere safe and separate.'
+      },
+      {
+        question: 'Can I import my password spreadsheet into LoginScout?',
+        answer:
+          'Yes. Save it as a CSV with columns such as name, URL, username, password and notes, then choose Import and Generic CSV. Delete the CSV afterwards, because it is plain text.'
+      },
+      {
+        question: 'Is LoginScout free?',
+        answer:
+          'Free covers up to 5 accounts with notes, authenticator codes, encrypted sync and backups. Premium is $4.99/month or $49/year for up to 100 accounts, plus a private temp mailbox and burner SMS.'
       }
     ]
   }

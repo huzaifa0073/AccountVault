@@ -28,6 +28,8 @@
       title: 'Product guides',
       links: [
         { href: '/guides', label: 'All guides' },
+        { href: '/games', label: 'Account security by game' },
+        { href: '/games/upcoming/gta-6', label: 'GTA 6 release date and account prep' },
         { href: '/guides/organize-gaming-alt-accounts', label: 'Organize gaming alt accounts' },
         { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' },
         { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' },
@@ -57,7 +59,8 @@
         { href: '/compare/loginscout-vs-1password', label: 'LoginScout vs 1Password' },
         { href: '/compare/loginscout-vs-proton-pass', label: 'LoginScout vs Proton Pass' },
         { href: '/compare/loginscout-vs-temp-mail', label: 'LoginScout vs public temp-mail' },
-        { href: '/compare/loginscout-vs-receive-sms', label: 'LoginScout vs public receive-SMS' }
+        { href: '/compare/loginscout-vs-receive-sms', label: 'LoginScout vs public receive-SMS' },
+        { href: '/compare/loginscout-vs-spreadsheet', label: 'LoginScout vs a spreadsheet' }
       ]
     },
     {

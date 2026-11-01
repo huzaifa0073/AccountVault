@@ -1,0 +1,51 @@
+{
+  "_note": "Official pages that block every automated fetch and headless browser. Read through Firecrawl (markdown only) on 2026-11-01, so word count, schema and link counts were not captured. Gaps are a human read of that markdown.",
+  "https://www.epicgames.com/help/account-c-202300000001645/c-Trending_0/two-factor-authentication-2fa-and-how-to-enable-it-a202300000016452": {
+    "page_type": "official help article",
+    "title": "Two-factor authentication (2FA) and how to enable it - Account Support",
+    "meta_description": "Two-factor authentication (2FA) adds a second step when you sign in, so even if someone learns your password, they still can't get into your",
+    "h1": "Two-factor authentication (2FA) and how to enable it",
+    "h2_outline": "Why enable 2FA? | How to enable 2FA | If you don't receive your code or hit an error during setup:",
+    "gaps": "Never mentions backup codes, the Boogie Down reward, or what to do after losing the phone (those live on other Epic pages). No console-specific steps. No FAQ."
+  },
+  "https://www.fortnite.com/news/2fa": {
+    "page_type": "official news post",
+    "title": "2FA",
+    "meta_description": "Create and play with friends for free in Fortnite. Explore games, concerts, live events and more, or be the last player standing in Battle Royale and Zero Build.",
+    "h1": "Enable Multi-Factor Authentication (MFA): Epic Games Account Security & Privacy",
+    "h2_outline": "Save the World Loot | Two-Factor Authentication (2FA) | GET STARTED HERE",
+    "gaps": "Dated July 24, 2019. Lists only authenticator app and email, so SMS and Epic Authenticator are missing. No backup codes, no lost-phone path. Generic meta description."
+  },
+  "https://www.epicgames.com/help/c-45487929/c-38978022/what-two-factor-authentication-2fa-methods-are-available-to-use-with-my-epic-games-account-a11272697": {
+    "page_type": "official help article",
+    "title": "What two-factor authentication (2FA) methods are available to use with my Epic Games account? - Account Support",
+    "meta_description": "Epic Authenticator: Epic Authenticator is built into the Epic Games App and the Epic Games Store App. When you sign in, you will get the",
+    "h1": "What two-factor authentication (2FA) methods are available to use with my Epic Games account?",
+    "h2_outline": "",
+    "gaps": "Method list only: no setup steps, no comparison of which method is safest, no backup codes."
+  },
+  "https://safety.epicgames.com/policies/account-security": {
+    "page_type": "official policy page",
+    "title": "Account Security",
+    "meta_description": "",
+    "h1": "Account Security",
+    "h2_outline": "HOW YOU CAN PROTECT YOUR ACCOUNT | HOW EPIC PROTECTS YOUR ACCOUNT",
+    "gaps": "Policy overview, no step-by-step setup and no backup codes. No meta description."
+  },
+  "https://www.epicgames.com/help/c-Category_EpicAccount/c-AccountSecurity/my-authenticator-app-or-sms-two-factor-authentication-2fa-has-locked-me-out-of-my-account-a000084776?lang=en-US": {
+    "page_type": "official help article",
+    "title": "My Authenticator app or SMS two-factor authentication (2FA) has locked me out of my account - Account Support",
+    "meta_description": "If you lost access to the original Authenticator App you used on your account, changed your phone number, or someone else enabled two-factor",
+    "h1": "My Authenticator app or SMS two-factor authentication (2FA) has locked me out of my account",
+    "h2_outline": "Use your email to login | Use your backup codes | Change your phone number for 2FA via SMS",
+    "gaps": "Nothing for players with no backup codes and no email access. No prevention advice (where to keep the 8-digit codes)."
+  },
+  "https://help.ea.com/en/articles/security-and-rules/two-factor-authentication/": {
+    "page_type": "official help article",
+    "title": "Enable two-factor authentication on your EA Account",
+    "meta_description": "Secure your EA Account with two-factor authentication to protect your games and progress.",
+    "h1": "How to enable two-factor authentication on your EA Account",
+    "h2_outline": "Overview | Table of Contents | How to turn on 2FA | How to turn off 2FA | Can I change my 2FA method? | Trouble logging in?",
+    "gaps": "Strong on EA itself, but covers only EA. Nothing on other launchers or on storing backup codes beyond 'write them down'."
+  }
+}
