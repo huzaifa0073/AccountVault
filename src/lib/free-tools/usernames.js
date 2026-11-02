@@ -109,7 +109,7 @@ export const VIBES = {
       Stealth Rogue Fatal Grim Wild Rabid Iron Steel Nitro Vicious Ruthless Raw Pure Apex Alpha Omega Flash Blitz Ultra`,
     nouns: `Ghost Viper Reaper Nova Vex Shadow Frost Blaze Venom Phantom Havoc Rift Pulse Nyx Onyx Wraith Sniper Specter
       Fang Talon Striker Hunter Raptor Cobra Falcon Hawk Wolf Jaguar Panther Titan Surge Bolt Storm Cipher Vortex Recon
-      Kairo Axel Ryze Zyn Hex Riot Fury Scope Trigger Ace Rook Dagger Blade Edge Crypt Grid`
+      Kairo Axel Ryze Zyn Hex Fury Scope Trigger Ace Rook Dagger Blade Edge Crypt Grid`
   },
   funny: {
     label: 'Funny',

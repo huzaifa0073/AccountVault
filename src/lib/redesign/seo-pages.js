@@ -1445,7 +1445,7 @@ export const keywordPages = {
         paragraphs: [
           'People search “how to make an account on Roblox” because the app, website, and consoles all look like different products. They are not. Create once on Roblox, then sign in everywhere.',
           'A second account is only useful if you truly want a separate identity you own. Sharing one login with friends is how the account gets locked.',
-          'Robux, Premium, and limiteds sit on that one user. A vault card should mention whether Premium is on, so you do not “lose” a billed account.'
+          'Robux, subscriptions, and limiteds sit on that one user. Roblox Plus replaced Premium for new sign-ups in April 2026, though older Premium memberships still run. A vault card should note which one is billing, so you do not “lose” a paid account.'
         ],
         links: [
           { href: '/', label: 'LoginScout home' },
