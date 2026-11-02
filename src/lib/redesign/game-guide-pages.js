@@ -1217,7 +1217,7 @@ const pages = [
       },
       {
         title: 'Submit a ticket if the email changed',
-        body: 'Open a ticket at support-valorant.riotgames.com or support-leagueoflegends.riotgames.com with your Riot ID, region, original email, and purchase history.'
+        body: 'Open a ticket at support.riotgames.com, Riot’s single support site for Valorant and League, with your Riot ID, region, original email, and purchase history.'
       },
       {
         title: 'Secure your email',
