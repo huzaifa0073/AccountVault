@@ -32,7 +32,7 @@ published, skipped (say why).
 | published 2026-10-31 (steam-account-locked-out) | steam account locked out | temporary login lockouts vs a Support lock, and the official way back in | /how-to-recover-a-hacked-steam-account |
 | published 2026-11-01 (roblox-2-step-verification-code-not-sending) | roblox 2 step verification code not sending | email vs authenticator codes, spam folders, and backup codes | /how-to-recover-a-hacked-roblox-account |
 | published 2026-11-02 (ea-verification-code-not-sending) | ea verification code not sending | spam filters, safe senders, backup codes, and when to contact EA | /how-to-recover-a-hacked-ea-account |
-| todo | riot verification code not received | email filtering, resend timing, and Riot Mobile MFA vs email verification | /how-to-recover-a-hacked-riot-account |
+| published 2026-11-03 (riot-verification-code-not-received) | riot verification code not received | email filtering, resend timing, and Riot Mobile MFA vs email verification | /how-to-recover-a-hacked-riot-account |
 | todo | discord lost 2fa and backup codes | what Discord can and cannot do when the authenticator and backup codes are gone | /how-to-recover-a-hacked-discord-account |
 | todo | twitch account hacked | secure the email first, Twitch recovery flow, stream key and connections cleanup | /gaming-password-manager |
 | todo | epic games too many requests please try again later | why the error appears during recovery, and why only waiting clears it | /how-to-recover-a-hacked-epic-games-account |
