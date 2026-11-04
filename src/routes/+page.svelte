@@ -3,7 +3,7 @@
   import Seo from '$redesign/components/Seo.svelte';
   import LandingScreen from '$redesign/screens/LandingScreen.svelte';
   import { DEFAULT_DESCRIPTION, DEFAULT_TITLE, canonicalUrl, faqJsonLd, organizationJsonLd } from '$lib/seo.js';
-  import { homeFaqs } from '$redesign/seo-pages.js';
+  import { homeFaqs } from '$redesign/home-faqs.js';
 
   const assetEpoch = '2026-08-26a';
 </script>

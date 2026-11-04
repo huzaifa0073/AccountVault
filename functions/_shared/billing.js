@@ -130,7 +130,7 @@ export async function resolveBillingUser(request, env, body = {}) {
   return { userId: username, email: username.includes('@') ? username : '', name: '', method: 'username' };
 }
 
-export async function getEntitlement(env, userId) {
+export async function getEntitlement(env, userId, now = Date.now()) {
   await ensureBillingTables(env);
   const [subscription, usage] = await Promise.all([
     env.DB.prepare(`SELECT plan, status, current_period_end, cancel_at_period_end, stripe_customer_id
@@ -155,7 +155,7 @@ export async function getEntitlement(env, userId) {
   }
 
   // Earned Premium (referrals, founding members). Only looked up for Free users.
-  const reward = plan === 'free' ? await activeGrant(env, userId) : null;
+  const reward = plan === 'free' ? await activeGrant(env, userId, now) : null;
   if (reward) {
     plan = 'premium';
     status = 'active';

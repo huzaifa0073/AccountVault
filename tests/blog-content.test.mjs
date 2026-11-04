@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { bodyLinks, bodyText, linkSegments, wordCount } from '../src/content/blog/format.js';
 import { contentPostSources } from '../src/content/blog/index.js';
-import { blogPosts } from '../src/lib/redesign/landing-content.js';
+import { blogPosts } from '../src/lib/redesign/blog-content.js';
 import { publicCatalog } from '../src/lib/seo-catalog.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');

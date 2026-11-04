@@ -93,6 +93,7 @@
           {plan.badge}
         </span>
         <div class="plan-spot" aria-hidden="true"></div>
+        <span class="plan-ring" aria-hidden="true"></span>
 
         <header class="plan-head">
           <svelte:element this={planHeading} id="plan-{plan.id}-name" class="plan-name">{plan.name}</svelte:element>
@@ -255,38 +256,52 @@
   }
 
   /* Featured card: gradient border that slowly rotates, soft ambient light, pointer spotlight. */
-  @property --pp-angle {
-    syntax: '<angle>';
-    inherits: false;
-    initial-value: 0deg;
-  }
-
   .plan-featured {
-    --pp-angle: 0deg;
     border-color: transparent;
-    background:
-      linear-gradient(var(--pp-card-raised), var(--pp-card-raised)) padding-box,
-      conic-gradient(
-          from var(--pp-angle),
-          color-mix(in oklab, var(--color-accent) 24%, var(--color-line)) 0%,
-          color-mix(in oklab, var(--color-accent) 95%, #fff) 18%,
-          color-mix(in oklab, var(--color-accent) 24%, var(--color-line)) 42%,
-          color-mix(in oklab, var(--color-accent) 24%, var(--color-line)) 58%,
-          color-mix(in oklab, var(--color-accent) 80%, #fff) 76%,
-          color-mix(in oklab, var(--color-accent) 24%, var(--color-line)) 100%
-        )
-        border-box;
+    background: var(--pp-card-raised);
     box-shadow:
       0 1px 0 color-mix(in oklab, #fff 7%, transparent) inset,
       0 0 0 1px color-mix(in oklab, var(--color-accent) 12%, transparent),
       0 26px 70px -28px color-mix(in oklab, var(--color-accent) 55%, transparent),
       0 18px 40px -20px rgba(0, 0, 0, 0.6);
+  }
+
+  /* The ring is a 1px mask over the border. An oversized conic square spins behind it, so the only
+     thing that animates is a transform (compositor only). Animating the gradient angle itself made
+     phones restyle and repaint the whole card every frame. */
+  .plan-ring {
+    position: absolute;
+    inset: -1px;
+    z-index: 0;
+    overflow: hidden;
+    border-radius: inherit;
+    padding: 1px;
+    pointer-events: none;
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+  }
+
+  .plan-ring::before {
+    content: '';
+    position: absolute;
+    inset: -100%;
+    background: conic-gradient(
+      from 0deg,
+      color-mix(in oklab, var(--color-accent) 24%, var(--color-line)) 0%,
+      color-mix(in oklab, var(--color-accent) 95%, #fff) 18%,
+      color-mix(in oklab, var(--color-accent) 24%, var(--color-line)) 42%,
+      color-mix(in oklab, var(--color-accent) 24%, var(--color-line)) 58%,
+      color-mix(in oklab, var(--color-accent) 80%, #fff) 76%,
+      color-mix(in oklab, var(--color-accent) 24%, var(--color-line)) 100%
+    );
     animation: pp-spin 9s linear infinite;
   }
 
   @keyframes pp-spin {
     to {
-      --pp-angle: 360deg;
+      transform: rotate(360deg);
     }
   }
 
@@ -341,7 +356,7 @@
     }
   }
 
-  .plan-card > :not(.plan-spot):not(.plan-badge) {
+  .plan-card > :not(.plan-spot):not(.plan-badge):not(.plan-ring) {
     position: relative;
     z-index: 1;
   }
@@ -555,6 +570,9 @@
     color: var(--color-ink-2);
     opacity: 1;
     transform: none;
+  }
+
+  :global(html.rd-js) .reveal:global(.is-visible) .feature {
     animation: pp-feature-in 380ms var(--pp-ease) both;
     animation-delay: calc(160ms + var(--i, 0) * 45ms);
   }
@@ -704,15 +722,12 @@
      that only for nodes that are still outside the viewport. */
   .reveal {
     opacity: 1;
-    animation: pp-reveal-in 520ms var(--pp-ease) backwards;
-    animation-delay: var(--reveal-delay, 0ms);
   }
 
-  .plan-featured.reveal {
-    animation:
-      pp-spin 9s linear infinite,
-      pp-reveal-in 520ms var(--pp-ease) backwards;
-    animation-delay: 0s, var(--reveal-delay, 0ms);
+  /* Entrance only after the reveal action marks the card visible; see LandingScreen. */
+  :global(html.rd-js) .reveal:global(.is-visible) {
+    animation: pp-reveal-in 520ms var(--pp-ease) backwards;
+    animation-delay: var(--reveal-delay, 0ms);
   }
 
   @keyframes pp-reveal-in {
@@ -810,6 +825,10 @@
 
     .plan-spot {
       display: none;
+    }
+
+    .plan-ring::before {
+      animation: none;
     }
   }
 </style>

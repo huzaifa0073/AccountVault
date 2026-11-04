@@ -2,7 +2,7 @@
   import Seo from '$redesign/components/Seo.svelte';
   import BlogPostScreen from '$redesign/screens/BlogPostScreen.svelte';
   import { page } from '$app/stores';
-  import { getBlogPost } from '$redesign/landing-content.js';
+  import { getBlogPost } from '$redesign/blog-content.js';
   import { articleJsonLd, canonicalUrl, DEFAULT_DESCRIPTION, faqJsonLd } from '$lib/seo.js';
 
   $: post = getBlogPost($page.params.slug || '');

@@ -3,7 +3,7 @@
   import LandingFooter from '$redesign/components/LandingFooter.svelte';
   import LandingHeader from '$redesign/components/LandingHeader.svelte';
   import Seo from '$redesign/components/Seo.svelte';
-  import { blogPosts } from '$redesign/landing-content.js';
+  import { blogPosts } from '$redesign/blog-content.js';
   import { itemListJsonLd, organizationJsonLd } from '$lib/seo.js';
   import { FREE_TOOLS_HUB, allFreeTools } from '$lib/free-tools/tool-pages.js';
 

@@ -59,6 +59,8 @@
       /* Android app: the HTML is the website version until the app's scripts run. Hidden until then. */
       html.android-app:not(.android-app-ready) body { visibility: hidden; }
     </style>
+    <!-- The body font, fetched before the stylesheets ask for it: text paints sooner on phones. -->
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="%sveltekit.assets%/fonts/Inter-Variable-latin.woff2" />
     <link rel="icon" href="%sveltekit.assets%/favicon.ico" sizes="48x48" />
     <link rel="icon" type="image/png" sizes="32x32" href="%sveltekit.assets%/favicon-32.png" />
     <link rel="icon" type="image/png" sizes="48x48" href="%sveltekit.assets%/favicon-48.png" />

@@ -1,6 +1,6 @@
 import { editorialGuideLinks, guidePages } from './redesign/guide-pages.js';
 import { FREE_TOOLS_HUB, toolPages } from './free-tools/tool-pages.js';
-import { blogPosts } from './redesign/landing-content.js';
+import { blogPosts } from './redesign/blog-content.js';
 import { gameAccountHowTos, keywordPages } from './redesign/seo-pages.js';
 import { hubPages } from './redesign/hubs/index.js';
 
