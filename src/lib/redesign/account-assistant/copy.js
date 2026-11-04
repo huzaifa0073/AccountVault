@@ -7,10 +7,12 @@ export const ASSISTANT_NAME = 'Account Assistant';
 export const COPY = Object.freeze({
   title: ASSISTANT_NAME,
   subtitle: 'Save logins you already have, or set up new ones.',
-  greeting:
-    'Hi! Paste a login and I will save it to your vault exactly as you typed it. Need a new account instead, like a Roblox login? Ask, and I will suggest a name and make a strong password on this device.',
-  greetingHint:
-    'Any format works, like: Discord, username NightOwl7, email you@example.com, password. You can paste several accounts at once.',
+  greeting: 'Hi! Paste a login and I will save it. Or ask me for a new account, like a Roblox login.',
+  greetingHint: 'Any format works. Several at once is fine.',
+  quickSaveNote: 'Paste it in any shape. For example: Discord, NightOwl7, you@example.com, password.',
+  quickBatchNote: 'Paste them one per line, or leave a blank line between accounts. I will make a card for each.',
+  quickCreateAsk: 'Which app or game is the new account for? Tap one, or type it.',
+  composerKeys: 'Enter sends. Shift+Enter for a new line.',
   placeholder: 'Paste a login, or ask for a new Roblox account',
   quickSaveLabel: 'Save a login I have',
   quickCreateLabel: 'Set up a new account',
