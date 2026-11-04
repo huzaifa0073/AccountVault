@@ -12,6 +12,7 @@
   import AppShell from '../components/AppShell.svelte';
   import Button from '../components/Button.svelte';
   import EmptyState from '../components/EmptyState.svelte';
+  import FirstRunWelcome from '../components/FirstRunWelcome.svelte';
   import IconButton from '../components/IconButton.svelte';
   import Menu from '../components/Menu.svelte';
   import MenuItem from '../components/MenuItem.svelte';
@@ -39,7 +40,6 @@
   import { displayPlatformLogo, platformLogoTileClass } from '../../../app/catalog.js';
   import { backLayer } from '../back-layers.js';
   import {
-    IconArchive,
     IconArrowsSort,
     IconClock,
     IconPlus,
@@ -102,6 +102,7 @@
   let paywallOpen = false;
   let importOpen = false;
   let assistantOpen = false;
+  let assistantPrefill = '';
   let toast = '';
   /** @type {'ok' | 'info' | 'danger'} */
   let toastTone = 'ok';
@@ -538,6 +539,9 @@
             </MenuItem>
           {/each}
         </Menu>
+        <button type="button" class="rd-m-round" aria-label={ASSISTANT_COPY.title} on:click={() => (assistantOpen = true)}>
+          <IconSparkles size={19} stroke={1.8} />
+        </button>
         <button type="button" class="rd-m-round rd-btn-primary" aria-label="Add account" disabled={saveBusy} on:click={() => openAdd()}>
           <IconPlus size={21} stroke={2.2} />
         </button>
@@ -748,16 +752,14 @@
               <Button variant="secondary" href="/app">Back to all accounts</Button>
             </EmptyState>
           {:else}
-            <EmptyState
-              title="Your vault is empty"
-              body="Add your first login and keep the username, password, recovery notes, and linked profiles together."
-            >
-              <svelte:fragment slot="icon"><IconArchive size={20} stroke={1.6} /></svelte:fragment>
-              <Button on:click={openAdd}>
-                <IconPlus size={16} stroke={1.9} />
-                Add your first account
-              </Button>
-            </EmptyState>
+            <FirstRunWelcome
+              on:paste={(e) => {
+                assistantPrefill = e.detail;
+                assistantOpen = true;
+              }}
+              on:add={() => openAdd()}
+              on:import={() => (importOpen = true)}
+            />
           {/if}
         </div>
       {/if}
@@ -872,7 +874,7 @@
   }}
 />
 
-<AccountAssistant bind:open={assistantOpen} />
+<AccountAssistant bind:open={assistantOpen} bind:prefill={assistantPrefill} />
 
 <Toast message={toast} tone={toastTone} />
 

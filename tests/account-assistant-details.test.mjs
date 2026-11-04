@@ -308,3 +308,26 @@ test('a password answer that contains a platform name is still the password', ()
   assert.deepEqual(plan.fields, { password: 'Steam!2049' });
   assert.equal(plan.display.includes('Steam!2049'), false);
 });
+
+test('reads a plain list, the way the welcome paste box suggests it', () => {
+  for (const text of [
+    'Discord · NightOwl7 · night.owl@example.com · Tr0ub4dor&3x!',
+    'Discord, NightOwl7, night.owl@example.com, Tr0ub4dor&3x!',
+    'Discord / NightOwl7 / night.owl@example.com / Tr0ub4dor&3x!',
+    'Discord\nNightOwl7\nnight.owl@example.com\nTr0ub4dor&3x!',
+    'Discord, NightOwl7, night.owl@example.com, password Tr0ub4dor&3x!'
+  ]) {
+    const account = only(text);
+    assert.equal(account.platform, 'Discord', text);
+    assert.equal(account.username, 'NightOwl7', text);
+    assert.equal(account.email, 'night.owl@example.com', text);
+    assert.equal(account.password, 'Tr0ub4dor&3x!', `password keeps its trailing "!" in: ${text}`);
+  }
+  // Password first is fine too: the one with symbols and digits is the password.
+  const swapped = only('Discord · Tr0ub4dor&3x! · night.owl@example.com · NightOwl7');
+  assert.equal(swapped.username, 'NightOwl7');
+  assert.equal(swapped.password, 'Tr0ub4dor&3x!');
+  // A sentence still drops its full stop.
+  const sentence = only('save my roblox account, it is nightowl77 and Hunter#2049.');
+  assert.equal(sentence.password, 'Hunter#2049');
+});

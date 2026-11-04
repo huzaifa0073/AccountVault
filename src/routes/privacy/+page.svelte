@@ -52,6 +52,16 @@
     servers.
   </p>
 
+  <h2 class={heading}>The browser extension</h2>
+  <p>
+    The LoginScout browser extension watches for sign-in and sign-up forms on the pages you visit, so it can offer to
+    save a login, fill one in, or create a new account. Everything it reads from a page stays in your browser. The only
+    thing it sends anywhere is the login you save, and that goes encrypted to your own vault at loginscout.com, the same
+    way the website saves it. It does not send browsing history, page contents, or the sites you visit to us or to
+    anyone else. Your PIN is never stored by the extension; the key that unlocks the vault lives in memory until the
+    browser closes. You can switch off automatic saving in the extension's popup and remove the extension at any time.
+  </p>
+
   <h2 class={heading}>What else we collect</h2>
   <ul class="list-disc space-y-1.5 pl-5">
     <li>
