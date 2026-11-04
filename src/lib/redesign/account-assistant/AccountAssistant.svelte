@@ -41,6 +41,8 @@
   import { isAndroidApp } from '../../../app/android-app-mode.js';
 
   export let open = false;
+  /** Text handed in from the welcome screen's paste box; sent as the first turn, then cleared. */
+  export let prefill = '';
 
   const vault = getVaultContext();
   const { state } = vault;
@@ -125,6 +127,13 @@
   onDestroy(stopWatch);
 
   $: if (open && !messages.length) resetThread();
+
+  $: if (open && prefill) {
+    const handed = prefill;
+    prefill = '';
+    input = handed;
+    setTimeout(handleSubmit, 0);
+  }
 
   async function handleSubmit() {
     const text = input.trim();

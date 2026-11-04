@@ -62,6 +62,7 @@ export {
   IconPhoto,
   IconPlayerPlay,
   IconPlus,
+  IconPuzzle,
   IconQrcode,
   IconRefresh,
   IconScan,
