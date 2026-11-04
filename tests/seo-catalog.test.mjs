@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { blogPosts } from '../src/lib/redesign/landing-content.js';
+import { blogPosts } from '../src/lib/redesign/blog-content.js';
 import { glossaryTerms } from '../src/lib/redesign/glossary-terms.js';
 import { howToRelated, keywordPages } from '../src/lib/redesign/seo-pages.js';
 import { editorialGuideLinks, guidePages } from '../src/lib/redesign/guide-pages.js';

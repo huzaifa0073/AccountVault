@@ -3,7 +3,7 @@
   import LandingFooter from '$redesign/components/LandingFooter.svelte';
   import LandingHeader from '$redesign/components/LandingHeader.svelte';
   import Seo from '$redesign/components/Seo.svelte';
-  import { blogPosts } from '$redesign/landing-content.js';
+  import { blogPosts } from '$redesign/blog-content.js';
   import { editorialGuideLinks } from '$redesign/guide-pages.js';
   import { gameGuideKindLabels, gameGuideLinksByKind } from '$redesign/game-guide-pages.js';
   import { guideLinks } from '$lib/seo-catalog.js';

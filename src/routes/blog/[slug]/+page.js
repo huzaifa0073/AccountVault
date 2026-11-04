@@ -1,4 +1,4 @@
-import { blogPosts } from '$redesign/landing-content.js';
+import { blogPosts } from '$redesign/blog-content.js';
 
 /** @type {import('./$types').EntryGenerator} */
 export function entries() {

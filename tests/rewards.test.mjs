@@ -83,7 +83,7 @@ test('a friend who signs up with a link gets a month of Premium straight away', 
   assert.equal(grant.source, 'referred');
   assert.equal(grant.expiresAt, new Date(NOW + 30 * DAY).toISOString());
 
-  const entitlement = await getEntitlement(env, 'bob');
+  const entitlement = await getEntitlement(env, 'bob', NOW);
   assert.equal(entitlement.plan, 'premium');
   assert.equal(entitlement.rewardOnly, true);
   assert.equal(entitlement.limit, 100);
@@ -123,7 +123,7 @@ test('the inviter earns a month once the friend saves 3 logins, exactly once', a
 test('a user with no rewards tables yet is unaffected (no crash, still Free)', async () => {
   const { env } = fixture();
   assert.equal(await maybeRewardReferrer(env, 'bob', 10, NOW), false);
-  assert.equal((await getEntitlement(env, 'carol')).plan, 'free');
+  assert.equal((await getEntitlement(env, 'carol', NOW)).plan, 'free');
 });
 
 test('referral rewards are capped', async () => {
@@ -192,7 +192,7 @@ test('the rewards API: status, founding claim once, and spot limit', async () =>
   assert.equal(claimed.grant.source, 'founding');
   assert.equal(claimed.status.founding.claimed, true);
   assert.equal(db.prepare(`SELECT COUNT(*) AS n FROM support_tickets WHERE user_id = 'alice'`).get().n, 1, 'admin can read it');
-  assert.equal((await getEntitlement(env, 'alice')).plan, 'premium');
+  assert.equal((await getEntitlement(env, 'alice', NOW)).plan, 'premium');
 
   response = await call({ action: 'founding', feedback });
   assert.equal(response.status, 409, 'once per person');

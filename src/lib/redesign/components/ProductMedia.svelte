@@ -10,7 +10,8 @@
 
 <picture class="product-media">
   {#if motion}
-    <source media="(prefers-reduced-motion: no-preference)" srcset={motion} type="image/webp" />
+    <!-- Animated shots are 150-330KB each; phones get the still poster. -->
+    <source media="(prefers-reduced-motion: no-preference) and (min-width: 768px)" srcset={motion} type="image/webp" />
   {/if}
   <img
     src={poster}
