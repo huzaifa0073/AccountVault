@@ -126,6 +126,21 @@ test('Google-only actions reject cross-origin requests', async () => {
   assert.equal(response.status, 403);
 });
 
+test('The LoginScout browser extension can use the signed-in Google vault', async () => {
+  const cookie = await createSessionCookie('owner@example.com', 'test-secret');
+  const env = { DB: new TestDatabase(), SESSION_SECRET: 'test-secret' };
+  const allowed = await onRequestPost({
+    request: request({ action: 'googleKey' }, { cookie, requestOrigin: 'chrome-extension://abcdefghijklmnopabcdefghijklmnop' }),
+    env
+  });
+  assert.equal(allowed.status, 200);
+  const lookalike = await onRequestPost({
+    request: request({ action: 'googleKey' }, { cookie, requestOrigin: 'https://chrome-extension.attacker.example' }),
+    env
+  });
+  assert.equal(lookalike.status, 403);
+});
+
 test('Google key is stable and scoped to the authenticated session email', async () => {
   const database = new TestDatabase();
   const cookie = await createSessionCookie('owner@example.com', 'test-secret');
