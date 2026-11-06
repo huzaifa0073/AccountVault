@@ -1,6 +1,6 @@
 # Blog keyword backlog
 
-Real searches from Google autocomplete (2026-10-15; rows added 2026-11-01 come from the autocomplete research in seo/keywords.csv). Rows added 2026-10-21, 2026-10-25, 2026-10-27 and 2026-10-29 came from
+Real searches from Google autocomplete (2026-10-15; rows added 2026-11-01 and 2026-11-06 come from the autocomplete research in seo/keywords.csv). Rows added 2026-10-21, 2026-10-25, 2026-10-27 and 2026-10-29 came from
 WebSearch result titles and questions, because the sandbox blocked the autocomplete endpoint. The blog routine takes the
 top `todo` row each run (see docs/blog-autopilot.md). Statuses: todo, writing,
 published, skipped (say why).
@@ -35,10 +35,13 @@ published, skipped (say why).
 | published 2026-11-03 (riot-verification-code-not-received) | riot verification code not received | email filtering, resend timing, and Riot Mobile MFA vs email verification | /how-to-recover-a-hacked-riot-account |
 | published 2026-11-05 (discord-lost-2fa-and-backup-codes) | discord lost 2fa and backup codes | what Discord can and cannot do when the authenticator and backup codes are gone | /how-to-recover-a-hacked-discord-account |
 | todo | twitch account hacked | secure the email first, Twitch recovery flow, stream key and connections cleanup | /gaming-password-manager |
-| todo | epic games too many requests please try again later | why the error appears during recovery, and why only waiting clears it | /how-to-recover-a-hacked-epic-games-account |
+| published 2026-11-06 (epic-games-too-many-requests-error) | epic games too many requests please try again later | why the error appears during recovery, and why only waiting clears it | /how-to-recover-a-hacked-epic-games-account |
 | todo | steam lock account unlock code | what Steam's self-lock tool does after a hijack, and why to write down the unlock code | /how-to-recover-a-hacked-steam-account |
 | todo | psn 2 step verification lost phone | backup codes, passkeys on another device, and when to contact PlayStation Support | /how-to-recover-a-hacked-playstation-account |
 | todo | microsoft account locked unusual activity | why Microsoft locks an account and the security code unlock, for Xbox and Minecraft players | /how-to-recover-a-hacked-xbox-account |
 | todo | steam account hacked even with mobile authenticator | how accounts get taken despite Steam Guard (phishing, session theft) and what to lock down | /how-to-recover-a-hacked-steam-account |
 | todo | psn account recovery email not sending | spam filters, the sign-in ID email, and when to contact PlayStation Support | /how-to-recover-a-hacked-playstation-account |
 | todo | activision 2fa code not working | authenticator time codes, backup codes, and Activision support | /how-to-recover-a-hacked-activision-account |
+| todo | rockstar 2fa lost | losing the authenticator for a Rockstar Games account and what Rockstar Support needs | /games/gta-5 |
+| todo | battle.net authenticator not working | wrong codes, time sync, and the Blizzard fallback when approvals stop arriving | /guides/set-up-battle-net-authenticator |
+| todo | discord account recovery without email | what Discord can verify when the email on the account is gone | /how-to-recover-a-hacked-discord-account |
