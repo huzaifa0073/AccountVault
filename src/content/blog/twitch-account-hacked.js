@@ -5,7 +5,7 @@ export default {
   excerpt:
     'Strange purchases, a new email, payout details you never set. Here is the order to lock down a hacked Twitch account, from email to stream key.',
   keyword: 'twitch account hacked',
-  date: '2026-11-04',
+  date: '2026-11-09',
   tag: 'Security',
   imageAlt: 'A Twitch account checklist with password, email, 2FA and connections secured',
   body: [

@@ -4,7 +4,7 @@
   import Breadcrumbs from '../components/Breadcrumbs.svelte';
   import LandingFooter from '../components/LandingFooter.svelte';
   import LandingHeader from '../components/LandingHeader.svelte';
-  import { blogBodies, getBlogPost } from '../landing-content.js';
+  import { blogBodies, getBlogPost } from '../blog-content.js';
   import { formatPostDate } from '$lib/seo.js';
   import { linkSegments } from '../../../content/blog/format.js';
   import { hubLinksFor } from '../hubs/links.js';

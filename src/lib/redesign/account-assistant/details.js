@@ -304,6 +304,8 @@ function findLabels(text) {
 function readFields(text) {
   const labels = findLabels(text);
   const fields = [];
+  // Only a real sentence ends with punctuation worth dropping; a short list keeps "Pass#1!" whole.
+  const sentenceShaped = text.trim().split(/\s+/).length >= 6;
   for (let i = 0; i < labels.length; i += 1) {
     const label = labels[i];
     if (label.weak && !label.explicit && ['platform', 'notes', 'website', 'phone', 'extra'].includes(label.field)) {
@@ -337,7 +339,7 @@ function readFields(text) {
     const region = text.slice(label.valueStart, end);
     const lineEnd = region.indexOf('\n');
     const lineMode = label.lineMode && (lineEnd !== -1 || end === text.length);
-    let value = valueFor(label.field, region, { explicit: label.explicit, lineMode, sentence: label.sentence });
+    let value = valueFor(label.field, region, { explicit: label.explicit, lineMode, sentence: label.sentence && sentenceShaped });
     let valueAt = value ? region.indexOf(value) : -1;
 
     if (value && !label.explicit) {
@@ -348,7 +350,7 @@ function readFields(text) {
       // "password for my discord is x", "email I use is x"
       const later = region.slice(0, 48).match(/^(?:[^\n:=]{0,40}?)\s(?:is|=|:)\s+(\S+)/i);
       if (later && !isStopword(later[1])) {
-        value = valueFor(label.field, later[1], { explicit: true, lineMode: false, sentence: true });
+        value = valueFor(label.field, later[1], { explicit: true, lineMode: false, sentence: sentenceShaped });
         valueAt = value ? region.indexOf(later[1]) : -1;
       }
     }
@@ -432,11 +434,29 @@ function groupFields(fields) {
   return groups;
 }
 
+/**
+ * Split pasted details into tokens. Lists use commas, newlines, a middle dot, "|" or
+ * a spaced "/" or "-". Wrapping quotes and brackets come off; a trailing
+ * ".", "!" or "?" stays unless it ends a sentence (6+ words), since passwords
+ * often end in one.
+ */
 function credentialTokens(text) {
-  return String(text || '')
-    .split(/[\s,;]+/)
-    .map((token) => token.replace(/^[("'`*]+|[)"'`*.,!?:]+$/g, ''))
+  const raw = String(text || '').replace(/\s[\/\-\u2013\u2014]\s/g, ' ');
+  const sentence = raw.replace(/[|\u00b7\u2022,;]/g, ' ').trim().split(/\s+/).length >= 6;
+  const tokens = raw.split(/[\s,;|\u00b7\u2022]+/).filter(Boolean);
+  return tokens
+    .map((token, index) => {
+      let out = token.replace(/^[("'`*]+|[)"'`*]+$/g, '').replace(/[,;:]+$/, '');
+      if (sentence && index === tokens.length - 1) out = out.replace(/[.!?]+$/, '');
+      return out;
+    })
     .filter(Boolean);
+}
+
+/** Of two bare tokens, the one with more digits and symbols is the password. */
+function passwordLikeness(token) {
+  const value = String(token || '');
+  return (value.match(/[^a-z]/gi) || []).length * 2 + value.length / 8;
 }
 
 function platformIn(text) {
@@ -489,6 +509,22 @@ function readBlock(text, { inheritedPlatform = null, saveIntent = false } = {}) 
       if (!account.platform && account.website) account.platform = platformFromUrl(account.website);
       if (!account.platform && accounts.length === 1) account.platform = platformIn(leftover);
     }
+    // One account with some labels and some bare parts: "Discord, NightOwl7, x@y.com, password Hunter#2049".
+    if (accounts.length === 1) {
+      const [account] = accounts;
+      if (!account.email) account.email = leftover.match(EMAIL_RE)?.[0] || '';
+      if (!account.username) {
+        const platformWords = new Set(String(account.platform?.name || '').toLowerCase().split(/\s+/));
+        const bare = credentialTokens(leftover.replace(EMAIL_RE_G, ' ').replace(URL_RE, ' ')).filter((token) => {
+          const lower = token.toLowerCase();
+          return !isStopword(lower) && !platformWords.has(lower) && !labelInfo(lower) && !CREATE_RE.test(token) && !SAVE_RE.test(token) && looksLikeLogin(token);
+        });
+        if (bare.length === 1 && bare[0] !== account.password) {
+          account.username = bare[0];
+          account.guessed = { ...(account.guessed || {}), username: true };
+        }
+      }
+    }
   } else {
     const combos = readCombos(text);
     if (combos.length) {
@@ -537,9 +573,12 @@ function readBlock(text, { inheritedPlatform = null, saveIntent = false } = {}) 
           return !isStopword(lower) && !platformWords.has(lower) && !labelInfo(lower) && !CREATE_RE.test(token) && !SAVE_RE.test(token);
         });
         if (leftovers.length > 2) leftovers = leftovers.filter(looksLikeLogin);
-        if (leftovers.length === 2 && !account.email) {
-          account.username = leftovers[0];
-          account.password = leftovers[1];
+        if (leftovers.length === 2) {
+          // "discord NightOwl7 Pass@word1" or, with an email too, "Discord, NightOwl7, x@y.com, Pass@word1" with dots between.
+          const [first, second] = leftovers;
+          const swap = account.email && passwordLikeness(first) > passwordLikeness(second);
+          account.username = swap ? second : first;
+          account.password = swap ? first : second;
           account.guessed = { username: true, password: true };
         } else if (leftovers.length === 1 && account.email && looksLikeLogin(leftovers[0])) {
           account.password = leftovers[0];

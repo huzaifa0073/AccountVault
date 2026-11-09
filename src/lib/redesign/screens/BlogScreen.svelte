@@ -3,7 +3,7 @@
   import Breadcrumbs from '../components/Breadcrumbs.svelte';
   import LandingFooter from '../components/LandingFooter.svelte';
   import LandingHeader from '../components/LandingHeader.svelte';
-  import { blogPosts } from '../landing-content.js';
+  import { blogPosts } from '../blog-content.js';
   import { formatPostDate } from '$lib/seo.js';
 </script>
 

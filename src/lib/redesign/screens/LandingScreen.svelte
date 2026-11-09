@@ -14,7 +14,7 @@
   import { showcaseFeatures, trustedPlatforms } from '../landing-content.js';
   import { DEFAULT_BILLING_INTERVAL } from '../pricing.js';
   import { reveal } from '../reveal.js';
-  import { homeFaqs } from '../seo-pages.js';
+  import { homeFaqs } from '../home-faqs.js';
   import {
     IconArrowRight,
     IconCheck,
@@ -796,11 +796,18 @@
   .lp-reveal {
     opacity: 1;
     transform: none;
+  }
+
+  /* The entrance runs only once the reveal action has marked a block visible. Before that
+     (no JS, or not hydrated yet) every block is plain visible: starting 25 animations at CSS
+     load, most of them off-screen, cost phones a second of style work for nothing. */
+  :global(html.rd-js) .lp-reveal:global(.is-visible) {
     animation: lp-reveal-in 480ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
     animation-delay: var(--reveal-delay, 0ms);
   }
 
-  .hero-section .lp-reveal {
+  .hero-section .lp-reveal,
+  :global(html.rd-js) .hero-section .lp-reveal:global(.is-visible) {
     animation: none;
   }
 

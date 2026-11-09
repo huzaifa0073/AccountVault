@@ -5,7 +5,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { blogPosts } from '../src/lib/redesign/landing-content.js';
+import { blogPosts } from '../src/lib/redesign/blog-content.js';
 import { guidePages } from '../src/lib/redesign/guide-pages.js';
 import { gameAccountHowTos, homeFaqs } from '../src/lib/redesign/seo-pages.js';
 import { comparePagePaths } from '../src/lib/redesign/compare-data.js';

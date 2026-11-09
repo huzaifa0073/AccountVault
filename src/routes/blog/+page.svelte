@@ -1,7 +1,7 @@
 <script>
   import Seo from '$redesign/components/Seo.svelte';
   import BlogScreen from '$redesign/screens/BlogScreen.svelte';
-  import { blogPosts } from '$redesign/landing-content.js';
+  import { blogPosts } from '$redesign/blog-content.js';
   import { itemListJsonLd } from '$lib/seo.js';
 </script>
 

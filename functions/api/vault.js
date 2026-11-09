@@ -39,9 +39,17 @@ function requestedAccountCount(body) {
   return Number.isInteger(count) && count >= 0 ? count : 0;
 }
 
+export function isBrowserExtensionOrigin(origin) {
+  return /^(chrome-extension|moz-extension):\/\/[a-z0-9-]+$/i.test(String(origin || ''));
+}
+
 function isSameOriginRequest(request) {
   const origin = request.headers.get('origin');
   if (!origin) return true;
+  // The LoginScout browser extension calls from its own origin. A web page can't
+  // send an extension Origin, and an extension only gets the SameSite session
+  // cookie when it has host access to this site, which already lets it act here.
+  if (isBrowserExtensionOrigin(origin)) return true;
   try {
     const requestUrl = new URL(request.url);
     if (origin === requestUrl.origin) return true;

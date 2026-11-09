@@ -41,6 +41,8 @@
   import { isAndroidApp } from '../../../app/android-app-mode.js';
 
   export let open = false;
+  /** Text handed in from the welcome screen's paste box; sent as the first turn, then cleared. */
+  export let prefill = '';
 
   const vault = getVaultContext();
   const { state } = vault;
@@ -125,6 +127,13 @@
   onDestroy(stopWatch);
 
   $: if (open && !messages.length) resetThread();
+
+  $: if (open && prefill) {
+    const handed = prefill;
+    prefill = '';
+    input = handed;
+    setTimeout(handleSubmit, 0);
+  }
 
   async function handleSubmit() {
     const text = input.trim();
@@ -590,14 +599,25 @@
     open = false;
   }
 
+  /** Chips offered after "Set up a new account". Typing any other name works too. */
+  const NEW_ACCOUNT_PLATFORMS = ['Roblox', 'Discord', 'Steam', 'Fortnite', 'Epic Games', 'Minecraft', 'Xbox', 'PlayStation', 'Valorant', 'Twitch'];
+
   async function useQuick(kind) {
-    input = kind === 'save' ? COPY.quickSaveTemplate : kind === 'batch' ? COPY.quickBatchTemplate : COPY.quickCreatePrompt;
+    if (kind === 'create') {
+      push('assistant', { kind: 'platforms', text: COPY.quickCreateAsk });
+      return;
+    }
+    say(kind === 'batch' ? COPY.quickBatchNote : COPY.quickSaveNote);
+    input = '';
     await tick();
     resizeInput();
     inputEl?.focus();
-    const lineEnd = input.indexOf('\n');
-    const caret = kind === 'create' || lineEnd === -1 ? input.length : kind === 'batch' ? input.indexOf('\n', lineEnd + 1) : lineEnd;
-    inputEl?.setSelectionRange?.(caret, caret);
+  }
+
+  async function pickPlatform(name) {
+    input = `I need a new ${name} account`;
+    await tick();
+    handleSubmit();
   }
 
   function resizeInput() {
@@ -652,7 +672,7 @@
         </div>
       </header>
 
-      <div class="aa-thread" bind:this={listEl} data-private="true">
+      <div class="aa-thread" class:aa-fresh={fresh} bind:this={listEl} data-private="true">
         {#each messages as message, index (message.id)}
           {#if message.kind === 'draft'}
             {@const card = drafts[message.draftId]}
@@ -701,6 +721,16 @@
                 on:trial={startTrial}
                 on:verify={handleVerify}
               />
+            </div>
+          {:else if message.kind === 'platforms'}
+            <div class="aa-row">
+              <span class="aa-avatar" aria-hidden="true"><IconSparkles size={13} stroke={2} /></span>
+              <div class="aa-bubble assistant"><p>{message.text}</p></div>
+            </div>
+            <div class="aa-quick" role="group" aria-label="Pick a platform">
+              {#each NEW_ACCOUNT_PLATFORMS as name (name)}
+                <button type="button" disabled={busy} on:click={() => pickPlatform(name)}>{name}</button>
+              {/each}
             </div>
           {:else}
             <div class="aa-row" class:user={message.role === 'user'}>
@@ -757,6 +787,7 @@
         <p class="aa-foot" id="account-assistant-help">
           <IconLock size={12} stroke={2} />
           <span>{COPY.privacyFootnote}</span>
+          <span class="aa-keys">{COPY.composerKeys}</span>
           <span class="sr-only">{COPY.composerHelp}</span>
         </p>
       </form>
@@ -838,6 +869,8 @@
     padding: 18px 18px 22px;
     scroll-behavior: smooth;
   }
+  /* A new chat has one greeting and three chips: sit them in the middle, not stranded at the top. */
+  .aa-thread.aa-fresh { justify-content: center; }
   .aa-row { display: flex; align-items: flex-end; gap: 8px; }
   .aa-row.user { justify-content: flex-end; }
   .aa-avatar {
@@ -963,11 +996,15 @@
   .aa-foot {
     display: flex;
     align-items: center;
-    justify-content: center;
     gap: 6px;
-    margin: 8px 0 0;
+    margin: 8px 2px 0;
     color: var(--color-mute);
     font-size: 11.5px;
+  }
+  .aa-keys { margin-left: auto; white-space: nowrap; opacity: 0.8; }
+  @media (hover: none), (max-width: 900px) {
+    .aa-foot { justify-content: center; }
+    .aa-keys { display: none; }
   }
   @keyframes aa-panel-in {
     from { opacity: 0; transform: translateX(18px); }
