@@ -41,7 +41,10 @@
   import { backLayer } from '../back-layers.js';
   import {
     IconArrowsSort,
+    IconChevronDown,
     IconClock,
+    IconLayoutGrid,
+    IconList,
     IconPlus,
     IconSearch,
     IconSortAscendingLetters,
@@ -395,6 +398,20 @@
     libraryLayout.set(value);
   }
 
+  /** @type {{ focus: () => void } | undefined} */
+  let desktopSearch;
+
+  /** "/" jumps to search on desktop, like the hint inside the field says. */
+  function handleShortcut(event) {
+    if (event.key !== '/' || event.defaultPrevented) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (!isDesktop || assistantOpen || paywallOpen || importOpen || deleteTarget) return;
+    const target = /** @type {HTMLElement | null} */ (event.target);
+    if (target?.closest?.('input, textarea, select, [contenteditable=""], [contenteditable="true"]')) return;
+    event.preventDefault();
+    desktopSearch?.focus();
+  }
+
   function chooseSort(id) {
     vault.chooseSortMode(id);
     sortMenuOpen = false;
@@ -491,6 +508,8 @@
   }
 </script>
 
+<svelte:window on:keydown={handleShortcut} />
+
 <AppShell
   {nav}
   {categories}
@@ -578,31 +597,34 @@
   </header>
 
   <header
-    class="relative z-30 flex max-lg:hidden flex-wrap items-center justify-between gap-3 border-b border-[var(--color-line)] bg-[color-mix(in_oklab,var(--color-paper)_35%,transparent)] px-5 py-4 backdrop-blur-md"
+    class="relative z-30 flex max-lg:hidden items-center justify-between gap-4 border-b border-[var(--color-line)] bg-[color-mix(in_oklab,var(--color-paper)_35%,transparent)] px-5 py-4 backdrop-blur-md"
   >
-    <div class="flex min-w-0 items-center gap-2">
-      <div class="min-w-0">
+    <!-- One row: the title truncates first, then the search field shrinks. -->
+    <div class="flex min-w-[140px] shrink items-center gap-2 overflow-hidden">
+      <div class="min-w-0 flex-1">
         <h1 class="truncate text-[20px] font-semibold tracking-[-0.03em] text-ink">{heading}</h1>
         <p class="truncate text-[13px] text-mute">{countLabel}</p>
       </div>
     </div>
 
-    <div class="flex flex-wrap items-center gap-2">
-      <div class="w-[220px]">
-        <SearchInput bind:value={$search} shortcut="/" />
+    <div class="flex flex-auto items-center justify-end gap-2 [&>*:not(:first-child)]:shrink-0">
+      <div class="min-w-[160px] max-w-[320px] flex-1">
+        <SearchInput bind:this={desktopSearch} bind:value={$search} size="sm" shortcut="/" />
       </div>
 
       <Menu bind:open={sortMenuOpen} align="end" width="w-[210px]">
         <svelte:fragment slot="trigger">
           <button
             type="button"
-            class="flex h-11 items-center gap-2 rounded-full border border-[var(--color-line)] bg-[var(--color-paper)] px-4 text-[13px] text-ink transition-colors duration-150 hover:bg-[var(--color-paper-3)]"
+            class="flex h-9 items-center gap-1.5 rounded-[var(--radius-md)] px-2.5 text-[13px] text-mute transition-colors duration-150 hover:bg-[var(--color-paper-3)] hover:text-ink aria-expanded:bg-[var(--color-paper-3)] aria-expanded:text-ink"
+            aria-label="Sort: {sortLabel}"
             aria-haspopup="menu"
             aria-expanded={sortMenuOpen}
             on:click={() => (sortMenuOpen = !sortMenuOpen)}
           >
-            <IconArrowsSort size={16} stroke={1.7} />
-            <span class="max-sm:hidden">{sortLabel}</span>
+            <IconArrowsSort size={15} stroke={1.8} />
+            <span class="max-[1359px]:sr-only">{sortLabel}</span>
+            <IconChevronDown size={14} stroke={1.8} class="opacity-70" />
           </button>
         </svelte:fragment>
 
@@ -619,20 +641,23 @@
 
       <Segmented
         value={layout}
+        size="sm"
         options={[
-          { id: 'grid', label: 'Grid' },
-          { id: 'list', label: 'List' }
+          { id: 'grid', label: 'Grid view', icon: IconLayoutGrid },
+          { id: 'list', label: 'List view', icon: IconList }
         ]}
         on:change={(e) => setLayout(e.detail)}
       />
 
-      <Button variant="secondary" on:click={() => (assistantOpen = true)}>
+      <span class="mx-1 h-5 w-px bg-[var(--color-line)]" aria-hidden="true"></span>
+
+      <Button variant="ghost" size="sm" on:click={() => (assistantOpen = true)}>
         <IconSparkles size={16} stroke={1.8} />
-        <span class="max-sm:hidden">{ASSISTANT_COPY.title}</span>
+        <span class="max-[1359px]:sr-only">{ASSISTANT_COPY.title}</span>
       </Button>
 
-      <Button on:click={openAdd} disabled={saveBusy}>
-        <IconPlus size={16} stroke={1.9} />
+      <Button on:click={openAdd} size="sm" disabled={saveBusy}>
+        <IconPlus size={16} stroke={2} />
         Add account
       </Button>
     </div>
