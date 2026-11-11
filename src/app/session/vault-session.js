@@ -112,6 +112,9 @@ export function bindableField(store, key) {
  * Vault auth/sync orchestration.
  * @param {{ onUnlocked?: () => void, onResumeOnboarding?: () => void, onLocked?: () => void, hasPendingEdits?: () => boolean, onAccountLimit?: (error: Error) => void }} hooks
  */
+/** How long sign-out waits for a save or merge that is still running. */
+const SIGN_OUT_SAVE_WAIT_MS = 5000;
+
 export function createVaultSession(hooks = {}) {
   const accounts = writable([]);
   const profile = writable(blankProfile());
@@ -954,6 +957,11 @@ export function createVaultSession(hooks = {}) {
    */
   async function signOutGoogle({ all = false } = {}) {
     const signedOutEmail = snapshot().accessEmail;
+    // A save or merge still running finishes while the session is valid (at most a few seconds).
+    await Promise.race([
+      flushPendingAccountSave().catch(() => {}),
+      new Promise((resolve) => setTimeout(resolve, SIGN_OUT_SAVE_WAIT_MS))
+    ]);
     try {
       const response = await fetch('/api/auth/logout', {
         method: 'POST',
@@ -989,6 +997,14 @@ export function createVaultSession(hooks = {}) {
     const { vaultKey, vaultSalt, accessEmail, isUnlocked } = snapshot();
     if (!vaultKey || !isUnlocked) return;
     const existing = localStorage.getItem(STORAGE_KEY);
+    const owner = (localStorage.getItem(USERNAME_KEY) ?? '').trim().toLowerCase();
+    // Another tab wiped this device's copy or opened another vault (account deleted, signed out,
+    // account switched). Writing this tab's copy back would undo that, so the tab locks instead.
+    if (!existing || owner !== normalizedCloudUsername()) {
+      lockVault();
+      patch({ authError: 'This vault was closed in another tab. Open it again to continue.' });
+      return false;
+    }
     // A PIN vault's key belongs to one salt: use that one, never whatever another tab left in the
     // local copy (an imported backup made with another PIN would lock the vault for good).
     const salt = saltOverride ?? (!accessEmail && vaultSalt ? vaultSalt : base64ToBytes(JSON.parse(existing).salt));
@@ -1175,10 +1191,18 @@ export function createVaultSession(hooks = {}) {
       return { ok: false, message: 'Choose a different new PIN.' };
     }
 
-    // A lock while the keys are derived empties the screen; saving that under the new PIN would
-    // wipe the vault, so the change stops instead.
+    // In the write queue: a save still encrypting with the old key lands first, and saves queued
+    // meanwhile use the new key. Otherwise an old-PIN copy could land under the new PIN for good.
+    // The lock count is taken now, so a lock while it waits its turn also stops it.
     const generation = lockGeneration;
+    return enqueueVaultWork(() => changePinNow(username, currentPinCode, newPinCode, generation));
+  }
+
+  async function changePinNow(username, currentPinCode, newPinCode, generation) {
+    // A lock while it waits or while the keys are derived empties the screen; saving that under the
+    // new PIN would wipe the vault, so the change stops instead.
     const locked = { ok: false, message: 'The vault locked before the PIN changed, so nothing changed.' };
+    if (generation !== lockGeneration) return locked;
     try {
       const stored = JSON.parse(localStorage.getItem(STORAGE_KEY));
       const oldSalt = base64ToBytes(stored.salt);
@@ -1206,8 +1230,15 @@ export function createVaultSession(hooks = {}) {
 
       localStorage.setItem(STORAGE_KEY, JSON.stringify(encrypted));
       clearPendingCloudSync();
-      // Locked while the change was saving: it is done, but the locked session stays locked.
-      if (generation !== lockGeneration) return { ok: true, message: 'PIN changed and vault re-encrypted.' };
+      // Locked while the change was saving: it is done. If the vault was opened again meanwhile with
+      // the old PIN, that key no longer matches the cloud, so it locks for the new PIN.
+      if (generation !== lockGeneration) {
+        if (snapshot().isUnlocked) {
+          lockVault();
+          patch({ authError: 'Your PIN was changed. Unlock with the new PIN.' });
+        }
+        return { ok: true, message: 'PIN changed and vault re-encrypted.' };
+      }
       patch({
         vaultKey: nextVaultKey,
         vaultSalt: newSalt,

@@ -15,7 +15,7 @@
 -- 0004 makes exactly the tables the code makes" in tests/connector-flow.test.mjs
 -- checks it.
 --
--- This is schema version 3. A database made by an earlier build of the connector
+-- This is schema version 4. A database made by an earlier build of the connector
 -- (missing columns) is upgraded by the runtime on its first connector request.
 -- On such a database this file either fails as a whole (wrangler runs it as one
 -- batch, so nothing is applied) or leaves the recorded version as it was; either
@@ -122,4 +122,4 @@ CREATE TABLE IF NOT EXISTS schema_meta (
 );
 
 INSERT OR IGNORE INTO schema_meta (key, value) VALUES
-  ('ai-connector', '3');
+  ('ai-connector', '4');

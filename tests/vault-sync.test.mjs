@@ -636,3 +636,123 @@ test('a full plan at the unlock save keeps the vault open with its key', async (
     restore();
   }
 });
+
+/** Records each request as `<action or path>:start` and `:end`; restore() puts fetch back. */
+function logRequests() {
+  const order = [];
+  const serverFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    const name = JSON.parse(init.body || '{}').action || String(url);
+    order.push(`${name}:start`);
+    try {
+      return await serverFetch(url, init);
+    } finally {
+      order.push(`${name}:end`);
+    }
+  };
+  return { order, restore: () => (globalThis.fetch = serverFetch) };
+}
+
+test("a tab whose device copy was wiped by another tab locks instead of writing it back", async () => {
+  await pinServer({ accounts: [login('A')], profile: {} });
+  const tab = await openPinTab();
+  // Another tab deleted the account (or signed out) and wiped this browser's copy.
+  localStorage.removeItem('account-vault.encrypted.v1');
+  localStorage.removeItem('account-vault.username.v1');
+  const { order, restore } = logRequests();
+  try {
+    await tab.saveAccounts(val(tab.accounts).map((a) => ({ ...a, favorite: true, updatedAt: now() })));
+  } finally {
+    restore();
+  }
+  assert.equal(localStorage.getItem('account-vault.encrypted.v1'), null, 'nothing was written back');
+  assert.deepEqual(order, [], 'nothing was sent');
+  assert.equal(val(tab.session).isUnlocked, false);
+  assert.match(val(tab.session).authError, /closed in another tab/);
+});
+
+test('a signed-in vault keeps saving when the stored email differs only in case', async () => {
+  localStorage.clear();
+  sessionStorage.clear();
+  const server = await makeServer({ accounts: [login('A')], profile: {} });
+  const tab = await openTab();
+  // The sign-in check stores the email as the server spells it.
+  localStorage.setItem('account-vault.username.v1', 'User@Example.com');
+  await tab.saveAccounts(val(tab.accounts).map((a) => ({ ...a, favorite: true, updatedAt: now() })));
+  await tick();
+  assert.equal(val(tab.session).isUnlocked, true);
+  assert.equal((await server.read()).accounts[0].favorite, true);
+});
+
+test('a tab opened again with the old PIN while the PIN change was saving locks for the new PIN', async () => {
+  await pinServer({ accounts: [login('A')], profile: {} });
+  const tab = await openPinTab();
+  let release;
+  let arrived;
+  const held = new Promise((resolve) => (release = resolve));
+  const reached = new Promise((resolve) => (arrived = resolve));
+  const restore = tapFetch(async (body) => {
+    if (body.action !== 'changePin') return undefined;
+    arrived();
+    await held;
+    return new Response(JSON.stringify({ ok: true, revision: 'r-new' }), { status: 200, headers: { 'content-type': 'application/json' } });
+  });
+  try {
+    const changing = tab.changePin({ currentPinCode: '1234', newPinCode: '5678', confirmNewPinCode: '5678' });
+    await reached;
+    tab.lockVault();
+    await tab.unlockVault('1234');
+    assert.equal(val(tab.session).isUnlocked, true);
+    release();
+    assert.equal((await changing).ok, true);
+  } finally {
+    restore();
+  }
+  assert.equal(val(tab.session).isUnlocked, false, 'the old key no longer matches the cloud');
+  assert.match(val(tab.session).authError, /new PIN/);
+});
+
+test('signing out waits for a save that is still running', async () => {
+  localStorage.clear();
+  sessionStorage.clear();
+  const server = await makeServer({ accounts: [login('A')], profile: {} });
+  const tab = await openTab();
+  const gate = server.hold('save');
+  const { order, restore } = logRequests();
+  try {
+    const save = tab.saveAccounts(val(tab.accounts).map((a) => ({ ...a, favorite: true, updatedAt: now() })));
+    await gate.arrived;
+    const signingOut = tab.signOutGoogle();
+    await wait(50);
+    gate.release();
+    await save;
+    await signingOut;
+  } finally {
+    restore();
+  }
+  const saveEnd = order.indexOf('save:end');
+  const logoutStart = order.indexOf('/api/auth/logout:start');
+  assert.ok(saveEnd !== -1 && logoutStart > saveEnd, `the save finished first: ${order.join(', ')}`);
+  assert.equal((await server.read()).accounts[0].favorite, true);
+});
+
+test('a PIN change waits for a save that is still running', async () => {
+  const server = await pinServer({ accounts: [login('A')], profile: {} });
+  const tab = await openPinTab();
+  const gate = server.hold('save');
+  const { order, restore } = logRequests();
+  try {
+    const save = tab.saveAccounts(val(tab.accounts).map((a) => ({ ...a, favorite: true, updatedAt: now() })));
+    await gate.arrived;
+    const changing = tab.changePin({ currentPinCode: '1234', newPinCode: '5678', confirmNewPinCode: '5678' });
+    await wait(1000); // longer than deriving the keys, so an unqueued change would already be sent
+    gate.release();
+    await save;
+    await changing;
+  } finally {
+    restore();
+  }
+  const saveEnd = order.indexOf('save:end');
+  const changeStart = order.indexOf('changePin:start');
+  assert.ok(saveEnd !== -1 && changeStart > saveEnd, `the save finished first: ${order.join(', ')}`);
+});

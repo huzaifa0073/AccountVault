@@ -528,8 +528,8 @@ test('migration 0004 makes exactly the tables the code makes, at the same versio
   const runtime = makeEnv();
   await ensureConnectorTables(runtime);
   assert.deepEqual(connectorSchema(migrated.DB.raw), connectorSchema(runtime.DB.raw));
-  assert.equal(schemaVersion(migrated), '3');
-  assert.equal(schemaVersion(runtime), '3');
+  assert.equal(schemaVersion(migrated), '4');
+  assert.equal(schemaVersion(runtime), '4');
 });
 
 test('connecting, refreshing and signing out work on a database set up by migration 0004', async (t) => {
@@ -584,7 +584,7 @@ test('a version 1 database is upgraded in place, and its sign-ins keep working',
   assert.equal((await listTools(env, old['g-chatgpt'].access)).status, 200);
   const columns = env.DB.raw.prepare('PRAGMA table_info(oauth_tokens)').all().map((column) => column.name);
   assert.ok(columns.includes('family_id') && columns.includes('reused'));
-  assert.equal(schemaVersion(env), '3');
+  assert.equal(schemaVersion(env), '4');
 
   // Signing Claude out leaves ChatGPT connected, and ChatGPT's old refresh token still works.
   assert.equal((await revoke(env, { token: old['g-claude'].refresh, client_id: CLAUDE_WEB })).status, 200);
@@ -601,7 +601,7 @@ test('an old token table with no version row is upgraded too', async () => {
   await ensureConnectorTables(env);
   const columns = env.DB.raw.prepare('PRAGMA table_info(oauth_tokens)').all().map((column) => column.name);
   assert.ok(columns.includes('family_id') && columns.includes('reused'));
-  assert.equal(schemaVersion(env), '3');
+  assert.equal(schemaVersion(env), '4');
 });
 
 test('VS Code is recognized by the website that publishes its document', async (t) => {
@@ -749,7 +749,7 @@ test('a database made by the first connector build is repaired, not just marked 
     settings.apps.map((app) => [app.client_name, app.trusted]),
     [['Claude', true]]
   );
-  assert.equal(schemaVersion(env), '3');
+  assert.equal(schemaVersion(env), '4');
 });
 
 test('an upgrade cut short by a database error is not recorded, and the next request finishes it', async () => {
@@ -765,11 +765,11 @@ test('an upgrade cut short by a database error is not recorded, and the next req
     return prepare(sql);
   };
   await assert.rejects(ensureConnectorTables(env), /Network connection lost/);
-  assert.notEqual(schemaVersion(env), '3');
+  assert.notEqual(schemaVersion(env), '4');
   await ensureConnectorTables(env);
   const columns = env.DB.raw.prepare('PRAGMA table_info(oauth_tokens)').all().map((column) => column.name);
   assert.ok(columns.includes('reused'));
-  assert.equal(schemaVersion(env), '3');
+  assert.equal(schemaVersion(env), '4');
 });
 
 test('the limits hold for any 60 minutes, and a late cancel never adds a slot', async (t) => {

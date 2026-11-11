@@ -40,10 +40,11 @@ const ACTIVITY_KEEP = 300;
 const HOUR_MS = 60 * 60 * 1000;
 
 /**
+ * 4: index connector_app_limits(user_id).
  * 3: rolling-hour limits (connector_app_limits), and the upgrade repairs every earlier layout.
  * 2: oauth_tokens gained family_id and reused. Older databases are upgraded in place below.
  */
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 
 /** Columns that tables made by earlier builds of the connector may lack. */
 const ADDED_COLUMNS = [
