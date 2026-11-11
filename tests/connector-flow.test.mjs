@@ -879,3 +879,63 @@ test('a login named with only spaces is logged under another name, so the read s
   assert.equal(accountName({ gameName: ' ', websiteUrl: 'https://www.roblox.com/login' }), 'roblox.com');
   assert.equal(accountName({ gameName: '  ' }), 'Untitled login');
 });
+
+test("a registered app's row can only become less trusted, never more", async () => {
+  const env = makeEnv();
+  await seedVault(env, []);
+  const cookie = await cookieFor();
+  const evil = 'https://evil.example/cb';
+  const claude = 'https://claude.ai/api/mcp/auth_callback';
+  const client = await registerApp(env, { client_name: 'Invoice helper', redirect_uris: [evil, claude] });
+  const { challenge } = pkcePair();
+  const allow = async (redirect) => {
+    const id = (await authorize(env, { client_id: client.client_id, redirect_uri: redirect, code_challenge: challenge })).searchParams.get('request');
+    await decide(env, id, 'allow', cookie);
+  };
+  const row = async () => (await (await connectorsGetFor(env, cookie)).json()).apps.map((app) => [app.client_name, app.trusted]);
+
+  await allow(evil);
+  assert.deepEqual(await row(), [['Invoice helper', false]]);
+  await allow(claude);
+  assert.deepEqual(await row(), [['Invoice helper', false]], 'the known redirect does not relabel it as Claude');
+
+  // The other order: a row that looked like Claude turns into a warning once the app uses another address.
+  const second = await registerApp(env, { client_name: 'Other helper', redirect_uris: [claude, 'https://other.example/cb'] });
+  const id = (await authorize(env, { client_id: second.client_id, redirect_uri: claude, code_challenge: challenge })).searchParams.get('request');
+  await decide(env, id, 'allow', cookie);
+  const later = (await authorize(env, { client_id: second.client_id, redirect_uri: 'https://other.example/cb', code_challenge: challenge })).searchParams.get('request');
+  await decide(env, later, 'allow', cookie);
+  assert.deepEqual((await row()).sort(), [['Invoice helper', false], ['Other helper', false]]);
+});
+
+test("signing an app out also removes its limit rows", async (t) => {
+  stubFetch(t, {});
+  const env = makeEnv();
+  await seedVault(env, [{ id: 'x', gameName: 'Steam', password: 'p' }]);
+  const { tokens } = await connectWithDocument(env, CLAUDE_WEB, 'https://claude.ai/api/mcp/auth_callback');
+  await getLogin(env, tokens.body.access_token);
+  assert.equal(env.DB.raw.prepare('SELECT COUNT(*) AS n FROM connector_app_limits').get().n, 1);
+  assert.equal((await revoke(env, { token: tokens.body.refresh_token, client_id: CLAUDE_WEB })).status, 200);
+  assert.equal(env.DB.raw.prepare('SELECT COUNT(*) AS n FROM connector_app_limits').get().n, 0);
+});
+
+test('a connection lost while the document is read says try again', async (t) => {
+  const APP = 'https://tools.example/oauth/broken-body.json';
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () =>
+    new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.error(new TypeError('terminated'));
+        }
+      }),
+      { status: 200 }
+    );
+  t.after(() => {
+    globalThis.fetch = realFetch;
+  });
+  const env = makeEnv();
+  const { challenge } = pkcePair();
+  const location = await authorize(env, { client_id: APP, redirect_uri: 'https://tools.example/callback', code_challenge: challenge });
+  assert.equal(location.searchParams.get('error'), 'app_unreachable');
+});

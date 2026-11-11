@@ -54,6 +54,8 @@ import { normalizeDeviceAccounts } from './device-accounts.js';
 function createInitialSession() {
   return {
     vaultKey: null,
+    /** The salt a PIN vault's key was derived from (null for signed-in vaults). */
+    vaultSalt: null,
     vaultMode: 'setup',
     pinCode: '',
     confirmPinCode: '',
@@ -238,17 +240,18 @@ export function createVaultSession(hooks = {}) {
   }
 
   /**
-   * A login the restore brought back counts as edited at the import, so a device or tab that still
-   * holds its old deletion record keeps it too (a login edited after its delete stays).
+   * A login the restore brought back is marked restored at the import, so a device or tab that still
+   * holds its old deletion record keeps it too. Its updatedAt stays, so a real edit made elsewhere
+   * still wins over the backup's older copy.
    */
   function markRevived(merged, revived) {
     if (!revived.size) return merged;
-    const importedAt = new Date(restoring.importedAt).toISOString();
+    const restoredAt = new Date(restoring.importedAt).toISOString();
     return {
       ...merged,
       accounts: merged.accounts.map((account) =>
-        revived.has(account.id) && new Date(account.updatedAt).getTime() < restoring.importedAt
-          ? { ...account, updatedAt: importedAt }
+        revived.has(account.id) && !(Date.parse(account.restoredAt || '') >= restoring.importedAt)
+          ? { ...account, restoredAt }
           : account
       )
     };
@@ -481,7 +484,7 @@ export function createVaultSession(hooks = {}) {
     try {
       const salt = crypto.getRandomValues(new Uint8Array(16));
       const vaultKey = await deriveVaultKey(pinCode, salt);
-      patch({ vaultKey });
+      patch({ vaultKey, vaultSalt: salt });
       const initialAccounts = getLegacyAccounts(normalizeAccount) ?? [];
       const initialProfile = normalizeProfile({
         displayName: accessProfileName || displayNameFromIdentity(username)
@@ -656,6 +659,7 @@ export function createVaultSession(hooks = {}) {
       localStorage.setItem(USERNAME_KEY, username);
       patch({
         vaultKey,
+        vaultSalt: base64ToBytes(stored.salt),
         cloudUsername: username,
         cloudAuthHash: authHash,
         cloudRevision,
@@ -674,8 +678,11 @@ export function createVaultSession(hooks = {}) {
       });
       hooks.onUnlocked?.();
       if (loadedFromCloud && localNeedsCloudMerge) {
-        // Through the write queue, so a save made right after unlocking waits for this one.
-        await enqueueVaultWork(() => syncCloudVault(stored, nextAccounts.length, decryptedVault));
+        // Through the write queue, so a save made right after unlocking waits for this one. A full
+        // plan is reported by syncCloudVault itself: the vault stays open and the copy stays pending.
+        await enqueueVaultWork(() => syncCloudVault(stored, nextAccounts.length, decryptedVault)).catch((error) => {
+          if (!isAccountLimitError(error)) throw error;
+        });
       }
     } catch (error) {
       patch({
@@ -715,6 +722,7 @@ export function createVaultSession(hooks = {}) {
       googleVaultKeyPromise: null,
       pendingGoogleMigration: null,
       vaultKey: null,
+      vaultSalt: null,
       isUnlocked: false
     });
     hooks.onLocked?.();
@@ -978,10 +986,12 @@ export function createVaultSession(hooks = {}) {
     syncCloud = true,
     nextProfile = get(profile)
   ) {
-    const { vaultKey, accessEmail, isUnlocked } = snapshot();
+    const { vaultKey, vaultSalt, accessEmail, isUnlocked } = snapshot();
     if (!vaultKey || !isUnlocked) return;
     const existing = localStorage.getItem(STORAGE_KEY);
-    const salt = saltOverride ?? base64ToBytes(JSON.parse(existing).salt);
+    // A PIN vault's key belongs to one salt: use that one, never whatever another tab left in the
+    // local copy (an imported backup made with another PIN would lock the vault for good).
+    const salt = saltOverride ?? (!accessEmail && vaultSalt ? vaultSalt : base64ToBytes(JSON.parse(existing).salt));
     const payload = currentVaultPayload(nextAccounts, nextProfile);
     const encrypted = await encryptVault(payload, vaultKey, salt, accessEmail ? 'google' : 'pin');
     localStorage.setItem(STORAGE_KEY, JSON.stringify(encrypted));
@@ -1165,6 +1175,10 @@ export function createVaultSession(hooks = {}) {
       return { ok: false, message: 'Choose a different new PIN.' };
     }
 
+    // A lock while the keys are derived empties the screen; saving that under the new PIN would
+    // wipe the vault, so the change stops instead.
+    const generation = lockGeneration;
+    const locked = { ok: false, message: 'The vault locked before the PIN changed, so nothing changed.' };
     try {
       const stored = JSON.parse(localStorage.getItem(STORAGE_KEY));
       const oldSalt = base64ToBytes(stored.salt);
@@ -1173,6 +1187,7 @@ export function createVaultSession(hooks = {}) {
 
       const newSalt = crypto.getRandomValues(new Uint8Array(16));
       const nextVaultKey = await deriveVaultKey(newPinCode, newSalt);
+      if (generation !== lockGeneration) return locked;
       const encrypted = await encryptVault(currentVaultPayload(), nextVaultKey, newSalt);
       const { cloudAuthHash } = snapshot();
       const oldAuthHash =
@@ -1180,6 +1195,7 @@ export function createVaultSession(hooks = {}) {
         sessionStorage.getItem(SESSION_AUTH_KEY) ||
         (await authHashFor(username, currentPinCode));
       const newAuthHash = await authHashFor(username, newPinCode);
+      if (generation !== lockGeneration) return locked;
 
       const pinChange = await vaultApi('changePin', {
         username,
@@ -1188,14 +1204,17 @@ export function createVaultSession(hooks = {}) {
         vault: encrypted
       });
 
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(encrypted));
+      clearPendingCloudSync();
+      // Locked while the change was saving: it is done, but the locked session stays locked.
+      if (generation !== lockGeneration) return { ok: true, message: 'PIN changed and vault re-encrypted.' };
       patch({
         vaultKey: nextVaultKey,
+        vaultSalt: newSalt,
         cloudAuthHash: newAuthHash,
         cloudRevision: pinChange.revision ?? '',
         syncStatus: 'PIN updated.'
       });
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(encrypted));
-      clearPendingCloudSync();
       finishRestore();
       sessionStorage.setItem(SESSION_PIN_KEY, newPinCode);
       sessionStorage.setItem(SESSION_AUTH_KEY, newAuthHash);
@@ -1250,12 +1269,24 @@ export function createVaultSession(hooks = {}) {
         base64ToBytes(latestVault.salt),
         accessEmail ? 'google' : 'pin'
       );
-      if (generation !== lockGeneration) return false;
+      if (generation !== lockGeneration) {
+        // Locked meanwhile. The merge was made from the screen before the lock, so it is still
+        // saved, but nothing in this session or on this device changes.
+        await vaultApi('save', {
+          username,
+          authHash,
+          vault: mergedEncrypted,
+          accountCount: nextAccounts.length,
+          baseRevision: latestRevision ?? ''
+        }).catch(() => {});
+        return false;
+      }
 
       localStorage.setItem(STORAGE_KEY, JSON.stringify(mergedEncrypted));
       markPendingCloudSync(mergedEncrypted, username);
       patch({
         vaultKey: latestKey,
+        vaultSalt: accessEmail ? null : base64ToBytes(latestVault.salt),
         cloudRevision: latestRevision ?? ''
       });
 
@@ -1433,6 +1464,7 @@ export function createVaultSession(hooks = {}) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(cloudVault.vault));
       patch({
         vaultKey: refreshedKey,
+        vaultSalt: accessEmail ? null : base64ToBytes(cloudVault.vault.salt),
         cloudRevision: cloudVault.revision ?? '',
         syncStatus: 'Updated from cloud.'
       });

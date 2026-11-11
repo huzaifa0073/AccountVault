@@ -17,8 +17,9 @@
 --
 -- This is schema version 3. A database made by an earlier build of the connector
 -- (missing columns) is upgraded by the runtime on its first connector request.
--- On such a database this file fails as a whole and nothing is applied (wrangler
--- runs it as one batch); after the runtime upgrade it runs cleanly.
+-- On such a database this file either fails as a whole (wrangler runs it as one
+-- batch, so nothing is applied) or leaves the recorded version as it was; either
+-- way the runtime upgrade then completes it, and after that the file runs cleanly.
 
 -- One row per AI app that identifies itself with a client metadata document (CIMD).
 -- Apps that use dynamic registration need no row: their registration is signed into the client_id.
@@ -113,6 +114,7 @@ CREATE TABLE IF NOT EXISTS connector_app_limits (
   user_id TEXT NOT NULL,
   stamps TEXT NOT NULL
 );
+CREATE INDEX IF NOT EXISTS connector_app_limits_user ON connector_app_limits(user_id);
 
 CREATE TABLE IF NOT EXISTS schema_meta (
   key TEXT PRIMARY KEY,

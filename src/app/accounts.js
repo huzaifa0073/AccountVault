@@ -80,6 +80,8 @@ export function normalizeAccount(account) {
     favorite: Boolean(account.favorite),
     createdAt: account.createdAt ?? account.updatedAt ?? new Date().toISOString(),
     updatedAt: account.updatedAt ?? account.createdAt ?? new Date().toISOString(),
+    // Set when a restored backup brought this login back (see withoutDeleted).
+    ...(account.restoredAt ? { restoredAt: String(account.restoredAt) } : {}),
     id: account.id ?? crypto.randomUUID()
   };
 }
@@ -101,13 +103,29 @@ export function normalizeDeleted(value) {
     .map(([id, at]) => ({ id, at: new Date(at).toISOString() }));
 }
 
-/** A login stays deleted unless it was edited after it was deleted. */
+/**
+ * A login stays deleted unless it was edited, or restored from a backup, after it was deleted.
+ * A restore only beats deletion records: merges still compare updatedAt, so a real edit made
+ * elsewhere wins over the backup's older copy.
+ */
 export function withoutDeleted(accounts, deleted) {
   const deletedAt = new Map(deleted.map((item) => [item.id, Date.parse(item.at)]));
   return accounts.filter((account) => {
     const at = deletedAt.get(account.id);
-    return at === undefined || new Date(account.updatedAt).getTime() > at;
+    if (at === undefined) return true;
+    const changedAt = Math.max(new Date(account.updatedAt).getTime() || 0, Date.parse(account.restoredAt || '') || 0);
+    return changedAt > at;
   });
+}
+
+/** The later restore time of two copies of a login, if either has one. */
+function laterRestore(a, b) {
+  const restoredAt = (account) => Date.parse(account?.restoredAt || '') || 0;
+  return (restoredAt(a) >= restoredAt(b) ? a : b)?.restoredAt || '';
+}
+
+function withRestore(account, restoredAt) {
+  return restoredAt && account.restoredAt !== restoredAt ? { ...account, restoredAt } : account;
 }
 
 export function normalizeVaultPayload(value) {
@@ -126,7 +144,7 @@ export function normalizeVaultPayload(value) {
   };
 }
 
-const UNMERGED_FIELDS = new Set(['id', 'updatedAt']);
+const UNMERGED_FIELDS = new Set(['id', 'updatedAt', 'restoredAt']);
 
 /**
  * A login changed on both sides since `before` (the copy both last agreed on): start from the
@@ -146,9 +164,10 @@ function mergeLoginChanges(cloud, local, before) {
     merged[key] = local[key];
     changedHere = true;
   }
-  if (!changedHere) return cloud;
+  const restoredAt = laterRestore(cloud, local);
+  if (!changedHere) return withRestore(cloud, restoredAt);
   const newest = Math.max(new Date(cloud.updatedAt).getTime() || 0, new Date(local.updatedAt).getTime() || 0);
-  return { ...merged, updatedAt: new Date(newest).toISOString() };
+  return withRestore({ ...merged, updatedAt: new Date(newest).toISOString() }, restoredAt);
 }
 
 /**
@@ -168,7 +187,9 @@ export function mergeVaultPayloads(cloudVault, localVault, base = null) {
     if (current && before) {
       mergedAccounts.set(normalized.id, mergeLoginChanges(current, normalized, normalizeAccount(before)));
     } else if (!current || new Date(normalized.updatedAt).getTime() >= new Date(current.updatedAt).getTime()) {
-      mergedAccounts.set(normalized.id, normalized);
+      mergedAccounts.set(normalized.id, withRestore(normalized, laterRestore(current, normalized)));
+    } else {
+      mergedAccounts.set(normalized.id, withRestore(current, laterRestore(current, normalized)));
     }
   }
 

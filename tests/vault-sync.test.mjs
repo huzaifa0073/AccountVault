@@ -323,7 +323,9 @@ test('locking while a merge is being encrypted never saves the emptied screen', 
     merge.restore();
   }
 
-  assert.deepEqual(ids(await server.read()), ['A', 'B', 'C']);
+  const cloud = await server.read();
+  assert.deepEqual(ids(cloud), ['A', 'B', 'C']);
+  assert.equal(cloud.accounts.find((a) => a.id === 'A').favorite, true, 'the merge made before the lock is still saved');
   assert.equal(val(tab.session).isUnlocked, false);
   assert.equal(val(tab.session).vaultKey, null);
   assert.deepEqual(val(tab.accounts), []);
@@ -465,5 +467,172 @@ test("a save made right after unlocking waits for the unlock's own save", async 
     assert.equal(cloud.accounts.find((a) => a.id === 'Y').favorite, true);
   } finally {
     globalThis.fetch = serverFetch;
+  }
+});
+
+/** Separate browsers: each has its own localStorage and sessionStorage. Switch before acting as one. */
+function makeDevice() {
+  const store = () => {
+    const map = new Map();
+    return {
+      getItem: (k) => (map.has(k) ? map.get(k) : null),
+      setItem: (k, v) => map.set(k, String(v)),
+      removeItem: (k) => map.delete(k),
+      clear: () => map.clear(),
+      key: (i) => [...map.keys()][i] ?? null,
+      get length() {
+        return map.size;
+      }
+    };
+  };
+  const device = { local: store(), session: store() };
+  return () => {
+    globalThis.localStorage = device.local;
+    globalThis.sessionStorage = device.session;
+  };
+}
+
+/** Wraps the fake server's fetch to watch or change answers; restore() puts it back. */
+function tapFetch(onRequest) {
+  const serverFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    const body = JSON.parse(init.body || '{}');
+    return (await onRequest(body, () => serverFetch(url, init))) ?? serverFetch(url, init);
+  };
+  return () => (globalThis.fetch = serverFetch);
+}
+
+test('a restored login keeps a real edit made on another device before the import', async () => {
+  const laptop = makeDevice();
+  const phone = makeDevice();
+  const server = await makeServer({ accounts: [login('A'), login('X'), login('W')], profile: {} }, { pin: '1234' });
+
+  phone();
+  const phoneTab = await openPinTab();
+  laptop();
+  const laptopTab = await openPinTab();
+  const backup = localStorage.getItem('account-vault.encrypted.v1');
+  laptopTab.recordDeletion('X');
+  await laptopTab.saveAccounts(val(laptopTab.accounts).filter((a) => a.id !== 'X'));
+  await wait(5);
+
+  // The phone, offline and still showing X, changes its password.
+  phone();
+  server.setOffline(true);
+  await phoneTab.saveAccounts(val(phoneTab.accounts).map((a) => (a.id === 'X' ? { ...a, password: 'phone-new', updatedAt: now() } : a)));
+  server.setOffline(false);
+  await wait(5);
+
+  // Later the laptop restores the older backup.
+  laptop();
+  assert.equal((await laptopTab.importEncryptedBackup(new File([backup], 'backup.json'))).ok, true);
+  await laptopTab.unlockVault('1234');
+  await tick();
+  assert.deepEqual(ids(await server.read()), ['A', 'W', 'X']);
+
+  // The phone reopens online: its newer password beats the backup's older copy.
+  phone();
+  await openPinTab();
+  await tick();
+  const x = (await server.read()).accounts.find((a) => a.id === 'X');
+  assert.equal(x.password, 'phone-new');
+  assert.ok(x.restoredAt, 'still marked restored, so old deletion records do not remove it');
+});
+
+test('a deletion made before the import that syncs after the restore does not undo it', async () => {
+  const laptop = makeDevice();
+  const other = makeDevice();
+  const server = await makeServer({ accounts: [login('A'), login('X')], profile: {} }, { pin: '1234' });
+
+  other();
+  const otherTab = await openPinTab();
+  laptop();
+  const laptopTab = await openPinTab();
+  const backup = localStorage.getItem('account-vault.encrypted.v1');
+  laptopTab.recordDeletion('X');
+  await laptopTab.saveAccounts(val(laptopTab.accounts).filter((a) => a.id !== 'X'));
+  await wait(5);
+
+  // Another device, offline, deletes X too before the import.
+  other();
+  server.setOffline(true);
+  otherTab.recordDeletion('X');
+  await otherTab.saveAccounts(val(otherTab.accounts).filter((a) => a.id !== 'X'));
+  server.setOffline(false);
+  await wait(5);
+
+  laptop();
+  assert.equal((await laptopTab.importEncryptedBackup(new File([backup], 'backup.json'))).ok, true);
+  await laptopTab.unlockVault('1234');
+  await tick();
+
+  // That device's deletion reaches the cloud only now; the restore still wins.
+  other();
+  await openPinTab();
+  await tick();
+  assert.deepEqual(ids(await server.read()), ['A', 'X']);
+});
+
+test('importing a backup made with an earlier PIN in one tab cannot lock the vault through another tab', async () => {
+  const server = await pinServer({ accounts: [login('A')], profile: {} });
+  const tabB = await openPinTab();
+  const tabA = await openPinTab();
+  const salt = globalThis.crypto.getRandomValues(new Uint8Array(16));
+  const oldKey = await vaultCrypto.deriveVaultKey('1111', salt);
+  const oldBackup = JSON.stringify(await vaultCrypto.encryptVault({ accounts: [login('OLD')], profile: {} }, oldKey, salt, 'pin'));
+  assert.equal((await tabA.importEncryptedBackup(new File([oldBackup], 'old-pin-backup.json'))).ok, true);
+
+  // The other tab, still open, saves while the local copy is the old-PIN backup.
+  await tabB.saveAccounts(val(tabB.accounts).map((a) => ({ ...a, favorite: true, updatedAt: now() })));
+  await tick();
+
+  const fresh = await openPinTab();
+  assert.equal(val(fresh.session).isUnlocked, true, 'the vault still opens with its PIN');
+  assert.equal(val(fresh.accounts).find((a) => a.id === 'A').favorite, true);
+});
+
+test('locking while the PIN is being changed stops the change instead of saving an empty vault', async () => {
+  await pinServer({ accounts: [login('A'), login('B')], profile: {} });
+  const tab = await openPinTab();
+  let pinChanges = 0;
+  const restore = tapFetch((body) => {
+    if (body.action === 'changePin') pinChanges += 1;
+  });
+  try {
+    const changing = tab.changePin({ currentPinCode: '1234', newPinCode: '5678', confirmNewPinCode: '5678' });
+    tab.lockVault();
+    const result = await changing;
+    assert.equal(result.ok, false);
+    assert.equal(pinChanges, 0, 'nothing was sent');
+  } finally {
+    restore();
+  }
+  const fresh = await openPinTab();
+  assert.deepEqual(val(fresh.accounts).map((a) => a.id).sort(), ['A', 'B']);
+});
+
+test('a full plan at the unlock save keeps the vault open with its key', async () => {
+  const server = await pinServer({ accounts: [login('A')], profile: {} });
+  const tab = await openPinTab();
+  server.setOffline(true);
+  await tab.saveAccounts([...val(tab.accounts), login('N', { updatedAt: now(), createdAt: now() })]);
+  server.setOffline(false);
+
+  const restore = tapFetch(async (body) => {
+    if (body.action !== 'save') return undefined;
+    return new Response(JSON.stringify({ error: 'Your Free plan is full.', code: 'account_limit' }), {
+      status: 402,
+      headers: { 'content-type': 'application/json' }
+    });
+  });
+  try {
+    const reopened = createVaultSession({});
+    reopened.patchSession({ cloudUsername: 'bob', identityLoading: false });
+    await reopened.unlockVault('1234');
+    assert.equal(val(reopened.session).isUnlocked, true);
+    assert.ok(val(reopened.session).vaultKey, 'the key stays, so later edits are still saved');
+    assert.match(val(reopened.session).syncStatus, /plan is full/i);
+  } finally {
+    restore();
   }
 });

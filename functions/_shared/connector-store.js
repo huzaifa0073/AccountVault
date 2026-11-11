@@ -143,7 +143,8 @@ export async function ensureConnectorTables(env) {
         bucket TEXT PRIMARY KEY,
         user_id TEXT NOT NULL,
         stamps TEXT NOT NULL
-      )`)
+      )`),
+      env.DB.prepare('CREATE INDEX IF NOT EXISTS connector_app_limits_user ON connector_app_limits(user_id)')
     ]);
 
     // Earlier builds made some tables without these columns. Each ALTER runs on its own, outside a
@@ -561,8 +562,8 @@ async function fetchClientDocument(clientId) {
     const text = await readLimited(response, CLIENT_DOCUMENT_MAX_BYTES);
     return { reachable: true, doc: text ? JSON.parse(text) : null };
   } catch (error) {
-    // A body that stalls past the timeout is unreachable; one that isn't JSON is invalid.
-    return { reachable: !(error?.name === 'AbortError' || controller.signal.aborted), doc: null };
+    // A body that isn't JSON is invalid; a connection lost or timed out while reading is unreachable.
+    return { reachable: error instanceof SyntaxError, doc: null };
   } finally {
     clearTimeout(timer);
   }
@@ -579,6 +580,11 @@ const EXTRA_DOCUMENT_REDIRECTS = {
   'https://insiders.vscode.dev/oauth/client-metadata.json': ['https://vscode.dev/redirect']
 };
 
+function withExtraRedirects(clientId, redirectUris) {
+  const extra = (EXTRA_DOCUMENT_REDIRECTS[clientId] || []).filter((uri) => !redirectUris.includes(uri));
+  return extra.length ? [...redirectUris, ...extra] : redirectUris;
+}
+
 /**
  * The document must name itself (client_id equal to its URL) and list redirect URIs.
  * Clients are treated as public clients protected by PKCE: LoginScout advertises
@@ -588,13 +594,10 @@ function clientFromDocument(clientId, doc) {
   if (!doc || typeof doc !== 'object' || doc.client_id !== clientId) return null;
   const redirectUris = Array.isArray(doc.redirect_uris) ? doc.redirect_uris.map(String) : [];
   if (!redirectUris.length || redirectUris.length > 20 || !redirectUris.every(isAllowedRedirectUri)) return null;
-  for (const extra of EXTRA_DOCUMENT_REDIRECTS[clientId] || []) {
-    if (!redirectUris.includes(extra)) redirectUris.push(extra);
-  }
   return {
     client_id: clientId,
     client_name: cleanClientName(doc.client_name || new URL(clientId).hostname),
-    redirectUris,
+    redirectUris: withExtraRedirects(clientId, redirectUris),
     auth_method: 'none',
     kind: 'document'
   };
@@ -609,7 +612,13 @@ function cachedDocumentClient(row) {
     return null;
   }
   if (!Array.isArray(redirectUris) || !redirectUris.length || !redirectUris.every(isAllowedRedirectUri)) return null;
-  return { client_id: row.client_id, client_name: row.client_name, redirectUris, auth_method: 'none', kind: 'document' };
+  return {
+    client_id: row.client_id,
+    client_name: row.client_name,
+    redirectUris: withExtraRedirects(row.client_id, redirectUris),
+    auth_method: 'none',
+    kind: 'document'
+  };
 }
 
 /**
@@ -752,19 +761,27 @@ export async function approveAuthRequest(env, request, userId) {
   )
     .bind(userId, request.client_id)
     .first();
-  // An app connected before LoginScout recognized it shows its current name from now on.
+  // An app connected before LoginScout recognized it shows its current name from now on. A document
+  // app is named by its own website, so its row always follows. A registered app is named by each
+  // request's redirect, so its row may only become less trusted or keep its host: a second, known
+  // redirect must not turn an "Unrecognized app" row into a trusted one.
+  const trusted = request.trusted ? 1 : 0;
   await env.DB.prepare(
     `UPDATE connector_grants SET client_name = ?, redirect_host = ?, trusted = ?
-      WHERE id = ? AND (client_name != ? OR redirect_host != ? OR trusted != ?)`
+      WHERE id = ? AND (? = 1 OR ? = 0 OR redirect_host = ?)
+        AND (client_name != ? OR redirect_host != ? OR trusted != ?)`
   )
     .bind(
       request.client_name,
       request.app_host,
-      request.trusted ? 1 : 0,
+      trusted,
       grant.id,
+      isClientDocumentUrl(request.client_id) ? 1 : 0,
+      trusted,
+      request.app_host,
       request.client_name,
       request.app_host,
-      request.trusted ? 1 : 0
+      trusted
     )
     .run();
 
@@ -835,7 +852,7 @@ async function revokeFamily(env, userId, grantId, familyId) {
   await env.DB.prepare('DELETE FROM oauth_tokens WHERE grant_id = ? AND family_id = ? AND user_id = ?')
     .bind(grantId, familyId, userId)
     .run();
-  await env.DB.prepare(
+  const revoked = await env.DB.prepare(
     `UPDATE connector_grants SET revoked_at = ?
       WHERE id = ? AND user_id = ? AND revoked_at IS NULL
         AND NOT EXISTS (SELECT 1 FROM oauth_tokens WHERE grant_id = ?)
@@ -843,6 +860,16 @@ async function revokeFamily(env, userId, grantId, familyId) {
   )
     .bind(new Date().toISOString(), grantId, userId, grantId, grantId, Date.now())
     .run();
+  if (Number(revoked.meta?.changes ?? 0) > 0) await forgetLimits(env, userId, grantId).run();
+}
+
+/** A revoked grant's limit rows are never used again. */
+function forgetLimits(env, userId, grantId) {
+  return env.DB.prepare('DELETE FROM connector_app_limits WHERE bucket IN (?, ?) AND user_id = ?').bind(
+    `reads:${grantId}`,
+    `writes:${grantId}`,
+    userId
+  );
 }
 
 /**
@@ -955,11 +982,7 @@ export async function revokeGrant(env, userId, grantId) {
   await env.DB.batch([
     env.DB.prepare('DELETE FROM oauth_tokens WHERE grant_id = ? AND user_id = ?').bind(id, userId),
     env.DB.prepare('DELETE FROM oauth_codes WHERE grant_id = ? AND user_id = ?').bind(id, userId),
-    env.DB.prepare('DELETE FROM connector_app_limits WHERE bucket IN (?, ?) AND user_id = ?').bind(
-      `reads:${id}`,
-      `writes:${id}`,
-      userId
-    )
+    forgetLimits(env, userId, id)
   ]);
   return Number(update.meta?.changes ?? 0) > 0;
 }
