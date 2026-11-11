@@ -47,7 +47,7 @@ import { clearReferral, readReferral } from '../../lib/referral.js';
 import { forgetTrustedDevice } from '../../lib/trustedDevice.js';
 import { cachedVaultForUser, mayOpenCachedVault } from './local-vault-owner.js';
 import { clearVaultCreatedThisSession, markVaultCreatedThisSession } from './new-vault-greeting.js';
-import { wipeLocalAccountData } from './account-wipe.js';
+import { leaveLockNotice, wipeLocalAccountData } from './account-wipe.js';
 import { isAccountLimitError } from './account-limit.js';
 import { normalizeDeviceAccounts } from './device-accounts.js';
 
@@ -113,7 +113,14 @@ export function bindableField(store, key) {
  * @param {{ onUnlocked?: () => void, onResumeOnboarding?: () => void, onLocked?: () => void, hasPendingEdits?: () => boolean, onAccountLimit?: (error: Error) => void }} hooks
  */
 /** How long sign-out waits for a save or merge that is still running. */
-const SIGN_OUT_SAVE_WAIT_MS = 5000;
+const SIGN_OUT_SAVE_WAIT_MS = 3000;
+/** How long the sign-out request may take before the vault locks anyway. */
+const SIGN_OUT_REQUEST_TIMEOUT_MS = 5000;
+
+const CLOSED_ELSEWHERE = 'This vault was closed in another tab, so your last change was not saved. Open it again to continue.';
+const VAULT_GONE = 'This vault no longer exists in the cloud, so your last change was not saved.';
+const PIN_CHANGED = 'Your PIN was changed somewhere else, so your last change was not saved. Unlock with your current PIN.';
+const NOT_SAVED_YET = "Couldn't save to the cloud. Keep this tab open: your next change tries again.";
 
 export function createVaultSession(hooks = {}) {
   const accounts = writable([]);
@@ -263,6 +270,40 @@ export function createVaultSession(hooks = {}) {
   /** A save from this session reached the cloud, carrying the restore with it. */
   function finishRestore() {
     if (restoring) forgetRestore();
+  }
+
+  /** Whether this browser's device copy is this session's (another tab may have wiped it or opened another vault). */
+  function deviceCopyIsMine() {
+    const owner = (localStorage.getItem(USERNAME_KEY) ?? '').trim().toLowerCase();
+    return Boolean(localStorage.getItem(STORAGE_KEY)) && owner === normalizedCloudUsername();
+  }
+
+  /**
+   * Without the device copy, a PIN vault still saves to its own cloud vault: its requests carry its
+   * own username and PIN check. A signed-in vault can't, since the sign-in cookie may now belong to
+   * the other account, and neither can a PIN vault once an email account holds this browser, since
+   * the server then goes by that account's cookie.
+   */
+  function canSaveWithoutDeviceCopy() {
+    return !snapshot().accessEmail && !(localStorage.getItem(USERNAME_KEY) ?? '').includes('@');
+  }
+
+  /** Locks this tab and tells the sign-in page why (the app opens /login with a new session). */
+  function lockWithNotice(message) {
+    lockVault();
+    leaveLockNotice(sessionStorage, message);
+    patch({ authError: message });
+  }
+
+  /**
+   * The cloud refused this session's save for good: its vault is gone, or it no longer takes this
+   * PIN (changed somewhere else). Staying open would only pile up edits that can't be saved.
+   */
+  function refusedForGood(error, device) {
+    const { accessEmail, cloudRevision } = snapshot();
+    if (error?.status === 404 && (!device || cloudRevision)) return VAULT_GONE;
+    if (error?.status === 401 && !accessEmail && (!device || cloudRevision)) return PIN_CHANGED;
+    return '';
   }
 
   /** Someone deleted this login here: remember when, so no merge brings it back. */
@@ -957,18 +998,31 @@ export function createVaultSession(hooks = {}) {
    */
   async function signOutGoogle({ all = false } = {}) {
     const signedOutEmail = snapshot().accessEmail;
-    // A save or merge still running finishes while the session is valid (at most a few seconds).
-    await Promise.race([
-      flushPendingAccountSave().catch(() => {}),
-      new Promise((resolve) => setTimeout(resolve, SIGN_OUT_SAVE_WAIT_MS))
-    ]);
-    try {
-      const response = await fetch('/api/auth/logout', {
+    const logout = (extra = {}) =>
+      fetch('/api/auth/logout', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(all ? { scope: 'all' } : {})
+        body: JSON.stringify(all ? { scope: 'all' } : {}),
+        ...extra
       });
+    // A save or merge still running finishes while the session is valid (at most a few seconds).
+    // If the page closes meanwhile, the sign-out still goes out.
+    const signOutOnLeave = () => logout({ keepalive: true }).catch(() => {});
+    window.addEventListener?.('pagehide', signOutOnLeave);
+    try {
+      await Promise.race([
+        flushPendingAccountSave().catch(() => {}),
+        new Promise((resolve) => setTimeout(resolve, SIGN_OUT_SAVE_WAIT_MS))
+      ]);
+    } finally {
+      window.removeEventListener?.('pagehide', signOutOnLeave);
+    }
+    try {
+      // A request that never answers must not keep the vault open.
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), SIGN_OUT_REQUEST_TIMEOUT_MS);
+      const response = await logout({ signal: controller.signal }).finally(() => clearTimeout(timer));
       const data = await response.json().catch(() => ({}));
       patch({ deviceAccounts: response.ok ? normalizeDeviceAccounts(data.accounts) : all ? [] : snapshot().deviceAccounts });
     } catch {
@@ -996,23 +1050,37 @@ export function createVaultSession(hooks = {}) {
   ) {
     const { vaultKey, vaultSalt, accessEmail, isUnlocked } = snapshot();
     if (!vaultKey || !isUnlocked) return;
-    const existing = localStorage.getItem(STORAGE_KEY);
-    const owner = (localStorage.getItem(USERNAME_KEY) ?? '').trim().toLowerCase();
-    // Another tab wiped this device's copy or opened another vault (account deleted, signed out,
-    // account switched). Writing this tab's copy back would undo that, so the tab locks instead.
-    if (!existing || owner !== normalizedCloudUsername()) {
-      lockVault();
-      patch({ authError: 'This vault was closed in another tab. Open it again to continue.' });
+    // Another tab may have wiped this browser's copy (account deleted, signed out) or opened another
+    // vault. This tab never writes its copy back over that; it saves to the cloud alone, or locks.
+    let device = deviceCopyIsMine();
+    if (!device && !canSaveWithoutDeviceCopy()) {
+      lockWithNotice(CLOSED_ELSEWHERE);
       return false;
     }
     // A PIN vault's key belongs to one salt: use that one, never whatever another tab left in the
-    // local copy (an imported backup made with another PIN would lock the vault for good).
-    const salt = saltOverride ?? (!accessEmail && vaultSalt ? vaultSalt : base64ToBytes(JSON.parse(existing).salt));
+    // device copy (an imported backup made with another PIN would lock the vault for good).
+    const salt =
+      saltOverride ??
+      (!accessEmail && vaultSalt
+        ? vaultSalt
+        : device
+          ? base64ToBytes(JSON.parse(localStorage.getItem(STORAGE_KEY)).salt)
+          : null);
+    if (!salt) {
+      lockWithNotice(CLOSED_ELSEWHERE);
+      return false;
+    }
     const payload = currentVaultPayload(nextAccounts, nextProfile);
     const encrypted = await encryptVault(payload, vaultKey, salt, accessEmail ? 'google' : 'pin');
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(encrypted));
+    // Checked again: another tab may have changed the device copy during the encrypt.
+    device = deviceCopyIsMine();
+    if (!device && !canSaveWithoutDeviceCopy()) {
+      lockWithNotice(CLOSED_ELSEWHERE);
+      return false;
+    }
+    if (device) localStorage.setItem(STORAGE_KEY, JSON.stringify(encrypted));
     if (syncCloud) {
-      return syncCloudVault(encrypted, payload.accounts.length, payload);
+      return syncCloudVault(encrypted, payload.accounts.length, payload, { device });
     }
     return true;
   }
@@ -1233,10 +1301,7 @@ export function createVaultSession(hooks = {}) {
       // Locked while the change was saving: it is done. If the vault was opened again meanwhile with
       // the old PIN, that key no longer matches the cloud, so it locks for the new PIN.
       if (generation !== lockGeneration) {
-        if (snapshot().isUnlocked) {
-          lockVault();
-          patch({ authError: 'Your PIN was changed. Unlock with the new PIN.' });
-        }
+        if (snapshot().isUnlocked) lockWithNotice('Your PIN was changed. Unlock with the new PIN.');
         return { ok: true, message: 'PIN changed and vault re-encrypted.' };
       }
       patch({
@@ -1255,7 +1320,7 @@ export function createVaultSession(hooks = {}) {
     }
   }
 
-  async function resolveVaultConflict(localEncryptedVault, latestVault, latestRevision) {
+  async function resolveVaultConflict(localEncryptedVault, latestVault, latestRevision, { device = true } = {}) {
     const username = normalizedCloudUsername();
     const { accessEmail, vaultKey, cloudAuthHash } = snapshot();
     const authHash = cloudAuthHash || sessionStorage.getItem(SESSION_AUTH_KEY);
@@ -1313,8 +1378,11 @@ export function createVaultSession(hooks = {}) {
         return false;
       }
 
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(mergedEncrypted));
-      markPendingCloudSync(mergedEncrypted, username);
+      const writeDevice = device && deviceCopyIsMine();
+      if (writeDevice) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(mergedEncrypted));
+        markPendingCloudSync(mergedEncrypted, username);
+      }
       patch({
         vaultKey: latestKey,
         vaultSalt: accessEmail ? null : base64ToBytes(latestVault.salt),
@@ -1328,7 +1396,7 @@ export function createVaultSession(hooks = {}) {
         accountCount: nextAccounts.length,
         baseRevision: snapshot().cloudRevision
       });
-      clearPendingCloudSync(mergedEncrypted);
+      if (writeDevice) clearPendingCloudSync(mergedEncrypted);
       if (generation !== lockGeneration) return true;
       rememberSyncedVault(mergedPayload);
       patch({
@@ -1343,29 +1411,34 @@ export function createVaultSession(hooks = {}) {
         hooks.onAccountLimit?.(error);
         return false;
       }
-      patch({ syncStatus: 'Changes are safe on this device. Cloud sync will retry.' });
+      const refusal = refusedForGood(error, device);
+      if (refusal) {
+        if (generation === lockGeneration) lockWithNotice(refusal);
+        return false;
+      }
+      patch({ syncStatus: device ? 'Changes are safe on this device. Cloud sync will retry.' : NOT_SAVED_YET });
       return false;
     }
   }
 
-  async function syncCloudVault(encryptedVault, accountCount = get(accounts).length, payload = null) {
+  /**
+   * Saves an encrypted copy to the cloud. `device` is false when this browser's device copy belongs
+   * to another tab's vault: then the pending marker, which describes that copy, is left alone.
+   */
+  async function syncCloudVault(encryptedVault, accountCount = get(accounts).length, payload = null, { device = true } = {}) {
     const username = normalizedCloudUsername();
     const { accessEmail, cloudAuthHash, cloudRevision } = snapshot();
     const authHash = cloudAuthHash || sessionStorage.getItem(SESSION_AUTH_KEY);
     if (!username || (!accessEmail && !authHash) || !encryptedVault) return false;
     const generation = lockGeneration;
 
-    markPendingCloudSync(encryptedVault, username);
+    if (device) markPendingCloudSync(encryptedVault, username);
     try {
       patch({ syncStatus: 'Saving to cloud...' });
       if (!cloudRevision) {
         try {
           const existingCloudVault = await vaultApi('login', { username, authHash });
-          return resolveVaultConflict(
-            encryptedVault,
-            existingCloudVault.vault,
-            existingCloudVault.revision
-          );
+          return resolveVaultConflict(encryptedVault, existingCloudVault.vault, existingCloudVault.revision, { device });
         } catch (loginError) {
           if (loginError.status !== 401 && loginError.status !== 404) throw loginError;
         }
@@ -1378,7 +1451,7 @@ export function createVaultSession(hooks = {}) {
         accountCount,
         baseRevision: snapshot().cloudRevision
       });
-      clearPendingCloudSync(encryptedVault);
+      if (device) clearPendingCloudSync(encryptedVault);
       if (generation !== lockGeneration) return true;
       if (payload) rememberSyncedVault(payload);
       patch({
@@ -1389,7 +1462,7 @@ export function createVaultSession(hooks = {}) {
       return true;
     } catch (error) {
       if (error.status === 409 && error.code === 'vault_conflict' && error.data?.vault) {
-        return resolveVaultConflict(encryptedVault, error.data.vault, error.data.revision);
+        return resolveVaultConflict(encryptedVault, error.data.vault, error.data.revision, { device });
       }
 
       if (isAccountLimitError(error)) {
@@ -1398,7 +1471,13 @@ export function createVaultSession(hooks = {}) {
         throw error;
       }
 
-      if (!accessEmail && (error.status === 401 || error.status === 404) && !snapshot().cloudRevision) {
+      const refusal = refusedForGood(error, device);
+      if (refusal) {
+        if (generation === lockGeneration) lockWithNotice(refusal);
+        return false;
+      }
+
+      if (device && !accessEmail && (error.status === 401 || error.status === 404) && !snapshot().cloudRevision) {
         try {
           const registration = await vaultApi('register', {
             username,
@@ -1426,7 +1505,7 @@ export function createVaultSession(hooks = {}) {
           // Keep the pending marker so this exact encrypted copy can be retried later.
         }
       }
-      patch({ syncStatus: 'Changes are safe on this device. Cloud sync will retry.' });
+      patch({ syncStatus: device ? 'Changes are safe on this device. Cloud sync will retry.' : NOT_SAVED_YET });
       return false;
     }
   }
@@ -1492,7 +1571,7 @@ export function createVaultSession(hooks = {}) {
           ? currentSelected
           : (nextAccounts[0]?.id ?? null)
       );
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(cloudVault.vault));
+      if (deviceCopyIsMine()) localStorage.setItem(STORAGE_KEY, JSON.stringify(cloudVault.vault));
       patch({
         vaultKey: refreshedKey,
         vaultSalt: accessEmail ? null : base64ToBytes(cloudVault.vault.salt),

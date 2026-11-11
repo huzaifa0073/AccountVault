@@ -46,6 +46,28 @@ export function takeAccountDeletedNotice(session) {
   }
 }
 
+/**
+ * Why the vault was locked, shown once on the sign-in page. The locked session is discarded when
+ * the app moves to /login, so the reason travels through sessionStorage.
+ */
+export const LOCK_NOTICE_KEY = 'loginscout.lock-notice.v1';
+
+/** @param {Storage | null | undefined} session @param {string} message */
+export function leaveLockNotice(session, message) {
+  quietly(() => session?.setItem(LOCK_NOTICE_KEY, String(message)));
+}
+
+/** @param {Storage | null | undefined} session */
+export function takeLockNotice(session) {
+  try {
+    const message = session?.getItem(LOCK_NOTICE_KEY) || '';
+    if (message) session.removeItem(LOCK_NOTICE_KEY);
+    return message;
+  } catch {
+    return '';
+  }
+}
+
 export const ACCOUNT_SESSION_KEYS =Object.freeze([SESSION_PIN_KEY, SESSION_AUTH_KEY, NEW_VAULT_SESSION_KEY]);
 
 function quietly(fn) {
