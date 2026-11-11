@@ -39,7 +39,8 @@ export function isVaultPath(pathname) {
     path === '/app' ||
     path.startsWith('/app/') ||
     path === '/redesign' ||
-    path.startsWith('/redesign/')
+    path.startsWith('/redesign/') ||
+    path === '/connect'
   );
 }
 

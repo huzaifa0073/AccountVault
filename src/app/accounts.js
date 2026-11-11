@@ -84,17 +84,45 @@ export function normalizeAccount(account) {
   };
 }
 
+/** Deletion records kept in the vault so a merge never brings a deleted login back. */
+export const MAX_DELETED_RECORDS = 1000;
+
+export function normalizeDeleted(value) {
+  const latest = new Map();
+  for (const item of Array.isArray(value) ? value : []) {
+    const id = typeof item?.id === 'string' ? item.id : '';
+    const at = Date.parse(item?.at ?? '');
+    if (!id || !Number.isFinite(at)) continue;
+    if (!latest.has(id) || latest.get(id) < at) latest.set(id, at);
+  }
+  return [...latest]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, MAX_DELETED_RECORDS)
+    .map(([id, at]) => ({ id, at: new Date(at).toISOString() }));
+}
+
+/** A login stays deleted unless it was edited after it was deleted. */
+export function withoutDeleted(accounts, deleted) {
+  const deletedAt = new Map(deleted.map((item) => [item.id, Date.parse(item.at)]));
+  return accounts.filter((account) => {
+    const at = deletedAt.get(account.id);
+    return at === undefined || new Date(account.updatedAt).getTime() > at;
+  });
+}
+
 export function normalizeVaultPayload(value) {
   if (Array.isArray(value)) {
     return {
       accounts: value.map(normalizeAccount),
-      profile: blankProfile()
+      profile: blankProfile(),
+      deleted: []
     };
   }
 
   return {
     accounts: Array.isArray(value?.accounts) ? value.accounts.map(normalizeAccount) : [],
-    profile: normalizeProfile(value?.profile)
+    profile: normalizeProfile(value?.profile),
+    deleted: normalizeDeleted(value?.deleted)
   };
 }
 
@@ -111,10 +139,12 @@ export function mergeVaultPayloads(cloudVault, localVault) {
 
   const cloudProfile = normalizeProfile(cloudVault.profile);
   const localProfile = normalizeProfile(localVault.profile);
+  const deleted = normalizeDeleted([...(cloudVault.deleted ?? []), ...(localVault.deleted ?? [])]);
   // Prefer non-empty local fields, but never let a blank local avatar wipe a
   // cloud picture that hasn't been synced to this browser yet.
   return normalizeVaultPayload({
-    accounts: [...mergedAccounts.values()],
+    accounts: withoutDeleted([...mergedAccounts.values()], deleted),
+    deleted,
     profile: {
       displayName: localProfile.displayName || cloudProfile.displayName,
       avatarUrl: localProfile.avatarUrl || cloudProfile.avatarUrl

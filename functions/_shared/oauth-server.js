@@ -1,0 +1,209 @@
+/**
+ * OAuth 2.1 authorization server for the AI connector (MCP authorization spec):
+ * discovery metadata, dynamic client registration, /oauth/authorize (hands off
+ * to the /connect consent page), /oauth/token (PKCE S256, rotating refresh
+ * tokens) and /oauth/revoke.
+ */
+import {
+  CONNECTOR_SCOPE,
+  clientSecretOk,
+  createAuthRequest,
+  getClient,
+  SIGN_IN_STARTS_PER_HOUR,
+  issueTokens,
+  pkceMatches,
+  redeemRefreshToken,
+  redirectMatches,
+  registerClient,
+  revokeToken,
+  takeAuthCode,
+  withinRateLimit
+} from './connector-store.js';
+import { CORS_HEADERS } from './mcp-server.js';
+import { clientAddress } from './pin-guard.js';
+
+function oauthJson(body, status = 200, headers = {}) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      ...CORS_HEADERS,
+      'content-type': 'application/json',
+      'cache-control': 'no-store',
+      pragma: 'no-cache',
+      ...headers
+    }
+  });
+}
+
+function oauthError(error, description, status = 400) {
+  return oauthJson({ error, error_description: description }, status);
+}
+
+export function preflight() {
+  return new Response(null, { status: 204, headers: CORS_HEADERS });
+}
+
+export function protectedResourceMetadata(origin) {
+  return {
+    resource: `${origin}/mcp`,
+    authorization_servers: [origin],
+    scopes_supported: [CONNECTOR_SCOPE],
+    bearer_methods_supported: ['header'],
+    resource_name: 'LoginScout',
+    resource_documentation: `${origin}/app/settings`
+  };
+}
+
+export function authorizationServerMetadata(origin) {
+  return {
+    issuer: origin,
+    authorization_endpoint: `${origin}/oauth/authorize`,
+    token_endpoint: `${origin}/oauth/token`,
+    registration_endpoint: `${origin}/oauth/register`,
+    revocation_endpoint: `${origin}/oauth/revoke`,
+    response_types_supported: ['code'],
+    response_modes_supported: ['query'],
+    grant_types_supported: ['authorization_code', 'refresh_token'],
+    code_challenge_methods_supported: ['S256'],
+    token_endpoint_auth_methods_supported: ['none', 'client_secret_post', 'client_secret_basic'],
+    revocation_endpoint_auth_methods_supported: ['none', 'client_secret_post', 'client_secret_basic'],
+    scopes_supported: [CONNECTOR_SCOPE],
+    authorization_response_iss_parameter_supported: true,
+    service_documentation: `${origin}/app/settings`
+  };
+}
+
+export function metadataResponse(body) {
+  return new Response(JSON.stringify(body), {
+    headers: { ...CORS_HEADERS, 'content-type': 'application/json', 'cache-control': 'public, max-age=3600' }
+  });
+}
+
+export async function handleRegister({ request, env }) {
+  if (request.method === 'OPTIONS') return preflight();
+  if (request.method !== 'POST') return oauthError('invalid_request', 'Use POST.', 405);
+  if (!(await withinRateLimit(env, `register:${clientAddress(request)}`, SIGN_IN_STARTS_PER_HOUR))) {
+    return oauthError('slow_down', 'Too many apps registered from this network. Try again later.', 429);
+  }
+  let metadata;
+  try {
+    metadata = await request.json();
+  } catch {
+    return oauthError('invalid_client_metadata', 'Send the client metadata as JSON.');
+  }
+  const result = await registerClient(env, metadata);
+  if (result.error) return oauthError(result.error, result.error_description);
+  return oauthJson(result.client, 201);
+}
+
+/**
+ * Problems with the request itself are shown on /connect, never sent to the app's
+ * redirect: anyone can register a redirect, so bouncing errors there would make
+ * /oauth/authorize an open redirect (RFC 9700 §4.11.2).
+ */
+function consentError(origin, code) {
+  return Response.redirect(`${origin}/connect?error=${encodeURIComponent(code)}`, 302);
+}
+
+export async function handleAuthorize({ request, env }) {
+  const url = new URL(request.url);
+  const origin = url.origin;
+  const params = url.searchParams;
+  if (!(await withinRateLimit(env, `authorize:${clientAddress(request)}`, SIGN_IN_STARTS_PER_HOUR))) {
+    return consentError(origin, 'slow_down');
+  }
+  const client = await getClient(env, params.get('client_id'));
+  if (!client) return consentError(origin, 'unknown_app');
+
+  const redirectUri = params.get('redirect_uri') || (client.redirectUris.length === 1 ? client.redirectUris[0] : '');
+  if (!redirectUri || !redirectMatches(client.redirectUris, redirectUri)) return consentError(origin, 'bad_redirect');
+
+  const state = params.get('state') || '';
+  if (state.length > 1000) return consentError(origin, 'bad_request');
+  if (params.get('response_type') !== 'code') return consentError(origin, 'bad_request');
+  const challenge = params.get('code_challenge') || '';
+  if (params.get('code_challenge_method') !== 'S256' || !/^[A-Za-z0-9_-]{43}$/.test(challenge)) {
+    return consentError(origin, 'bad_request');
+  }
+  const resource = (params.get('resource') || '').replace(/\/+$/, '');
+  if (resource && resource !== `${origin}/mcp` && resource !== origin) return consentError(origin, 'bad_request');
+  // Only one scope exists. Extra ones (offline_access, openid…) are ignored rather than refused.
+
+  const id = await createAuthRequest(env, {
+    clientId: client.client_id,
+    redirectUri,
+    state,
+    codeChallenge: challenge,
+    scope: CONNECTOR_SCOPE
+  });
+  return Response.redirect(`${origin}/connect?request=${id}`, 302);
+}
+
+async function readTokenParams(request) {
+  const type = request.headers.get('content-type') || '';
+  if (type.includes('application/json')) {
+    const body = await request.json().catch(() => ({}));
+    return new URLSearchParams(Object.entries(body || {}).map(([key, value]) => [key, String(value)]));
+  }
+  return new URLSearchParams(await request.text());
+}
+
+function clientCredentials(request, params) {
+  const header = request.headers.get('authorization') || '';
+  const basic = header.match(/^Basic\s+(.+)$/i);
+  if (basic) {
+    try {
+      const [id, secret] = atob(basic[1]).split(':');
+      return { clientId: decodeURIComponent(id || ''), clientSecret: decodeURIComponent(secret || '') };
+    } catch {
+      return { clientId: '', clientSecret: '' };
+    }
+  }
+  return { clientId: params.get('client_id') || '', clientSecret: params.get('client_secret') || '' };
+}
+
+export async function handleToken({ request, env }) {
+  if (request.method === 'OPTIONS') return preflight();
+  if (request.method !== 'POST') return oauthError('invalid_request', 'Use POST.', 405);
+  const params = await readTokenParams(request);
+  const { clientId, clientSecret } = clientCredentials(request, params);
+  const client = await getClient(env, clientId);
+  if (!client || !(await clientSecretOk(client, clientSecret))) {
+    return oauthError('invalid_client', 'Unknown app or wrong client secret.', 401);
+  }
+
+  const grantType = params.get('grant_type');
+  if (grantType === 'authorization_code') {
+    const code = await takeAuthCode(env, params.get('code') || '');
+    if (!code || code.client_id !== client.client_id) return oauthError('invalid_grant', 'The sign-in code is wrong or expired.');
+    const redirectUri = params.get('redirect_uri');
+    if (redirectUri && redirectUri !== code.redirect_uri) return oauthError('invalid_grant', 'redirect_uri does not match.');
+    if (!(await pkceMatches(params.get('code_verifier'), code.code_challenge))) {
+      return oauthError('invalid_grant', 'code_verifier does not match the code challenge.');
+    }
+    return oauthJson(await issueTokens(env, { grantId: code.grant_id, userId: code.user_id }));
+  }
+
+  if (grantType === 'refresh_token') {
+    const tokens = await redeemRefreshToken(env, params.get('refresh_token') || '', client.client_id);
+    if (!tokens) return oauthError('invalid_grant', 'Sign in to LoginScout again.');
+    return oauthJson(tokens);
+  }
+
+  return oauthError('unsupported_grant_type', 'Use authorization_code or refresh_token.');
+}
+
+export async function handleRevoke({ request, env }) {
+  if (request.method === 'OPTIONS') return preflight();
+  if (request.method !== 'POST') return oauthError('invalid_request', 'Use POST.', 405);
+  const params = await readTokenParams(request);
+  const { clientId, clientSecret } = clientCredentials(request, params);
+  const client = await getClient(env, clientId);
+  if (!client || !(await clientSecretOk(client, clientSecret))) {
+    return oauthError('invalid_client', 'Unknown app or wrong client secret.', 401);
+  }
+  const token = params.get('token');
+  // RFC 7009: answer 200 even for unknown tokens so callers learn nothing.
+  if (token) await revokeToken(env, token, client.client_id);
+  return new Response(null, { status: 200, headers: CORS_HEADERS });
+}

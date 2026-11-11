@@ -34,6 +34,8 @@ function retryAfterSeconds(value, now) {
 
 function wantsJson(request, pathname) {
   if (pathname.startsWith('/api/')) return true;
+  // AI connector endpoints are only called by programs (MCP clients), never browsers showing a page.
+  if (pathname === '/mcp' || pathname.startsWith('/oauth/') || pathname.startsWith('/.well-known/oauth-')) return true;
   const accept = request.headers.get('accept') || '';
   return accept.includes('application/json') && !accept.includes('text/html');
 }

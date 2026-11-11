@@ -4,7 +4,7 @@
  * deploy. Public marketing HTML may be cached briefly for crawlers and CDN.
  */
 
-const VAULT_PREFIXES = ['/login', '/signup', '/onboarding', '/admin', '/app', '/redesign'];
+const VAULT_PREFIXES = ['/login', '/signup', '/onboarding', '/admin', '/app', '/redesign', '/connect'];
 
 export const VAULT_HTML_CACHE = 'no-store, no-cache, must-revalidate';
 // Browsers must re-check public HTML on every visit (max-age=0, must-revalidate).

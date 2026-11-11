@@ -13,6 +13,7 @@ import {
   blankProfile,
   normalizeProfile,
   normalizeAccount,
+  normalizeDeleted,
   normalizeVaultPayload,
   mergeVaultPayloads
 } from '../accounts.js';
@@ -113,6 +114,13 @@ export function createVaultSession(hooks = {}) {
   const session = writable(createInitialSession());
 
   let vaultWriteQueue = Promise.resolve();
+  /**
+   * Ids of the logins in the vault this browser last loaded, and the deletion records saved
+   * with it. A login that was loaded but is gone when saving gets recorded as deleted, so a
+   * merge with another device (or an AI app's save) can't bring it back.
+   */
+  let loadedIds = new Set();
+  let deletedRecords = [];
   let pendingAccountSnapshot = null;
   let accountSaveTimer = null;
 
@@ -167,7 +175,13 @@ export function createVaultSession(hooks = {}) {
     return googleVaultKeyPromise;
   }
 
+  function rememberLoadedVault(payload) {
+    loadedIds = new Set((payload?.accounts ?? []).map((account) => account.id));
+    deletedRecords = normalizeDeleted(payload?.deleted);
+  }
+
   function finishVaultUnlock(decryptedVault, stored, revision, status) {
+    rememberLoadedVault(decryptedVault);
     const nextAccounts = decryptedVault.accounts.map(normalizeAccount);
     let nextProfile = mergeProfileWithCache(decryptedVault.profile);
     accounts.set(nextAccounts);
@@ -190,9 +204,18 @@ export function createVaultSession(hooks = {}) {
   }
 
   function currentVaultPayload(nextAccounts = get(accounts), nextProfile = get(profile)) {
+    const present = new Set(nextAccounts.map((account) => account.id));
+    const now = new Date().toISOString();
+    const removed = [...loadedIds].filter((id) => !present.has(id) && !deletedRecords.some((item) => item.id === id));
+    deletedRecords = normalizeDeleted([
+      // A login that is back (undo, or edited on another device after the delete) is no longer deleted.
+      ...deletedRecords.filter((item) => !present.has(item.id)),
+      ...removed.map((id) => ({ id, at: now }))
+    ]);
     return normalizeVaultPayload({
       accounts: nextAccounts,
-      profile: nextProfile
+      profile: nextProfile,
+      deleted: deletedRecords
     });
   }
 
@@ -403,6 +426,7 @@ export function createVaultSession(hooks = {}) {
       sessionStorage.setItem(SESSION_AUTH_KEY, authHash);
       localStorage.setItem(USERNAME_KEY, username);
       markVaultCreatedThisSession();
+      rememberLoadedVault({ accounts: initialAccounts });
       accounts.set(initialAccounts);
       selectedId.set(initialAccounts[0]?.id ?? null);
       patch({
@@ -510,6 +534,7 @@ export function createVaultSession(hooks = {}) {
         cloudRevision = '';
       }
 
+      rememberLoadedVault(decryptedVault);
       const nextAccounts = decryptedVault.accounts.map(normalizeAccount);
       let nextProfile = mergeProfileWithCache(decryptedVault.profile);
       accounts.set(nextAccounts);
@@ -562,6 +587,7 @@ export function createVaultSession(hooks = {}) {
     sessionStorage.removeItem(SESSION_PIN_KEY);
     sessionStorage.removeItem(SESSION_AUTH_KEY);
     clearVaultCreatedThisSession();
+    rememberLoadedVault(null);
     accounts.set([]);
     profile.set(blankProfile());
     selectedId.set(null);
@@ -1081,6 +1107,7 @@ export function createVaultSession(hooks = {}) {
 
       localStorage.setItem(STORAGE_KEY, JSON.stringify(mergedEncrypted));
       markPendingCloudSync(mergedEncrypted, username);
+      rememberLoadedVault(mergedPayload);
       const nextAccounts = mergedPayload.accounts.map(normalizeAccount);
       const nextProfile = mergeProfileWithCache(mergedPayload.profile);
       const currentSelected = get(selectedId);
@@ -1232,6 +1259,7 @@ export function createVaultSession(hooks = {}) {
         ? vaultKey
         : await deriveVaultKey(pin, base64ToBytes(cloudVault.vault.salt));
       const refreshedVault = await decryptVault(cloudVault.vault, refreshedKey);
+      rememberLoadedVault(refreshedVault);
       const nextAccounts = refreshedVault.accounts.map(normalizeAccount);
       const nextProfile = mergeProfileWithCache(refreshedVault.profile);
       const currentSelected = get(selectedId);

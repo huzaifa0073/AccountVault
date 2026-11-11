@@ -43,7 +43,7 @@ export function isBrowserExtensionOrigin(origin) {
   return /^(chrome-extension|moz-extension):\/\/[a-z0-9-]+$/i.test(String(origin || ''));
 }
 
-function isSameOriginRequest(request) {
+export function isSameOriginRequest(request) {
   const origin = request.headers.get('origin');
   if (!origin) return true;
   // The LoginScout browser extension calls from its own origin. A web page can't

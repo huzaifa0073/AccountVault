@@ -141,7 +141,7 @@ export const FALLBACK_PUBLIC_PATHS = [
   '/guides/back-up-2fa-codes'
 ];
 
-const PRIVATE_PREFIXES = ['/login', '/signup', '/onboarding', '/admin', '/app', '/redesign', '/api'];
+const PRIVATE_PREFIXES = ['/login', '/signup', '/onboarding', '/admin', '/app', '/redesign', '/connect', '/api'];
 
 export const MINIMAL_SITEMAP_XML = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
