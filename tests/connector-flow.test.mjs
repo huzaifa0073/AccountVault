@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createSessionCookie } from '../functions/_shared/auth.js';
 import { friendlyErrorResponse } from '../functions/_shared/busy.js';
 import { redirectToAuthScreen } from '../functions/_shared/google.js';
+import { ensureConnectorTables, sha256Hex } from '../functions/_shared/connector-store.js';
 import { handleMcpRequest } from '../functions/_shared/mcp-server.js';
 import { failFlow, safeNextPath } from '../functions/_shared/oauth.js';
 import {
@@ -12,6 +14,7 @@ import {
   handleRegister,
   handleRevoke,
   handleToken,
+  networkOf,
   protectedResourceMetadata
 } from '../functions/_shared/oauth-server.js';
 import { connectorVariantResponse } from '../functions/_middleware.js';
@@ -482,4 +485,214 @@ test('sign-in return paths refuse hidden characters', () => {
   assert.equal(safeNextPath('/\t/evil.example'), '');
   assert.equal(safeNextPath('/\n/evil.example'), '');
   assert.equal(safeNextPath('/connect?request=abc'), '/connect?request=abc');
+});
+
+const MIGRATION = readFileSync(new URL('../migrations/0004_ai_connector.sql', import.meta.url), 'utf8');
+
+/** Every connector table and index, described the same way whoever made it. */
+function connectorSchema(db) {
+  const out = {};
+  for (const { name, type, sql } of db
+    .prepare("SELECT name, type, sql FROM sqlite_master WHERE name LIKE 'oauth%' OR name LIKE 'connector%' ORDER BY name")
+    .all()) {
+    out[name] =
+      type === 'table'
+        ? db
+            .prepare(`PRAGMA table_xinfo(${name})`)
+            .all()
+            .map((column) => `${column.name} ${column.type} ${column.notnull} ${column.dflt_value} ${column.pk}`)
+            .join(', ')
+        : String(sql).replace(/\s+/g, ' ');
+  }
+  return out;
+}
+
+const schemaVersion = (env) => env.DB.raw.prepare("SELECT value FROM schema_meta WHERE key = 'ai-connector'").get()?.value;
+
+test('migration 0004 makes exactly the tables the code makes, at the same version', async () => {
+  const migrated = makeEnv();
+  migrated.DB.raw.exec(MIGRATION);
+  const runtime = makeEnv();
+  await ensureConnectorTables(runtime);
+  assert.deepEqual(connectorSchema(migrated.DB.raw), connectorSchema(runtime.DB.raw));
+  assert.equal(schemaVersion(migrated), '2');
+  assert.equal(schemaVersion(runtime), '2');
+});
+
+test('connecting, refreshing and signing out work on a database set up by migration 0004', async (t) => {
+  stubFetch(t, {});
+  const env = makeEnv();
+  env.DB.raw.exec(MIGRATION);
+  await seedVault(env, []);
+  const { tokens } = await connectWithDocument(env, CLAUDE_WEB, 'https://claude.ai/api/mcp/auth_callback');
+  assert.equal(tokens.status, 200);
+  const refreshed = await token(env, { grant_type: 'refresh_token', refresh_token: tokens.body.refresh_token, client_id: CLAUDE_WEB });
+  assert.equal(refreshed.status, 200);
+  assert.equal((await listTools(env, refreshed.body.access_token)).status, 200);
+  assert.equal((await revoke(env, { token: refreshed.body.refresh_token, client_id: CLAUDE_WEB })).status, 200);
+  assert.equal((await listTools(env, refreshed.body.access_token)).status, 401);
+});
+
+const V1_TOKENS = `CREATE TABLE oauth_tokens (
+  token_hash TEXT PRIMARY KEY, kind TEXT NOT NULL, grant_id TEXT NOT NULL, user_id TEXT NOT NULL,
+  expires_at INTEGER NOT NULL, used_at INTEGER
+);
+CREATE INDEX oauth_tokens_grant ON oauth_tokens(grant_id);`;
+
+test('a version 1 database is upgraded in place, and its sign-ins keep working', async (t) => {
+  stubFetch(t, {});
+  const env = makeEnv();
+  await seedVault(env, []);
+  env.DB.raw.exec(`${V1_TOKENS}
+    CREATE TABLE schema_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+    INSERT INTO schema_meta VALUES ('ai-connector', '1');
+    CREATE TABLE connector_grants (
+      id TEXT PRIMARY KEY, user_id TEXT NOT NULL, client_id TEXT NOT NULL, client_name TEXT NOT NULL,
+      redirect_host TEXT NOT NULL DEFAULT '', trusted INTEGER NOT NULL DEFAULT 0, scope TEXT NOT NULL,
+      created_at TEXT NOT NULL, last_used_at TEXT, revoked_at TEXT
+    );`);
+  // One sign-in each for Claude and ChatGPT, made before tokens had families.
+  const old = {};
+  for (const [grant, client] of [
+    ['g-claude', CLAUDE_WEB],
+    ['g-chatgpt', CHATGPT]
+  ]) {
+    env.DB.raw
+      .prepare('INSERT INTO connector_grants (id, user_id, client_id, client_name, scope, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(grant, USER, client, grant, 'vault', new Date().toISOString());
+    old[grant] = { access: `lsa_old_${grant}`, refresh: `lsr_old_${grant}` };
+    for (const kind of ['access', 'refresh']) {
+      env.DB.raw
+        .prepare('INSERT INTO oauth_tokens VALUES (?, ?, ?, ?, ?, NULL)')
+        .run(await sha256Hex(old[grant][kind]), kind, grant, USER, Date.now() + 60 * 60 * 1000);
+    }
+  }
+
+  assert.equal((await listTools(env, old['g-chatgpt'].access)).status, 200);
+  const columns = env.DB.raw.prepare('PRAGMA table_info(oauth_tokens)').all().map((column) => column.name);
+  assert.ok(columns.includes('family_id') && columns.includes('reused'));
+  assert.equal(schemaVersion(env), '2');
+
+  // Signing Claude out leaves ChatGPT connected, and ChatGPT's old refresh token still works.
+  assert.equal((await revoke(env, { token: old['g-claude'].refresh, client_id: CLAUDE_WEB })).status, 200);
+  assert.equal((await listTools(env, old['g-claude'].access)).status, 401);
+  assert.equal((await listTools(env, old['g-chatgpt'].access)).status, 200);
+  const refreshed = await token(env, { grant_type: 'refresh_token', refresh_token: old['g-chatgpt'].refresh, client_id: CHATGPT });
+  assert.equal(refreshed.status, 200);
+  assert.equal((await listTools(env, refreshed.body.access_token)).status, 200);
+});
+
+test('an old token table with no version row is upgraded too', async () => {
+  const env = makeEnv();
+  env.DB.raw.exec(V1_TOKENS);
+  await ensureConnectorTables(env);
+  const columns = env.DB.raw.prepare('PRAGMA table_info(oauth_tokens)').all().map((column) => column.name);
+  assert.ok(columns.includes('family_id') && columns.includes('reused'));
+  assert.equal(schemaVersion(env), '2');
+});
+
+test('VS Code is recognized by the website that publishes its document', async (t) => {
+  const VSCODE = 'https://vscode.dev/oauth/client-metadata.json';
+  stubFetch(t, {
+    [VSCODE]: {
+      client_id: VSCODE,
+      client_name: 'Visual Studio Code',
+      redirect_uris: ['http://127.0.0.1:33418/', 'https://vscode.dev/redirect'],
+      token_endpoint_auth_method: 'none'
+    }
+  });
+  const env = makeEnv();
+  const { challenge } = pkcePair();
+  const start = async (clientId, redirect) =>
+    (await consentInfo(env, (await authorize(env, { client_id: clientId, redirect_uri: redirect, code_challenge: challenge })).searchParams.get('request')))
+      .app;
+  assert.deepEqual(await start(VSCODE, 'http://127.0.0.1:51234/'), { name: 'Visual Studio Code', host: 'vscode.dev', known: true, via: 'document' });
+  // Insiders' document can't be fetched here: the built-in copy is used.
+  const insiders = await start('https://insiders.vscode.dev/oauth/client-metadata.json', 'https://insiders.vscode.dev/redirect');
+  assert.equal(insiders.known, true);
+});
+
+test('one failed document fetch does not lock an app out', async (t) => {
+  const APP = 'https://tools.example/oauth/retry-client.json';
+  let fetches = 0;
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => {
+    fetches += 1;
+    if (fetches === 1) throw new TypeError('fetch failed');
+    return new Response(JSON.stringify({ client_id: APP, client_name: 'Tool', redirect_uris: ['https://tools.example/callback'] }), {
+      status: 200
+    });
+  };
+  t.after(() => {
+    globalThis.fetch = realFetch;
+  });
+  const env = makeEnv();
+  const { challenge } = pkcePair();
+  const params = { client_id: APP, redirect_uri: 'https://tools.example/callback', code_challenge: challenge };
+  assert.equal((await authorize(env, params)).searchParams.get('error'), 'unknown_app');
+  assert.ok((await authorize(env, params)).searchParams.get('request'), 'the next try fetches again');
+  assert.equal(fetches, 2);
+});
+
+test('registrations signed under older rules are checked against the redirect rules again', async () => {
+  const env = makeEnv();
+  const { challenge } = pkcePair();
+  const signedClient = (redirect) => {
+    const payload = Buffer.from(JSON.stringify({ n: 'Old app', r: [redirect], m: 'none', t: 1, x: 'abcdefgh' })).toString('base64url');
+    const signature = createHmac('sha256', SECRET).update(`oauth-client-v1:${payload}`).digest('base64url');
+    return `lsdcr1.${payload}.${signature}`;
+  };
+  const start = (redirect) => authorize(env, { client_id: signedClient(redirect), redirect_uri: redirect, code_challenge: challenge });
+  assert.ok((await start('https://old.example/callback')).searchParams.get('request'), 'a valid old registration still works');
+  assert.equal((await start('search-ms:query=x')).searchParams.get('error'), 'unknown_app');
+});
+
+const getLogin = (env, access) =>
+  mcp(env, access, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'get_login', arguments: { id: 'x' } } });
+const readsCounter = (env) => env.DB.raw.prepare("SELECT count FROM connector_rate_limits WHERE bucket LIKE 'reads:%'").get()?.count;
+
+test('a password read that cannot be logged is refused, and frees its slot', async (t) => {
+  stubFetch(t, {});
+  const env = makeEnv();
+  await seedVault(env, [{ id: 'x', gameName: 'Steam', username: 'me', password: 'secret-pass' }]);
+  const { tokens } = await connectWithDocument(env, CLAUDE_WEB, 'https://claude.ai/api/mcp/auth_callback');
+  const prepare = env.DB.prepare;
+  let failNext = true;
+  env.DB.prepare = (sql) => {
+    if (failNext && sql.startsWith('UPDATE connector_activity SET account_id')) {
+      failNext = false;
+      throw new Error('D1_ERROR: Network connection lost.');
+    }
+    return prepare(sql);
+  };
+  const refused = await getLogin(env, tokens.body.access_token);
+  assert.equal(refused.body.result.isError, true);
+  assert.doesNotMatch(JSON.stringify(refused.body), /secret-pass/);
+  assert.equal(env.DB.raw.prepare('SELECT COUNT(*) AS n FROM connector_activity').get().n, 0);
+  assert.equal(readsCounter(env), 0);
+  assert.match(JSON.stringify((await getLogin(env, tokens.body.access_token)).body), /secret-pass/);
+});
+
+test('hourly limits are counters: a refused call adds nothing to the log', async (t) => {
+  stubFetch(t, {});
+  const env = makeEnv();
+  await seedVault(env, [{ id: 'x', gameName: 'Steam', password: 'p' }]);
+  const { tokens } = await connectWithDocument(env, CLAUDE_WEB, 'https://claude.ai/api/mcp/auth_callback');
+  let allowed = 0;
+  for (let i = 0; i < 35; i += 1) {
+    if (!(await getLogin(env, tokens.body.access_token)).body.result.isError) allowed += 1;
+  }
+  assert.equal(allowed, 30);
+  assert.equal(env.DB.raw.prepare('SELECT COUNT(*) AS n FROM connector_activity').get().n, 30);
+  assert.equal(readsCounter(env), 30);
+});
+
+test('IPv6 addresses are limited per /64 network', () => {
+  assert.equal(networkOf('2001:db8::aaaa'), networkOf('2001:db8::5'));
+  assert.equal(networkOf('2001:db8::'), '2001:db8:0:0');
+  assert.equal(networkOf('2001:db8:1:2:aaaa:bbbb:cccc:dddd'), '2001:db8:1:2');
+  assert.equal(networkOf('2001:db8:5::2'), networkOf('2001:db8:5:0::1'));
+  assert.notEqual(networkOf('2001::a:b:1:2:3'), networkOf('2001::a:b'));
+  assert.equal(networkOf('::ffff:1.2.3.4'), '1.2.3.4');
+  assert.equal(networkOf('1.2.3.4'), '1.2.3.4');
 });

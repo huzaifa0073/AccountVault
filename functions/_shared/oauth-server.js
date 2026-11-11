@@ -121,18 +121,29 @@ function resourceAllowed(value, origin) {
   }
 }
 
-/** Rate-limit key: the IPv4 address, or the /64 network of an IPv6 one (a single connection gets a whole /64). */
-function networkOf(request) {
-  const address = clientAddress(request);
+/**
+ * Rate-limit key: the IPv4 address, or the /64 network of an IPv6 one (a single connection gets
+ * a whole /64). Addresses arrive compressed (2001:db8::5), so "::" is expanded first.
+ */
+export function networkOf(address) {
   if (!address.includes(':')) return address;
-  return address.split(':').slice(0, 4).join(':');
+  const mappedIPv4 = address.match(/:(\d+\.\d+\.\d+\.\d+)$/);
+  if (mappedIPv4) return mappedIPv4[1];
+  const [head, tail] = address.toLowerCase().split('::');
+  const left = head ? head.split(':') : [];
+  const right = tail ? tail.split(':') : [];
+  const missing = tail === undefined ? 0 : Math.max(0, 8 - left.length - right.length);
+  return [...left, ...Array(missing).fill('0'), ...right]
+    .slice(0, 4)
+    .map((group) => group.replace(/^0+(?=.)/, ''))
+    .join(':');
 }
 
 export async function handleAuthorize({ request, env }) {
   const url = new URL(request.url);
   const origin = url.origin;
   const params = url.searchParams;
-  if (!(await withinRateLimit(env, `authorize:${networkOf(request)}`, AUTHORIZE_STARTS_PER_HOUR))) {
+  if (!(await withinRateLimit(env, `authorize:${networkOf(clientAddress(request))}`, AUTHORIZE_STARTS_PER_HOUR))) {
     return consentError(origin, 'slow_down');
   }
   const client = await getClient(env, params.get('client_id'));

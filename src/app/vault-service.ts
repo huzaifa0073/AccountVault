@@ -64,16 +64,32 @@ export function clearPendingCloudSync() {
   localStorage.removeItem(PENDING_SYNC_KEY);
 }
 
-/** An imported backup is a restore: when it merges with the cloud, it brings back logins deleted since. */
-export function markRestorePending(username: string) {
-  if (username) localStorage.setItem(RESTORE_PENDING_KEY, username);
+type RestoreMarker = { username: string; iv: string; ids: string[] | null };
+
+/**
+ * An imported backup is a restore: until it reaches the cloud, it brings back logins deleted
+ * since it was made. The marker names the backup by its iv, so it only applies while that copy
+ * is the one waiting to sync. Once the backup is opened, it also lists the restored logins.
+ */
+export function markRestorePending(username: string, iv: string) {
+  if (username && iv) localStorage.setItem(RESTORE_PENDING_KEY, JSON.stringify({ username, iv, ids: null }));
 }
 
-/** True once for the user whose backup is waiting to be restored; clears the marker. */
-export function takeRestorePending(username: string) {
-  const pending = localStorage.getItem(RESTORE_PENDING_KEY);
+export function readRestorePending(username: string): RestoreMarker | null {
+  try {
+    const marker = JSON.parse(localStorage.getItem(RESTORE_PENDING_KEY) ?? 'null');
+    return marker && typeof marker === 'object' && marker.username === username ? marker : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveRestorePending(marker: RestoreMarker) {
+  localStorage.setItem(RESTORE_PENDING_KEY, JSON.stringify(marker));
+}
+
+export function clearRestorePending() {
   localStorage.removeItem(RESTORE_PENDING_KEY);
-  return Boolean(username) && pending === username;
 }
 
 export function getLegacyAccounts(normalizeAccount: (account: any) => any) {

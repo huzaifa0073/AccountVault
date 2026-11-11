@@ -1,7 +1,7 @@
 <script>
   import { browser } from '$app/environment';
   import { page } from '$app/stores';
-  import { getContext, onDestroy, onMount } from 'svelte';
+  import { getContext, onDestroy, onMount, tick } from 'svelte';
   import Button from '$redesign/components/Button.svelte';
   import EmailSignInForm from '$redesign/components/EmailSignInForm.svelte';
   import LogoMark from '$redesign/components/LogoMark.svelte';
@@ -106,6 +106,11 @@
   /** Focus each screen's heading as it appears, so keyboard and screen reader users follow along. */
   function focusOnMount(node) {
     if (browser) queueMicrotask(() => node.focus({ preventScroll: true }));
+  }
+
+  /** The email form opens with its first field focused. */
+  function focusFirstField(node) {
+    if (browser) queueMicrotask(() => node.querySelector('input')?.focus());
   }
 
   function signInErrorMessage(code) {
@@ -241,6 +246,8 @@
   async function decide(decision, event) {
     if (busy) return;
     if (decision === 'allow' && !allowClickIsReal(event)) return;
+    // The button is disabled while busy, which drops focus; it goes back there after an error.
+    const trigger = document.activeElement;
     busy = decision;
     error = '';
     allowHint = '';
@@ -278,6 +285,8 @@
     } catch (err) {
       error = friendly(err);
       busy = '';
+      await tick();
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus();
     }
   }
 
@@ -364,7 +373,7 @@
             <Button variant="secondary" block on:click={() => signInWith(id)}>Continue with {PROVIDER_LABELS[id]}</Button>
           {/each}
           {#if emailOpen}
-            <div class="mt-2">
+            <div class="mt-2" use:focusFirstField>
               <EmailSignInForm
                 compact
                 onSignIn={async ({ email, password }) => {
@@ -479,10 +488,6 @@
         {#if error}
           <p class="mt-4 text-[13px] text-[var(--color-danger)]" role="alert">{error}</p>
         {/if}
-        {#if allowHint}
-          <p class="mt-4 text-[13px] text-ink" role="status">{allowHint}</p>
-        {/if}
-
         <div class="mt-6 flex gap-2">
           <Button variant="secondary" class="flex-1" disabled={Boolean(busy)} on:click={() => decide('deny')}>
             {busy === 'deny' ? 'Cancelling…' : 'Cancel'}
@@ -491,8 +496,10 @@
             {busy === 'allow' ? 'Connecting…' : 'Allow'}
           </Button>
         </div>
+        <!-- Below the buttons, with its line always there, so Allow never moves out from under the pointer. -->
+        <p class="mt-2 min-h-5 text-center text-[13px] leading-5 text-ink" role="status">{allowHint}</p>
 
-        <p class="mt-4 text-center text-[12px] text-mute">
+        <p class="mt-2 text-center text-[12px] text-mute">
           Signed in as {info.email}.
           <button
             type="button"

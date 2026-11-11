@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createVaultSession, makeServer, now, openTab, tick, val, wait } from './helpers/vault-session-env.mjs';
+import { mergeVaultPayloads } from '../src/app/accounts.js';
 
 const t0 = '2026-11-01T00:00:00.000Z';
 const login = (id, extra = {}) => ({ id, gameName: id, password: id.toLowerCase(), updatedAt: t0, createdAt: t0, ...extra });
@@ -120,4 +121,162 @@ test('a refresh that lands while a save is out does not drop the save', async ()
   const cloud = await server.read();
   assert.deepEqual(ids(cloud), ['A', 'B', 'C']);
   assert.equal(cloud.accounts.find((a) => a.id === 'A').favorite, true);
+});
+
+const RESTORE_MARKER = 'account-vault.restore-pending.v1';
+
+/** A username + PIN vault opened in a fresh tab, with nothing left over from other tests. */
+async function openPinTab() {
+  const tab = createVaultSession({});
+  tab.patchSession({ cloudUsername: 'bob', identityLoading: false });
+  await tab.unlockVault('1234');
+  return tab;
+}
+
+async function pinServer(payload) {
+  localStorage.clear();
+  sessionStorage.clear();
+  return makeServer(payload, { pin: '1234' });
+}
+
+test('a field changed on both sides keeps the newer edit', () => {
+  const before = login('X', { password: 'p1' });
+  const cloud = { accounts: [{ ...before, password: 'p3', updatedAt: '2026-11-03T00:00:00.000Z' }], deleted: [] };
+  const local = { accounts: [{ ...before, password: 'p2', favorite: true, updatedAt: '2026-11-02T00:00:00.000Z' }], deleted: [] };
+  const base = new Map([['X', before]]);
+  const merged = mergeVaultPayloads(cloud, local, base).accounts[0];
+  assert.equal(merged.password, 'p3', 'the newer password saved elsewhere stays');
+  assert.equal(merged.favorite, true, 'a field only this side changed still applies');
+  const newerHere = { accounts: [{ ...local.accounts[0], updatedAt: '2026-11-04T00:00:00.000Z' }], deleted: [] };
+  assert.equal(mergeVaultPayloads(cloud, newerHere, base).accounts[0].password, 'p2');
+});
+
+test('a PIN vault edit made offline survives a reload and the next save', async () => {
+  const server = await pinServer({ accounts: [login('X', { password: 'old' }), login('Y')], profile: {} });
+  const tab = await openPinTab();
+  server.setOffline(true);
+  await wait(5);
+  await tab.saveAccounts(val(tab.accounts).map((a) => (a.id === 'X' ? { ...a, password: 'set-offline', updatedAt: now() } : a)));
+
+  // Reload while still offline: the cached copy opens with the edit.
+  const reloaded = await openPinTab();
+  assert.equal(val(reloaded.accounts).find((a) => a.id === 'X').password, 'set-offline');
+
+  server.setOffline(false);
+  await wait(5);
+  await reloaded.saveAccounts(val(reloaded.accounts).map((a) => (a.id === 'Y' ? { ...a, favorite: true, updatedAt: now() } : a)));
+  await tick();
+  const cloud = await server.read();
+  assert.equal(cloud.accounts.find((a) => a.id === 'X').password, 'set-offline');
+  assert.equal(cloud.accounts.find((a) => a.id === 'Y').favorite, true);
+  assert.equal(val(reloaded.accounts).find((a) => a.id === 'X').password, 'set-offline');
+});
+
+/** Opens bob's vault, keeps a backup, deletes X and saves, then imports the backup. */
+async function restoreAfterDelete(server) {
+  const tab = await openPinTab();
+  const backup = localStorage.getItem('account-vault.encrypted.v1');
+  tab.recordDeletion('X');
+  await tab.saveAccounts(val(tab.accounts).filter((a) => a.id !== 'X'));
+  assert.deepEqual(ids(await server.read()), ['A']);
+  assert.equal((await tab.importEncryptedBackup(new File([backup], 'backup.json'))).ok, true);
+  return tab;
+}
+
+test('a restored backup survives a save conflict', async () => {
+  const server = await pinServer({ accounts: [login('A'), login('X')], profile: {} });
+  const tab = await restoreAfterDelete(server);
+
+  // Another device saves while the restore is on its way, so the restore's save gets a conflict.
+  const gate = server.hold('save');
+  const unlocking = tab.unlockVault('1234');
+  await gate.arrived;
+  await server.aiChange((p) => p.accounts.push(login('Z', { updatedAt: now() })));
+  gate.release();
+  await unlocking;
+  await tick();
+
+  const cloud = await server.read();
+  assert.deepEqual(ids(cloud), ['A', 'X', 'Z']);
+  assert.deepEqual(cloud.deleted, []);
+  assert.equal(localStorage.getItem(RESTORE_MARKER), null, 'the restore is done once it is saved');
+});
+
+test('a backup restored offline still brings logins back once online', async () => {
+  const server = await pinServer({ accounts: [login('A'), login('X')], profile: {} });
+  const tab = await restoreAfterDelete(server);
+
+  server.setOffline(true);
+  await tab.unlockVault('1234');
+  assert.deepEqual(val(tab.accounts).map((a) => a.id).sort(), ['A', 'X']);
+  server.setOffline(false);
+  await wait(5);
+  await tab.saveAccounts(val(tab.accounts).map((a) => (a.id === 'A' ? { ...a, favorite: true, updatedAt: now() } : a)));
+  await tick();
+
+  const cloud = await server.read();
+  assert.deepEqual(ids(cloud), ['A', 'X']);
+  assert.deepEqual(cloud.deleted, []);
+  assert.equal(localStorage.getItem(RESTORE_MARKER), null);
+});
+
+test('a leftover restore marker for another copy is dropped, not applied', async () => {
+  const server = await pinServer({ accounts: [login('A'), login('Y')], profile: {} });
+  const tab = await openPinTab();
+  // A marker from an import whose copy was since replaced (another tab saved over it).
+  localStorage.setItem(RESTORE_MARKER, JSON.stringify({ username: 'bob', iv: 'some-other-copy', ids: null }));
+  server.setOffline(true);
+  await tab.saveAccounts(val(tab.accounts).map((a) => (a.id === 'A' ? { ...a, notes: 'offline', updatedAt: now() } : a)));
+  server.setOffline(false);
+  // Meanwhile another device deletes Y.
+  await server.aiChange((p) => {
+    p.accounts = p.accounts.filter((a) => a.id !== 'Y');
+    p.deleted = [{ id: 'Y', at: now() }];
+  });
+
+  const reopened = await openPinTab();
+  await tick();
+  assert.deepEqual(val(reopened.accounts).map((a) => a.id), ['A']);
+  assert.deepEqual(ids(await server.read()), ['A']);
+  assert.equal(localStorage.getItem(RESTORE_MARKER), null);
+});
+
+test('an edit made while a merge is being encrypted is kept', async () => {
+  const server = await makeServer({ accounts: [login('A'), login('B')], profile: {} });
+  const tab = await openTab();
+  await server.aiChange((p) => p.accounts.push(login('C', { updatedAt: now() })));
+
+  // Hold the merge's encryption (the second one in this save) and edit B meanwhile.
+  const subtle = globalThis.crypto.subtle;
+  const realEncrypt = subtle.encrypt;
+  let calls = 0;
+  let release;
+  let arrived;
+  const held = new Promise((resolve) => (release = resolve));
+  const merging = new Promise((resolve) => (arrived = resolve));
+  subtle.encrypt = async function (...args) {
+    calls += 1;
+    if (calls === 2) {
+      arrived();
+      await held;
+    }
+    return realEncrypt.apply(this, args);
+  };
+  try {
+    const first = tab.saveAccounts(val(tab.accounts).map((a) => (a.id === 'A' ? { ...a, favorite: true, updatedAt: now() } : a)));
+    await merging;
+    const second = tab.saveAccounts(val(tab.accounts).map((a) => (a.id === 'B' ? { ...a, notes: 'typed during merge', updatedAt: now() } : a)));
+    release();
+    await first;
+    await second;
+    await tick();
+  } finally {
+    subtle.encrypt = realEncrypt;
+  }
+
+  const cloud = await server.read();
+  assert.deepEqual(ids(cloud), ['A', 'B', 'C']);
+  assert.equal(cloud.accounts.find((a) => a.id === 'A').favorite, true);
+  assert.equal(cloud.accounts.find((a) => a.id === 'B').notes, 'typed during merge');
+  assert.equal(val(tab.accounts).find((a) => a.id === 'B').notes, 'typed during merge');
 });

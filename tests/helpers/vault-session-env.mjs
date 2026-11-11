@@ -61,6 +61,7 @@ export async function makeServer(initialPayload, { pin = '' } = {}) {
   let rev = 1;
   const state = { vault: await crypto.encryptVault(initialPayload, key, salt, pin ? 'pin' : 'google'), revision: 'r1' };
   const gates = [];
+  let offline = false;
 
   function respond(body) {
     if (body.action === 'googleKey') return [200, { ok: true, key: Buffer.from(raw).toString('base64') }];
@@ -79,6 +80,7 @@ export async function makeServer(initialPayload, { pin = '' } = {}) {
   }
 
   globalThis.fetch = async (_url, init = {}) => {
+    if (offline) throw new TypeError('Failed to fetch');
     const body = JSON.parse(init.body || '{}');
     const gate = gates.findIndex((g) => g.action === body.action);
     if (gate !== -1) {
@@ -91,6 +93,10 @@ export async function makeServer(initialPayload, { pin = '' } = {}) {
   };
 
   return {
+    /** While offline, every request fails the way fetch does without a network. */
+    setOffline(value) {
+      offline = value;
+    },
     /** Hold the next request with this action until release() is called. */
     hold(action) {
       let release;

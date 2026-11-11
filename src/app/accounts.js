@@ -131,17 +131,20 @@ const UNMERGED_FIELDS = new Set(['id', 'updatedAt']);
 /**
  * A login changed on both sides since `before` (the copy both last agreed on): start from the
  * cloud copy and apply only the fields this side changed. Someone starring a login here no
- * longer undoes a new password saved elsewhere (for example by an AI app).
+ * longer undoes a new password saved elsewhere (for example by an AI app). A field changed on
+ * both sides keeps the newer edit.
  */
 function mergeLoginChanges(cloud, local, before) {
   const merged = { ...cloud };
+  const localIsNewer = (new Date(local.updatedAt).getTime() || 0) >= (new Date(cloud.updatedAt).getTime() || 0);
   let changedHere = false;
   for (const key of Object.keys(local)) {
     if (UNMERGED_FIELDS.has(key)) continue;
-    if (JSON.stringify(local[key]) !== JSON.stringify(before[key])) {
-      merged[key] = local[key];
-      changedHere = true;
-    }
+    const was = JSON.stringify(before[key]);
+    if (JSON.stringify(local[key]) === was) continue;
+    if (JSON.stringify(cloud[key]) !== was && !localIsNewer) continue;
+    merged[key] = local[key];
+    changedHere = true;
   }
   if (!changedHere) return cloud;
   const newest = Math.max(new Date(cloud.updatedAt).getTime() || 0, new Date(local.updatedAt).getTime() || 0);

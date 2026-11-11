@@ -24,7 +24,9 @@ import {
   markPendingCloudSync,
   clearPendingCloudSync,
   markRestorePending,
-  takeRestorePending,
+  readRestorePending,
+  saveRestorePending,
+  clearRestorePending,
   getLegacyAccounts
 } from '../vault-service.ts';
 import {
@@ -122,6 +124,8 @@ export function createVaultSession(hooks = {}) {
   let deletedRecords = [];
   /** Logins as last loaded from or saved to the cloud (id → login): the base for merging edits made on both sides. */
   let syncedAccounts = new Map();
+  /** Ids of the logins in an imported backup, until that restore reaches the cloud. */
+  let restoredIds = null;
   let pendingAccountSnapshot = null;
   let accountSaveTimer = null;
 
@@ -185,6 +189,41 @@ export function createVaultSession(hooks = {}) {
     // A record for a login that is present (edited after the delete) has done its job.
     deletedRecords = normalizeDeleted(payload?.deleted).filter((item) => !present.has(item.id));
     rememberSyncedVault(payload);
+  }
+
+  /**
+   * Picks up an imported backup's restore when that copy (localStored, decrypted as localVault)
+   * is the one being opened. A marker left for any other copy is stale and dropped.
+   */
+  function loadRestore(username, localStored, localVault) {
+    const marker = readRestorePending(username);
+    restoredIds = null;
+    if (!marker) return;
+    if (!marker.ids) {
+      if (!localVault || localStored?.iv !== marker.iv) {
+        clearRestorePending();
+        return;
+      }
+      marker.ids = localVault.accounts.map((account) => account.id);
+      saveRestorePending(marker);
+    }
+    restoredIds = new Set(marker.ids);
+  }
+
+  function forgetRestore() {
+    restoredIds = null;
+    clearRestorePending();
+  }
+
+  /** Restoring a backup brings back logins deleted after it was made: drop the cloud's records for them. */
+  function withRestoredLogins(cloudPayload) {
+    if (!restoredIds?.size) return cloudPayload;
+    return { ...cloudPayload, deleted: cloudPayload.deleted.filter((item) => !restoredIds.has(item.id)) };
+  }
+
+  /** A save from this session reached the cloud, carrying the restore with it. */
+  function finishRestore() {
+    if (restoredIds) forgetRestore();
   }
 
   /** Someone deleted this login here: remember when, so no merge brings it back. */
@@ -497,6 +536,7 @@ export function createVaultSession(hooks = {}) {
       const pendingLocalSave = hasPendingCloudSync(username) ? localStored : null;
       let stored = null;
       let decryptedVault = null;
+      let cloudPayload = null;
       let loadedFromCloud = false;
       let localNeedsCloudMerge = false;
       let cloudLoginError = null;
@@ -518,16 +558,15 @@ export function createVaultSession(hooks = {}) {
           localStored && (pendingLocalSave || (Number.isFinite(localUpdatedAt) && localUpdatedAt > cloudUpdatedAt))
         );
 
+        cloudPayload = decryptedVault;
         if (localNeedsCloudMerge) {
           const localKey = await deriveVaultKey(pinToUse, base64ToBytes(localStored.salt));
           const localVault = await decryptVault(localStored, localKey);
-          if (takeRestorePending(username)) {
-            // Restoring a backup brings back logins that were deleted after it was made.
-            const restored = new Set(localVault.accounts.map((account) => account.id));
-            decryptedVault = { ...decryptedVault, deleted: decryptedVault.deleted.filter((item) => !restored.has(item.id)) };
-          }
-          decryptedVault = mergeVaultPayloads(decryptedVault, localVault);
+          loadRestore(username, localStored, localVault);
+          decryptedVault = mergeVaultPayloads(withRestoredLogins(decryptedVault), localVault);
           stored = await encryptVault(decryptedVault, vaultKey, cloudSalt);
+        } else {
+          forgetRestore();
         }
 
         localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
@@ -548,9 +587,15 @@ export function createVaultSession(hooks = {}) {
           throw cloudLoginError?.status === 401 || cloudLoginError?.status === 429 ? cloudLoginError : localError;
         }
         cloudRevision = '';
+        if (pendingLocalSave) loadRestore(username, stored, decryptedVault);
+        else forgetRestore();
       }
 
       rememberLoadedVault(decryptedVault);
+      // Merge later saves against what the cloud really holds. A cached copy with unsynced edits
+      // is not that: without a base, the newer login wins, so those edits are kept.
+      if (loadedFromCloud) rememberSyncedVault(cloudPayload);
+      else if (pendingLocalSave) rememberSyncedVault(null);
       const nextAccounts = decryptedVault.accounts.map(normalizeAccount);
       let nextProfile = mergeProfileWithCache(decryptedVault.profile);
       accounts.set(nextAccounts);
@@ -580,7 +625,7 @@ export function createVaultSession(hooks = {}) {
       });
       hooks.onUnlocked?.();
       if (loadedFromCloud && localNeedsCloudMerge) {
-        await syncCloudVault(stored, nextAccounts.length);
+        await syncCloudVault(stored, nextAccounts.length, decryptedVault);
       }
     } catch (error) {
       patch({
@@ -604,6 +649,8 @@ export function createVaultSession(hooks = {}) {
     sessionStorage.removeItem(SESSION_AUTH_KEY);
     clearVaultCreatedThisSession();
     rememberLoadedVault(null);
+    // The stored restore marker stays: it applies again only to that backup's unsynced copy.
+    restoredIds = null;
     accounts.set([]);
     profile.set(blankProfile());
     selectedId.set(null);
@@ -648,10 +695,10 @@ export function createVaultSession(hooks = {}) {
         return result;
       }
 
+      lockVault();
       localStorage.setItem(STORAGE_KEY, JSON.stringify(result.vault));
       markPendingCloudSync(result.vault, normalizedCloudUsername());
-      markRestorePending(normalizedCloudUsername());
-      lockVault();
+      markRestorePending(normalizedCloudUsername(), result.vault.iv);
       patch({
         vaultMode: 'unlock',
         authError: 'Backup imported. Enter the PIN used for that backup to unlock it.'
@@ -1113,16 +1160,9 @@ export function createVaultSession(hooks = {}) {
       // Merge into what is on screen now (every edit made here so far), not into the save that
       // failed: a queued save can already be newer. Logins changed on both sides keep each side's
       // changes, compared with the copy last synced.
-      const mergedPayload = mergeVaultPayloads(latestPayload, currentVaultPayload(), syncedAccounts);
-      const mergedEncrypted = await encryptVault(
-        mergedPayload,
-        latestKey,
-        base64ToBytes(latestVault.salt),
-        accessEmail ? 'google' : 'pin'
-      );
-
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(mergedEncrypted));
-      markPendingCloudSync(mergedEncrypted, username);
+      const mergedPayload = mergeVaultPayloads(withRestoredLogins(latestPayload), currentVaultPayload(), syncedAccounts);
+      // Show the merge before encrypting it: an edit made meanwhile then builds on it, and its
+      // queued save runs after this one.
       rememberLoadedVault(mergedPayload);
       // Until the save below lands, the cloud still holds the latest copy.
       rememberSyncedVault(latestPayload);
@@ -1136,6 +1176,15 @@ export function createVaultSession(hooks = {}) {
           ? currentSelected
           : (nextAccounts[0]?.id ?? null)
       );
+      const mergedEncrypted = await encryptVault(
+        mergedPayload,
+        latestKey,
+        base64ToBytes(latestVault.salt),
+        accessEmail ? 'google' : 'pin'
+      );
+
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(mergedEncrypted));
+      markPendingCloudSync(mergedEncrypted, username);
       patch({
         vaultKey: latestKey,
         cloudRevision: latestRevision ?? ''
@@ -1154,6 +1203,7 @@ export function createVaultSession(hooks = {}) {
         syncStatus: 'Saved and synced across browsers.'
       });
       clearPendingCloudSync();
+      finishRestore();
       return true;
     } catch (error) {
       if (isAccountLimitError(error)) {
@@ -1201,6 +1251,7 @@ export function createVaultSession(hooks = {}) {
         syncStatus: 'Saved to cloud.'
       });
       clearPendingCloudSync();
+      finishRestore();
       return true;
     } catch (error) {
       if (error.status === 409 && error.code === 'vault_conflict' && error.data?.vault) {
@@ -1229,6 +1280,7 @@ export function createVaultSession(hooks = {}) {
             syncStatus: createdMessage('Cloud vault created.', registration)
           });
           clearPendingCloudSync();
+          finishRestore();
           return true;
         } catch (registerError) {
           if (isAccountLimitError(registerError)) {

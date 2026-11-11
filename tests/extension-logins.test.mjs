@@ -73,6 +73,7 @@ test('a submitted login is saved once, then updated, then undone', () => {
   assert.equal(draft.accounts[0].password, 'first-pass');
   assert.equal(applyUndo(draft, saved.undo), true);
   assert.equal(draft.accounts.length, 0);
+  assert.deepEqual(draft.deleted.map((item) => item.id), [saved.account.id], 'the undo is recorded as a delete');
 });
 
 test('a different username on the same site is a second login', () => {
