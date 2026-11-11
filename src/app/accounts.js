@@ -126,13 +126,45 @@ export function normalizeVaultPayload(value) {
   };
 }
 
-export function mergeVaultPayloads(cloudVault, localVault) {
+const UNMERGED_FIELDS = new Set(['id', 'updatedAt']);
+
+/**
+ * A login changed on both sides since `before` (the copy both last agreed on): start from the
+ * cloud copy and apply only the fields this side changed. Someone starring a login here no
+ * longer undoes a new password saved elsewhere (for example by an AI app).
+ */
+function mergeLoginChanges(cloud, local, before) {
+  const merged = { ...cloud };
+  let changedHere = false;
+  for (const key of Object.keys(local)) {
+    if (UNMERGED_FIELDS.has(key)) continue;
+    if (JSON.stringify(local[key]) !== JSON.stringify(before[key])) {
+      merged[key] = local[key];
+      changedHere = true;
+    }
+  }
+  if (!changedHere) return cloud;
+  const newest = Math.max(new Date(cloud.updatedAt).getTime() || 0, new Date(local.updatedAt).getTime() || 0);
+  return { ...merged, updatedAt: new Date(newest).toISOString() };
+}
+
+/**
+ * Combine the cloud copy with this device's copy. With `base` (id → login as last synced),
+ * logins changed on both sides keep each side's changes; without it, the newer login wins.
+ * @param {{ accounts: any[], profile?: any, deleted?: any[] }} cloudVault
+ * @param {{ accounts: any[], profile?: any, deleted?: any[] }} localVault
+ * @param {Map<string, any> | null} [base]
+ */
+export function mergeVaultPayloads(cloudVault, localVault, base = null) {
   const mergedAccounts = new Map(cloudVault.accounts.map((account) => [account.id, normalizeAccount(account)]));
 
   for (const account of localVault.accounts) {
     const normalized = normalizeAccount(account);
     const current = mergedAccounts.get(normalized.id);
-    if (!current || new Date(normalized.updatedAt).getTime() >= new Date(current.updatedAt).getTime()) {
+    const before = base?.get(normalized.id);
+    if (current && before) {
+      mergedAccounts.set(normalized.id, mergeLoginChanges(current, normalized, normalizeAccount(before)));
+    } else if (!current || new Date(normalized.updatedAt).getTime() >= new Date(current.updatedAt).getTime()) {
       mergedAccounts.set(normalized.id, normalized);
     }
   }

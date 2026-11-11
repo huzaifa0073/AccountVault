@@ -121,11 +121,18 @@ function resourceAllowed(value, origin) {
   }
 }
 
+/** Rate-limit key: the IPv4 address, or the /64 network of an IPv6 one (a single connection gets a whole /64). */
+function networkOf(request) {
+  const address = clientAddress(request);
+  if (!address.includes(':')) return address;
+  return address.split(':').slice(0, 4).join(':');
+}
+
 export async function handleAuthorize({ request, env }) {
   const url = new URL(request.url);
   const origin = url.origin;
   const params = url.searchParams;
-  if (!(await withinRateLimit(env, `authorize:${clientAddress(request)}`, AUTHORIZE_STARTS_PER_HOUR))) {
+  if (!(await withinRateLimit(env, `authorize:${networkOf(request)}`, AUTHORIZE_STARTS_PER_HOUR))) {
     return consentError(origin, 'slow_down');
   }
   const client = await getClient(env, params.get('client_id'));
@@ -195,7 +202,8 @@ export async function handleToken({ request, env }) {
   if (request.method !== 'POST') return oauthError('invalid_request', 'Use POST.', 405);
   const params = await readTokenParams(request);
   const { clientId, clientSecret, basic } = clientCredentials(request, params);
-  const client = await getClient(env, clientId);
+  // No document fetch here: codes and grants are already tied to the client_id.
+  const client = await getClient(env, clientId, { fetchDocument: false });
   if (!client || !(await clientSecretOk(env, client, clientSecret))) return invalidClient(basic);
   if (!resourceAllowed(params.get('resource'), new URL(request.url).origin)) {
     return oauthError('invalid_target', 'This server only issues tokens for its /mcp endpoint.');
@@ -229,7 +237,7 @@ export async function handleRevoke({ request, env }) {
   const { clientId, clientSecret, basic } = clientCredentials(request, params);
   let ownerId = null;
   if (clientId) {
-    const client = await getClient(env, clientId);
+    const client = await getClient(env, clientId, { fetchDocument: false });
     if (!client || !(await clientSecretOk(env, client, clientSecret))) return invalidClient(basic);
     ownerId = client.client_id;
   }

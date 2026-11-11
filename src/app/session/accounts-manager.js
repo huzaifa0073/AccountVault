@@ -70,7 +70,9 @@ export function createAccountsManager({
   onLinksSectionError,
   onMarkEditorSaveStatus,
   scheduleFlushPendingEdits,
-  flushPendingAccountEdits
+  flushPendingAccountEdits,
+  /** Called with the id of a login someone deletes, so the deletion is saved with the vault. */
+  onAccountDeleted
 }) {
   function updateAccount(id, key, value) {
     if (key === 'loginEmail') {
@@ -294,6 +296,7 @@ export function createAccountsManager({
       return false;
     }
     const nextAccounts = accounts.filter((item) => item.id !== id);
+    onAccountDeleted?.(id);
     saveAccounts(nextAccounts);
     setSelectedId(nextAccounts[0]?.id ?? null);
     return true;

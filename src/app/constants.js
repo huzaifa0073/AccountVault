@@ -4,6 +4,8 @@ export const SESSION_PIN_KEY = 'account-vault.session-pin.v1';
 export const SESSION_AUTH_KEY = 'account-vault.session-auth.v1';
 export const USERNAME_KEY = 'account-vault.username.v1';
 export const PENDING_SYNC_KEY = 'account-vault.pending-sync.v1';
+/** localStorage: an imported backup is waiting to be restored over the cloud copy (brings deleted logins back). */
+export const RESTORE_PENDING_KEY = 'account-vault.restore-pending.v1';
 export const THEME_KEY = 'account-vault.theme.v1';
 export const SIDEBAR_KEY = 'account-vault.sidebar.v1';
 export const PROFILE_CACHE_KEY = 'account-vault.profile-cache.v1';

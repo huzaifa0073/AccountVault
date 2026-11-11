@@ -185,6 +185,10 @@ test('redirect URIs: https, loopback http and app schemes only', () => {
   assert.equal(isAllowedRedirectUri('http://evil.example/callback'), false);
   assert.equal(isAllowedRedirectUri('javascript:alert(1)'), false);
   assert.equal(isAllowedRedirectUri('data:text/html,hi'), false);
+  assert.equal(isAllowedRedirectUri('com.example.app:/oauth/callback'), true, 'reverse-domain app schemes');
+  assert.equal(isAllowedRedirectUri('search-ms:query=x'), false, 'no operating-system handlers');
+  assert.equal(isAllowedRedirectUri('ms-msdt:/id'), false);
+  assert.equal(isAllowedRedirectUri('foo://cb'), false, 'unknown dotless schemes');
   assert.equal(isAllowedRedirectUri('https://claude.ai/cb#frag'), false);
 });
 
@@ -259,7 +263,8 @@ test('disconnecting an app in Settings stops its token', async () => {
   const { access_token: token, cookie } = await connect(env, { clientName: 'ChatGPT' });
   const list = await (await connectorsGet({ request: new Request(`${BASE}/api/connectors`, { headers: { cookie } }), env })).json();
   assert.equal(list.apps.length, 1);
-  assert.equal(list.apps[0].client_name, 'ChatGPT');
+  // It registered as "ChatGPT" but returns to Claude's sign-in address, so it is listed as Claude.
+  assert.equal(list.apps[0].client_name, 'Claude');
 
   const revoked = await connectorsPost({
     request: new Request(`${BASE}/api/connectors`, {
@@ -416,7 +421,7 @@ test('the consent page flags apps that send the vault somewhere unknown', async 
   const fake = await start('https://attacker.example/cb');
   assert.equal(fake.app.known, false);
   assert.equal(fake.app.host, 'attacker.example');
-  assert.equal((await start('foo://claude.ai/cb')).app.host, 'foo://');
+  assert.equal((await start('com.example.app://claude.ai/cb')).app.host, 'com.example.app://');
   assert.equal(redirectMatches(['http://127.0.0.1:33418/callback'], 'http://127.0.0.1:51000/callback'), true);
   assert.equal(redirectMatches(['https://claude.ai/cb'], 'https://claude.ai/cb2'), false);
 });

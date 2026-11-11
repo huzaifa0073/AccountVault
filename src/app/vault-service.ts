@@ -1,4 +1,4 @@
-import { LEGACY_STORAGE_KEY, PENDING_SYNC_KEY, STORAGE_KEY } from './constants.js';
+import { LEGACY_STORAGE_KEY, PENDING_SYNC_KEY, RESTORE_PENDING_KEY, STORAGE_KEY } from './constants.js';
 
 export async function vaultApi(action: string, payload: Record<string, any> = {}) {
   const response = await fetch('/api/vault', {
@@ -62,6 +62,18 @@ export function markPendingCloudSync(encryptedVault: any, username: string) {
 
 export function clearPendingCloudSync() {
   localStorage.removeItem(PENDING_SYNC_KEY);
+}
+
+/** An imported backup is a restore: when it merges with the cloud, it brings back logins deleted since. */
+export function markRestorePending(username: string) {
+  if (username) localStorage.setItem(RESTORE_PENDING_KEY, username);
+}
+
+/** True once for the user whose backup is waiting to be restored; clears the marker. */
+export function takeRestorePending(username: string) {
+  const pending = localStorage.getItem(RESTORE_PENDING_KEY);
+  localStorage.removeItem(RESTORE_PENDING_KEY);
+  return Boolean(username) && pending === username;
 }
 
 export function getLegacyAccounts(normalizeAccount: (account: any) => any) {

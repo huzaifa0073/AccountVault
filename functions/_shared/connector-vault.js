@@ -24,17 +24,24 @@ export class VaultAccessError extends Error {
   }
 }
 
+// The whole vault is decoded and encoded on every call, so these stay fast: the built-in
+// Uint8Array base64 methods where the runtime has them, plain loops otherwise.
 function bytesToBase64(bytes) {
+  if (typeof bytes.toBase64 === 'function') return bytes.toBase64();
   const chunkSize = 0x8000;
   let binary = '';
   for (let i = 0; i < bytes.length; i += chunkSize) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
   }
   return btoa(binary);
 }
 
 function base64ToBytes(base64) {
-  return Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+  if (typeof Uint8Array.fromBase64 === 'function') return Uint8Array.fromBase64(base64);
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  return bytes;
 }
 
 async function vaultKey(env, userId) {
@@ -109,7 +116,11 @@ async function changeVault(env, userId, mutate) {
       .bind(JSON.stringify(sealed), nextRevision(), userId, vault.revision)
       .run();
     if (Number(update.meta?.changes ?? 0) > 0) {
-      await recordVaultUsage(env, userId, vault.payload.accounts.length);
+      // The login is saved. A failure from here on must not tell the AI app to try again,
+      // or it would save a second copy.
+      await recordVaultUsage(env, userId, vault.payload.accounts.length).catch((error) => {
+        console.error('vault usage update failed', error?.message || error);
+      });
       return result;
     }
   }
@@ -239,30 +250,52 @@ export async function getLogin(env, userId, id) {
   return loginDetails(account);
 }
 
+/**
+ * One optional text field. Missing or null means "leave it alone" (some apps send null for
+ * every parameter they don't mean to change); an empty string clears it; anything that
+ * isn't text is refused rather than guessed at.
+ */
+function textField(input, key) {
+  const value = input[key];
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== 'string') throw new VaultAccessError(`${key} must be text.`, 'invalid_input');
+  return value;
+}
+
 /** Fields an AI app may set. Each one is optional on update; name is required on add. */
 function editableFields(input = {}) {
   const fields = {};
-  if (input.name !== undefined) fields.gameName = text(input.name, 120);
-  if (input.username !== undefined) fields.username = text(input.username, 200);
-  if (input.email !== undefined) {
-    fields.loginEmail = text(input.email, 200);
+  const name = textField(input, 'name');
+  if (name !== undefined) fields.gameName = text(name, 120);
+  const username = textField(input, 'username');
+  if (username !== undefined) fields.username = text(username, 200);
+  const email = textField(input, 'email');
+  if (email !== undefined) {
+    fields.loginEmail = text(email, 200);
     fields.email = fields.loginEmail;
   }
-  if (input.password !== undefined) fields.password = String(input.password ?? '').slice(0, 1000);
-  if (input.website !== undefined) fields.websiteUrl = text(input.website, 300);
-  if (input.recovery !== undefined) fields.recovery = String(input.recovery ?? '').slice(0, 5000);
-  if (input.notes !== undefined) fields.notes = String(input.notes ?? '').slice(0, 10000);
-  if (input.tags !== undefined) {
-    const tags = Array.isArray(input.tags) ? input.tags.join(',') : String(input.tags ?? '');
-    fields.service = serializeAccountTags(parseAccountTags(tags));
+  const password = textField(input, 'password');
+  if (password !== undefined) fields.password = password.slice(0, 1000);
+  const website = textField(input, 'website');
+  if (website !== undefined) fields.websiteUrl = text(website, 300);
+  const recovery = textField(input, 'recovery');
+  if (recovery !== undefined) fields.recovery = recovery.slice(0, 5000);
+  const notes = textField(input, 'notes');
+  if (notes !== undefined) fields.notes = notes.slice(0, 10000);
+  if (input.tags !== undefined && input.tags !== null) {
+    const list = typeof input.tags === 'string' ? [input.tags] : input.tags;
+    if (!Array.isArray(list) || list.some((tag) => typeof tag !== 'string')) {
+      throw new VaultAccessError('tags must be a list of short labels.', 'invalid_input');
+    }
+    fields.service = serializeAccountTags(parseAccountTags(list.join(',')));
   }
-  if (input.category !== undefined) {
+  if (input.category !== undefined && input.category !== null) {
     if (!CATEGORIES.includes(input.category)) {
       throw new VaultAccessError(`category must be one of: ${CATEGORIES.join(', ')}.`, 'invalid_input');
     }
     fields.category = input.category;
   }
-  if (input.status !== undefined) {
+  if (input.status !== undefined && input.status !== null) {
     if (!STATUSES.includes(input.status)) {
       throw new VaultAccessError(`status must be one of: ${STATUSES.join(', ')}.`, 'invalid_input');
     }

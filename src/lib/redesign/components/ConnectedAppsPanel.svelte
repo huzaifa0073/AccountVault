@@ -92,8 +92,7 @@
     <p class="text-[14px] font-medium text-ink">AI apps need a vault you sign in to</p>
     <p class="mt-1 text-[13px] leading-relaxed text-mute">
       This vault is locked with a username and PIN that only you know, so AI apps can't open it. To use one, sign in with
-      Google, Apple, Discord, Microsoft or email. That gives you a separate vault: move your logins over with Export and Import
-      under Vault data.
+      Google, Apple, Discord, Microsoft or email. That is a separate vault: add the logins you want the AI app to use there.
     </p>
     <a class="mt-3 inline-flex text-[13px] font-medium text-ink underline underline-offset-2" href={GUIDE}>How connecting works</a>
   </div>
@@ -130,7 +129,7 @@
     <ul class="mt-4 grid gap-2 text-[13px] leading-relaxed text-mute">
       <li>
         <span class="text-ink">ChatGPT:</span> on chatgpt.com, open Plugins, click +, choose Add custom MCP server and paste the
-        link. Needs a paid plan.
+        link, then install it from Plugins, Personal. Needs a paid plan.
       </li>
       <li>
         <span class="text-ink">Claude Code:</span> run this in a terminal, then <code class="font-mono text-[12px] text-ink"

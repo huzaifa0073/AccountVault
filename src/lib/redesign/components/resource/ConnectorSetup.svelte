@@ -1,6 +1,6 @@
 <script>
   import CopyButton from '../CopyButton.svelte';
-  import { IconExternalLink } from '../../icons.js';
+  import { IconChevronDown, IconExternalLink } from '../../icons.js';
   import {
     CLAUDE_CODE_SIGN_IN,
     CONNECTOR_URL,
@@ -14,6 +14,7 @@
   /** Per-app setup for the LoginScout AI connector. Steps checked against each vendor's docs on 2026-11-11. */
   const cursorJson = JSON.stringify({ mcpServers: { loginscout: { url: CONNECTOR_URL } } }, null, 2);
   const vscodeJson = JSON.stringify({ servers: { loginscout: { type: 'http', url: CONNECTOR_URL } } }, null, 2);
+  const antigravityJson = JSON.stringify({ mcpServers: { loginscout: { serverUrl: CONNECTOR_URL } } }, null, 2);
 
   const apps = [
     {
@@ -37,7 +38,8 @@
         'Open chatgpt.com, click Plugins in the sidebar, then +, then Add custom MCP server.',
         'Name: LoginScout. Server URL: https://loginscout.com/mcp. Keep Authentication on OAuth and leave the client ID and secret empty.',
         'Tick that you understand the risk, then create it.',
-        'When the LoginScout page opens, sign in and click Allow.',
+        'Install it: go to Plugins, then Personal (or open chatgpt.com/plugins?view=personal), open LoginScout and click +. If it asks, click Connect.',
+        'When the LoginScout page opens (while installing, or the first time you use it), sign in and click Allow. If nothing opens, allow pop-ups for chatgpt.com.',
         'In a chat, type @ and pick LoginScout, then ask. To be asked before every look-up, set Settings, Plugins, Permissions to Always ask.'
       ]
     },
@@ -81,10 +83,12 @@
     {
       id: 'other',
       name: 'Other apps',
-      note: 'Any app that supports remote MCP servers with sign-in, such as Gemini CLI.',
+      note: 'Any app that supports remote MCP servers with sign-in, such as Google Antigravity or Gemini CLI.',
       commands: [geminiCommand()],
+      code: { label: 'Google Antigravity: add this under mcpServers in ~/.gemini/config/mcp_config.json', text: antigravityJson },
       steps: [
-        'Gemini CLI: run the command above, start gemini and type /mcp auth loginscout, then sign in and click Allow.',
+        'Google Antigravity (free): add the setting below, click Authenticate, sign in to LoginScout and click Allow, then paste the code the browser shows back into Antigravity.',
+        'Gemini CLI (needs a paid Gemini API key or a Gemini Code Assist Standard or Enterprise license): run the command above, start gemini and type /mcp auth loginscout, then sign in and click Allow.',
         'Any other app: add a remote MCP server (Streamable HTTP) with the URL https://loginscout.com/mcp. Leave client ID, client secret and API key empty: the app introduces itself to LoginScout.',
         'Start the app’s sign-in (often called Connect or Authenticate), sign in to LoginScout and click Allow.'
       ]
@@ -127,9 +131,12 @@
           class="scroll-mt-24 rounded-[16px] border border-[var(--color-line)] bg-[var(--color-paper)] px-5 py-4"
           open={index === 0}
         >
-          <summary class="cursor-pointer list-none text-[17px] font-semibold tracking-[-0.02em] text-ink">
-            {app.name}
-            <span class="mt-1 block text-[14px] font-normal leading-relaxed tracking-normal text-mute">{app.note}</span>
+          <summary class="flex cursor-pointer list-none items-start justify-between gap-4 text-[17px] font-semibold tracking-[-0.02em] text-ink">
+            <span>
+              {app.name}
+              <span class="mt-1 block text-[14px] font-normal leading-relaxed tracking-normal text-mute">{app.note}</span>
+            </span>
+            <span class="setup-chevron mt-1 shrink-0 text-mute" aria-hidden="true"><IconChevronDown size={18} stroke={1.8} /></span>
           </summary>
 
           {#if app.button}
@@ -178,3 +185,19 @@
     </p>
   </div>
 </section>
+
+<style>
+  .setup-chevron {
+    transition: transform 160ms ease;
+  }
+
+  details[open] .setup-chevron {
+    transform: rotate(180deg);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .setup-chevron {
+      transition: none;
+    }
+  }
+</style>

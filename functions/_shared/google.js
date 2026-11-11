@@ -10,6 +10,8 @@ export function googleCallbackUrl(request) {
 export function postSignInPath(rawNext) {
   const next = String(rawNext || '').trim();
   if (!next.startsWith('/') || next.startsWith('//') || next.includes('\\')) return '/app';
+  // Browsers drop tabs and newlines in URLs, so '/<tab>/evil.example' would become '//evil.example'.
+  if (/[\u0000-\x20\u007f]/.test(next)) return '/app';
   return next.slice(0, 200);
 }
 

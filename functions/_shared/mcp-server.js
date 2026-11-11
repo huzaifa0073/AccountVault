@@ -137,14 +137,20 @@ const LIMIT_MESSAGES = {
 async function runLogged(env, grant, action, run) {
   const activityId = await reserveActivity(env, grant, action);
   if (!activityId) return toolError(LIMIT_MESSAGES[action]);
+  let outcome;
   try {
-    const { login, result } = await run();
-    await completeActivity(env, activityId, login);
-    return toolResult(result);
+    outcome = await run();
   } catch (error) {
-    await cancelActivity(env, activityId);
+    // Nothing happened: free the slot and keep it out of the log.
+    await cancelActivity(env, activityId).catch(() => {});
     throw error;
   }
+  // The action is done. Naming the login in the log is best-effort: failing here must not
+  // tell the AI app to try again (it would save a second copy).
+  await completeActivity(env, activityId, outcome.login).catch((error) => {
+    console.error('activity log update failed', error?.message || error);
+  });
+  return toolResult(outcome.result);
 }
 
 /** Runs one tool for one grant. Vault problems come back as tool errors the AI can read and explain. */

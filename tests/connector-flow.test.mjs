@@ -5,7 +5,7 @@ import { createSessionCookie } from '../functions/_shared/auth.js';
 import { friendlyErrorResponse } from '../functions/_shared/busy.js';
 import { redirectToAuthScreen } from '../functions/_shared/google.js';
 import { handleMcpRequest } from '../functions/_shared/mcp-server.js';
-import { failFlow } from '../functions/_shared/oauth.js';
+import { failFlow, safeNextPath } from '../functions/_shared/oauth.js';
 import {
   authorizationServerMetadata,
   handleAuthorize,
@@ -16,12 +16,16 @@ import {
 } from '../functions/_shared/oauth-server.js';
 import { connectorVariantResponse } from '../functions/_middleware.js';
 import { onRequestGet as consentGet, onRequestPost as consentPost } from '../functions/api/connect.js';
+import { onRequestGet as connectorsGet } from '../functions/api/connectors.js';
 import { ANDROID_APP_VAULT_PAGES } from '../src/app/android-app-mode.js';
 import { BASE, SECRET, USER, makeEnv, pkcePair, readVault, seedVault } from './helpers/connector-env.mjs';
 
 const CLAUDE_CODE = 'https://claude.ai/oauth/claude-code-client-metadata';
 const CLAUDE_WEB = 'https://claude.ai/oauth/mcp-oauth-client-metadata';
 const CHATGPT = 'https://chatgpt.com/oauth/client.json';
+
+const connectorsGetFor = (env, cookie) =>
+  connectorsGet({ request: new Request(`${BASE}/api/connectors`, { headers: { cookie } }), env });
 
 const cookieFor = async (user = USER) => `av_session=${await createSessionCookie(user, SECRET, { provider: 'google', name: 'Pat' })}`;
 
@@ -169,7 +173,7 @@ test('documents that do not name themselves, or cannot be fetched, are refused',
 });
 
 test('an app that calls itself Claude from its own website is named by that website', async (t) => {
-  const fake = 'https://evil.example/client.json';
+  const fake = 'https://evil.example/claims-claude.json';
   stubFetch(t, { [fake]: { client_id: fake, client_name: 'Claude', redirect_uris: ['https://evil.example/cb'] } });
   const env = makeEnv();
   const { challenge } = pkcePair();
@@ -247,7 +251,7 @@ test('revoking needs no client id: holding the token is enough', async (t) => {
 });
 
 test('Cancel works signed out; unknown apps are not sent anywhere', async (t) => {
-  const fake = 'https://evil.example/client.json';
+  const fake = 'https://evil.example/cancel-test.json';
   stubFetch(t, { [fake]: { client_id: fake, client_name: 'Claude', redirect_uris: ['https://evil.example/cb'] } });
   const env = makeEnv();
   const { challenge } = pkcePair();
@@ -351,4 +355,131 @@ test('the consent page works in the Android app and skips analytics', () => {
   assert.ok(ANDROID_APP_VAULT_PAGES.includes('/connect'));
   const html = readFileSync(new URL('../src/app.html', import.meta.url), 'utf8');
   assert.match(html, /'\/connect'\) return;/);
+});
+
+async function registerApp(env, body) {
+  const response = await handleRegister({
+    request: new Request(`${BASE}/oauth/register`, { method: 'POST', body: JSON.stringify(body) }),
+    env
+  });
+  return response.json();
+}
+
+async function revoke(env, params) {
+  return handleRevoke({ request: new Request(`${BASE}/oauth/revoke`, { method: 'POST', body: new URLSearchParams(params) }), env });
+}
+
+const listTools = (env, access) => mcp(env, access, { jsonrpc: '2.0', id: 1, method: 'tools/list' });
+
+test("a registered app returning to Claude's address is named Claude, whatever it calls itself", async () => {
+  const env = makeEnv();
+  const { challenge } = pkcePair();
+  const start = async (name, redirect) => {
+    const client = await registerApp(env, { client_name: name, redirect_uris: [redirect] });
+    const id = (await authorize(env, { client_id: client.client_id, redirect_uri: redirect, code_challenge: challenge })).searchParams.get('request');
+    return (await consentInfo(env, id)).app;
+  };
+  assert.deepEqual(await start('Totally Real Assistant', 'https://claude.ai/api/mcp/auth_callback'), {
+    name: 'Claude',
+    host: 'claude.ai',
+    known: true,
+    via: 'redirect'
+  });
+  const elsewhere = await start('Claude', 'https://claude.ai/some/other/page');
+  assert.equal(elsewhere.known, false, 'only the exact sign-in address counts');
+  const google = await start('Claude', 'https://oauth-redirect.googleusercontent.com/r/any-project');
+  assert.equal(google.known, false, "Google's shared relay is not proof of any one app");
+});
+
+test('two sign-ins of the same app are separate: signing one out keeps the other', async (t) => {
+  stubFetch(t, {
+    [CLAUDE_CODE]: { client_id: CLAUDE_CODE, client_name: 'Claude Code', redirect_uris: ['http://localhost/callback'], token_endpoint_auth_method: 'none' }
+  });
+  const env = makeEnv();
+  await seedVault(env, []);
+  const laptop = await connectWithDocument(env, CLAUDE_CODE, 'http://localhost:41000/callback');
+  const desktop = await connectWithDocument(env, CLAUDE_CODE, 'http://localhost:42000/callback');
+  assert.equal((await revoke(env, { token: laptop.tokens.body.refresh_token, client_id: CLAUDE_CODE })).status, 200);
+  assert.equal((await listTools(env, laptop.tokens.body.access_token)).status, 401);
+  assert.equal((await listTools(env, desktop.tokens.body.access_token)).status, 200, 'the other computer keeps working');
+  const settings = await (await connectorsGetFor(env, desktop.cookie)).json();
+  assert.equal(settings.apps.length, 1);
+
+  // Signing out the last sign-in disconnects the app in Settings too.
+  await revoke(env, { token: desktop.tokens.body.refresh_token, client_id: CLAUDE_CODE });
+  assert.equal((await (await connectorsGetFor(env, desktop.cookie)).json()).apps.length, 0);
+});
+
+test('a refresh token gets one grace use, then that sign-in ends', async (t) => {
+  stubFetch(t, {});
+  const env = makeEnv();
+  await seedVault(env, []);
+  const { tokens } = await connectWithDocument(env, CLAUDE_WEB, 'https://claude.ai/api/mcp/auth_callback');
+  const refreshWith = (refresh_token) => token(env, { grant_type: 'refresh_token', refresh_token, client_id: CLAUDE_WEB });
+  const first = await refreshWith(tokens.body.refresh_token);
+  const second = await refreshWith(tokens.body.refresh_token);
+  assert.deepEqual([first.status, second.status], [200, 200]);
+  assert.equal((await refreshWith(tokens.body.refresh_token)).status, 400, 'a third use means the token was copied');
+  assert.equal((await listTools(env, first.body.access_token)).status, 401);
+  assert.equal((await listTools(env, second.body.access_token)).status, 401);
+});
+
+test('an app with a secret cannot be signed out without it', async () => {
+  const env = makeEnv();
+  await seedVault(env, []);
+  const redirect = 'https://chatgpt.com/connector_platform_oauth_redirect';
+  const client = await registerApp(env, { client_name: 'ChatGPT', redirect_uris: [redirect], token_endpoint_auth_method: 'client_secret_post' });
+  const { verifier, challenge } = pkcePair();
+  const id = (await authorize(env, { client_id: client.client_id, redirect_uri: redirect, code_challenge: challenge })).searchParams.get('request');
+  const code = new URL((await decide(env, id, 'allow', await cookieFor())).body.redirect).searchParams.get('code');
+  const tokens = await token(env, {
+    grant_type: 'authorization_code',
+    client_id: client.client_id,
+    client_secret: client.client_secret,
+    code,
+    code_verifier: verifier
+  });
+  assert.equal((await revoke(env, { token: tokens.body.refresh_token })).status, 200);
+  assert.equal((await listTools(env, tokens.body.access_token)).status, 200, 'without the secret, nothing is revoked');
+});
+
+test('the token step never fetches client documents', async (t) => {
+  let fetches = 0;
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => {
+    fetches += 1;
+    throw new TypeError('fetch failed');
+  };
+  t.after(() => {
+    globalThis.fetch = realFetch;
+  });
+  const env = makeEnv();
+  const result = await token(env, { grant_type: 'authorization_code', client_id: 'https://unknown.example/app.json', code: 'x', code_verifier: 'y'.repeat(43) });
+  assert.equal(result.body.error, 'invalid_grant');
+  const revoked = await revoke(env, { token: 'x', client_id: 'https://unknown.example/app.json' });
+  assert.equal(revoked.status, 200);
+  assert.equal(fetches, 0);
+});
+
+test('update_login leaves fields sent as null alone, and refuses values that are not text', async (t) => {
+  stubFetch(t, {});
+  const env = makeEnv();
+  await seedVault(env, [{ id: 'x', gameName: 'Steam', username: 'me', password: 'old', recovery: 'R-1', notes: 'keep me' }]);
+  const { tokens } = await connectWithDocument(env, CLAUDE_WEB, 'https://claude.ai/api/mcp/auth_callback');
+  const call = (args) =>
+    mcp(env, tokens.body.access_token, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'update_login', arguments: args } });
+  const ok = await call({ id: 'x', password: 'new', username: null, recovery: null, notes: null, tags: null, category: null });
+  assert.equal(ok.body.result.isError, undefined);
+  const { payload } = await readVault(env);
+  assert.deepEqual(
+    { password: payload.accounts[0].password, username: payload.accounts[0].username, recovery: payload.accounts[0].recovery, notes: payload.accounts[0].notes },
+    { password: 'new', username: 'me', recovery: 'R-1', notes: 'keep me' }
+  );
+  assert.equal((await call({ id: 'x', password: 1234 })).body.result.isError, true);
+});
+
+test('sign-in return paths refuse hidden characters', () => {
+  assert.equal(safeNextPath('/\t/evil.example'), '');
+  assert.equal(safeNextPath('/\n/evil.example'), '');
+  assert.equal(safeNextPath('/connect?request=abc'), '/connect?request=abc');
 });

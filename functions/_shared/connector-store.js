@@ -27,8 +27,11 @@ export const PASSWORD_READS_PER_HOUR = 30;
 export const WRITES_PER_HOUR = 120;
 /** /oauth/authorize calls allowed per IP address per hour. They come from the person's own browser. */
 export const AUTHORIZE_STARTS_PER_HOUR = 120;
-/** A refresh token used twice within this window (two windows refreshing at once, a lost response) still works. */
-const REFRESH_REUSE_GRACE_MS = 3 * 60 * 1000;
+/**
+ * A refresh token may be used one extra time within this window (two windows refreshing at
+ * once, a lost response). Any other reuse means it was copied.
+ */
+const REFRESH_REUSE_GRACE_MS = 2 * 60 * 1000;
 /** Client metadata documents are fetched again after an hour, and a cached copy is used for a day if that fails. */
 const CLIENT_DOCUMENT_FRESH_MS = 60 * 60 * 1000;
 const CLIENT_DOCUMENT_STALE_MS = 24 * 60 * 60 * 1000;
@@ -92,15 +95,20 @@ export async function ensureConnectorTables(env) {
       env.DB.prepare(
         'CREATE UNIQUE INDEX IF NOT EXISTS connector_grants_active ON connector_grants(user_id, client_id) WHERE revoked_at IS NULL'
       ),
+      // family_id: one sign-in and every token rotated from it. Signing out on one device, or a
+      // copied refresh token, ends that family only, not the app's other devices.
       env.DB.prepare(`CREATE TABLE IF NOT EXISTS oauth_tokens (
         token_hash TEXT PRIMARY KEY,
         kind TEXT NOT NULL,
         grant_id TEXT NOT NULL,
+        family_id TEXT NOT NULL DEFAULT '',
         user_id TEXT NOT NULL,
         expires_at INTEGER NOT NULL,
-        used_at INTEGER
+        used_at INTEGER,
+        reused INTEGER NOT NULL DEFAULT 0
       )`),
-      env.DB.prepare('CREATE INDEX IF NOT EXISTS oauth_tokens_grant ON oauth_tokens(grant_id)'),
+      env.DB.prepare('CREATE INDEX IF NOT EXISTS oauth_tokens_grant_expires ON oauth_tokens(grant_id, expires_at)'),
+      env.DB.prepare('CREATE INDEX IF NOT EXISTS oauth_tokens_family ON oauth_tokens(family_id)'),
       env.DB.prepare(`CREATE TABLE IF NOT EXISTS connector_activity (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         grant_id TEXT NOT NULL,
@@ -179,9 +187,14 @@ function isLoopback(url) {
   return url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
 }
 
+/** App schemes of known AI apps. Other app schemes must be reverse-domain (com.example.app:), RFC 8252 §7.1. */
+const KNOWN_APP_SCHEMES = new Set(['cursor:', 'vscode:', 'vscode-insiders:', 'windsurf:', 'zed:', 'raycast:']);
+
 /**
- * Where an AI app may send the user back after "Allow": https pages, loopback
- * http (desktop and CLI apps), or an app's own scheme (cursor://, vscode://).
+ * Where an AI app may send the user back after "Allow": https pages, loopback http
+ * (desktop and CLI apps), a known AI app's scheme, or a reverse-domain app scheme.
+ * An allowlist, so a redirect can never launch an operating-system handler
+ * (search-ms:, ms-msdt: …) with LoginScout's name on it.
  */
 export function isAllowedRedirectUri(value) {
   let url;
@@ -193,9 +206,8 @@ export function isAllowedRedirectUri(value) {
   if (url.hash || String(value).length > 500) return false;
   if (url.protocol === 'https:') return Boolean(url.hostname);
   if (url.protocol === 'http:') return isLoopback(url);
-  const scheme = url.protocol.slice(0, -1).toLowerCase();
-  if (['javascript', 'data', 'file', 'blob', 'about', 'vbscript', 'ftp', 'ws', 'wss'].includes(scheme)) return false;
-  return /^[a-z][a-z0-9+.-]*$/.test(scheme);
+  if (KNOWN_APP_SCHEMES.has(url.protocol)) return true;
+  return /^[a-z][a-z0-9-]*(\.[a-z0-9-]+)+:$/.test(url.protocol);
 }
 
 /** Where "Allow" sends the user, as shown on the consent page. App schemes show the scheme, not a host. */
@@ -210,45 +222,67 @@ export function redirectHost(uri) {
   }
 }
 
-/** Websites of AI apps LoginScout recognizes. Anything else gets a warning on the consent page. */
-const KNOWN_APP_HOSTS = new Set([
-  'claude.ai',
-  'claude.com',
-  'chatgpt.com',
-  'chat.openai.com',
-  'vscode.dev',
-  'insiders.vscode.dev',
-  'cursor.com',
-  'www.cursor.com',
-  'antigravity.google',
-  'www.perplexity.ai',
-  'enterprise.perplexity.ai',
-  'oauth-redirect.googleusercontent.com'
-]);
-const KNOWN_APP_SCHEMES = new Set(['cursor:', 'vscode:', 'vscode-insiders:', 'windsurf:']);
+/** Websites that publish client metadata documents of AI apps LoginScout recognizes. */
+const KNOWN_DOCUMENT_HOSTS = new Set(['claude.ai', 'claude.com', 'chatgpt.com', 'antigravity.google', 'cursor.com', 'www.cursor.com']);
 
-export function isKnownRedirect(uri) {
+/**
+ * Exact sign-in return addresses of known AI apps, with the app's real name. A registered app
+ * that returns to one of these is that app, whatever name it gave itself: only the real app
+ * can receive the code there.
+ */
+const KNOWN_REDIRECTS = [
+  { name: 'Claude', test: (u) => ['https://claude.ai', 'https://claude.com'].includes(u.origin) && u.pathname === '/api/mcp/auth_callback' },
+  {
+    name: 'ChatGPT',
+    test: (u) =>
+      u.origin === 'https://chatgpt.com' &&
+      (u.pathname === '/connector_platform_oauth_redirect' || u.pathname.startsWith('/connector/oauth/'))
+  },
+  { name: 'VS Code', test: (u) => ['https://vscode.dev', 'https://insiders.vscode.dev'].includes(u.origin) && u.pathname === '/redirect' },
+  { name: 'Cursor', test: (u) => u.origin === 'https://www.cursor.com' && u.pathname === '/agents/mcp/oauth/callback' },
+  { name: 'Google Antigravity', test: (u) => u.origin === 'https://antigravity.google' && u.pathname === '/oauth-callback' },
+  {
+    name: 'Perplexity',
+    test: (u) =>
+      ['https://www.perplexity.ai', 'https://enterprise.perplexity.ai'].includes(u.origin) && u.pathname === '/rest/connections/oauth_callback'
+  },
+  { name: 'Cursor', test: (u) => u.protocol === 'cursor:' },
+  { name: 'VS Code', test: (u) => u.protocol === 'vscode:' },
+  { name: 'VS Code Insiders', test: (u) => u.protocol === 'vscode-insiders:' },
+  { name: 'Windsurf', test: (u) => u.protocol === 'windsurf:' }
+];
+
+function knownRedirectName(uri) {
   try {
     const url = new URL(uri);
-    if (isLoopback(url)) return true;
-    if (url.protocol === 'https:') return KNOWN_APP_HOSTS.has(url.hostname);
-    return KNOWN_APP_SCHEMES.has(url.protocol);
+    return KNOWN_REDIRECTS.find((known) => known.test(url))?.name || '';
   } catch {
-    return false;
+    return '';
   }
 }
 
 /**
- * Who is asking, as shown on the consent page and in Settings. An app with a
- * metadata document is named by the website that publishes it, which nobody
- * else can do; a registered app by where "Allow" sends the code.
+ * Who is asking, as shown on the consent page and in Settings.
+ * - A metadata document is named by the website that publishes it, which nobody else can do.
+ * - A registered app returning to a known address is named after that app.
+ * - A registered app returning to this computer (loopback) keeps its own name: it already runs here.
+ * - Anything else is unrecognized and is named by where it would send the code.
  */
 export function describeClient(client, redirectUri) {
   if (client?.kind === 'document') {
     const host = new URL(client.client_id).hostname;
-    return { host, trusted: KNOWN_APP_HOSTS.has(host) };
+    return { name: client.client_name, host, trusted: KNOWN_DOCUMENT_HOSTS.has(host) };
   }
-  return { host: redirectHost(redirectUri), trusted: isKnownRedirect(redirectUri) };
+  const host = redirectHost(redirectUri);
+  const known = knownRedirectName(redirectUri);
+  if (known) return { name: known, host, trusted: true };
+  let loopback = false;
+  try {
+    loopback = isLoopback(new URL(redirectUri));
+  } catch {
+    /* not a URL: unrecognized */
+  }
+  return { name: client.client_name, host, trusted: loopback };
 }
 
 /**
@@ -492,35 +526,59 @@ function cachedDocumentClient(row) {
   }
 }
 
+/** Document URLs whose last fetch failed, so a slow or blocked host isn't fetched on every request. */
+const recentlyFailedDocuments = new Map();
+const FAILED_DOCUMENT_RETRY_MS = 5 * 60 * 1000;
+
 async function documentClient(env, clientId) {
   await ensureConnectorTables(env);
   const row = await env.DB.prepare('SELECT * FROM oauth_clients WHERE client_id = ?').bind(clientId).first();
   const age = row ? Date.now() - Date.parse(row.created_at) : Infinity;
   if (row && age < CLIENT_DOCUMENT_FRESH_MS) return cachedDocumentClient(row);
 
-  const fetched = clientFromDocument(clientId, await fetchClientDocument(clientId));
+  const failedAt = recentlyFailedDocuments.get(clientId) || 0;
+  const fetched =
+    Date.now() - failedAt < FAILED_DOCUMENT_RETRY_MS ? null : clientFromDocument(clientId, await fetchClientDocument(clientId));
   if (fetched) {
+    recentlyFailedDocuments.delete(clientId);
+    const now = new Date();
     await env.DB.prepare(
       `INSERT INTO oauth_clients (client_id, client_name, redirect_uris, auth_method, secret_hash, created_at)
        VALUES (?, ?, ?, 'none', NULL, ?)
        ON CONFLICT(client_id) DO UPDATE SET
          client_name = excluded.client_name, redirect_uris = excluded.redirect_uris, created_at = excluded.created_at`
     )
-      .bind(clientId, fetched.client_name, JSON.stringify(fetched.redirectUris), new Date().toISOString())
+      .bind(clientId, fetched.client_name, JSON.stringify(fetched.redirectUris), now.toISOString())
       .run();
+    // Now and then, forget documents nobody has used for two days. Real apps are simply fetched again.
+    if (Math.random() < 0.02) {
+      await env.DB.prepare('DELETE FROM oauth_clients WHERE created_at < ?')
+        .bind(new Date(now.getTime() - 2 * CLIENT_DOCUMENT_STALE_MS).toISOString())
+        .run();
+    }
     return fetched;
+  }
+  if (!failedAt || Date.now() - failedAt >= FAILED_DOCUMENT_RETRY_MS) {
+    if (recentlyFailedDocuments.size > 500) recentlyFailedDocuments.clear();
+    recentlyFailedDocuments.set(clientId, Date.now());
   }
   if (row && age < CLIENT_DOCUMENT_STALE_MS) return cachedDocumentClient(row);
   const pinned = PINNED_CLIENT_DOCUMENTS[clientId];
   return pinned ? clientFromDocument(clientId, { client_id: clientId, ...pinned }) : null;
 }
 
-/** Resolves a client_id from either a signed registration or a client metadata document URL. */
-export async function getClient(env, clientId) {
+/**
+ * Resolves a client_id from either a signed registration or a client metadata document URL.
+ * Only /oauth/authorize needs a document (for its redirect URIs and name), so it is the only
+ * place one is fetched: /oauth/token and /oauth/revoke pass fetchDocument: false and treat
+ * document clients as the public clients they are, tied to codes and grants by client_id.
+ */
+export async function getClient(env, clientId, { fetchDocument = true } = {}) {
   const id = String(clientId || '');
   if (id.startsWith(REGISTERED_PREFIX)) return registeredClient(env, id);
-  if (isClientDocumentUrl(id)) return documentClient(env, id);
-  return null;
+  if (!isClientDocumentUrl(id)) return null;
+  if (!fetchDocument) return { client_id: id, client_name: '', redirectUris: [], auth_method: 'none', kind: 'document' };
+  return documentClient(env, id);
 }
 
 /** Checks the client secret for confidential registered clients. Public clients (PKCE only) always pass. */
@@ -537,13 +595,13 @@ export async function createAuthRequest(env, { client, redirectUri, state, codeC
   const now = Date.now();
   await env.DB.prepare('DELETE FROM oauth_requests WHERE expires_at < ?').bind(now).run();
   const id = crypto.randomUUID();
-  const { host, trusted } = describeClient(client, redirectUri);
+  const { name, host, trusted } = describeClient(client, redirectUri);
   await env.DB.prepare(
     `INSERT INTO oauth_requests
        (id, client_id, client_name, app_host, trusted, redirect_uri, state, code_challenge, scope, expires_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
-    .bind(id, client.client_id, client.client_name, host, trusted ? 1 : 0, redirectUri, String(state || ''), codeChallenge, scope, now + REQUEST_TTL_MS)
+    .bind(id, client.client_id, name, host, trusted ? 1 : 0, redirectUri, String(state || ''), codeChallenge, scope, now + REQUEST_TTL_MS)
     .run();
   return id;
 }
@@ -633,18 +691,19 @@ async function activeGrant(env, grantId) {
     .first();
 }
 
-export async function issueTokens(env, { grantId, userId }) {
+/** A new sign-in (code exchange) starts a token family; refreshes pass their family on. */
+export async function issueTokens(env, { grantId, userId, familyId = crypto.randomUUID() }) {
   const now = Date.now();
   const accessToken = randomSecret('lsa_');
   const refreshToken = randomSecret('lsr_');
   await env.DB.batch([
     env.DB.prepare('DELETE FROM oauth_tokens WHERE grant_id = ? AND expires_at < ?').bind(grantId, now),
     env.DB.prepare(
-      'INSERT INTO oauth_tokens (token_hash, kind, grant_id, user_id, expires_at) VALUES (?, ?, ?, ?, ?)'
-    ).bind(await sha256Hex(accessToken), 'access', grantId, userId, now + ACCESS_TOKEN_TTL_MS),
+      'INSERT INTO oauth_tokens (token_hash, kind, grant_id, family_id, user_id, expires_at) VALUES (?, ?, ?, ?, ?, ?)'
+    ).bind(await sha256Hex(accessToken), 'access', grantId, familyId, userId, now + ACCESS_TOKEN_TTL_MS),
     env.DB.prepare(
-      'INSERT INTO oauth_tokens (token_hash, kind, grant_id, user_id, expires_at) VALUES (?, ?, ?, ?, ?)'
-    ).bind(await sha256Hex(refreshToken), 'refresh', grantId, userId, now + REFRESH_TOKEN_TTL_MS)
+      'INSERT INTO oauth_tokens (token_hash, kind, grant_id, family_id, user_id, expires_at) VALUES (?, ?, ?, ?, ?, ?)'
+    ).bind(await sha256Hex(refreshToken), 'refresh', grantId, familyId, userId, now + REFRESH_TOKEN_TTL_MS)
   ]);
   return {
     access_token: accessToken,
@@ -656,9 +715,25 @@ export async function issueTokens(env, { grantId, userId }) {
 }
 
 /**
- * Refresh tokens rotate. A used token is marked, not deleted, so reuse can be spotted:
- * within a few minutes it still works (two windows refreshing at once, a lost response);
- * after that, reuse means the token was copied, so the whole connection is cut off.
+ * End one sign-in (a token family). When it was the app's last one and no sign-in code is
+ * waiting, the app counts as disconnected and leaves Settings → Connected AI apps.
+ */
+async function revokeFamily(env, userId, grantId, familyId) {
+  await env.DB.prepare('DELETE FROM oauth_tokens WHERE family_id = ? AND user_id = ?').bind(familyId, userId).run();
+  await env.DB.prepare(
+    `UPDATE connector_grants SET revoked_at = ?
+      WHERE id = ? AND user_id = ? AND revoked_at IS NULL
+        AND NOT EXISTS (SELECT 1 FROM oauth_tokens WHERE grant_id = ?)
+        AND NOT EXISTS (SELECT 1 FROM oauth_codes WHERE grant_id = ? AND expires_at >= ?)`
+  )
+    .bind(new Date().toISOString(), grantId, userId, grantId, grantId, Date.now())
+    .run();
+}
+
+/**
+ * Refresh tokens rotate. A used token is marked, not deleted, so reuse can be spotted: within
+ * a couple of minutes it works once more (two windows refreshing at once, a lost response);
+ * any other reuse means it was copied, so that sign-in (its token family) is ended.
  */
 export async function redeemRefreshToken(env, refreshToken, clientId) {
   await ensureConnectorTables(env);
@@ -672,35 +747,50 @@ export async function redeemRefreshToken(env, refreshToken, clientId) {
   if (!grant || grant.client_id !== clientId) return null;
 
   if (row.used_at) {
-    if (now - row.used_at > REFRESH_REUSE_GRACE_MS) {
-      await revokeGrant(env, grant.user_id, grant.id);
+    const graceUse =
+      now - row.used_at <= REFRESH_REUSE_GRACE_MS &&
+      Number(
+        (await env.DB.prepare('UPDATE oauth_tokens SET reused = 1 WHERE token_hash = ? AND reused = 0').bind(hash).run()).meta
+          ?.changes ?? 0
+      ) > 0;
+    if (!graceUse) {
+      await revokeFamily(env, grant.user_id, grant.id, row.family_id);
       return null;
     }
   } else {
-    await env.DB.prepare('UPDATE oauth_tokens SET used_at = ? WHERE token_hash = ? AND used_at IS NULL')
+    const first = await env.DB.prepare('UPDATE oauth_tokens SET used_at = ? WHERE token_hash = ? AND used_at IS NULL')
       .bind(now, hash)
       .run();
+    // Another request used it a moment ago: this one takes the single grace use.
+    if (Number(first.meta?.changes ?? 0) === 0) return redeemRefreshToken(env, refreshToken, clientId);
   }
-  return issueTokens(env, { grantId: grant.id, userId: grant.user_id });
+  return issueTokens(env, { grantId: grant.id, userId: grant.user_id, familyId: row.family_id });
 }
 
 /**
- * Revoking a refresh token disconnects the app; revoking an access token ends just that token.
- * When the caller names a client, the token must belong to it. Without one, holding the
- * token is enough: whoever has it could use it anyway.
+ * RFC 7009 revocation. A refresh token ends its sign-in (token family); an access token ends
+ * just itself. Other devices signed in to the same app keep working. When the caller names a
+ * client, the token must belong to it. Without one, holding the token is enough for public
+ * clients (whoever has it could use it anyway) but not for clients with a secret.
  */
 export async function revokeToken(env, token, clientId = null) {
   await ensureConnectorTables(env);
   const hash = await sha256Hex(token);
   const row = await env.DB.prepare(
-    `SELECT t.kind, g.id AS grant_id, g.user_id, g.client_id FROM oauth_tokens t
+    `SELECT t.kind, t.family_id, g.id AS grant_id, g.user_id, g.client_id FROM oauth_tokens t
        JOIN connector_grants g ON g.id = t.grant_id WHERE t.token_hash = ?`
   )
     .bind(hash)
     .first();
-  if (!row || (clientId && row.client_id !== clientId)) return;
+  if (!row) return;
+  if (clientId) {
+    if (row.client_id !== clientId) return;
+  } else {
+    const owner = await getClient(env, row.client_id, { fetchDocument: false });
+    if (owner?.auth_method && owner.auth_method !== 'none') return;
+  }
   if (row.kind === 'refresh') {
-    await revokeGrant(env, row.user_id, row.grant_id);
+    await revokeFamily(env, row.user_id, row.grant_id, row.family_id);
   } else {
     await env.DB.prepare('DELETE FROM oauth_tokens WHERE token_hash = ?').bind(hash).run();
   }
@@ -780,7 +870,9 @@ export async function reserveActivity(env, grant, action) {
     .bind(grant.id, grant.user_id, action, new Date().toISOString(), grant.id, ...limit.actions, since, limit.perHour)
     .first();
   if (!row) return null;
-  // Trim old history, but never the last hour: those rows are what the limits count.
+  // Trim old history now and then (every 50th entry; the trim reads ~300 rows), and never
+  // the last hour: those rows are what the limits count.
+  if (row.id % 50 !== 0) return row.id;
   await env.DB.prepare(
     `DELETE FROM connector_activity WHERE user_id = ? AND created_at < ? AND id <= (
        SELECT id FROM connector_activity WHERE user_id = ? ORDER BY id DESC LIMIT 1 OFFSET ?

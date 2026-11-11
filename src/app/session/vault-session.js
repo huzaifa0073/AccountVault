@@ -23,6 +23,8 @@ import {
   hasPendingCloudSync,
   markPendingCloudSync,
   clearPendingCloudSync,
+  markRestorePending,
+  takeRestorePending,
   getLegacyAccounts
 } from '../vault-service.ts';
 import {
@@ -35,8 +37,7 @@ import {
 import {
   encryptedBackupFilename,
   readEncryptedBackupText,
-  parseEncryptedBackupText,
-  mergeConflictingVaults
+  parseEncryptedBackupText
 } from '../sync.js';
 import { identifyVaultUser, resetLogRocketSession } from '../../lib/logrocket.js';
 import { readFirstTouch } from '../../lib/attribution.js';
@@ -115,12 +116,12 @@ export function createVaultSession(hooks = {}) {
 
   let vaultWriteQueue = Promise.resolve();
   /**
-   * Ids of the logins in the vault this browser last loaded, and the deletion records saved
-   * with it. A login that was loaded but is gone when saving gets recorded as deleted, so a
-   * merge with another device (or an AI app's save) can't bring it back.
+   * Deletion records saved with the vault, so a merge with another device (or an AI app's save)
+   * can't bring a deleted login back. One is added only when someone deletes a login here.
    */
-  let loadedIds = new Set();
   let deletedRecords = [];
+  /** Logins as last loaded from or saved to the cloud (id → login): the base for merging edits made on both sides. */
+  let syncedAccounts = new Map();
   let pendingAccountSnapshot = null;
   let accountSaveTimer = null;
 
@@ -175,9 +176,24 @@ export function createVaultSession(hooks = {}) {
     return googleVaultKeyPromise;
   }
 
+  function rememberSyncedVault(payload) {
+    syncedAccounts = new Map((payload?.accounts ?? []).map((account) => [account.id, normalizeAccount(account)]));
+  }
+
   function rememberLoadedVault(payload) {
-    loadedIds = new Set((payload?.accounts ?? []).map((account) => account.id));
-    deletedRecords = normalizeDeleted(payload?.deleted);
+    const present = new Set((payload?.accounts ?? []).map((account) => account.id));
+    // A record for a login that is present (edited after the delete) has done its job.
+    deletedRecords = normalizeDeleted(payload?.deleted).filter((item) => !present.has(item.id));
+    rememberSyncedVault(payload);
+  }
+
+  /** Someone deleted this login here: remember when, so no merge brings it back. */
+  function recordDeletion(id) {
+    if (!id) return;
+    deletedRecords = normalizeDeleted([
+      ...deletedRecords.filter((item) => item.id !== id),
+      { id, at: new Date().toISOString() }
+    ]);
   }
 
   function finishVaultUnlock(decryptedVault, stored, revision, status) {
@@ -205,13 +221,8 @@ export function createVaultSession(hooks = {}) {
 
   function currentVaultPayload(nextAccounts = get(accounts), nextProfile = get(profile)) {
     const present = new Set(nextAccounts.map((account) => account.id));
-    const now = new Date().toISOString();
-    const removed = [...loadedIds].filter((id) => !present.has(id) && !deletedRecords.some((item) => item.id === id));
-    deletedRecords = normalizeDeleted([
-      // A login that is back (undo, or edited on another device after the delete) is no longer deleted.
-      ...deletedRecords.filter((item) => !present.has(item.id)),
-      ...removed.map((id) => ({ id, at: now }))
-    ]);
+    // A login that is back (undo, or edited on another device after the delete) is no longer deleted.
+    deletedRecords = deletedRecords.filter((item) => !present.has(item.id));
     return normalizeVaultPayload({
       accounts: nextAccounts,
       profile: nextProfile,
@@ -510,6 +521,11 @@ export function createVaultSession(hooks = {}) {
         if (localNeedsCloudMerge) {
           const localKey = await deriveVaultKey(pinToUse, base64ToBytes(localStored.salt));
           const localVault = await decryptVault(localStored, localKey);
+          if (takeRestorePending(username)) {
+            // Restoring a backup brings back logins that were deleted after it was made.
+            const restored = new Set(localVault.accounts.map((account) => account.id));
+            decryptedVault = { ...decryptedVault, deleted: decryptedVault.deleted.filter((item) => !restored.has(item.id)) };
+          }
           decryptedVault = mergeVaultPayloads(decryptedVault, localVault);
           stored = await encryptVault(decryptedVault, vaultKey, cloudSalt);
         }
@@ -634,6 +650,7 @@ export function createVaultSession(hooks = {}) {
 
       localStorage.setItem(STORAGE_KEY, JSON.stringify(result.vault));
       markPendingCloudSync(result.vault, normalizedCloudUsername());
+      markRestorePending(normalizedCloudUsername());
       lockVault();
       patch({
         vaultMode: 'unlock',
@@ -863,28 +880,27 @@ export function createVaultSession(hooks = {}) {
     if (!vaultKey) return;
     const existing = localStorage.getItem(STORAGE_KEY);
     const salt = saltOverride ?? base64ToBytes(JSON.parse(existing).salt);
-    const encrypted = await encryptVault(
-      currentVaultPayload(nextAccounts, nextProfile),
-      vaultKey,
-      salt,
-      accessEmail ? 'google' : 'pin'
-    );
+    const payload = currentVaultPayload(nextAccounts, nextProfile);
+    const encrypted = await encryptVault(payload, vaultKey, salt, accessEmail ? 'google' : 'pin');
     localStorage.setItem(STORAGE_KEY, JSON.stringify(encrypted));
     if (syncCloud) {
-      return syncCloudVault(encrypted, nextAccounts.length);
+      return syncCloudVault(encrypted, payload.accounts.length, payload);
     }
     return true;
   }
 
-  function queueVaultWrite(nextAccounts = get(accounts), nextProfile = get(profile)) {
-    const accountSnapshot = nextAccounts.map(normalizeAccount);
-    const profileSnapshot = normalizeProfile(nextProfile);
+  /**
+   * Save the vault as it is on screen when the write runs, not as it was when it was queued:
+   * a merge from another device (or an AI app) may have landed in between, and an older
+   * snapshot would undo it. Every caller updates the stores before queueing.
+   */
+  function queueVaultWrite() {
     vaultWriteQueue = vaultWriteQueue
       .catch(() => {})
       .then(async () => {
         patch({ vaultWriteBusy: true });
         try {
-          return await writeEncryptedVault(accountSnapshot, null, true, profileSnapshot);
+          return await writeEncryptedVault(get(accounts), null, true, get(profile));
         } finally {
           patch({ vaultWriteBusy: false });
         }
@@ -898,9 +914,8 @@ export function createVaultSession(hooks = {}) {
       accountSaveTimer = null;
     }
     if (!pendingAccountSnapshot) return vaultWriteQueue;
-    const snapshotAccounts = pendingAccountSnapshot;
     pendingAccountSnapshot = null;
-    return queueVaultWrite(snapshotAccounts, get(profile));
+    return queueVaultWrite();
   }
 
   function saveAccounts(nextAccounts, { deferred = false } = {}) {
@@ -939,7 +954,7 @@ export function createVaultSession(hooks = {}) {
     patch({ profileSaving: true, profileMessage: 'Saving profile...' });
 
     try {
-      const synced = await queueVaultWrite(get(accounts), normalized);
+      const synced = await queueVaultWrite();
       patch({
         profileMessage: synced
           ? successMessage
@@ -1091,23 +1106,26 @@ export function createVaultSession(hooks = {}) {
 
     try {
       patch({ syncStatus: 'Combining changes from another browser...' });
-      const localKey = accessEmail
-        ? vaultKey
-        : await deriveVaultKey(pin, base64ToBytes(localEncryptedVault.salt));
       const latestKey = accessEmail
         ? vaultKey
         : await deriveVaultKey(pin, base64ToBytes(latestVault.salt));
-      const { mergedPayload, mergedEncrypted } = await mergeConflictingVaults({
-        localEncryptedVault,
-        latestVault,
-        localKey,
+      const latestPayload = await decryptVault(latestVault, latestKey);
+      // Merge into what is on screen now (every edit made here so far), not into the save that
+      // failed: a queued save can already be newer. Logins changed on both sides keep each side's
+      // changes, compared with the copy last synced.
+      const mergedPayload = mergeVaultPayloads(latestPayload, currentVaultPayload(), syncedAccounts);
+      const mergedEncrypted = await encryptVault(
+        mergedPayload,
         latestKey,
-        scheme: accessEmail ? 'google' : 'pin'
-      });
+        base64ToBytes(latestVault.salt),
+        accessEmail ? 'google' : 'pin'
+      );
 
       localStorage.setItem(STORAGE_KEY, JSON.stringify(mergedEncrypted));
       markPendingCloudSync(mergedEncrypted, username);
       rememberLoadedVault(mergedPayload);
+      // Until the save below lands, the cloud still holds the latest copy.
+      rememberSyncedVault(latestPayload);
       const nextAccounts = mergedPayload.accounts.map(normalizeAccount);
       const nextProfile = mergeProfileWithCache(mergedPayload.profile);
       const currentSelected = get(selectedId);
@@ -1130,6 +1148,7 @@ export function createVaultSession(hooks = {}) {
         accountCount: nextAccounts.length,
         baseRevision: snapshot().cloudRevision
       });
+      rememberSyncedVault(mergedPayload);
       patch({
         cloudRevision: result.revision ?? snapshot().cloudRevision,
         syncStatus: 'Saved and synced across browsers.'
@@ -1147,7 +1166,7 @@ export function createVaultSession(hooks = {}) {
     }
   }
 
-  async function syncCloudVault(encryptedVault, accountCount = get(accounts).length) {
+  async function syncCloudVault(encryptedVault, accountCount = get(accounts).length, payload = null) {
     const username = normalizedCloudUsername();
     const { accessEmail, cloudAuthHash, cloudRevision } = snapshot();
     const authHash = cloudAuthHash || sessionStorage.getItem(SESSION_AUTH_KEY);
@@ -1176,6 +1195,7 @@ export function createVaultSession(hooks = {}) {
         accountCount,
         baseRevision: snapshot().cloudRevision
       });
+      if (payload) rememberSyncedVault(payload);
       patch({
         cloudRevision: result.revision ?? snapshot().cloudRevision,
         syncStatus: 'Saved to cloud.'
@@ -1203,6 +1223,7 @@ export function createVaultSession(hooks = {}) {
             attribution: readFirstTouch(),
             referral: readReferral()
           });
+          if (payload) rememberSyncedVault(payload);
           patch({
             cloudRevision: registration.revision ?? '',
             syncStatus: createdMessage('Cloud vault created.', registration)
@@ -1259,6 +1280,16 @@ export function createVaultSession(hooks = {}) {
         ? vaultKey
         : await deriveVaultKey(pin, base64ToBytes(cloudVault.vault.salt));
       const refreshedVault = await decryptVault(cloudVault.vault, refreshedKey);
+      // Something was edited or saved while the cloud copy loaded: replacing the screen now would
+      // drop it. The save in flight merges instead, and the next refresh catches up.
+      if (
+        pendingAccountSnapshot ||
+        snapshot().vaultWriteBusy ||
+        hooks.hasPendingEdits?.() ||
+        hasPendingCloudSync(username)
+      ) {
+        return;
+      }
       rememberLoadedVault(refreshedVault);
       const nextAccounts = refreshedVault.accounts.map(normalizeAccount);
       const nextProfile = mergeProfileWithCache(refreshedVault.profile);
@@ -1364,6 +1395,7 @@ export function createVaultSession(hooks = {}) {
     finishEmailSignIn,
     currentSessionPin,
     currentVaultPayload,
+    recordDeletion,
     writeEncryptedVault,
     queueVaultWrite,
     flushPendingAccountSave,

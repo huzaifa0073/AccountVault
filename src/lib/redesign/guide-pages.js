@@ -552,7 +552,7 @@ export const guidePages = {
         id: 'limits',
         heading: 'What does not work',
         paragraphs: [
-          'Username and PIN vaults cannot be connected. Their encryption key is your PIN, which LoginScout never sees, so no server can open them for an AI app. Sign in with Google, Apple, Discord, Microsoft or email to get a vault that can be connected, and move your logins with Export and Import under Settings, Vault data.',
+          'Username and PIN vaults cannot be connected. Their encryption key is your PIN, which LoginScout never sees, so no server can open them for an AI app. Sign in with Google, Apple, Discord, Microsoft or email to get a vault that can be connected. It is a separate vault, so add the logins you want the AI app to use there.',
           'Authenticator (2FA) codes are not available to AI apps. LoginScout keeps authenticator secrets only on your own device, so the connector cannot read them.',
           'AI apps cannot delete logins, on purpose. Delete them in LoginScout yourself.'
         ]
@@ -577,7 +577,7 @@ export const guidePages = {
       {
         question: 'Which AI apps work with LoginScout?',
         answer:
-          'Any app that supports remote MCP servers with sign-in: Claude on the web, desktop and phone, ChatGPT on paid plans, Claude Code, Cursor, VS Code with GitHub Copilot, Gemini CLI and others.'
+          'Any app that supports remote MCP servers with sign-in: Claude on the web, desktop and phone, ChatGPT on paid plans, Claude Code, Cursor, VS Code with GitHub Copilot, Google Antigravity, Gemini CLI (with a paid key) and others.'
       },
       {
         question: 'Does the AI see my passwords?',

@@ -276,7 +276,8 @@
     onLinksSectionError: (value) => linksSectionErrorStore.set(value),
     onMarkEditorSaveStatus: markEditorSaveStatus,
     scheduleFlushPendingEdits: accountEditor.scheduleFlushPendingEdits,
-    flushPendingAccountEdits
+    flushPendingAccountEdits,
+    onAccountDeleted: (id) => vaultSession.recordDeletion(id)
   });
 
   const {
