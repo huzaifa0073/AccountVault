@@ -33,6 +33,7 @@ const blurbs = {
   '/guides/temp-email-for-game-signups': 'When a private inbox helps a game signup, and when it does not.',
   '/guides/burner-sms-for-game-signups': 'How burner SMS fits verification, including sites that reject virtual numbers.',
   '/guides/organize-gaming-alt-accounts': 'One card per alt so usernames, mail, and notes stay together.',
+  '/guides/connect-ai-apps': 'Let Claude, ChatGPT and other AI apps find, read and save your logins, safely.',
   '/compare/loginscout-vs-temp-mail': 'Private vault inbox versus a public temporary-email site.',
   '/compare/loginscout-vs-1password': 'How a gaming vault differs from a general password manager.',
   '/compare/loginscout-vs-bitwarden': 'How a gaming vault differs from a general password manager.',

@@ -9,6 +9,8 @@ export const SIDEBAR_KEY = 'account-vault.sidebar.v1';
 export const PROFILE_CACHE_KEY = 'account-vault.profile-cache.v1';
 export const ONBOARDING_KEY = 'account-vault.onboarding.v1';
 export const ONBOARDING_RESUME_KEY = 'account-vault.onboarding-resume.v1';
+/** sessionStorage: the AI-connector request (/connect?request=…) to return to once the vault opens. */
+export const CONNECT_RETURN_KEY = 'loginscout.connect-return.v1';
 export const GOOGLE_LOGO_URL = 'https://developers.google.com/static/identity/images/g-logo.png';
 export const PLAN_DETAILS = Object.freeze({
   free: { name: 'Free', limit: 5 },

@@ -113,6 +113,7 @@ export const FALLBACK_PUBLIC_PATHS = [
   '/guides/organize-gaming-alt-accounts',
   '/guides/temp-email-for-game-signups',
   '/guides/burner-sms-for-game-signups',
+  '/guides/connect-ai-apps',
   '/compare/loginscout-vs-spreadsheet',
   // Game hubs, platform 2FA guides and launch pages (src/lib/redesign/hubs). Paths only:
   // importing the hub registry here would pull every page's copy into the Worker bundle.

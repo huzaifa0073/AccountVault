@@ -359,8 +359,8 @@ test('refresh: two at once both work, a late replay disconnects the app', async 
   const [a, b] = await Promise.all([refresh(env, client.client_id, rt), refresh(env, client.client_id, rt)]);
   assert.deepEqual([a.status, b.status], [200, 200]);
 
-  // Pretend the first use was two minutes ago: replaying it now means the token was copied.
-  env.DB.raw.prepare('UPDATE oauth_tokens SET used_at = ? WHERE used_at IS NOT NULL').run(Date.now() - 120000);
+  // Pretend the first use was four minutes ago (past the grace window): a replay now means the token was copied.
+  env.DB.raw.prepare('UPDATE oauth_tokens SET used_at = ? WHERE used_at IS NOT NULL').run(Date.now() - 4 * 60 * 1000);
   assert.equal((await refresh(env, client.client_id, rt)).status, 400);
   assert.equal((await mcp(env, a.body.access_token, 'tools/list')).status, 401, 'the whole connection is cut off');
 });

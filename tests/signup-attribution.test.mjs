@@ -119,7 +119,9 @@ test('vault registration sends the first touch and the server records it', () =>
   const client = readFileSync(new URL('../src/app/session/vault-session.js', import.meta.url), 'utf8');
   assert.equal((client.match(/attribution: readFirstTouch\(\)/g) || []).length, 3);
   const server = readFileSync(new URL('../functions/api/vault.js', import.meta.url), 'utf8');
-  assert.match(server, /recordSignupSource\(env, username, body\.attribution/);
+  const signup = readFileSync(new URL('../functions/_shared/vault-signup.js', import.meta.url), 'utf8');
+  assert.match(server, /finishVaultSignup\(env, waitUntil, \{[\s\S]{0,200}attribution: body\.attribution/);
+  assert.match(signup, /recordSignupSource\(env, username, attribution/);
   const layout = readFileSync(new URL('../src/routes/+layout.svelte', import.meta.url), 'utf8');
   assert.match(layout, /captureFirstTouch\(/);
 });

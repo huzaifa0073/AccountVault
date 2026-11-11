@@ -11,6 +11,7 @@
   import { connectProductEvents } from './product-events.js';
   import { LOGROCKET_APP_ID, logRocketOptions } from './logrocket-privacy.js';
   import { isAndroidApp } from '../app/android-app-mode.js';
+  import { CONNECT_RETURN_KEY } from '../app/constants.js';
   import LogoMark from './redesign/components/LogoMark.svelte';
   import AccountLimitDialog from './redesign/panels/AccountLimitDialog.svelte';
   import SalesAssistant from './redesign/components/SalesAssistant.svelte';
@@ -1369,6 +1370,22 @@
 
   $: if (browser && isUnlocked && (path === '/' || path === '/login' || path === '/signup')) {
     void goto('/app', { replaceState: true });
+  }
+
+  // The AI-connector consent page (/connect) sends people here to finish moving an old PIN
+  // vault to their sign-in. Once the vault opens, take them back to that request.
+  let connectReturnChecked = false;
+  $: if (browser && isUnlocked && !connectReturnChecked) {
+    connectReturnChecked = true;
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(CONNECT_RETURN_KEY) || 'null');
+      sessionStorage.removeItem(CONNECT_RETURN_KEY);
+      if (String(saved?.path || '').startsWith('/connect?request=') && Date.now() - Number(saved.at) < 30 * 60 * 1000) {
+        window.location.assign(saved.path);
+      }
+    } catch {
+      /* Storage blocked: the person starts again from the AI app. */
+    }
   }
 
 

@@ -32,10 +32,13 @@ function retryAfterSeconds(value, now) {
   return /daily|per day|tomorrow/i.test(String(value?.message ?? value ?? '')) ? secondsUntilUtcMidnight(now) : 60;
 }
 
+/** AI connector endpoints are only called by programs (MCP clients), never browsers showing a page. */
+function isConnectorPath(pathname) {
+  return pathname === '/mcp' || pathname.startsWith('/oauth/') || pathname.startsWith('/.well-known/oauth-');
+}
+
 function wantsJson(request, pathname) {
-  if (pathname.startsWith('/api/')) return true;
-  // AI connector endpoints are only called by programs (MCP clients), never browsers showing a page.
-  if (pathname === '/mcp' || pathname.startsWith('/oauth/') || pathname.startsWith('/.well-known/oauth-')) return true;
+  if (pathname.startsWith('/api/') || isConnectorPath(pathname)) return true;
   const accept = request.headers.get('accept') || '';
   return accept.includes('application/json') && !accept.includes('text/html');
 }
@@ -89,6 +92,17 @@ export function friendlyErrorResponse(request, pathname, error, now = Date.now()
   const headers = { 'cache-control': 'no-store, max-age=0' };
   if (busy) headers['retry-after'] = String(retryAfterSeconds(error, now));
 
+  if (isConnectorPath(pathname)) {
+    // MCP clients may run in a browser (CORS) and expect JSON-RPC from /mcp.
+    const body =
+      pathname === '/mcp'
+        ? { jsonrpc: '2.0', id: null, error: { code: -32603, message } }
+        : { error: busy ? 'temporarily_unavailable' : 'server_error', error_description: message };
+    return new Response(JSON.stringify(body), {
+      status,
+      headers: { ...headers, 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*' }
+    });
+  }
   if (wantsJson(request, pathname)) {
     return new Response(JSON.stringify({ error: message, code: busy ? 'service_busy' : 'server_error' }), {
       status,

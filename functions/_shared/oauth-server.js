@@ -1,15 +1,15 @@
 /**
  * OAuth 2.1 authorization server for the AI connector (MCP authorization spec):
- * discovery metadata, dynamic client registration, /oauth/authorize (hands off
- * to the /connect consent page), /oauth/token (PKCE S256, rotating refresh
- * tokens) and /oauth/revoke.
+ * discovery metadata, client metadata documents (CIMD), dynamic client
+ * registration, /oauth/authorize (hands off to the /connect consent page),
+ * /oauth/token (PKCE S256, rotating refresh tokens) and /oauth/revoke.
  */
 import {
+  AUTHORIZE_STARTS_PER_HOUR,
   CONNECTOR_SCOPE,
   clientSecretOk,
   createAuthRequest,
   getClient,
-  SIGN_IN_STARTS_PER_HOUR,
   issueTokens,
   pkceMatches,
   redeemRefreshToken,
@@ -35,22 +35,27 @@ function oauthJson(body, status = 200, headers = {}) {
   });
 }
 
-function oauthError(error, description, status = 400) {
-  return oauthJson({ error, error_description: description }, status);
+function oauthError(error, description, status = 400, headers = {}) {
+  return oauthJson({ error, error_description: description }, status, headers);
 }
 
 export function preflight() {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 }
 
-export function protectedResourceMetadata(origin) {
+/**
+ * RFC 9728 metadata. The path-suffixed document describes the MCP endpoint; the bare
+ * one describes the origin, because a document's resource must match the URL it was
+ * found under (VS Code checks this on its fallback lookup).
+ */
+export function protectedResourceMetadata(origin, { forMcpPath = true } = {}) {
   return {
-    resource: `${origin}/mcp`,
+    resource: forMcpPath ? `${origin}/mcp` : origin,
     authorization_servers: [origin],
     scopes_supported: [CONNECTOR_SCOPE],
     bearer_methods_supported: ['header'],
     resource_name: 'LoginScout',
-    resource_documentation: `${origin}/app/settings`
+    resource_documentation: `${origin}/guides/connect-ai-apps`
   };
 }
 
@@ -67,24 +72,23 @@ export function authorizationServerMetadata(origin) {
     code_challenge_methods_supported: ['S256'],
     token_endpoint_auth_methods_supported: ['none', 'client_secret_post', 'client_secret_basic'],
     revocation_endpoint_auth_methods_supported: ['none', 'client_secret_post', 'client_secret_basic'],
-    scopes_supported: [CONNECTOR_SCOPE],
+    // Refresh tokens are always issued. offline_access is listed for clients that only ask for one when it is.
+    scopes_supported: [CONNECTOR_SCOPE, 'offline_access'],
+    client_id_metadata_document_supported: true,
     authorization_response_iss_parameter_supported: true,
-    service_documentation: `${origin}/app/settings`
+    service_documentation: `${origin}/guides/connect-ai-apps`
   };
 }
 
 export function metadataResponse(body) {
   return new Response(JSON.stringify(body), {
-    headers: { ...CORS_HEADERS, 'content-type': 'application/json', 'cache-control': 'public, max-age=3600' }
+    headers: { ...CORS_HEADERS, 'content-type': 'application/json', 'cache-control': 'public, max-age=300' }
   });
 }
 
 export async function handleRegister({ request, env }) {
   if (request.method === 'OPTIONS') return preflight();
   if (request.method !== 'POST') return oauthError('invalid_request', 'Use POST.', 405);
-  if (!(await withinRateLimit(env, `register:${clientAddress(request)}`, SIGN_IN_STARTS_PER_HOUR))) {
-    return oauthError('slow_down', 'Too many apps registered from this network. Try again later.', 429);
-  }
   let metadata;
   try {
     metadata = await request.json();
@@ -105,11 +109,23 @@ function consentError(origin, code) {
   return Response.redirect(`${origin}/connect?error=${encodeURIComponent(code)}`, 302);
 }
 
+/** RFC 8707 resource: this server only has one, named by the MCP URL (or the bare origin). */
+function resourceAllowed(value, origin) {
+  if (!value) return true;
+  try {
+    const url = new URL(value);
+    const path = url.pathname.replace(/\/+$/, '');
+    return url.origin === origin && !url.search && !url.hash && (path === '/mcp' || path === '');
+  } catch {
+    return false;
+  }
+}
+
 export async function handleAuthorize({ request, env }) {
   const url = new URL(request.url);
   const origin = url.origin;
   const params = url.searchParams;
-  if (!(await withinRateLimit(env, `authorize:${clientAddress(request)}`, SIGN_IN_STARTS_PER_HOUR))) {
+  if (!(await withinRateLimit(env, `authorize:${clientAddress(request)}`, AUTHORIZE_STARTS_PER_HOUR))) {
     return consentError(origin, 'slow_down');
   }
   const client = await getClient(env, params.get('client_id'));
@@ -125,12 +141,11 @@ export async function handleAuthorize({ request, env }) {
   if (params.get('code_challenge_method') !== 'S256' || !/^[A-Za-z0-9_-]{43}$/.test(challenge)) {
     return consentError(origin, 'bad_request');
   }
-  const resource = (params.get('resource') || '').replace(/\/+$/, '');
-  if (resource && resource !== `${origin}/mcp` && resource !== origin) return consentError(origin, 'bad_request');
+  if (!resourceAllowed(params.get('resource'), origin)) return consentError(origin, 'bad_request');
   // Only one scope exists. Extra ones (offline_access, openid…) are ignored rather than refused.
 
   const id = await createAuthRequest(env, {
-    clientId: client.client_id,
+    client,
     redirectUri,
     state,
     codeChallenge: challenge,
@@ -153,23 +168,37 @@ function clientCredentials(request, params) {
   const basic = header.match(/^Basic\s+(.+)$/i);
   if (basic) {
     try {
-      const [id, secret] = atob(basic[1]).split(':');
-      return { clientId: decodeURIComponent(id || ''), clientSecret: decodeURIComponent(secret || '') };
+      const decoded = atob(basic[1]);
+      const split = decoded.indexOf(':');
+      const id = split === -1 ? decoded : decoded.slice(0, split);
+      const secret = split === -1 ? '' : decoded.slice(split + 1);
+      return { clientId: decodeURIComponent(id), clientSecret: decodeURIComponent(secret), basic: true };
     } catch {
-      return { clientId: '', clientSecret: '' };
+      return { clientId: '', clientSecret: '', basic: true };
     }
   }
-  return { clientId: params.get('client_id') || '', clientSecret: params.get('client_secret') || '' };
+  return { clientId: params.get('client_id') || '', clientSecret: params.get('client_secret') || '', basic: false };
+}
+
+function invalidClient(basic) {
+  // RFC 6749 §5.2: a failed HTTP Basic login answers with a WWW-Authenticate challenge.
+  return oauthError(
+    'invalid_client',
+    'Unknown app or wrong client secret. Remove the connector in your AI app and add it again.',
+    401,
+    basic ? { 'www-authenticate': 'Basic realm="LoginScout"' } : {}
+  );
 }
 
 export async function handleToken({ request, env }) {
   if (request.method === 'OPTIONS') return preflight();
   if (request.method !== 'POST') return oauthError('invalid_request', 'Use POST.', 405);
   const params = await readTokenParams(request);
-  const { clientId, clientSecret } = clientCredentials(request, params);
+  const { clientId, clientSecret, basic } = clientCredentials(request, params);
   const client = await getClient(env, clientId);
-  if (!client || !(await clientSecretOk(client, clientSecret))) {
-    return oauthError('invalid_client', 'Unknown app or wrong client secret.', 401);
+  if (!client || !(await clientSecretOk(env, client, clientSecret))) return invalidClient(basic);
+  if (!resourceAllowed(params.get('resource'), new URL(request.url).origin)) {
+    return oauthError('invalid_target', 'This server only issues tokens for its /mcp endpoint.');
   }
 
   const grantType = params.get('grant_type');
@@ -197,13 +226,15 @@ export async function handleRevoke({ request, env }) {
   if (request.method === 'OPTIONS') return preflight();
   if (request.method !== 'POST') return oauthError('invalid_request', 'Use POST.', 405);
   const params = await readTokenParams(request);
-  const { clientId, clientSecret } = clientCredentials(request, params);
-  const client = await getClient(env, clientId);
-  if (!client || !(await clientSecretOk(client, clientSecret))) {
-    return oauthError('invalid_client', 'Unknown app or wrong client secret.', 401);
+  const { clientId, clientSecret, basic } = clientCredentials(request, params);
+  let ownerId = null;
+  if (clientId) {
+    const client = await getClient(env, clientId);
+    if (!client || !(await clientSecretOk(env, client, clientSecret))) return invalidClient(basic);
+    ownerId = client.client_id;
   }
   const token = params.get('token');
   // RFC 7009: answer 200 even for unknown tokens so callers learn nothing.
-  if (token) await revokeToken(env, token, client.client_id);
+  if (token) await revokeToken(env, token, ownerId);
   return new Response(null, { status: 200, headers: CORS_HEADERS });
 }

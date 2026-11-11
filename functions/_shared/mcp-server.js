@@ -189,17 +189,21 @@ function negotiateVersion(requested) {
 
 /** One JSON-RPC message → a response object, or null for notifications. */
 export async function handleRpcMessage(env, grant, message) {
-  if (message && typeof message === 'object' && message.jsonrpc === '2.0' && !('method' in message)) {
-    // A reply to a server request. This server never sends any, so there is nothing to do.
-    if ('result' in message || 'error' in message) return null;
-  }
-  if (!message || typeof message !== 'object' || message.jsonrpc !== '2.0' || typeof message.method !== 'string') {
+  if (!message || typeof message !== 'object' || Array.isArray(message) || message.jsonrpc !== '2.0') {
     return rpcError(message?.id, -32600, 'Invalid request.');
   }
-  const { id, method, params = {} } = message;
-  const isNotification = id === undefined || id === null;
-
-  if (method.startsWith('notifications/')) return null;
+  if (!('method' in message)) {
+    // A reply to a server request. This server never sends any, so there is nothing to do.
+    return 'result' in message || 'error' in message ? null : rpcError(message.id, -32600, 'Invalid request.');
+  }
+  if (typeof message.method !== 'string') return rpcError(message.id, -32600, 'Invalid request.');
+  // A notification has no id at all (notifications/initialized, notifications/cancelled…): never answered.
+  if (!('id' in message)) return null;
+  if (typeof message.id !== 'string' && typeof message.id !== 'number') {
+    return rpcError(null, -32600, 'Request ids must be a string or a number.');
+  }
+  const { id, method } = message;
+  const params = message.params ?? {};
 
   let response;
   if (method === 'initialize') {
@@ -218,12 +222,14 @@ export async function handleRpcMessage(env, grant, message) {
     response = result ? rpcResult(id, result) : rpcError(id, -32602, `Unknown tool: ${params?.name}`);
   } else if (method === 'resources/list') {
     response = rpcResult(id, { resources: [] });
+  } else if (method === 'resources/templates/list') {
+    response = rpcResult(id, { resourceTemplates: [] });
   } else if (method === 'prompts/list') {
     response = rpcResult(id, { prompts: [] });
   } else {
     response = rpcError(id, -32601, `Method not found: ${method}`);
   }
-  return isNotification ? null : response;
+  return response;
 }
 
 export function bearerToken(request) {
@@ -269,6 +275,16 @@ export async function handleMcpRequest({ request, env }) {
   const token = bearerToken(request);
   const grant = await authenticateAccessToken(env, token);
   if (!grant) return unauthorized(origin, Boolean(token));
+
+  // 2025-11-25 transport rules: an unsupported MCP-Protocol-Version gets 400. Newer clients
+  // probing with a later version read this as "older server" and fall back to initialize.
+  const version = request.headers.get('mcp-protocol-version');
+  if (version && !SUPPORTED_PROTOCOL_VERSIONS.includes(version)) {
+    return jsonResponse(
+      rpcError(null, -32000, `Bad Request: Unsupported protocol version ${version}. Supported: ${SUPPORTED_PROTOCOL_VERSIONS.join(', ')}.`),
+      400
+    );
+  }
 
   const maxBytes = 256 * 1024;
   if (Number(request.headers.get('content-length') || 0) > maxBytes) {

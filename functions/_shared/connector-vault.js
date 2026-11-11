@@ -10,6 +10,8 @@
  * an open app gets a 409 on its next save and merges the AI's change in.
  */
 import { canStoreAccountCount, recordVaultUsage } from './billing.js';
+import { googleKeyFor } from './vault-keys.js';
+import { finishVaultSignup } from './vault-signup.js';
 import { parseAccountTags, serializeAccountTags } from '../../src/app/tags.js';
 
 export const CATEGORIES = Object.freeze(['Gaming', 'Email', 'VPN', 'Social', 'Shopping', 'Work', 'Other']);
@@ -112,6 +114,32 @@ async function changeVault(env, userId, mutate) {
     }
   }
   throw new VaultAccessError('The vault was busy saving on another device. Try again.', 'conflict');
+}
+
+/**
+ * Someone connecting an AI app before ever opening LoginScout: create the same empty
+ * signed-in vault /app would create on first visit (key in vault_google_keys, blob in
+ * vault_users), plus the usual signup records. Returns false if a vault already exists.
+ */
+export async function createSignedInVault(env, { userId, displayName = '', provider = 'google', attribution, referral, waitUntil }) {
+  const key = await crypto.subtle.importKey('raw', base64ToBytes(await googleKeyFor(env, userId)), { name: 'AES-GCM' }, false, [
+    'encrypt',
+    'decrypt'
+  ]);
+  const salt = bytesToBase64(crypto.getRandomValues(new Uint8Array(16)));
+  const sealed = await sealVault(
+    { accounts: [], profile: { displayName: text(displayName, 80), avatarUrl: '' }, deleted: [] },
+    { salt },
+    key
+  );
+  const insert = await env.DB.prepare(
+    `INSERT OR IGNORE INTO vault_users (username, auth_hash, vault_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?)`
+  )
+    .bind(userId, 'google-managed', JSON.stringify(sealed), new Date().toISOString(), nextRevision())
+    .run();
+  if (Number(insert.meta?.changes ?? 0) === 0) return false;
+  await finishVaultSignup(env, waitUntil, { username: userId, accountCount: 0, provider, attribution, referral });
+  return true;
 }
 
 function text(value, max = 500) {

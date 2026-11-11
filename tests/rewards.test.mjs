@@ -220,7 +220,9 @@ test('signup sends the invite code, and the vault API applies and rewards it saf
   const session = read('../src/app/session/vault-session.js');
   assert.equal(session.match(/referral: readReferral\(\)/g)?.length, 3, 'every registration path');
   const vault = read('../functions/api/vault.js');
-  assert.match(vault, /applyReferralAtSignup\(env, username, body\.referral\)\.catch/);
+  const signup = read('../functions/_shared/vault-signup.js');
+  assert.match(vault, /finishVaultSignup\(env, waitUntil, \{[\s\S]{0,200}referral: body\.referral/);
+  assert.match(signup, /applyReferralAtSignup\(env, username, referral\)\.catch/);
   assert.match(vault, /maybeRewardReferrer\(env, username, accountCount\)\.catch/);
   const layout = read('../src/routes/+layout.svelte');
   assert.match(layout, /captureReferral\(\{ href: window\.location\.href \}\)/);

@@ -1,9 +1,9 @@
 import { json, normalizeUsername, readSession } from '../_shared/auth.js';
 import { canStoreAccountCount, recordVaultUsage } from '../_shared/billing.js';
 import { pinLockedMessage, verifyPinAttempt } from '../_shared/pin-guard.js';
-import { recordSignupSource } from '../_shared/signup-sources.js';
-import { applyReferralAtSignup, maybeRewardReferrer } from '../_shared/rewards.js';
-import { scheduleWelcomeEmail } from '../_shared/welcome-email.js';
+import { maybeRewardReferrer } from '../_shared/rewards.js';
+import { googleKeyFor } from '../_shared/vault-keys.js';
+import { finishVaultSignup } from '../_shared/vault-signup.js';
 import { isValidVaultUsername, usernameProblem } from '../../src/lib/username-rules.js';
 
 /** Returns an error response when the PIN is wrong or guessing is locked, else null. */
@@ -63,42 +63,6 @@ export function isSameOriginRequest(request) {
   } catch {
     return false;
   }
-}
-
-async function ensureGoogleKeyTable(env) {
-  // Runtime-safe create so production does not depend on a manual schema migrate.
-  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS vault_google_keys (
-    user_id TEXT PRIMARY KEY,
-    key_b64 TEXT NOT NULL,
-    created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
-  )`).run();
-}
-
-function randomKeyBase64() {
-  const bytes = crypto.getRandomValues(new Uint8Array(32));
-  let binary = '';
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary);
-}
-
-// Google-only mode intentionally trades zero-knowledge encryption for convenience:
-// LoginScout stores a random 256-bit AES key in D1 and returns it only to the
-// authenticated Google session on this origin. Username/PIN vaults remain local-only.
-async function googleKeyFor(env, userId) {
-  await ensureGoogleKeyTable(env);
-  const now = new Date().toISOString();
-  await env.DB.prepare(
-    `INSERT OR IGNORE INTO vault_google_keys (user_id, key_b64, created_at, updated_at)
-     VALUES (?, ?, ?, ?)`
-  )
-    .bind(userId, randomKeyBase64(), now, now)
-    .run();
-  const row = await env.DB.prepare('SELECT key_b64 FROM vault_google_keys WHERE user_id = ?')
-    .bind(userId)
-    .first();
-  if (!row?.key_b64) throw new Error('Google vault key could not be created.');
-  return row.key_b64;
 }
 
 function isGoogleVault(vault) {
@@ -306,23 +270,13 @@ export async function onRequestPost({ request, env, waitUntil }) {
       return json({ error: 'That username already exists. Sign in instead.' }, 409);
     }
 
-    await recordVaultUsage(env, username, accountCount);
-    const signupProvider = googleUser ? session.provider || 'google' : 'pin';
-    await recordSignupSource(env, username, body.attribution, {
-      provider: signupProvider
+    const referred = await finishVaultSignup(env, waitUntil, {
+      username,
+      accountCount,
+      provider: googleUser ? session.provider || 'google' : 'pin',
+      attribution: body.attribution,
+      referral: body.referral
     });
-    const referred = await applyReferralAtSignup(env, username, body.referral).catch((error) => {
-      console.error('referral at signup failed', error?.message || error);
-      return false;
-    });
-    // First Google signup only. waitUntil keeps the send alive; signup still returns.
-    if (signupProvider === 'google') {
-      scheduleWelcomeEmail(waitUntil, env, {
-        userId: username,
-        email: username,
-        provider: signupProvider
-      });
-    }
 
     return json({ ok: true, revision, referred });
   }

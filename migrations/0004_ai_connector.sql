@@ -1,5 +1,6 @@
--- AI connector (MCP at /mcp): OAuth clients, sign-in requests and codes, tokens,
--- each user's connected apps (grants) and their activity log.
+-- AI connector (MCP at /mcp): cached client metadata documents, sign-in requests
+-- and codes, tokens, each user's connected apps (grants), their activity log, and
+-- per-IP limits for /oauth/authorize.
 -- Additive only. No DROP, no ALTER of existing tables.
 --
 -- Production apply (once) after merge:
@@ -8,7 +9,10 @@
 -- Idempotent (CREATE ... IF NOT EXISTS / INSERT OR IGNORE). Safe to re-run.
 -- Runtime ensureConnectorTables (functions/_shared/connector-store.js) also
 -- creates these on first use, so the connector works before this is applied.
+-- Keep the two in sync.
 
+-- One row per AI app that identifies itself with a client metadata document (CIMD).
+-- Apps that use dynamic registration need no row: their registration is signed into the client_id.
 CREATE TABLE IF NOT EXISTS oauth_clients (
   client_id TEXT PRIMARY KEY,
   client_name TEXT NOT NULL,
@@ -17,15 +21,18 @@ CREATE TABLE IF NOT EXISTS oauth_clients (
   secret_hash TEXT,
   created_at TEXT NOT NULL
 );
-CREATE INDEX IF NOT EXISTS oauth_clients_created ON oauth_clients(created_at);
 
 CREATE TABLE IF NOT EXISTS oauth_requests (
   id TEXT PRIMARY KEY,
   client_id TEXT NOT NULL,
+  client_name TEXT NOT NULL,
+  app_host TEXT NOT NULL DEFAULT '',
+  trusted INTEGER NOT NULL DEFAULT 0,
   redirect_uri TEXT NOT NULL,
   state TEXT NOT NULL DEFAULT '',
   code_challenge TEXT NOT NULL,
   scope TEXT NOT NULL,
+  answered TEXT,
   expires_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS oauth_requests_expires ON oauth_requests(expires_at);
@@ -48,13 +55,13 @@ CREATE TABLE IF NOT EXISTS connector_grants (
   client_id TEXT NOT NULL,
   client_name TEXT NOT NULL,
   redirect_host TEXT NOT NULL DEFAULT '',
+  trusted INTEGER NOT NULL DEFAULT 0,
   scope TEXT NOT NULL,
   created_at TEXT NOT NULL,
   last_used_at TEXT,
   revoked_at TEXT
 );
 CREATE INDEX IF NOT EXISTS connector_grants_user ON connector_grants(user_id);
-CREATE INDEX IF NOT EXISTS connector_grants_client ON connector_grants(client_id);
 CREATE UNIQUE INDEX IF NOT EXISTS connector_grants_active ON connector_grants(user_id, client_id) WHERE revoked_at IS NULL;
 
 CREATE TABLE IF NOT EXISTS oauth_tokens (
