@@ -304,7 +304,7 @@ test('search ranks exact names first and matches every word', () => {
 
 test('account deletion removes connector data, and /connect stays private', () => {
   const sql = PURGE_STEPS.map((step) => step.sql).join('\n');
-  for (const table of ['oauth_tokens', 'oauth_codes', 'connector_activity', 'connector_grants']) {
+  for (const table of ['oauth_tokens', 'oauth_codes', 'connector_activity', 'connector_app_limits', 'connector_grants']) {
     assert.match(sql, new RegExp(`DELETE FROM ${table} `));
   }
   assert.equal(isPrivatePath('/connect'), true);

@@ -1,19 +1,24 @@
 -- AI connector (MCP at /mcp): cached client metadata documents, sign-in requests
 -- and codes, tokens, each user's connected apps (grants), their activity log, and
--- hourly counters (per IP for /oauth/authorize, per app for password reads and saves).
+-- limits (per IP for /oauth/authorize, per app for password reads and saves).
 -- Additive only. No DROP, no ALTER of existing tables.
 --
--- Production apply (once) after merge:
+-- Optional. Runtime ensureConnectorTables (functions/_shared/connector-store.js)
+-- creates exactly these tables on the first connector request, so the connector
+-- works without this file. To create them ahead of time on a new database:
 --   npx wrangler d1 execute account-vault-db --remote --file=./migrations/0004_ai_connector.sql
+-- A remote --file run goes through D1's import, which pauses the database while
+-- it runs; once the code has created the tables it changes nothing, so skip it.
 --
--- Idempotent (CREATE ... IF NOT EXISTS / INSERT OR IGNORE). Safe to re-run.
--- Runtime ensureConnectorTables (functions/_shared/connector-store.js) also
--- creates these on first use, so the connector works before this is applied.
--- Keep the two in sync (tests/connector-schema.test.mjs checks it).
+-- Idempotent (CREATE ... IF NOT EXISTS / INSERT OR IGNORE) on an empty database or
+-- one already at this version. Keep it in sync with the code: the test "migration
+-- 0004 makes exactly the tables the code makes" in tests/connector-flow.test.mjs
+-- checks it.
 --
--- This is schema version 2. A database that already has version 1 (oauth_tokens
--- without family_id) is upgraded by the runtime on its first connector request;
--- on such a database this file stops at the oauth_tokens_family index.
+-- This is schema version 3. A database made by an earlier build of the connector
+-- (missing columns) is upgraded by the runtime on its first connector request.
+-- On such a database this file fails as a whole and nothing is applied (wrangler
+-- runs it as one batch); after the runtime upgrade it runs cleanly.
 
 -- One row per AI app that identifies itself with a client metadata document (CIMD).
 -- Apps that use dynamic registration need no row: their registration is signed into the client_id.
@@ -94,10 +99,19 @@ CREATE TABLE IF NOT EXISTS connector_activity (
 );
 CREATE INDEX IF NOT EXISTS connector_activity_user ON connector_activity(user_id, id);
 
+-- Per-IP limits for /oauth/authorize.
 CREATE TABLE IF NOT EXISTS connector_rate_limits (
   bucket TEXT PRIMARY KEY,
   count INTEGER NOT NULL,
   window_start INTEGER NOT NULL
+);
+
+-- Each connected app's rolling-hour limits: stamps lists when its latest actions of one
+-- kind happened, oldest first, each as 13 digits (milliseconds) and ';'.
+CREATE TABLE IF NOT EXISTS connector_app_limits (
+  bucket TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  stamps TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS schema_meta (
@@ -106,4 +120,4 @@ CREATE TABLE IF NOT EXISTS schema_meta (
 );
 
 INSERT OR IGNORE INTO schema_meta (key, value) VALUES
-  ('ai-connector', '2');
+  ('ai-connector', '3');

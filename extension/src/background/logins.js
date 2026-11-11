@@ -116,7 +116,8 @@ export function applyUndo(draft, undo, { now = new Date().toISOString() } = {}) 
     return true;
   }
   if (undo.type === 'restore') {
-    Object.assign(draft.accounts[index], undo.fields);
+    // The undo is a new edit, so it wins over copies that still hold the captured password.
+    Object.assign(draft.accounts[index], undo.fields, { updatedAt: now });
     return true;
   }
   return false;

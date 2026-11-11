@@ -135,23 +135,23 @@ const LIMIT_MESSAGES = {
 };
 
 async function runLogged(env, grant, action, run) {
-  const activityId = await reserveActivity(env, grant, action);
-  if (!activityId) return toolError(LIMIT_MESSAGES[action]);
+  const reservation = await reserveActivity(env, grant, action);
+  if (!reservation) return toolError(LIMIT_MESSAGES[action]);
   let outcome;
   try {
     outcome = await run();
   } catch (error) {
     // Nothing happened: free the slot and keep it out of the log.
-    await cancelActivity(env, grant, action, activityId).catch(() => {});
+    await cancelActivity(env, grant, action, reservation).catch(() => {});
     throw error;
   }
   try {
-    await completeActivity(env, activityId, outcome.login);
+    await completeActivity(env, reservation, outcome.login);
   } catch (error) {
     // A password is only handed out once the read shows in Connected AI apps. A save has already
     // happened, so it is reported anyway: an error would make the AI app save a second copy.
     if (action === 'get_login') {
-      await cancelActivity(env, grant, action, activityId).catch(() => {});
+      await cancelActivity(env, grant, action, reservation).catch(() => {});
       throw error;
     }
     console.error('activity log update failed', error?.message || error);

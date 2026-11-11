@@ -165,3 +165,13 @@ test('only real browser-extension origins pass the vault origin check', () => {
   assert.equal(isBrowserExtensionOrigin('chrome-extension://abc/../x'), false);
   assert.equal(isBrowserExtensionOrigin(''), false);
 });
+
+test('undoing a password update counts as a new edit', () => {
+  const draft = vault([]);
+  const capture = { url: 'https://www.roblox.com/login', username: 'main', password: 'first-pass' };
+  applyCapture(draft, capture, { now: '2026-11-01T00:00:00.000Z' });
+  const updated = applyCapture(draft, { ...capture, password: 'second-pass' }, { now: '2026-11-02T00:00:00.000Z' });
+  assert.equal(applyUndo(draft, updated.undo, { now: '2026-11-03T00:00:00.000Z' }), true);
+  assert.equal(draft.accounts[0].password, 'first-pass');
+  assert.equal(draft.accounts[0].updatedAt, '2026-11-03T00:00:00.000Z');
+});

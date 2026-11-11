@@ -18,6 +18,7 @@
   const EXPIRED = 'This sign-in link expired. Start connecting again from your AI app.';
   const LINK_ERRORS = {
     unknown_app: 'This AI app is not registered with LoginScout. Remove the connector in your AI app and add it again.',
+    app_unreachable: "LoginScout couldn't reach this AI app's website to check it. Try connecting again in a moment.",
     bad_redirect: "This AI app's sign-in link is broken. Remove the connector in your AI app and add it again.",
     bad_request: "This AI app's sign-in request isn't valid. Remove the connector in your AI app and add it again.",
     slow_down: 'Too many sign-in attempts from your network. Try again within the hour.'
@@ -108,9 +109,13 @@
     if (browser) queueMicrotask(() => node.focus({ preventScroll: true }));
   }
 
-  /** The email form opens with its first field focused. */
-  function focusFirstField(node) {
-    if (browser) queueMicrotask(() => node.querySelector('input')?.focus());
+  let emailForm;
+
+  /** Opening the email form moves focus to its first field. A screen that reappears with the form already open keeps focus on its heading. */
+  async function openEmailForm() {
+    emailOpen = true;
+    await tick();
+    emailForm?.querySelector('input')?.focus();
   }
 
   function signInErrorMessage(code) {
@@ -236,7 +241,7 @@
     if (byPointer && lastPointerType !== 'touch' && lastPointerType !== 'pen' && !movedSinceArmed) {
       // A deliberate second click after the hint is fine (some remote desktops report no movement).
       if (hintShownAt && Date.now() - hintShownAt > 1000) return true;
-      allowHint = 'Move your mouse over Allow, then click it.';
+      allowHint = 'Move your mouse, then click Allow.';
       hintShownAt = Date.now();
       return false;
     }
@@ -286,7 +291,9 @@
       error = friendly(err);
       busy = '';
       await tick();
-      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus();
+      // Only if focus was lost (the button was disabled while busy), never away from where the person moved it.
+      const current = document.activeElement;
+      if (trigger instanceof HTMLElement && trigger.isConnected && (!current || current === document.body)) trigger.focus();
     }
   }
 
@@ -373,7 +380,7 @@
             <Button variant="secondary" block on:click={() => signInWith(id)}>Continue with {PROVIDER_LABELS[id]}</Button>
           {/each}
           {#if emailOpen}
-            <div class="mt-2" use:focusFirstField>
+            <div class="mt-2" bind:this={emailForm}>
               <EmailSignInForm
                 compact
                 onSignIn={async ({ email, password }) => {
@@ -390,7 +397,7 @@
               />
             </div>
           {:else}
-            <Button variant="ghost" block on:click={() => (emailOpen = true)}>Use email and password</Button>
+            <Button variant="ghost" block on:click={openEmailForm}>Use email and password</Button>
           {/if}
         </div>
         {#if pinOnDevice}

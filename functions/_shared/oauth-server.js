@@ -127,9 +127,21 @@ function resourceAllowed(value, origin) {
  */
 export function networkOf(address) {
   if (!address.includes(':')) return address;
-  const mappedIPv4 = address.match(/:(\d+\.\d+\.\d+\.\d+)$/);
-  if (mappedIPv4) return mappedIPv4[1];
-  const [head, tail] = address.toLowerCase().split('::');
+  let value = address.toLowerCase();
+  // A dotted tail (::ffff:1.2.3.4, 64:ff9b::1.2.3.4) is the last 32 bits written another way.
+  const dotted = value.match(/^(.*:)(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (dotted) {
+    const [a, b, c, d] = dotted.slice(2).map(Number);
+    value = `${dotted[1]}${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
+  }
+  // An IPv4-mapped address is that IPv4 client.
+  const mapped = value.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+  if (mapped) {
+    const high = parseInt(mapped[1], 16);
+    const low = parseInt(mapped[2], 16);
+    return [high >> 8, high & 255, low >> 8, low & 255].join('.');
+  }
+  const [head, tail] = value.split('::');
   const left = head ? head.split(':') : [];
   const right = tail ? tail.split(':') : [];
   const missing = tail === undefined ? 0 : Math.max(0, 8 - left.length - right.length);
@@ -147,6 +159,7 @@ export async function handleAuthorize({ request, env }) {
     return consentError(origin, 'slow_down');
   }
   const client = await getClient(env, params.get('client_id'));
+  if (client?.unreachable) return consentError(origin, 'app_unreachable');
   if (!client) return consentError(origin, 'unknown_app');
 
   const redirectUri = params.get('redirect_uri') || (client.redirectUris.length === 1 ? client.redirectUris[0] : '');

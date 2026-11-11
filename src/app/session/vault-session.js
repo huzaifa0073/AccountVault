@@ -124,8 +124,10 @@ export function createVaultSession(hooks = {}) {
   let deletedRecords = [];
   /** Logins as last loaded from or saved to the cloud (id → login): the base for merging edits made on both sides. */
   let syncedAccounts = new Map();
-  /** Ids of the logins in an imported backup, until that restore reaches the cloud. */
-  let restoredIds = null;
+  /** An imported backup's restore until it reaches the cloud: { ids, importedAt }. */
+  let restoring = null;
+  /** Goes up on every lock, so a merge or save still running from before can tell and stop. */
+  let lockGeneration = 0;
   let pendingAccountSnapshot = null;
   let accountSaveTimer = null;
 
@@ -197,8 +199,12 @@ export function createVaultSession(hooks = {}) {
    */
   function loadRestore(username, localStored, localVault) {
     const marker = readRestorePending(username);
-    restoredIds = null;
+    restoring = null;
     if (!marker) return;
+    if (!Number.isFinite(marker.importedAt)) {
+      clearRestorePending();
+      return;
+    }
     if (!marker.ids) {
       if (!localVault || localStored?.iv !== marker.iv) {
         clearRestorePending();
@@ -207,23 +213,50 @@ export function createVaultSession(hooks = {}) {
       marker.ids = localVault.accounts.map((account) => account.id);
       saveRestorePending(marker);
     }
-    restoredIds = new Set(marker.ids);
+    restoring = { ids: new Set(marker.ids), importedAt: marker.importedAt };
   }
 
   function forgetRestore() {
-    restoredIds = null;
+    restoring = null;
     clearRestorePending();
   }
 
-  /** Restoring a backup brings back logins deleted after it was made: drop the cloud's records for them. */
+  /**
+   * Restoring a backup brings back logins deleted after it was made: drop the cloud's deletion
+   * records for them, but only ones from before the import (a later delete is a new decision).
+   * Returns the ids brought back.
+   */
   function withRestoredLogins(cloudPayload) {
-    if (!restoredIds?.size) return cloudPayload;
-    return { ...cloudPayload, deleted: cloudPayload.deleted.filter((item) => !restoredIds.has(item.id)) };
+    const revived = new Set();
+    if (!restoring) return { payload: cloudPayload, revived };
+    const deleted = cloudPayload.deleted.filter((item) => {
+      const restored = restoring.ids.has(item.id) && Date.parse(item.at) <= restoring.importedAt;
+      if (restored) revived.add(item.id);
+      return !restored;
+    });
+    return { payload: { ...cloudPayload, deleted }, revived };
+  }
+
+  /**
+   * A login the restore brought back counts as edited at the import, so a device or tab that still
+   * holds its old deletion record keeps it too (a login edited after its delete stays).
+   */
+  function markRevived(merged, revived) {
+    if (!revived.size) return merged;
+    const importedAt = new Date(restoring.importedAt).toISOString();
+    return {
+      ...merged,
+      accounts: merged.accounts.map((account) =>
+        revived.has(account.id) && new Date(account.updatedAt).getTime() < restoring.importedAt
+          ? { ...account, updatedAt: importedAt }
+          : account
+      )
+    };
   }
 
   /** A save from this session reached the cloud, carrying the restore with it. */
   function finishRestore() {
-    if (restoredIds) forgetRestore();
+    if (restoring) forgetRestore();
   }
 
   /** Someone deleted this login here: remember when, so no merge brings it back. */
@@ -539,6 +572,7 @@ export function createVaultSession(hooks = {}) {
       let cloudPayload = null;
       let loadedFromCloud = false;
       let localNeedsCloudMerge = false;
+      let localCopyUnreadable = false;
       let cloudLoginError = null;
       let vaultKey = null;
       let cloudRevision = '';
@@ -559,17 +593,30 @@ export function createVaultSession(hooks = {}) {
         );
 
         cloudPayload = decryptedVault;
+        let localVault = null;
         if (localNeedsCloudMerge) {
-          const localKey = await deriveVaultKey(pinToUse, base64ToBytes(localStored.salt));
-          const localVault = await decryptVault(localStored, localKey);
+          try {
+            const localKey = await deriveVaultKey(pinToUse, base64ToBytes(localStored.salt));
+            localVault = await decryptVault(localStored, localKey);
+          } catch {
+            // This PIN can't open the copy on this device (say, a backup made with an earlier PIN).
+            // Merging or keeping it would mix two keys and lock the vault for good, so the cloud
+            // copy opens and replaces it.
+            localNeedsCloudMerge = false;
+            localCopyUnreadable = true;
+          }
+        }
+        if (localVault) {
           loadRestore(username, localStored, localVault);
-          decryptedVault = mergeVaultPayloads(withRestoredLogins(decryptedVault), localVault);
+          const { payload: cloudForMerge, revived } = withRestoredLogins(decryptedVault);
+          decryptedVault = markRevived(mergeVaultPayloads(cloudForMerge, localVault), revived);
           stored = await encryptVault(decryptedVault, vaultKey, cloudSalt);
         } else {
           forgetRestore();
         }
 
         localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
+        if (localCopyUnreadable) clearPendingCloudSync();
       } catch (error) {
         cloudLoginError = error;
       }
@@ -616,7 +663,9 @@ export function createVaultSession(hooks = {}) {
         syncStatus: loadedFromCloud
           ? localNeedsCloudMerge
             ? 'Restoring unsynced changes...'
-            : 'Up to date with cloud.'
+            : localCopyUnreadable
+              ? 'The copy saved on this device uses a different PIN, so it was left out. Your vault opened unchanged.'
+              : 'Up to date with cloud.'
           : cloudLoginError?.status === 401
             ? 'Local copy opened. Cloud sign-in needs attention.'
             : 'Offline copy opened. Changes will sync when you reconnect.',
@@ -625,7 +674,8 @@ export function createVaultSession(hooks = {}) {
       });
       hooks.onUnlocked?.();
       if (loadedFromCloud && localNeedsCloudMerge) {
-        await syncCloudVault(stored, nextAccounts.length, decryptedVault);
+        // Through the write queue, so a save made right after unlocking waits for this one.
+        await enqueueVaultWork(() => syncCloudVault(stored, nextAccounts.length, decryptedVault));
       }
     } catch (error) {
       patch({
@@ -649,8 +699,13 @@ export function createVaultSession(hooks = {}) {
     sessionStorage.removeItem(SESSION_AUTH_KEY);
     clearVaultCreatedThisSession();
     rememberLoadedVault(null);
+    lockGeneration += 1;
+    // Nothing queued may save the emptied screen.
+    if (accountSaveTimer) window.clearTimeout(accountSaveTimer);
+    accountSaveTimer = null;
+    pendingAccountSnapshot = null;
     // The stored restore marker stays: it applies again only to that backup's unsynced copy.
-    restoredIds = null;
+    restoring = null;
     accounts.set([]);
     profile.set(blankProfile());
     selectedId.set(null);
@@ -923,8 +978,8 @@ export function createVaultSession(hooks = {}) {
     syncCloud = true,
     nextProfile = get(profile)
   ) {
-    const { vaultKey, accessEmail } = snapshot();
-    if (!vaultKey) return;
+    const { vaultKey, accessEmail, isUnlocked } = snapshot();
+    if (!vaultKey || !isUnlocked) return;
     const existing = localStorage.getItem(STORAGE_KEY);
     const salt = saltOverride ?? base64ToBytes(JSON.parse(existing).salt);
     const payload = currentVaultPayload(nextAccounts, nextProfile);
@@ -942,12 +997,17 @@ export function createVaultSession(hooks = {}) {
    * snapshot would undo it. Every caller updates the stores before queueing.
    */
   function queueVaultWrite() {
+    return enqueueVaultWork(() => writeEncryptedVault(get(accounts), null, true, get(profile)));
+  }
+
+  /** Saves and merges run one at a time. */
+  function enqueueVaultWork(task) {
     vaultWriteQueue = vaultWriteQueue
       .catch(() => {})
       .then(async () => {
         patch({ vaultWriteBusy: true });
         try {
-          return await writeEncryptedVault(get(accounts), null, true, get(profile));
+          return await task();
         } finally {
           patch({ vaultWriteBusy: false });
         }
@@ -1136,6 +1196,7 @@ export function createVaultSession(hooks = {}) {
       });
       localStorage.setItem(STORAGE_KEY, JSON.stringify(encrypted));
       clearPendingCloudSync();
+      finishRestore();
       sessionStorage.setItem(SESSION_PIN_KEY, newPinCode);
       sessionStorage.setItem(SESSION_AUTH_KEY, newAuthHash);
       return { ok: true, message: 'PIN changed and vault re-encrypted.' };
@@ -1150,6 +1211,7 @@ export function createVaultSession(hooks = {}) {
     const authHash = cloudAuthHash || sessionStorage.getItem(SESSION_AUTH_KEY);
     const pin = currentSessionPin();
     if (!username || !latestVault || (accessEmail ? !vaultKey : !authHash || !pin)) return false;
+    const generation = lockGeneration;
 
     try {
       patch({ syncStatus: 'Combining changes from another browser...' });
@@ -1157,10 +1219,16 @@ export function createVaultSession(hooks = {}) {
         ? vaultKey
         : await deriveVaultKey(pin, base64ToBytes(latestVault.salt));
       const latestPayload = await decryptVault(latestVault, latestKey);
+      // Locked meanwhile: the screen and key are gone and must stay gone.
+      if (generation !== lockGeneration) return false;
       // Merge into what is on screen now (every edit made here so far), not into the save that
       // failed: a queued save can already be newer. Logins changed on both sides keep each side's
       // changes, compared with the copy last synced.
-      const mergedPayload = mergeVaultPayloads(withRestoredLogins(latestPayload), currentVaultPayload(), syncedAccounts);
+      const { payload: latestForMerge, revived } = withRestoredLogins(latestPayload);
+      const mergedPayload = markRevived(
+        mergeVaultPayloads(latestForMerge, currentVaultPayload(), syncedAccounts),
+        revived
+      );
       // Show the merge before encrypting it: an edit made meanwhile then builds on it, and its
       // queued save runs after this one.
       rememberLoadedVault(mergedPayload);
@@ -1182,6 +1250,7 @@ export function createVaultSession(hooks = {}) {
         base64ToBytes(latestVault.salt),
         accessEmail ? 'google' : 'pin'
       );
+      if (generation !== lockGeneration) return false;
 
       localStorage.setItem(STORAGE_KEY, JSON.stringify(mergedEncrypted));
       markPendingCloudSync(mergedEncrypted, username);
@@ -1197,12 +1266,13 @@ export function createVaultSession(hooks = {}) {
         accountCount: nextAccounts.length,
         baseRevision: snapshot().cloudRevision
       });
+      clearPendingCloudSync(mergedEncrypted);
+      if (generation !== lockGeneration) return true;
       rememberSyncedVault(mergedPayload);
       patch({
         cloudRevision: result.revision ?? snapshot().cloudRevision,
         syncStatus: 'Saved and synced across browsers.'
       });
-      clearPendingCloudSync();
       finishRestore();
       return true;
     } catch (error) {
@@ -1221,6 +1291,7 @@ export function createVaultSession(hooks = {}) {
     const { accessEmail, cloudAuthHash, cloudRevision } = snapshot();
     const authHash = cloudAuthHash || sessionStorage.getItem(SESSION_AUTH_KEY);
     if (!username || (!accessEmail && !authHash) || !encryptedVault) return false;
+    const generation = lockGeneration;
 
     markPendingCloudSync(encryptedVault, username);
     try {
@@ -1245,12 +1316,13 @@ export function createVaultSession(hooks = {}) {
         accountCount,
         baseRevision: snapshot().cloudRevision
       });
+      clearPendingCloudSync(encryptedVault);
+      if (generation !== lockGeneration) return true;
       if (payload) rememberSyncedVault(payload);
       patch({
         cloudRevision: result.revision ?? snapshot().cloudRevision,
         syncStatus: 'Saved to cloud.'
       });
-      clearPendingCloudSync();
       finishRestore();
       return true;
     } catch (error) {
@@ -1274,12 +1346,13 @@ export function createVaultSession(hooks = {}) {
             attribution: readFirstTouch(),
             referral: readReferral()
           });
+          clearPendingCloudSync(encryptedVault);
+          if (generation !== lockGeneration) return true;
           if (payload) rememberSyncedVault(payload);
           patch({
             cloudRevision: registration.revision ?? '',
             syncStatus: createdMessage('Cloud vault created.', registration)
           });
-          clearPendingCloudSync();
           finishRestore();
           return true;
         } catch (registerError) {
@@ -1324,6 +1397,7 @@ export function createVaultSession(hooks = {}) {
     if (!username || (accessEmail ? !vaultKey : !authHash || !pin)) return;
 
     patch({ cloudRefreshBusy: true });
+    const generation = lockGeneration;
     try {
       const cloudVault = await vaultApi('login', { username, authHash });
       if (cloudVault.revision && cloudVault.revision === cloudRevision) return;
@@ -1333,8 +1407,10 @@ export function createVaultSession(hooks = {}) {
         : await deriveVaultKey(pin, base64ToBytes(cloudVault.vault.salt));
       const refreshedVault = await decryptVault(cloudVault.vault, refreshedKey);
       // Something was edited or saved while the cloud copy loaded: replacing the screen now would
-      // drop it. The save in flight merges instead, and the next refresh catches up.
+      // drop it. The save in flight merges instead, and the next refresh catches up. A lock
+      // meanwhile must not refill the screen either.
       if (
+        generation !== lockGeneration ||
         pendingAccountSnapshot ||
         snapshot().vaultWriteBusy ||
         hooks.hasPendingEdits?.() ||

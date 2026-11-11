@@ -39,8 +39,22 @@ const CLIENT_DOCUMENT_MAX_BYTES = 16 * 1024;
 const ACTIVITY_KEEP = 300;
 const HOUR_MS = 60 * 60 * 1000;
 
-/** 2: oauth_tokens gained family_id and reused. Older databases are upgraded in place below. */
-const SCHEMA_VERSION = 2;
+/**
+ * 3: rolling-hour limits (connector_app_limits), and the upgrade repairs every earlier layout.
+ * 2: oauth_tokens gained family_id and reused. Older databases are upgraded in place below.
+ */
+const SCHEMA_VERSION = 3;
+
+/** Columns that tables made by earlier builds of the connector may lack. */
+const ADDED_COLUMNS = [
+  `ALTER TABLE oauth_requests ADD COLUMN client_name TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE oauth_requests ADD COLUMN app_host TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE oauth_requests ADD COLUMN trusted INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE oauth_requests ADD COLUMN answered TEXT`,
+  `ALTER TABLE connector_grants ADD COLUMN trusted INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE oauth_tokens ADD COLUMN family_id TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE oauth_tokens ADD COLUMN reused INTEGER NOT NULL DEFAULT 0`
+];
 
 export async function ensureConnectorTables(env) {
   await ensureSchema(env, SCHEMA_KEYS.connector, SCHEMA_VERSION, async () => {
@@ -118,30 +132,39 @@ export async function ensureConnectorTables(env) {
         created_at TEXT NOT NULL
       )`),
       env.DB.prepare('CREATE INDEX IF NOT EXISTS connector_activity_user ON connector_activity(user_id, id)'),
+      // Per-IP limits for /oauth/authorize.
       env.DB.prepare(`CREATE TABLE IF NOT EXISTS connector_rate_limits (
         bucket TEXT PRIMARY KEY,
         count INTEGER NOT NULL,
         window_start INTEGER NOT NULL
+      )`),
+      // Each connected app's rolling-hour limits (see takeSlot).
+      env.DB.prepare(`CREATE TABLE IF NOT EXISTS connector_app_limits (
+        bucket TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        stamps TEXT NOT NULL
       )`)
     ]);
 
-    // Version 1 made oauth_tokens without these columns. Each ALTER runs on its own, outside a
-    // batch: where the column exists it fails, and in a batch that would undo the rest.
-    for (const sql of [
-      `ALTER TABLE oauth_tokens ADD COLUMN family_id TEXT NOT NULL DEFAULT ''`,
-      `ALTER TABLE oauth_tokens ADD COLUMN reused INTEGER NOT NULL DEFAULT 0`
-    ]) {
+    // Earlier builds made some tables without these columns. Each ALTER runs on its own, outside a
+    // batch: where the column exists it fails, and in a batch that would undo the rest. Any other
+    // error stops the upgrade, so the version is not recorded and the next request tries again.
+    for (const sql of ADDED_COLUMNS) {
       try {
         await env.DB.prepare(sql).run();
-      } catch {
-        // Column already exists.
+      } catch (error) {
+        if (!/duplicate column/i.test(String(error?.message ?? error))) throw error;
       }
     }
     await env.DB.batch([
       // Tokens from version 1 had no family: each app's old tokens become one, which is how they behaved.
       env.DB.prepare(`UPDATE oauth_tokens SET family_id = grant_id WHERE family_id = ''`),
       env.DB.prepare('CREATE INDEX IF NOT EXISTS oauth_tokens_grant_expires ON oauth_tokens(grant_id, expires_at)'),
-      env.DB.prepare('CREATE INDEX IF NOT EXISTS oauth_tokens_family ON oauth_tokens(family_id)')
+      env.DB.prepare('CREATE INDEX IF NOT EXISTS oauth_tokens_family ON oauth_tokens(family_id)'),
+      // Fails, so the version is not recorded, if any added column is still missing.
+      env.DB.prepare('SELECT client_name, app_host, trusted, answered FROM oauth_requests LIMIT 0'),
+      env.DB.prepare('SELECT trusted FROM connector_grants LIMIT 0'),
+      env.DB.prepare('SELECT family_id, reused FROM oauth_tokens LIMIT 0')
     ]);
   });
 }
@@ -427,9 +450,9 @@ async function registeredClient(env, clientId) {
   } catch {
     return null;
   }
-  const redirectUris = Array.isArray(data?.r) ? data.r.map(String) : [];
-  // Registrations never expire, so ones signed under older, looser rules are checked again here.
-  if (!redirectUris.length || !redirectUris.every(isAllowedRedirectUri)) return null;
+  // Registrations never expire, so ones signed under older, looser rules keep only the redirects
+  // today's rules allow. /oauth/token and /oauth/revoke never redirect, so they keep working.
+  const redirectUris = (Array.isArray(data?.r) ? data.r.map(String) : []).filter(isAllowedRedirectUri);
   return {
     client_id: clientId,
     client_name: cleanClientName(data.n),
@@ -513,25 +536,48 @@ async function readLimited(response, limit) {
   return new TextDecoder().decode(bytes);
 }
 
-/** Fetches a client metadata document: no redirects, 5-second timeout, 16 KB cap. */
+/**
+ * Fetches a client metadata document: no redirects, 5-second timeout, 16 KB cap. `reachable` is
+ * false when the website could not answer (network error, timeout, 429 or 5xx): trying again later
+ * may work. Any other failure means the document is missing or invalid.
+ */
 async function fetchClientDocument(clientId) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 5000);
+  let response;
   try {
-    const response = await fetch(clientId, {
+    response = await fetch(clientId, {
       headers: { accept: 'application/json' },
       redirect: 'manual',
       signal: controller.signal
     });
-    if (response.status !== 200) return null;
-    const text = await readLimited(response, CLIENT_DOCUMENT_MAX_BYTES);
-    return text ? JSON.parse(text) : null;
   } catch {
-    return null;
+    clearTimeout(timer);
+    return { reachable: false, doc: null };
+  }
+  try {
+    if (response.status === 429 || response.status >= 500) return { reachable: false, doc: null };
+    if (response.status !== 200) return { reachable: true, doc: null };
+    const text = await readLimited(response, CLIENT_DOCUMENT_MAX_BYTES);
+    return { reachable: true, doc: text ? JSON.parse(text) : null };
+  } catch (error) {
+    // A body that stalls past the timeout is unreachable; one that isn't JSON is invalid.
+    return { reachable: !(error?.name === 'AbortError' || controller.signal.aborted), doc: null };
   } finally {
     clearTimeout(timer);
   }
 }
+
+/** getClient's answer when an app's document could not be fetched and no copy is at hand. */
+export const DOCUMENT_UNREACHABLE = Object.freeze({ unreachable: true });
+
+/**
+ * Microsoft's Insiders document leaves out the address its own sign-in uses in remote windows
+ * (VS Code hard-codes it, and the stable document lists it).
+ */
+const EXTRA_DOCUMENT_REDIRECTS = {
+  'https://insiders.vscode.dev/oauth/client-metadata.json': ['https://vscode.dev/redirect']
+};
 
 /**
  * The document must name itself (client_id equal to its URL) and list redirect URIs.
@@ -542,6 +588,9 @@ function clientFromDocument(clientId, doc) {
   if (!doc || typeof doc !== 'object' || doc.client_id !== clientId) return null;
   const redirectUris = Array.isArray(doc.redirect_uris) ? doc.redirect_uris.map(String) : [];
   if (!redirectUris.length || redirectUris.length > 20 || !redirectUris.every(isAllowedRedirectUri)) return null;
+  for (const extra of EXTRA_DOCUMENT_REDIRECTS[clientId] || []) {
+    if (!redirectUris.includes(extra)) redirectUris.push(extra);
+  }
   return {
     client_id: clientId,
     client_name: cleanClientName(doc.client_name || new URL(clientId).hostname),
@@ -551,12 +600,16 @@ function clientFromDocument(clientId, doc) {
   };
 }
 
+/** A cached document. Rows saved under older, looser rules are checked again, like live documents. */
 function cachedDocumentClient(row) {
+  let redirectUris;
   try {
-    return { client_id: row.client_id, client_name: row.client_name, redirectUris: JSON.parse(row.redirect_uris), auth_method: 'none', kind: 'document' };
+    redirectUris = JSON.parse(row.redirect_uris);
   } catch {
     return null;
   }
+  if (!Array.isArray(redirectUris) || !redirectUris.length || !redirectUris.every(isAllowedRedirectUri)) return null;
+  return { client_id: row.client_id, client_name: row.client_name, redirectUris, auth_method: 'none', kind: 'document' };
 }
 
 /**
@@ -570,18 +623,20 @@ const FAILED_DOCUMENT_RETRY_MS = 5 * 60 * 1000;
 async function documentClient(env, clientId) {
   await ensureConnectorTables(env);
   const row = await env.DB.prepare('SELECT * FROM oauth_clients WHERE client_id = ?').bind(clientId).first();
-  const age = row ? Date.now() - Date.parse(row.created_at) : Infinity;
-  if (row && age < CLIENT_DOCUMENT_FRESH_MS) return cachedDocumentClient(row);
+  const cached = row ? cachedDocumentClient(row) : null;
+  const age = cached ? Date.now() - Date.parse(row.created_at) : Infinity;
+  if (cached && age < CLIENT_DOCUMENT_FRESH_MS) return cached;
 
   const pinned = PINNED_CLIENT_DOCUMENTS[clientId];
-  const hasFallback = Boolean(pinned) || (row && age < CLIENT_DOCUMENT_STALE_MS);
+  const hasFallback = Boolean(pinned) || (cached && age < CLIENT_DOCUMENT_STALE_MS);
   const fallback = () => {
-    if (row && age < CLIENT_DOCUMENT_STALE_MS) return cachedDocumentClient(row);
+    if (cached && age < CLIENT_DOCUMENT_STALE_MS) return cached;
     return pinned ? clientFromDocument(clientId, { client_id: clientId, ...pinned }) : null;
   };
   if (hasFallback && Date.now() - (recentlyFailedDocuments.get(clientId) || 0) < FAILED_DOCUMENT_RETRY_MS) return fallback();
 
-  const fetched = clientFromDocument(clientId, await fetchClientDocument(clientId));
+  const { reachable, doc } = await fetchClientDocument(clientId);
+  const fetched = clientFromDocument(clientId, doc);
   if (fetched) {
     recentlyFailedDocuments.delete(clientId);
     const now = new Date();
@@ -604,8 +659,9 @@ async function documentClient(env, clientId) {
   if (hasFallback) {
     if (recentlyFailedDocuments.size > 500) recentlyFailedDocuments.clear();
     recentlyFailedDocuments.set(clientId, Date.now());
+    return fallback();
   }
-  return fallback();
+  return reachable ? null : DOCUMENT_UNREACHABLE;
 }
 
 /**
@@ -613,6 +669,7 @@ async function documentClient(env, clientId) {
  * Only /oauth/authorize needs a document (for its redirect URIs and name), so it is the only
  * place one is fetched: /oauth/token and /oauth/revoke pass fetchDocument: false and treat
  * document clients as the public clients they are, tied to codes and grants by client_id.
+ * Returns DOCUMENT_UNREACHABLE when the app's website could not be reached.
  */
 export async function getClient(env, clientId, { fetchDocument = true } = {}) {
   const id = String(clientId || '');
@@ -695,6 +752,21 @@ export async function approveAuthRequest(env, request, userId) {
   )
     .bind(userId, request.client_id)
     .first();
+  // An app connected before LoginScout recognized it shows its current name from now on.
+  await env.DB.prepare(
+    `UPDATE connector_grants SET client_name = ?, redirect_host = ?, trusted = ?
+      WHERE id = ? AND (client_name != ? OR redirect_host != ? OR trusted != ?)`
+  )
+    .bind(
+      request.client_name,
+      request.app_host,
+      request.trusted ? 1 : 0,
+      grant.id,
+      request.client_name,
+      request.app_host,
+      request.trusted ? 1 : 0
+    )
+    .run();
 
   const code = randomSecret('lsc_');
   await env.DB.batch([
@@ -882,84 +954,113 @@ export async function revokeGrant(env, userId, grantId) {
     .run();
   await env.DB.batch([
     env.DB.prepare('DELETE FROM oauth_tokens WHERE grant_id = ? AND user_id = ?').bind(id, userId),
-    env.DB.prepare('DELETE FROM oauth_codes WHERE grant_id = ? AND user_id = ?').bind(id, userId)
+    env.DB.prepare('DELETE FROM oauth_codes WHERE grant_id = ? AND user_id = ?').bind(id, userId),
+    env.DB.prepare('DELETE FROM connector_app_limits WHERE bucket IN (?, ?) AND user_id = ?').bind(
+      `reads:${id}`,
+      `writes:${id}`,
+      userId
+    )
   ]);
   return Number(update.meta?.changes ?? 0) > 0;
 }
 
-/** Each connected app's hourly counters: password reads, and adds and changes together. */
+/** Each connected app's hourly limits: password reads, and adds and changes together. */
 const ACTION_LIMITS = {
   get_login: { counter: 'reads', perHour: PASSWORD_READS_PER_HOUR },
   add_login: { counter: 'writes', perHour: WRITES_PER_HOUR },
   update_login: { counter: 'writes', perHour: WRITES_PER_HOUR }
 };
 
+/**
+ * connector_app_limits.stamps lists when the app's latest actions of one kind happened, oldest
+ * first, each as 13 digits (milliseconds) and ';'. Only string functions read it, never a scan,
+ * so a check reads one row however busy the app is.
+ */
+const STAMP_LENGTH = 14;
+const stampOf = (ms) => `${String(Math.floor(ms)).padStart(13, '0')};`;
 const limitBucket = (grant, action) => `${ACTION_LIMITS[action].counter}:${grant.id}`;
+/** Log rows this young with no login name yet are actions still running; the trim leaves them. */
+const IN_FLIGHT_MS = 5 * 60 * 1000;
 
-function freeSlot(env, grant, action) {
-  return env.DB.prepare('UPDATE connector_rate_limits SET count = count - 1 WHERE bucket = ? AND count > 0').bind(
-    limitBucket(grant, action)
-  );
+/**
+ * Takes a slot when fewer than the limit happened in the last hour: the entry `limit` places from
+ * the end is the oldest that could still count, so the slot is free once that one is an hour old.
+ * Keeps the newest limit - 1 entries plus the new one. One statement, so parallel calls can't get
+ * past the limit, and the limit holds for any 60 minutes, not per clock hour.
+ */
+async function takeSlot(env, grant, action, at) {
+  const span = ACTION_LIMITS[action].perHour * STAMP_LENGTH;
+  const row = await env.DB.prepare(
+    `INSERT INTO connector_app_limits (bucket, user_id, stamps) VALUES (?, ?, ?)
+     ON CONFLICT(bucket) DO UPDATE SET stamps =
+       CASE WHEN length(stamps) >= ? THEN substr(stamps, length(stamps) - ? + ${STAMP_LENGTH + 1}) ELSE stamps END
+       || excluded.stamps
+     WHERE length(stamps) < ? OR CAST(substr(stamps, length(stamps) - ? + 1, 13) AS INTEGER) <= ?
+     RETURNING 1 AS taken`
+  )
+    .bind(limitBucket(grant, action), grant.user_id, stampOf(at), span, span, span, span, at - HOUR_MS)
+    .first();
+  return Boolean(row);
+}
+
+/** Gives back the slot taken at `at`, if it still counts. Never touches another call's slot. */
+function giveBackSlot(env, grant, action, at) {
+  const entry = `;${stampOf(at)}`;
+  return env.DB.prepare(
+    `UPDATE connector_app_limits
+        SET stamps = substr(stamps, 1, instr(';' || stamps, ?) - 1) || substr(stamps, instr(';' || stamps, ?) + ${STAMP_LENGTH})
+      WHERE bucket = ? AND instr(';' || stamps, ?) > 0`
+  ).bind(entry, entry, limitBucket(grant, action), entry);
 }
 
 /**
- * Takes one of the app's hourly slots for this kind of action, then logs the action before it runs.
- * The slot is a counter that stops at the limit, taken in one statement, so parallel calls can't
- * get past it and a refused call reads one row however busy the app is.
- * Returns the log row id, or null when the limit is reached.
+ * Takes one of the app's slots for this kind of action, then logs the action before it runs.
+ * Returns the reservation { id, at } for completeActivity or cancelActivity, or null when the
+ * limit is reached.
  */
 export async function reserveActivity(env, grant, action) {
-  const { perHour } = ACTION_LIMITS[action];
-  const now = Date.now();
-  const windowEnd = now - HOUR_MS;
-  const slot = await env.DB.prepare(
-    `INSERT INTO connector_rate_limits (bucket, count, window_start) VALUES (?, 1, ?)
-     ON CONFLICT(bucket) DO UPDATE SET
-       count = CASE WHEN window_start <= ? THEN 1 ELSE count + 1 END,
-       window_start = CASE WHEN window_start <= ? THEN excluded.window_start ELSE window_start END
-     WHERE window_start <= ? OR count < ?
-     RETURNING count`
-  )
-    .bind(limitBucket(grant, action), now, windowEnd, windowEnd, windowEnd, perHour)
-    .first();
-  if (!slot) return null;
+  const at = Date.now();
+  if (!(await takeSlot(env, grant, action, at))) return null;
   let row;
   try {
     row = await env.DB.prepare(
       'INSERT INTO connector_activity (grant_id, user_id, action, created_at) VALUES (?, ?, ?, ?) RETURNING id'
     )
-      .bind(grant.id, grant.user_id, action, new Date(now).toISOString())
+      .bind(grant.id, grant.user_id, action, new Date(at).toISOString())
       .first();
   } catch (error) {
-    await freeSlot(env, grant, action)
+    await giveBackSlot(env, grant, action, at)
       .run()
       .catch(() => {});
     throw error;
   }
-  // Trim old history now and then: every 50th entry, keeping each user's last 300.
-  if (row.id % 50 !== 0) return row.id;
-  await env.DB.prepare(
-    `DELETE FROM connector_activity WHERE user_id = ? AND id <= (
-       SELECT id FROM connector_activity WHERE user_id = ? ORDER BY id DESC LIMIT 1 OFFSET ?
-     )`
-  )
-    .bind(grant.user_id, grant.user_id, ACTIVITY_KEEP)
-    .run();
-  return row.id;
+  // Trim old history now and then: every 50th entry, keeping each user's last 300, and never an
+  // action that is still running.
+  if (row.id % 50 === 0) {
+    await env.DB.prepare(
+      `DELETE FROM connector_activity WHERE user_id = ? AND id <= (
+         SELECT id FROM connector_activity WHERE user_id = ? ORDER BY id DESC LIMIT 1 OFFSET ?
+       ) AND NOT (account_name = '' AND created_at >= ?)`
+    )
+      .bind(grant.user_id, grant.user_id, ACTIVITY_KEEP, new Date(at - IN_FLIGHT_MS).toISOString())
+      .run();
+  }
+  return { id: row.id, at };
 }
 
-/** Fills in which login a reserved log row was about. */
-export async function completeActivity(env, activityId, account = {}) {
-  await env.DB.prepare('UPDATE connector_activity SET account_id = ?, account_name = ? WHERE id = ?')
-    .bind(String(account.id || ''), String(account.name || '').slice(0, 120), activityId)
+/** Fills in which login a reserved log row was about. Throws when the row is gone, so nothing goes unlogged. */
+export async function completeActivity(env, reservation, account = {}) {
+  const update = await env.DB.prepare('UPDATE connector_activity SET account_id = ?, account_name = ? WHERE id = ?')
+    .bind(String(account.id || ''), String(account.name || '').slice(0, 120), reservation.id)
     .run();
+  if (Number(update.meta?.changes ?? 0) === 0) throw new Error('The activity log entry is missing.');
 }
 
 /** The action failed (unknown id, full vault…): it should not use up the limit or show in the log. */
-export async function cancelActivity(env, grant, action, activityId) {
+export async function cancelActivity(env, grant, action, reservation) {
   await env.DB.batch([
-    env.DB.prepare('DELETE FROM connector_activity WHERE id = ?').bind(activityId),
-    freeSlot(env, grant, action)
+    env.DB.prepare('DELETE FROM connector_activity WHERE id = ?').bind(reservation.id),
+    giveBackSlot(env, grant, action, reservation.at)
   ]);
 }
 

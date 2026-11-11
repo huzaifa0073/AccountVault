@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createVaultSession, makeServer, now, openTab, tick, val, wait } from './helpers/vault-session-env.mjs';
 import { mergeVaultPayloads } from '../src/app/accounts.js';
+import * as vaultCrypto from '../src/app/crypto.js';
 
 const t0 = '2026-11-01T00:00:00.000Z';
 const login = (id, extra = {}) => ({ id, gameName: id, password: id.toLowerCase(), updatedAt: t0, createdAt: t0, ...extra });
@@ -279,4 +280,190 @@ test('an edit made while a merge is being encrypted is kept', async () => {
   assert.equal(cloud.accounts.find((a) => a.id === 'A').favorite, true);
   assert.equal(cloud.accounts.find((a) => a.id === 'B').notes, 'typed during merge');
   assert.equal(val(tab.accounts).find((a) => a.id === 'B').notes, 'typed during merge');
+});
+
+/** Hold the Nth call to crypto.subtle.encrypt (counting from now) until release() is called. */
+function holdEncrypt(n) {
+  const subtle = globalThis.crypto.subtle;
+  const realEncrypt = subtle.encrypt;
+  let calls = 0;
+  let release;
+  let arrived;
+  const held = new Promise((resolve) => (release = resolve));
+  const reached = new Promise((resolve) => (arrived = resolve));
+  subtle.encrypt = async function (...args) {
+    calls += 1;
+    if (calls === n) {
+      arrived();
+      await held;
+    }
+    return realEncrypt.apply(this, args);
+  };
+  return { reached, release, restore: () => (subtle.encrypt = realEncrypt) };
+}
+
+test('locking while a merge is being encrypted never saves the emptied screen', async () => {
+  localStorage.clear();
+  sessionStorage.clear();
+  const server = await makeServer({ accounts: [login('A'), login('B')], profile: {} });
+  const tab = await openTab();
+  await server.aiChange((p) => p.accounts.push(login('C', { updatedAt: now() })));
+
+  const merge = holdEncrypt(2);
+  try {
+    const first = tab.saveAccounts(val(tab.accounts).map((a) => (a.id === 'A' ? { ...a, favorite: true, updatedAt: now() } : a)));
+    await merge.reached;
+    const second = tab.saveAccounts(val(tab.accounts).map((a) => (a.id === 'B' ? { ...a, favorite: true, updatedAt: now() } : a)));
+    tab.lockVault();
+    merge.release();
+    await first;
+    await second;
+    await tick();
+  } finally {
+    merge.restore();
+  }
+
+  assert.deepEqual(ids(await server.read()), ['A', 'B', 'C']);
+  assert.equal(val(tab.session).isUnlocked, false);
+  assert.equal(val(tab.session).vaultKey, null);
+  assert.deepEqual(val(tab.accounts), []);
+});
+
+test('a restore does not undo a deletion made after the backup was imported', async () => {
+  const server = await pinServer({ accounts: [login('A'), login('X'), login('Y')], profile: {} });
+  const tab = await openPinTab();
+  const backup = localStorage.getItem('account-vault.encrypted.v1');
+  tab.recordDeletion('X');
+  await tab.saveAccounts(val(tab.accounts).filter((a) => a.id !== 'X'));
+  assert.deepEqual(ids(await server.read()), ['A', 'Y']);
+  assert.equal((await tab.importEncryptedBackup(new File([backup], 'backup.json'))).ok, true);
+
+  server.setOffline(true);
+  await tab.unlockVault('1234');
+  assert.deepEqual(val(tab.accounts).map((a) => a.id).sort(), ['A', 'X', 'Y']);
+  await wait(5);
+  // Another device deletes Y after the import.
+  server.setOffline(false);
+  await server.aiChange((p) => {
+    p.accounts = p.accounts.filter((a) => a.id !== 'Y');
+    p.deleted = [...p.deleted, { id: 'Y', at: now() }];
+  });
+  await wait(5);
+  await tab.saveAccounts(val(tab.accounts).map((a) => (a.id === 'A' ? { ...a, favorite: true, updatedAt: now() } : a)));
+  await tick();
+
+  const cloud = await server.read();
+  assert.deepEqual(ids(cloud), ['A', 'X'], 'X comes back, Y stays deleted');
+  assert.deepEqual(cloud.deleted.map((d) => d.id), ['Y']);
+});
+
+test('a restored login survives a tab that still holds its old deletion record', async () => {
+  const server = await pinServer({ accounts: [login('A'), login('X')], profile: {} });
+  const tab = await openPinTab();
+  const backup = localStorage.getItem('account-vault.encrypted.v1');
+  tab.recordDeletion('X');
+  await tab.saveAccounts(val(tab.accounts).filter((a) => a.id !== 'X'));
+  const other = await openPinTab();
+  assert.deepEqual(val(other.accounts).map((a) => a.id), ['A']);
+  await wait(5);
+
+  assert.equal((await tab.importEncryptedBackup(new File([backup], 'backup.json'))).ok, true);
+  await tab.unlockVault('1234');
+  await tick();
+  assert.deepEqual(ids(await server.read()), ['A', 'X']);
+
+  // The other tab saves with its old copy, which still records X as deleted.
+  await other.saveAccounts(val(other.accounts).map((a) => ({ ...a, favorite: true, updatedAt: now() })));
+  await tick();
+  assert.deepEqual(ids(await server.read()), ['A', 'X']);
+});
+
+test("another tab's save does not clear this tab's unsynced copy", async () => {
+  const server = await pinServer({ accounts: [login('X', { password: 'old' }), login('Y'), login('Z')], profile: {} });
+  const tabB = await openPinTab();
+  const tabA = await openPinTab();
+
+  // Tab B's save is out; tab A then changes X's password, and its own save fails.
+  const gate = server.hold('save');
+  const bSave = tabB.saveAccounts(val(tabB.accounts).map((a) => (a.id === 'Y' ? { ...a, notes: 'from B', updatedAt: now() } : a)));
+  await gate.arrived;
+  server.setOffline(true);
+  await tabA.saveAccounts(val(tabA.accounts).map((a) => (a.id === 'X' ? { ...a, password: 'new-in-A', updatedAt: now() } : a)));
+  server.setOffline(false);
+  gate.release();
+  await bSave;
+
+  // Tab A reloads while offline, then saves once back online.
+  server.setOffline(true);
+  const reopened = await openPinTab();
+  assert.equal(val(reopened.accounts).find((a) => a.id === 'X').password, 'new-in-A');
+  server.setOffline(false);
+  await wait(5);
+  await reopened.saveAccounts(val(reopened.accounts).map((a) => (a.id === 'Z' ? { ...a, favorite: true, updatedAt: now() } : a)));
+  await tick();
+
+  const cloud = await server.read();
+  assert.equal(cloud.accounts.find((a) => a.id === 'X').password, 'new-in-A');
+  assert.equal(cloud.accounts.find((a) => a.id === 'Y').notes, 'from B');
+  assert.equal(cloud.accounts.find((a) => a.id === 'Z').favorite, true);
+});
+
+test('a backup made with an earlier PIN is left out, and the vault stays openable', async () => {
+  const server = await pinServer({ accounts: [login('A')], profile: {} });
+  const tab = await openPinTab();
+  const salt = globalThis.crypto.getRandomValues(new Uint8Array(16));
+  const oldKey = await vaultCrypto.deriveVaultKey('1111', salt);
+  const oldBackup = JSON.stringify(await vaultCrypto.encryptVault({ accounts: [login('OLD')], profile: {} }, oldKey, salt, 'pin'));
+
+  assert.equal((await tab.importEncryptedBackup(new File([oldBackup], 'old-pin-backup.json'))).ok, true);
+  await tab.unlockVault('1234');
+  assert.deepEqual(val(tab.accounts).map((a) => a.id), ['A']);
+  assert.match(val(tab.session).syncStatus, /different PIN/);
+
+  await tab.saveAccounts(val(tab.accounts).map((a) => ({ ...a, favorite: true, updatedAt: now() })));
+  await tick();
+  // A fresh session derives the key from the saved copy's salt: it must still open.
+  const fresh = await openPinTab();
+  assert.equal(val(fresh.session).isUnlocked, true);
+  assert.equal(val(fresh.accounts)[0].favorite, true);
+});
+
+test("a save made right after unlocking waits for the unlock's own save", async () => {
+  const server = await pinServer({ accounts: [login('X', { password: 'old' }), login('Y')], profile: {} });
+  const tab = await openPinTab();
+  server.setOffline(true);
+  await tab.saveAccounts(val(tab.accounts).map((a) => (a.id === 'X' ? { ...a, password: 'set-offline', updatedAt: now() } : a)));
+  server.setOffline(false);
+
+  const order = [];
+  const serverFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    const action = JSON.parse(init.body || '{}').action;
+    order.push(`${action}:start`);
+    try {
+      return await serverFetch(url, init);
+    } finally {
+      order.push(`${action}:end`);
+    }
+  };
+  try {
+    const reopened = createVaultSession({});
+    reopened.patchSession({ cloudUsername: 'bob', identityLoading: false });
+    const gate = server.hold('save');
+    const unlocking = reopened.unlockVault('1234');
+    await gate.arrived;
+    const star = reopened.saveAccounts(val(reopened.accounts).map((a) => (a.id === 'Y' ? { ...a, favorite: true, updatedAt: now() } : a)));
+    await wait(50); // time for an unqueued save to go out alongside the held one
+    gate.release();
+    await unlocking;
+    await star;
+    await tick();
+    const saves = order.filter((step) => step.startsWith('save:'));
+    assert.deepEqual(saves, ['save:start', 'save:end', 'save:start', 'save:end']);
+    const cloud = await server.read();
+    assert.equal(cloud.accounts.find((a) => a.id === 'X').password, 'set-offline');
+    assert.equal(cloud.accounts.find((a) => a.id === 'Y').favorite, true);
+  } finally {
+    globalThis.fetch = serverFetch;
+  }
 });

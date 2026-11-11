@@ -107,6 +107,7 @@ export const PURGE_STEPS = Object.freeze([
   byUser('oauth_tokens'),
   byUser('oauth_codes'),
   byUser('connector_activity'),
+  byUser('connector_app_limits'),
   byUser('connector_grants'),
 
   byUser('vault_usage'),

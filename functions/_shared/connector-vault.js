@@ -166,7 +166,10 @@ function hostOf(url) {
 }
 
 export function accountName(account) {
-  return text(account.gameName || account.service || hostOf(account.websiteUrl || '') || 'Untitled login', 120);
+  // Each part is trimmed first: a name of only spaces would log a read with no name, and Settings hides those.
+  return (
+    text(account.gameName, 120) || text(account.service, 120) || text(hostOf(account.websiteUrl || ''), 120) || 'Untitled login'
+  );
 }
 
 /** What search returns: enough to pick the right login, never a secret. */
