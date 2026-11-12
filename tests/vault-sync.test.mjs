@@ -656,16 +656,12 @@ function logRequests() {
 test('a PIN tab whose account was deleted in another tab locks, and writes nothing back', async () => {
   await pinServer({ accounts: [login('A')], profile: {} });
   const tab = await openPinTab();
-  // Another tab deleted the account: the cloud vault is gone and this browser's copy was wiped.
+  // Another tab deleted the account and wiped this browser's copy.
   localStorage.removeItem('account-vault.encrypted.v1');
   localStorage.removeItem('account-vault.username.v1');
   const actions = [];
-  const restore = tapFetch(async (body) => {
+  const restore = tapFetch((body) => {
     actions.push(body.action);
-    return new Response(JSON.stringify({ error: 'No vault uses that username.' }), {
-      status: 404,
-      headers: { 'content-type': 'application/json' }
-    });
   });
   try {
     await tab.saveAccounts(val(tab.accounts).map((a) => ({ ...a, favorite: true, updatedAt: now() })));
@@ -674,25 +670,32 @@ test('a PIN tab whose account was deleted in another tab locks, and writes nothi
   }
   assert.equal(localStorage.getItem('account-vault.encrypted.v1'), null, 'nothing was written back');
   assert.equal(localStorage.getItem('account-vault.pending-sync.v1'), null);
-  assert.ok(!actions.includes('register'), `the deleted vault is not created again: ${actions.join(', ')}`);
+  assert.deepEqual(actions, [], 'nothing was sent, so the deleted vault cannot be created again');
   assert.equal(val(tab.session).isUnlocked, false);
-  assert.match(sessionStorage.getItem('loginscout.lock-notice.v1') || '', /no longer exists/);
+  assert.match(sessionStorage.getItem('loginscout.lock-notice.v1') || '', /not saved/);
 });
 
-test("a PIN tab keeps saving to its own cloud vault when another PIN vault is opened in another tab", async () => {
-  const server = await pinServer({ accounts: [login('A')], profile: {} });
+test('a PIN tab locks, and leaves the copy alone, when another vault is opened in another tab', async () => {
+  await pinServer({ accounts: [login('A')], profile: {} });
   const tab = await openPinTab();
-  // Another tab opened alice's vault: this browser's copy and owner are now hers.
+  // Another tab opened alice's vault: this browser's copy, owner and pending marker are now hers.
   localStorage.setItem('account-vault.encrypted.v1', '{"alice":"copy"}');
   localStorage.setItem('account-vault.username.v1', 'alice');
   localStorage.setItem('account-vault.pending-sync.v1', JSON.stringify({ username: 'alice', iv: 'alice-iv' }));
-  await tab.saveAccounts(val(tab.accounts).map((a) => ({ ...a, favorite: true, updatedAt: now() })));
-  await tick();
-
-  assert.equal((await server.read()).accounts[0].favorite, true, "bob's edit reached bob's cloud vault");
+  const actions = [];
+  const restore = tapFetch((body) => {
+    actions.push(body.action);
+  });
+  try {
+    await tab.saveAccounts(val(tab.accounts).map((a) => ({ ...a, favorite: true, updatedAt: now() })));
+  } finally {
+    restore();
+  }
+  assert.deepEqual(actions, []);
   assert.equal(localStorage.getItem('account-vault.encrypted.v1'), '{"alice":"copy"}', "alice's copy is untouched");
   assert.equal(JSON.parse(localStorage.getItem('account-vault.pending-sync.v1')).username, 'alice');
-  assert.equal(val(tab.session).isUnlocked, true);
+  assert.equal(val(tab.session).isUnlocked, false);
+  assert.match(sessionStorage.getItem('loginscout.lock-notice.v1') || '', /closed in another tab/);
 });
 
 test('a PIN tab locks instead of saving once an email account holds this browser', async () => {
@@ -792,28 +795,37 @@ test('a tab opened again with the old PIN while the PIN change was saving locks 
   assert.match(val(tab.session).authError, /new PIN/);
 });
 
-test('signing out waits for a save that is still running', async () => {
+test('sign-out goes out even if the page closes right after the click', async () => {
   localStorage.clear();
   sessionStorage.clear();
-  const server = await makeServer({ accounts: [login('A')], profile: {} });
+  await makeServer({ accounts: [login('A')], profile: {} });
   const tab = await openTab();
-  const gate = server.hold('save');
-  const { order, restore } = logRequests();
+  const sent = [];
+  const serverFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    sent.push({ url: String(url), keepalive: init.keepalive === true });
+    return serverFetch(url, init);
+  };
   try {
-    const save = tab.saveAccounts(val(tab.accounts).map((a) => ({ ...a, favorite: true, updatedAt: now() })));
-    await gate.arrived;
-    const signingOut = tab.signOutGoogle();
-    await wait(50);
-    gate.release();
-    await save;
-    await signingOut;
+    await tab.signOutGoogle();
   } finally {
-    restore();
+    globalThis.fetch = serverFetch;
   }
-  const saveEnd = order.indexOf('save:end');
-  const logoutStart = order.indexOf('/api/auth/logout:start');
-  assert.ok(saveEnd !== -1 && logoutStart > saveEnd, `the save finished first: ${order.join(', ')}`);
-  assert.equal((await server.read()).accounts[0].favorite, true);
+  assert.deepEqual(
+    sent.filter((request) => request.url === '/api/auth/logout'),
+    [{ url: '/api/auth/logout', keepalive: true }]
+  );
+  assert.equal(val(tab.session).isUnlocked, false);
+});
+
+test('a lock notice nobody saw is dropped once the vault opens again', async () => {
+  await pinServer({ accounts: [login('A')], profile: {} });
+  const tab = await openPinTab();
+  sessionStorage.setItem('loginscout.lock-notice.v1', 'This vault was closed in another tab.');
+  tab.lockVault();
+  await tab.unlockVault('1234');
+  assert.equal(val(tab.session).isUnlocked, true);
+  assert.equal(sessionStorage.getItem('loginscout.lock-notice.v1'), null);
 });
 
 test('a PIN change waits for a save that is still running', async () => {
