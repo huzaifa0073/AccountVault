@@ -14,7 +14,7 @@
   import { deviceAccountName } from '../../../app/session/device-accounts.js';
   import { isBillingInterval, readCheckoutIntent, saveCheckoutIntent } from '../pricing.js';
   import { usernameProblem } from '../../username-rules.js';
-  import { takeAccountDeletedNotice } from '../../../app/session/account-wipe.js';
+  import { takeAccountDeletedNotice, takeLockNotice } from '../../../app/session/account-wipe.js';
   import { readReferral, referralCodeFromHref } from '../../referral.js';
   import { androidApp, isAndroidApp } from '../../../app/android-app-mode.js';
   import {
@@ -160,10 +160,13 @@
   }
 
   let accountDeleted = false;
+  /** Why the vault was locked, when the app locked it on its own. */
+  let lockNotice = '';
   let invited = false;
 
   onMount(() => {
     accountDeleted = takeAccountDeletedNotice(sessionStorage);
+    lockNotice = takeLockNotice(sessionStorage);
     invited = Boolean(referralCodeFromHref(window.location.href) || readReferral());
     reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (readMethod() === 'pin') pinOpen = true;
@@ -286,6 +289,10 @@
             <IconCheck size={15} stroke={2.4} />
             Your account and all of its data were permanently deleted.
           </p>
+        {/if}
+
+        {#if lockNotice}
+          <p class="auth-deleted-notice" role="status">{lockNotice}</p>
         {/if}
 
         {#if isSignup && invited}

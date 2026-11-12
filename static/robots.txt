@@ -12,6 +12,7 @@ Disallow: /onboarding/
 Disallow: /redesign
 Disallow: /redesign/
 Disallow: /api/
+Disallow: /connect
 
 User-agent: Googlebot
 Allow: /
@@ -24,6 +25,7 @@ Disallow: /onboarding/
 Disallow: /redesign
 Disallow: /redesign/
 Disallow: /api/
+Disallow: /connect
 
 User-agent: Bingbot
 Allow: /
@@ -36,6 +38,7 @@ Disallow: /onboarding/
 Disallow: /redesign
 Disallow: /redesign/
 Disallow: /api/
+Disallow: /connect
 
 User-agent: DuckDuckBot
 Allow: /

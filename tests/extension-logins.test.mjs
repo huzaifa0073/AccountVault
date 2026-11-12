@@ -73,6 +73,7 @@ test('a submitted login is saved once, then updated, then undone', () => {
   assert.equal(draft.accounts[0].password, 'first-pass');
   assert.equal(applyUndo(draft, saved.undo), true);
   assert.equal(draft.accounts.length, 0);
+  assert.deepEqual(draft.deleted.map((item) => item.id), [saved.account.id], 'the undo is recorded as a delete');
 });
 
 test('a different username on the same site is a second login', () => {
@@ -163,4 +164,14 @@ test('only real browser-extension origins pass the vault origin check', () => {
   assert.equal(isBrowserExtensionOrigin('https://chrome-extension.evil.com'), false);
   assert.equal(isBrowserExtensionOrigin('chrome-extension://abc/../x'), false);
   assert.equal(isBrowserExtensionOrigin(''), false);
+});
+
+test('undoing a password update counts as a new edit', () => {
+  const draft = vault([]);
+  const capture = { url: 'https://www.roblox.com/login', username: 'main', password: 'first-pass' };
+  applyCapture(draft, capture, { now: '2026-11-01T00:00:00.000Z' });
+  const updated = applyCapture(draft, { ...capture, password: 'second-pass' }, { now: '2026-11-02T00:00:00.000Z' });
+  assert.equal(applyUndo(draft, updated.undo, { now: '2026-11-03T00:00:00.000Z' }), true);
+  assert.equal(draft.accounts[0].password, 'first-pass');
+  assert.equal(draft.accounts[0].updatedAt, '2026-11-03T00:00:00.000Z');
 });

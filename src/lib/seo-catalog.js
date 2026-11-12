@@ -108,6 +108,7 @@ export const PRIVATE_PATH_PREFIXES = [
   '/admin',
   '/app',
   '/redesign',
+  '/connect',
   '/api'
 ];
 

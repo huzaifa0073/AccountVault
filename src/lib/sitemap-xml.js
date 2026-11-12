@@ -113,6 +113,7 @@ export const FALLBACK_PUBLIC_PATHS = [
   '/guides/organize-gaming-alt-accounts',
   '/guides/temp-email-for-game-signups',
   '/guides/burner-sms-for-game-signups',
+  '/guides/connect-ai-apps',
   '/compare/loginscout-vs-spreadsheet',
   // Game hubs, platform 2FA guides and launch pages (src/lib/redesign/hubs). Paths only:
   // importing the hub registry here would pull every page's copy into the Worker bundle.
@@ -141,7 +142,7 @@ export const FALLBACK_PUBLIC_PATHS = [
   '/guides/back-up-2fa-codes'
 ];
 
-const PRIVATE_PREFIXES = ['/login', '/signup', '/onboarding', '/admin', '/app', '/redesign', '/api'];
+const PRIVATE_PREFIXES = ['/login', '/signup', '/onboarding', '/admin', '/app', '/redesign', '/connect', '/api'];
 
 export const MINIMAL_SITEMAP_XML = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

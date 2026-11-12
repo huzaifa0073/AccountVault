@@ -45,6 +45,8 @@ export function callbackUrl(request, provider) {
 export function safeNextPath(value) {
   const next = String(value || '').trim();
   if (!next.startsWith('/') || next.startsWith('//') || next.includes('\\')) return '';
+  // Browsers drop tabs and newlines in URLs, so '/<tab>/evil.example' would become '//evil.example'.
+  if (/[\u0000-\x20\u007f]/.test(next)) return '';
   return next.slice(0, 200);
 }
 
@@ -87,10 +89,23 @@ function clearFlow(headers, crossSitePost) {
   headers.append('set-cookie', clearCookieHeader('av_oauth_state'));
 }
 
+/**
+ * A sign-in started from the AI-connector consent page goes back there when it fails,
+ * so the request isn't lost. Returns that page with `auth_error` added, or ''.
+ */
+export function connectReturnUrl(request, rawNext, code) {
+  const next = safeNextPath(rawNext);
+  if (!next.startsWith('/connect?request=')) return '';
+  const destination = new URL(next, new URL(request.url).origin);
+  destination.searchParams.set('auth_error', code);
+  return destination.toString();
+}
+
 /** Send the visitor back to sign-in with an error code the app turns into a message. */
 export function failFlow(request, code, { crossSitePost = false } = {}) {
-  const destination = new URL('/login', new URL(request.url).origin);
-  destination.searchParams.set('auth_error', code);
+  const connect = connectReturnUrl(request, parseCookies(request).av_oauth_next, code);
+  const destination = new URL(connect || '/login', new URL(request.url).origin);
+  if (!connect) destination.searchParams.set('auth_error', code);
   const headers = new Headers({ location: destination.toString() });
   clearFlow(headers, crossSitePost);
   return new Response(null, { status: 303, headers });

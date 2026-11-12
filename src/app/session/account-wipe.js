@@ -4,6 +4,7 @@ import {
   ONBOARDING_RESUME_KEY,
   PENDING_SYNC_KEY,
   PROFILE_CACHE_KEY,
+  RESTORE_PENDING_KEY,
   SESSION_AUTH_KEY,
   SESSION_PIN_KEY,
   STORAGE_KEY,
@@ -20,6 +21,7 @@ export const ACCOUNT_LOCAL_KEYS = Object.freeze([
   LEGACY_STORAGE_KEY,
   USERNAME_KEY,
   PENDING_SYNC_KEY,
+  RESTORE_PENDING_KEY,
   ONBOARDING_KEY,
   ONBOARDING_RESUME_KEY,
   'account-vault.mfa.v1',
@@ -41,6 +43,28 @@ export function takeAccountDeletedNotice(session) {
     return true;
   } catch {
     return false;
+  }
+}
+
+/**
+ * Why the vault was locked, shown once on the sign-in page. The locked session is discarded when
+ * the app moves to /login, so the reason travels through sessionStorage.
+ */
+export const LOCK_NOTICE_KEY = 'loginscout.lock-notice.v1';
+
+/** @param {Storage | null | undefined} session @param {string} message */
+export function leaveLockNotice(session, message) {
+  quietly(() => session?.setItem(LOCK_NOTICE_KEY, String(message)));
+}
+
+/** @param {Storage | null | undefined} session */
+export function takeLockNotice(session) {
+  try {
+    const message = session?.getItem(LOCK_NOTICE_KEY) || '';
+    if (message) session.removeItem(LOCK_NOTICE_KEY);
+    return message;
+  } catch {
+    return '';
   }
 }
 

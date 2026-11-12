@@ -71,6 +71,35 @@ export function marketingApexRedirect(incoming, opts = {}) {
   return dest;
 }
 
+const CONNECTOR_PATH = /^\/(?:mcp|oauth\/[a-z]+|\.well-known\/oauth-(?:authorization-server|protected-resource)(?:\/mcp)?)\/*$/;
+
+/**
+ * AI-connector endpoints are called by programs, not browsers. A 301 would turn an AI
+ * app's POST into a GET and drop its Authorization header across hosts, and its OAuth
+ * metadata must match the exact URL the person typed. So variants (www, a slash at the
+ * end, http) get a clear error naming the one address that works, never a redirect.
+ * @param {URL} incoming
+ * @returns {Response | null}
+ */
+export function connectorVariantResponse(incoming, opts = {}) {
+  if (!CONNECTOR_PATH.test(incoming.pathname)) return null;
+  const localHost = ['localhost', '127.0.0.1', '[::1]'].includes(incoming.hostname);
+  const www = !opts.previewHost && incoming.hostname === 'www.loginscout.com';
+  const slash = incoming.pathname.endsWith('/');
+  const http = incoming.protocol === 'http:' && !localHost;
+  if (!www && !slash && !http) return null;
+  const host = www ? 'loginscout.com' : incoming.host;
+  const exact = `https://${host}${incoming.pathname.replace(/\/+$/, '')}`;
+  const message = `Use the exact address ${exact} (no www and no slash at the end).`;
+  const body = incoming.pathname.startsWith('/mcp')
+    ? { jsonrpc: '2.0', id: null, error: { code: -32600, message } }
+    : { error: 'invalid_request', error_description: message };
+  return new Response(JSON.stringify(body), {
+    status: 400,
+    headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'cache-control': 'no-store' }
+  });
+}
+
 export async function onRequest(context) {
   const pathname = requestPathname(context.request);
 
@@ -78,6 +107,9 @@ export async function onRequest(context) {
     const incoming = new URL(context.request.url);
     const previewHost =
       incoming.hostname.endsWith('.pages.dev') || incoming.hostname.endsWith('.workers.dev');
+
+    const connectorVariant = connectorVariantResponse(incoming, { previewHost });
+    if (connectorVariant) return connectorVariant;
 
     const apexDest = marketingApexRedirect(incoming, { previewHost });
     if (apexDest) {

@@ -454,10 +454,14 @@ test('signup still succeeds when the welcome send throws', async () => {
 
 test('vault register uses waitUntil and does not await the send on the signup path', () => {
   const vault = read('functions/api/vault.js');
-  assert.match(vault, /scheduleWelcomeEmail\(waitUntil, env/);
-  assert.match(vault, /if \(signupProvider === 'google'\)/);
-  assert.doesNotMatch(vault, /await scheduleWelcomeEmail/);
-  assert.doesNotMatch(vault, /await maybeSendWelcomeEmail/);
+  const signup = read('functions/_shared/vault-signup.js');
+  assert.match(vault, /finishVaultSignup\(env, waitUntil, /);
+  assert.match(signup, /scheduleWelcomeEmail\(waitUntil, env/);
+  assert.match(signup, /if \(provider === 'google'\)/);
+  for (const source of [vault, signup]) {
+    assert.doesNotMatch(source, /await scheduleWelcomeEmail/);
+    assert.doesNotMatch(source, /await maybeSendWelcomeEmail/);
+  }
 });
 
 test('WELCOME_EMAIL_ENABLED defaults off and only the exact string true turns sending on', async () => {

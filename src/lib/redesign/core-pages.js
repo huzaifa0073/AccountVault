@@ -623,10 +623,10 @@ export const corePages = {
   integrations: {
     path: '/integrations',
     kicker: 'Integrations',
-    title: 'LoginScout integrations: Google sign-in, Stripe, and 5sim',
-    metaTitle: 'Integrations: Google sign-in, Stripe, and 5sim | LoginScout',
+    title: 'LoginScout integrations: AI apps, Google sign-in, Stripe, and 5sim',
+    metaTitle: 'Integrations: AI apps, Google sign-in, Stripe, and 5sim | LoginScout',
     description:
-      'LoginScout uses Google for optional sign-in, Stripe for Premium billing, and 5sim for burner numbers. There is no marketplace of hundreds of apps.',
+      'Connect AI apps like Claude and ChatGPT to your vault, sign in with Google, pay with Stripe, and get burner numbers through 5sim. No fake marketplace.',
     lede:
       'This is the honest list — not a fake integrations directory. If a provider is down, burner SMS or billing can fail; Terms already says third-party numbers and inboxes are not guaranteed.',
     primaryCta: 'See pricing',
@@ -641,6 +641,10 @@ export const corePages = {
     ],
     benefitsHeading: 'What is wired today',
     steps: [
+      {
+        title: 'AI apps (MCP connector)',
+        body: 'Claude, ChatGPT, Claude Code, Cursor, VS Code and other MCP apps can search, read and save your logins after you allow them. See the setup guide.'
+      },
       {
         title: 'Google sign-in',
         body: 'Optional convenience login. Convenience mode stores a vault key for that Google session and is not zero-knowledge.'
@@ -687,6 +691,14 @@ export const corePages = {
           { href: '/burner-numbers', label: 'Burner numbers' },
           { href: '/pricing', label: 'Pricing' }
         ]
+      },
+      {
+        heading: 'AI apps: the LoginScout connector',
+        paragraphs: [
+          'LoginScout runs an MCP server at https://loginscout.com/mcp. Add it to Claude, ChatGPT, Claude Code, Cursor, VS Code or another MCP app, sign in to LoginScout and click Allow. The AI can then search your logins, read one when you ask, and save or update logins. It cannot delete anything.',
+          'Every connected app is listed in Settings, Connected AI apps, with a log of each password it read and each login it changed. Disconnect cuts it off at once. Each app can read at most 30 passwords an hour. Username and PIN vaults cannot be connected, because LoginScout never has their PIN.'
+        ],
+        links: [{ href: '/guides/connect-ai-apps', label: 'Connect LoginScout to Claude, ChatGPT and other AI apps' }]
       },
       {
         heading: 'Policies',

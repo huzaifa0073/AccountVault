@@ -32,8 +32,8 @@ export const ANDROID_APP_NO_PURCHASE = 'Plans can’t be bought or changed in th
  */
 export const ANDROID_APP_OPEN_PAGES = Object.freeze(['/privacy', '/terms', '/contact', '/delete-account', '/help', '/faq']);
 
-/** The vault itself (and everything under it). */
-export const ANDROID_APP_VAULT_PAGES = Object.freeze(['/app', '/login', '/signup', '/onboarding', '/admin']);
+/** The vault itself (and everything under it), plus the AI-connector consent page. */
+export const ANDROID_APP_VAULT_PAGES = Object.freeze(['/app', '/login', '/signup', '/onboarding', '/admin', '/connect']);
 
 /** Vault pages the app leaves out. The burner number buys numbers. */
 export const ANDROID_APP_HIDDEN_PAGES = Object.freeze(['/app/burner']);

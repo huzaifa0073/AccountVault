@@ -129,6 +129,7 @@
         { href: '/guides/organize-gaming-alt-accounts', label: 'Organize gaming alt accounts' },
         { href: '/guides/temp-email-for-game-signups', label: 'Temp email for game signups' },
         { href: '/guides/burner-sms-for-game-signups', label: 'Burner SMS for game signups' },
+        { href: '/guides/connect-ai-apps', label: 'Connect LoginScout to Claude and ChatGPT' },
         { href: '/temporary-email', label: 'Permanent temp mail' },
         { href: '/how-to-recover-a-hacked-epic-games-account', label: 'Recover a hacked Fortnite account' }
       ]
