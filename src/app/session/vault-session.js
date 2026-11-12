@@ -112,7 +112,7 @@ export function bindableField(store, key) {
  * Vault auth/sync orchestration.
  * @param {{ onUnlocked?: () => void, onResumeOnboarding?: () => void, onLocked?: () => void, hasPendingEdits?: () => boolean, onAccountLimit?: (error: Error) => void }} hooks
  */
-const CLOSED_ELSEWHERE = 'This vault was closed in another tab, so your last change was not saved. Open it again to continue.';
+const CLOSED_ELSEWHERE = 'This vault was closed in another tab (signed out, deleted, or another vault opened), so your last change was not saved.';
 const VAULT_GONE = 'This vault no longer exists in the cloud, so your last change was not saved.';
 const PIN_CHANGED = 'Your PIN was changed somewhere else, so your last change was not saved. Unlock with your current PIN.';
 
