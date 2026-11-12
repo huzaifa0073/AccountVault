@@ -2,7 +2,7 @@
  * Turns a submitted sign-in or sign-up form into a vault change. Pure functions
  * over a decrypted vault payload, so they can be tested without a browser.
  */
-import { normalizeAccount } from '../../../src/app/accounts.js';
+import { normalizeAccount, normalizeDeleted } from '../../../src/app/accounts.js';
 import { EMAIL_PATTERN } from '../../../src/app/constants.js';
 import { matchAccounts, platformForUrl, sameLogin } from './match.js';
 
@@ -106,15 +106,18 @@ export function applyCapture(draft, capture, { now = new Date().toISOString() } 
 }
 
 /** Reverses an `applyCapture` change. Returns false when the account is already gone. */
-export function applyUndo(draft, undo) {
+export function applyUndo(draft, undo, { now = new Date().toISOString() } = {}) {
   const index = draft.accounts.findIndex((account) => account.id === undo?.id);
   if (index < 0) return false;
   if (undo.type === 'remove') {
     draft.accounts.splice(index, 1);
+    // Record the delete, so an app tab that already shows this login doesn't merge it back.
+    draft.deleted = normalizeDeleted([...(draft.deleted ?? []), { id: undo.id, at: now }]);
     return true;
   }
   if (undo.type === 'restore') {
-    Object.assign(draft.accounts[index], undo.fields);
+    // The undo is a new edit, so it wins over copies that still hold the captured password.
+    Object.assign(draft.accounts[index], undo.fields, { updatedAt: now });
     return true;
   }
   return false;

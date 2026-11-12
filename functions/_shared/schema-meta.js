@@ -13,7 +13,8 @@ export const SCHEMA_KEYS = Object.freeze({
   phone: 'phone-line',
   rewards: 'rewards',
   assistant: 'assistant',
-  welcome: 'welcome-email'
+  welcome: 'welcome-email',
+  connector: 'ai-connector'
 });
 
 export async function schemaAtLeast(env, key, version) {

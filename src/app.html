@@ -97,10 +97,12 @@
           const path = location.pathname.replace(/\/+$/, '') || '/';
           const under = (base) => path === base || path.startsWith(base + '/');
           const openPages = ['/privacy', '/terms', '/contact', '/delete-account', '/help', '/faq'];
-          const vaultPages = ['/app', '/login', '/signup', '/onboarding', '/admin'];
+          const vaultPages = ['/app', '/login', '/signup', '/onboarding', '/admin', '/connect'];
           if (under('/app/burner') || (!vaultPages.some(under) && !openPages.includes(path))) location.replace('/app');
           return;
         }
+        // The AI-connector consent page carries a live sign-in request id in its URL.
+        if ((location.pathname.replace(/\/+$/, '') || '/') === '/connect') return;
         const script = document.createElement('script');
         script.src = 'https://analytics.ahrefs.com/analytics.js';
         script.dataset.key = 'x870UWDOgSgB/TyOrl02mQ';

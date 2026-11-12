@@ -103,6 +103,13 @@ export const PURGE_STEPS = Object.freeze([
       WHERE key = 'pw:user:' || ?1 OR substr(key, 1, length('pw:pair:' || ?1 || '|')) = 'pw:pair:' || ?1 || '|'`
   },
 
+  // AI connector (connector-store.js): tokens and codes first, then the activity log and the grants.
+  byUser('oauth_tokens'),
+  byUser('oauth_codes'),
+  byUser('connector_activity'),
+  byUser('connector_app_limits'),
+  byUser('connector_grants'),
+
   byUser('vault_usage'),
   byUser('vault_subscriptions'),
   byUser('vault_google_keys'),

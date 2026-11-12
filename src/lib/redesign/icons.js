@@ -60,6 +60,7 @@ export {
   IconMicrophoneOff,
   IconBackspace,
   IconPhoto,
+  IconPlugConnected,
   IconPlayerPlay,
   IconPlus,
   IconPuzzle,

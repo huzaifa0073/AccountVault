@@ -19,6 +19,7 @@
   import Input from '../components/Input.svelte';
   import Label from '../components/Label.svelte';
   import AppearancePicker from '../components/AppearancePicker.svelte';
+  import ConnectedAppsPanel from '../components/ConnectedAppsPanel.svelte';
   import PasswordField from '../components/PasswordField.svelte';
   import ProgressBar from '../components/ProgressBar.svelte';
   import Toast from '../components/Toast.svelte';
@@ -38,6 +39,7 @@
     IconLockOpen,
     IconLogout,
     IconPhoto,
+    IconPlugConnected,
     IconSettings,
     IconShieldLock,
     IconSparkles,
@@ -60,7 +62,7 @@
     appearance
   } = vault;
 
-  /** @type {'general' | 'profile' | 'plan' | 'rewards' | 'security' | 'appearance' | 'data' | 'support' | 'session'} */
+  /** @type {'general' | 'profile' | 'plan' | 'rewards' | 'security' | 'ai' | 'appearance' | 'data' | 'support' | 'session'} */
   let activeTab = 'general';
   let sidebarOpen = false;
   let deleteOpen = false;
@@ -82,6 +84,7 @@
     { id: 'plan', label: 'Plan & usage', icon: IconCreditCard },
     { id: 'rewards', label: 'Free Premium', icon: IconGift },
     { id: 'security', label: 'Security', icon: IconShieldLock },
+    { id: 'ai', label: 'Connected AI apps', icon: IconPlugConnected },
     { id: 'appearance', label: 'Appearance', icon: IconSun },
     { id: 'data', label: 'Vault data', icon: IconDownload },
     { id: 'support', label: 'Support', icon: IconHeadset },
@@ -597,6 +600,11 @@
                     on:change={(e) => vault.setAppearance(e.detail)}
                   />
                 </div>
+              {:else if activeTab === 'ai'}
+                <p class="mt-1 text-[13px] text-mute">
+                  Let Claude, ChatGPT and other AI apps find, read and save your logins.
+                </p>
+                <ConnectedAppsPanel signedIn={Boolean(snap.accessEmail)} />
               {:else if activeTab === 'data'}
                 <p class="mt-1 text-[13px] text-mute">
                   Export an encrypted copy, or import from Google, Apple, 1Password, Dashlane, CSV, and more.

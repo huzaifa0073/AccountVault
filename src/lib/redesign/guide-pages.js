@@ -463,6 +463,159 @@ export const guidePages = {
       { href: '/authenticator', label: 'Authenticator codes' },
       { href: '/gaming-password-manager', label: 'Gaming password manager' }
     ]
+  }  ,
+  'connect-ai-apps': {
+    path: '/guides/connect-ai-apps',
+    date: '2026-11-11',
+    updated: '2026-11-11',
+    kicker: 'AI apps',
+    title: 'How to connect LoginScout to Claude, ChatGPT and other AI apps',
+    metaTitle: 'Connect LoginScout to Claude, ChatGPT and AI Apps (MCP) | LoginScout',
+    description:
+      'Add the LoginScout connector to Claude, ChatGPT, Claude Code, Cursor or VS Code so your AI can find, read and save your logins. Setup, safety and limits.',
+    lede:
+      'LoginScout has a connector, an MCP server, at https://loginscout.com/mcp. Add it to your AI app once, sign in to LoginScout and click Allow. After that the AI can search your vault, read a login when you ask, and save new ones. You stay in control: every connected app is listed in Settings with a log of what it did, and Disconnect cuts it off at once.',
+    primaryCta: 'Open Connected AI apps',
+    primaryHref: '/app/settings?tab=ai',
+    secondaryCta: 'Create a free vault',
+    secondaryHref: '/signup',
+    image: '/og/loginscout.jpg',
+    ogImage: '/og/loginscout.jpg',
+    howTo: {
+      name: 'How to connect LoginScout to an AI app',
+      description:
+        'Add the LoginScout connector link to your AI app, sign in to LoginScout, and click Allow on the LoginScout page that opens.'
+    },
+    stepsHeading: 'Connect any AI app in four steps',
+    steps: [
+      {
+        title: 'Copy the connector link',
+        body: 'The link is https://loginscout.com/mcp. Use it exactly, with no www and no slash at the end. It is also in LoginScout under Settings, Connected AI apps, with a copy button.'
+      },
+      {
+        title: 'Add it in your AI app',
+        body: 'Each app names this a little differently: a custom connector in Claude, a custom MCP server in ChatGPT, an MCP server in Claude Code, Cursor and VS Code. Pick your app below for the exact clicks, or use its one-click button.'
+      },
+      {
+        title: 'Sign in to LoginScout and click Allow',
+        body: 'Your browser opens a LoginScout page. Sign in with Google, Apple, Discord, Microsoft or email, check that it names the app you are using, and click Allow. New to LoginScout? Allowing creates your free vault.'
+      },
+      {
+        title: 'Ask in plain words',
+        body: 'Try “Find my Steam login in LoginScout” or “Save this new Epic Games login to LoginScout”. Many apps ask before each tool call, and you can choose which tools may run without asking.'
+      }
+    ],
+    benefitsHeading: 'What a connected AI app can do',
+    benefits: [
+      {
+        title: 'Search your logins',
+        body: 'search_logins finds logins by name, username, email, website or tag. It never returns passwords.'
+      },
+      {
+        title: 'Read one login',
+        body: 'get_login returns one login with its password, recovery codes and notes. Each app can read up to 30 passwords an hour.'
+      },
+      {
+        title: 'Save a new login',
+        body: 'add_login saves an account the AI helped you create. Your plan’s limit on saved logins still applies.'
+      },
+      {
+        title: 'Update a login',
+        body: 'update_login changes only the fields it names, for example a new password after a reset. AI apps cannot delete logins.'
+      }
+    ],
+    sections: [
+      {
+        id: 'safety',
+        heading: 'What you are allowing, and how to stay safe',
+        paragraphs: [
+          'When you click Allow, that app can read any password in your vault without LoginScout asking you again. That is what makes it useful, and it is also the risk: an AI app can be tricked by a web page, email or document that hides instructions. Only connect apps you trust, and keep their approval prompts on for the tools that read or change logins.',
+          'LoginScout limits what a tricked app can do. Each app can read at most 30 passwords and save at most 120 changes an hour, every read and save is logged, and the LoginScout page warns you when an app would send your vault somewhere LoginScout does not recognize.'
+        ],
+        items: [
+          'Check that the LoginScout page names the app you are using and its website, such as claude.ai or chatgpt.com.',
+          'Never click Allow on a LoginScout page you did not open from your own AI app.',
+          'Look at Settings, Connected AI apps, now and then, and disconnect anything you do not recognize.',
+          'A password the AI reads becomes part of that chat. Delete the chat if you do not want it kept.'
+        ],
+        links: [{ href: '/security', label: 'How LoginScout protects your vault' }]
+      },
+      {
+        id: 'disconnect',
+        heading: 'See what an app did, or disconnect it',
+        paragraphs: [
+          'Open LoginScout, go to Settings and choose Connected AI apps. Each app shows when it connected and when it was last used, and Recent activity lists every password it read and every login it added or changed.',
+          'Click Disconnect and the app loses access at once: its sign-in stops working and it would have to ask you again. Removing the connector inside the AI app is tidy too, but Disconnect in LoginScout is what cuts it off.'
+        ]
+      },
+      {
+        id: 'limits',
+        heading: 'What does not work',
+        paragraphs: [
+          'Username and PIN vaults cannot be connected. Their encryption key is your PIN, which LoginScout never sees, so no server can open them for an AI app. Sign in with Google, Apple, Discord, Microsoft or email to get a vault that can be connected. It is a separate vault, so add the logins you want the AI app to use there.',
+          'Authenticator (2FA) codes are not available to AI apps. LoginScout keeps authenticator secrets only on your own device, so the connector cannot read them.',
+          'AI apps cannot delete logins, on purpose. Delete them in LoginScout yourself.'
+        ]
+      },
+      {
+        id: 'troubleshooting',
+        heading: 'If something goes wrong',
+        paragraphs: ['Most problems come from a mistyped link or an old sign-in. These fix nearly everything:'],
+        items: [
+          'The link must be exactly https://loginscout.com/mcp. With www, http or a slash at the end, the app gets an error.',
+          'If the LoginScout page says the link expired, start connecting again from the AI app. Each link lasts 30 minutes.',
+          'If the app says it needs to sign in again, reconnect it from the app. Sign-ins renew on their own, but a Disconnect or a long break ends them.',
+          'If a login the AI added is missing, reload LoginScout. An open vault picks up changes when it next syncs.'
+        ]
+      }
+    ],
+    faqs: [
+      {
+        question: 'Is the LoginScout connector free?',
+        answer: 'Yes. Every plan can connect AI apps. Your plan’s limit on saved logins still applies to logins an AI adds.'
+      },
+      {
+        question: 'Which AI apps work with LoginScout?',
+        answer:
+          'Any app that supports remote MCP servers with sign-in: Claude on the web, desktop and phone, ChatGPT on paid plans, Claude Code, Cursor, VS Code with GitHub Copilot, Google Antigravity, Gemini CLI (with a paid key) and others.'
+      },
+      {
+        question: 'Does the AI see my passwords?',
+        answer:
+          'Only when it reads a login with get_login, which most apps let you set to need your approval. Searching never returns passwords.'
+      },
+      {
+        question: 'Can a connected app delete my logins?',
+        answer: 'No. It can search, read, add and update logins, but not delete them.'
+      },
+      {
+        question: 'How do I disconnect an AI app?',
+        answer: 'In LoginScout, open Settings, choose Connected AI apps and click Disconnect next to the app. It loses access right away.'
+      },
+      {
+        question: 'Why can’t my PIN vault connect?',
+        answer:
+          'A PIN vault is encrypted with your PIN, which LoginScout never sees, so it cannot be opened for an AI app. Vaults you sign in to with Google, Apple, Discord, Microsoft or email can.'
+      },
+      {
+        question: 'Does it work on my phone?',
+        answer:
+          'For Claude, yes: add the connector once on claude.ai or in the desktop app and it shows up in the Claude phone app too. ChatGPT custom connectors are added on chatgpt.com in a computer browser.'
+      }
+    ],
+    related: [
+      { href: '/security', label: 'Security' },
+      { href: '/integrations', label: 'Integrations' },
+      { href: '/guides/organize-gaming-alt-accounts', label: 'Organize gaming alt accounts' },
+      { href: '/gaming-password-manager', label: 'Gaming password manager' },
+      { href: '/faq', label: 'FAQ' }
+    ],
+    closingTitle: 'Give your AI a vault it can use safely.',
+    closingBody: 'Create a free vault, connect the AI app you already use, and see everything it does in Settings.',
+    closingPrimaryCta: 'Create free vault',
+    closingPrimaryHref: '/signup',
+    closingSecondaryCta: 'Open Connected AI apps',
+    closingSecondaryHref: '/app/settings?tab=ai'
   }
 };
 

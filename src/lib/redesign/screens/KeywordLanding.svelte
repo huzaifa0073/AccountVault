@@ -102,6 +102,8 @@
       <FeatureGrid heading={benefitsHeading} items={page.benefits} tone="muted" />
     {:else}
       <StepGuide heading={stepsHeading} steps={page.steps} stacked={Boolean(page.howTo)} />
+      <!-- Optional extra content right after the steps (the AI-connector guide's per-app setup). -->
+      <slot name="after-steps" />
     {/if}
   {/each}
 

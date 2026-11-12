@@ -130,8 +130,9 @@
   });
 
   // Never force-reload a tab someone is using (it could wipe what they are typing).
+  // The AI-connector consent page is skipped: people leave it to fetch an emailed code.
   let updateQueued = false;
-  $: if (browser && $updated && !updateQueued) {
+  $: if (browser && $updated && !updateQueued && $page.url.pathname !== '/connect') {
     updateQueued = true;
     reloadWhenIdle();
   }

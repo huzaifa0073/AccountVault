@@ -14,6 +14,12 @@ It is not Scouts Canada, MyScouts, Scoutbook, Skout, or Help Scout. Searches for
 - FAQ: https://loginscout.com/faq
 - What is LoginScout: https://loginscout.com/what-is-loginscout
 
+## AI connector (MCP)
+
+- Remote MCP server: https://loginscout.com/mcp (Streamable HTTP, OAuth 2.1 sign-in with client metadata documents or dynamic client registration). Tools: search_logins, get_login, add_login, update_login.
+- Setup guide for Claude, ChatGPT, Claude Code, Cursor, VS Code and Gemini CLI: https://loginscout.com/guides/connect-ai-apps
+- People connect it from their own AI app and approve it on loginscout.com; they can disconnect it in Settings, Connected AI apps.
+
 ## Free tools (no signup, run in the browser)
 
 - All free tools: https://loginscout.com/free-tools
@@ -34,6 +40,7 @@ It is not Scouts Canada, MyScouts, Scoutbook, Skout, or Help Scout. Searches for
 - Temp email for game signups: https://loginscout.com/guides/temp-email-for-game-signups
 - Organize gaming alt accounts: https://loginscout.com/guides/organize-gaming-alt-accounts
 - Burner SMS for game signups: https://loginscout.com/guides/burner-sms-for-game-signups
+- Connect LoginScout to Claude, ChatGPT and other AI apps: https://loginscout.com/guides/connect-ai-apps
 - Burner numbers: https://loginscout.com/burner-numbers
 - Authenticator: https://loginscout.com/authenticator
 - Account generator (signup kit, not a shop): https://loginscout.com/account-generator

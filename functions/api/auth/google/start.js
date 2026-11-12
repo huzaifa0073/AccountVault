@@ -4,6 +4,8 @@ import { googleCallbackUrl, redirectToAuthScreen } from '../../../_shared/google
 function safeNextPath(value) {
   const next = String(value || '').trim();
   if (!next.startsWith('/') || next.startsWith('//') || next.includes('\\')) return '';
+  // Browsers drop tabs and newlines in URLs, so '/<tab>/evil.example' would become '//evil.example'.
+  if (/[\u0000-\x20\u007f]/.test(next)) return '';
   return next.slice(0, 200);
 }
 
