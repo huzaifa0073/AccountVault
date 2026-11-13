@@ -8,7 +8,7 @@
   import PaywallDialog from '../panels/PaywallDialog.svelte';
   import PremiumLockedPreview from './PremiumLockedPreview.svelte';
   import { appNav, categoryGroups, platformGroups } from '../nav.js';
-  import { IconMenu2, IconRefresh } from '../icons.js';
+  import { IconDeviceMobile, IconMail, IconMenu2, IconRefresh } from '../icons.js';
   import {
     BURNER_PREVIEW_SAMPLE,
     TEMP_MAIL_PREVIEW_SAMPLE,
@@ -110,79 +110,67 @@
     <PremiumLockedPreview
       headline={copy.headline}
       body={copy.body}
+      features={copy.features}
+      alsoIncluded={copy.alsoIncluded}
+      exampleCaption={copy.exampleCaption}
       busy={Boolean(snap.billingBusy)}
       message={snap.billingMessage || ''}
       startTrial={startYearlyTrial}
+      seePlans={openUpgrade}
     >
       {#if feature === 'burner'}
-        <div class="pp-burner">
-          <div class="pp-quota">
-            <span>Monthly <strong>{burnerSample.monthlyRemaining}/{burnerSample.monthlyLimit}</strong></span>
-            <span>Credits <strong>0</strong></span>
+        <div class="ex-card">
+          <div class="ex-head">
+            <span class="ex-title">
+              <IconDeviceMobile size={15} stroke={1.8} />
+              <strong>{burnerSample.phone}</strong>
+            </span>
+            <span class="ex-tag">{burnerSample.exampleLabel}</span>
           </div>
-          <div class="pp-grid">
-            <section>
-              <div class="pp-row">
-                <span class="pp-kicker">Active number</span>
-                <Badge>{burnerSample.exampleLabel}</Badge>
-              </div>
-              <strong class="pp-phone">{burnerSample.phone}</strong>
-              <p>{burnerSample.service} · {burnerSample.country}</p>
-              <div class="pp-sms">
-                <p class="pp-kicker">{burnerSample.status}</p>
-                <p class="pp-code">{burnerSample.code}</p>
-                <p><strong>{burnerSample.smsFrom}</strong>: {burnerSample.smsText}</p>
-              </div>
-            </section>
-            <section>
-              <div class="pp-row">
-                <h3>Get a burner number</h3>
-                <Badge>{burnerSample.exampleLabel}</Badge>
-              </div>
-              <p>Country · United States</p>
-              <p>Service · Steam</p>
-              <div class="pp-fake-btn">Buy number</div>
-            </section>
+          <div class="ex-facts">
+            <span><small>Service</small>{burnerSample.service}</span>
+            <span><small>Country</small>{burnerSample.country}</span>
+            <span><small>This month</small>{burnerSample.monthlyRemaining} of {burnerSample.monthlyLimit} left</span>
+          </div>
+          <div class="ex-sms">
+            <div class="ex-line">
+              <strong>{burnerSample.smsFrom}</strong>
+              <span>now</span>
+            </div>
+            <p>{burnerSample.smsText}</p>
+          </div>
+          <div class="ex-code-row">
+            <span>Code</span>
+            <span class="ex-code ex-code-big">{burnerSample.code}</span>
           </div>
         </div>
       {:else}
-        <div class="pp-mail">
-          <aside>
-            <div class="pp-row">
-              <h3>Mailboxes</h3>
-              <Badge>{mailSample.exampleLabel}</Badge>
-            </div>
-            <div class="pp-box">
-              <span class="pp-avatar">{mailSample.local.slice(0, 1).toUpperCase()}</span>
-              <span>
-                <strong>{mailSample.local}</strong>
-                <small>{mailSample.domain}</small>
-              </span>
-            </div>
-          </aside>
-          <section>
-            <div class="pp-row">
-              <h3>Inbox</h3>
-              <Badge>{mailSample.exampleLabel}</Badge>
-            </div>
-            {#each mailSample.messages as message (message.id)}
-              <div class="pp-msg" class:unread={message.unread}>
-                <strong>{message.from}</strong>
-                <span>{message.time}</span>
-                <p>{message.subject}</p>
-                <small>{message.preview}</small>
-              </div>
+        <div class="ex-card">
+          <div class="ex-head">
+            <span class="ex-title">
+              <IconMail size={15} stroke={1.8} />
+              <strong>{mailSample.local}</strong><span class="ex-domain">{mailSample.domain}</span>
+            </span>
+            <span class="ex-tag">{mailSample.exampleLabel}</span>
+          </div>
+          <ul class="ex-list">
+            {#each mailSample.messages as message, index (message.id)}
+              <li class:ex-open={index === 0}>
+                <span class="ex-avatar">{message.from.slice(0, 1)}</span>
+                <span class="ex-msg">
+                  <span class="ex-line">
+                    <strong>{message.from}</strong>
+                    <span>{message.time}</span>
+                  </span>
+                  <span class="ex-subject">{message.subject}</span>
+                  <span class="ex-preview">{message.preview}</span>
+                </span>
+                {#if message.code}
+                  <span class="ex-code">{message.code}</span>
+                {/if}
+              </li>
             {/each}
-          </section>
-          <article>
-            <div class="pp-row">
-              <h3>{mailSample.reader.subject}</h3>
-              <Badge>{mailSample.exampleLabel}</Badge>
-            </div>
-            <p class="pp-from">{mailSample.reader.from}</p>
-            <p class="pp-code">{mailSample.reader.code}</p>
-            <p>{mailSample.reader.body}</p>
-          </article>
+          </ul>
         </div>
       {/if}
     </PremiumLockedPreview>
@@ -249,166 +237,196 @@
     }
   }
 
-  .pp-mail,
-  .pp-burner {
-    height: 100%;
-    min-height: 28rem;
-    padding: 16px 20px 24px;
-  }
-
-  .pp-mail {
-    display: grid;
-    grid-template-columns: minmax(160px, 0.7fr) minmax(200px, 1fr) minmax(180px, 0.9fr);
-    gap: 12px;
-  }
-
-  .pp-mail aside,
-  .pp-mail section,
-  .pp-mail article,
-  .pp-grid section {
+  .ex-card {
+    overflow: hidden;
     border: 1px solid var(--color-line);
-    border-radius: var(--radius-md);
-    background: var(--color-paper);
-    padding: 12px;
-    min-width: 0;
+    border-radius: var(--radius-lg);
+    background: var(--color-paper-2);
+    box-shadow:
+      0 1px 0 color-mix(in oklab, var(--color-ink) 4%, transparent) inset,
+      0 24px 48px -24px color-mix(in oklab, #000 55%, transparent);
   }
 
-  .pp-row {
+  .ex-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 10px;
+    gap: 12px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--color-line);
   }
 
-  h3 {
-    margin: 0;
-    font-size: 13px;
-    font-weight: 600;
+  .ex-title {
+    display: inline-flex;
+    min-width: 0;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
     color: var(--color-ink);
   }
 
-  .pp-box,
-  .pp-msg {
+  .ex-title :global(svg) {
+    flex-shrink: 0;
+    color: var(--color-mute);
+  }
+
+  .ex-title strong {
+    font-weight: 600;
+  }
+
+  .ex-domain {
+    margin-left: -8px;
+    color: var(--color-mute);
+  }
+
+  .ex-tag {
+    flex-shrink: 0;
+    border: 1px solid var(--color-line);
+    border-radius: 999px;
+    padding: 2px 9px;
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--color-mute);
+  }
+
+  .ex-list {
+    margin: 0;
+    padding: 6px;
+    list-style: none;
+  }
+
+  .ex-list li {
     display: grid;
-    grid-template-columns: auto 1fr auto;
-    gap: 2px 10px;
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+    gap: 12px;
     align-items: center;
-    padding: 8px 0;
-    border-top: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+    padding: 11px 10px;
   }
 
-  .pp-box {
-    border-top: 0;
+  .ex-list li + li {
+    margin-top: 2px;
   }
 
-  .pp-avatar {
-    display: flex;
-    height: 28px;
-    width: 28px;
+  .ex-list li.ex-open {
+    background: var(--color-paper-3);
+  }
+
+  .ex-avatar {
+    display: inline-flex;
+    height: 32px;
+    width: 32px;
     align-items: center;
     justify-content: center;
     border-radius: 999px;
-    background: var(--color-paper-3);
-    font-size: 12px;
+    background: var(--color-paper);
+    border: 1px solid var(--color-line);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+
+  .ex-msg {
+    display: grid;
+    min-width: 0;
+    gap: 1px;
+  }
+
+  .ex-line {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 13.5px;
+    color: var(--color-ink);
+  }
+
+  .ex-line strong {
     font-weight: 600;
   }
 
-  .pp-box strong,
-  .pp-msg strong {
-    font-size: 13px;
-    color: var(--color-ink);
-  }
-
-  .pp-box small,
-  .pp-msg small,
-  .pp-from {
-    color: var(--color-mute);
+  .ex-line span {
+    flex-shrink: 0;
     font-size: 12px;
-  }
-
-  .pp-msg {
-    grid-template-columns: 1fr auto;
-  }
-
-  .pp-msg p {
-    grid-column: 1 / -1;
-    margin: 0;
-    font-size: 13px;
-    color: var(--color-ink);
-  }
-
-  .pp-msg.unread strong {
-    font-weight: 700;
-  }
-
-  .pp-code {
-    margin: 8px 0;
-    font-size: 22px;
-    font-weight: 650;
-    letter-spacing: 0.12em;
-    font-variant-numeric: tabular-nums;
-    color: var(--color-ink);
-  }
-
-  .pp-quota {
-    display: flex;
-    gap: 20px;
-    margin-bottom: 14px;
     color: var(--color-mute);
+  }
+
+  .ex-subject,
+  .ex-preview {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .ex-subject {
     font-size: 13px;
+    color: var(--color-ink-2);
   }
 
-  .pp-quota strong {
-    color: var(--color-ink);
-    margin-left: 6px;
+  .ex-preview {
+    font-size: 12.5px;
+    color: var(--color-mute);
   }
 
-  .pp-grid {
-    display: grid;
-    grid-template-columns: 1.2fr 0.8fr;
-    gap: 12px;
-  }
-
-  .pp-phone {
-    display: block;
-    margin: 6px 0 4px;
-    font-size: 26px;
-    letter-spacing: -0.04em;
-    color: var(--color-ink);
-  }
-
-  .pp-kicker {
-    font-size: 11px;
+  .ex-code {
+    border-radius: 8px;
+    background: color-mix(in oklab, var(--color-accent) 16%, transparent);
+    padding: 5px 9px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13px;
     font-weight: 600;
     letter-spacing: 0.08em;
-    text-transform: uppercase;
+    color: var(--color-accent);
+  }
+
+  .ex-code-big {
+    font-size: 18px;
+    padding: 6px 12px;
+  }
+
+  .ex-facts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--color-line);
+    font-size: 13px;
+    color: var(--color-ink);
+  }
+
+  .ex-facts small {
+    display: block;
+    margin-bottom: 2px;
+    font-size: 11.5px;
     color: var(--color-mute);
   }
 
-  .pp-sms {
-    margin-top: 16px;
-    padding-top: 12px;
-    border-top: 1px solid var(--color-line);
+  .ex-sms {
+    margin: 16px;
+    border-radius: 14px 14px 14px 4px;
+    background: var(--color-paper-3);
+    padding: 12px 14px;
   }
 
-  .pp-fake-btn {
-    margin-top: 16px;
-    display: flex;
-    height: 40px;
-    align-items: center;
-    justify-content: center;
-    border-radius: 999px;
-    background: var(--color-ink);
-    color: var(--color-paper);
+  .ex-sms p {
+    margin: 4px 0 0;
     font-size: 13px;
-    font-weight: 600;
+    line-height: 1.5;
+    color: var(--color-ink-2);
   }
 
-  @media (max-width: 900px) {
-    .pp-mail,
-    .pp-grid {
-      grid-template-columns: 1fr;
+  .ex-code-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0 16px 16px;
+    font-size: 13px;
+    color: var(--color-mute);
+  }
+
+  @media (max-width: 520px) {
+    .ex-facts {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 </style>

@@ -13,7 +13,7 @@ import {
   BURNER_PREVIEW,
   BURNER_PREVIEW_SAMPLE,
   PREMIUM_BURNER_MONTHLY,
-  PREMIUM_PREVIEW_BENEFITS,
+  billingNoticeTone,
   PREMIUM_PREVIEW_CTA,
   PREMIUM_PREVIEW_LOCK_LABEL,
   TEMP_MAIL_PREVIEW,
@@ -145,21 +145,25 @@ test('preview copy matches BURNER_MONTHLY_LIMITS and names the yearly trial hone
   assert.equal(BURNER_MONTHLY_LIMITS.premium, PREMIUM_BURNER_MONTHLY);
   assert.equal(BURNER_MONTHLY_LIMITS.pro, PREMIUM_BURNER_MONTHLY);
   assert.equal(PREMIUM_PREVIEW_CTA, 'Start 3-day free trial');
-  assert.match(PREMIUM_PREVIEW_BENEFITS.join(' '), /private temp inbox/i);
-  assert.match(
-    PREMIUM_PREVIEW_BENEFITS.join(' '),
-    new RegExp(`${BURNER_MONTHLY_LIMITS.premium} burner number each month`)
-  );
+  // The burner allowance shown in the copy is the real monthly quota.
+  assert.match(TEMP_MAIL_PREVIEW.alsoIncluded, new RegExp(`${BURNER_MONTHLY_LIMITS.premium} burner number a month`));
+  assert.equal(BURNER_PREVIEW.features[0].title, `${BURNER_MONTHLY_LIMITS.premium} number every month`);
+  // The trial terms are said plainly: yearly plan, a card at checkout, the price after.
   const print = premiumPreviewFinePrint();
-  assert.match(print, /Yearly Premium only/i);
+  assert.match(print, /3-day free trial on the yearly plan/i);
   assert.match(print, /asks for a card/i);
-  assert.match(TEMP_MAIL_PREVIEW.body, /does not include a LoginScout-issued inbox/i);
-  assert.match(BURNER_PREVIEW.body, new RegExp(`${BURNER_MONTHLY_LIMITS.premium} burner number per month`));
-  assert.match(BURNER_PREVIEW.body, /cannot buy or browse/i);
+  assert.match(print, /then \$49\/year/);
   assert.equal(premiumPreviewFor('temp-mail'), TEMP_MAIL_PREVIEW);
   assert.equal(premiumPreviewFor('burner'), BURNER_PREVIEW);
-  assert.doesNotMatch(PREMIUM_PREVIEW_BENEFITS.join('\n'), /—/);
-  assert.doesNotMatch(TEMP_MAIL_PREVIEW.body, /—/);
+  for (const copy of [TEMP_MAIL_PREVIEW, BURNER_PREVIEW]) {
+    assert.equal(copy.features.length, 3);
+    assert.match(copy.exampleCaption, /^Example only\./);
+    const text = [copy.headline, copy.body, copy.alsoIncluded, ...copy.features.flatMap((f) => [f.title, f.text])].join('\n');
+    assert.doesNotMatch(text, /—/);
+  }
+  // A closed checkout is news; a failed one is a problem.
+  assert.equal(billingNoticeTone('Checkout was closed. Your current plan has not changed.'), 'info');
+  assert.equal(billingNoticeTone('Checkout could not start. Try again.'), 'error');
   assert.doesNotMatch(TEMP_MAIL_PREVIEW_SAMPLE.reader.body, /—/);
   assert.equal(TEMP_MAIL_PREVIEW_SAMPLE.exampleLabel, 'Example');
   assert.equal(TEMP_MAIL_PREVIEW_SAMPLE.address, 'inbox@example.com');
@@ -254,12 +258,11 @@ test('Free users see the locked preview and never mount the live temp-mail or bu
 
   assert.match(overlay, /PREMIUM_PREVIEW_CTA/);
   assert.match(overlay, /: ctaLabel\}/);
-  assert.match(overlay, /Example preview: not a real inbox or number/i);
-  assert.doesNotMatch(overlay, /Example preview —/);
+  // The sample screen is clearly an example: captioned, hidden from screen readers, not interactive.
+  assert.match(overlay, /class="pp-example-frame" aria-hidden="true" inert/);
+  assert.match(overlay, /\{exampleCaption\}/);
   assert.doesNotMatch(overlay, /—/);
-  assert.match(overlay, /filter: blur/);
-  assert.match(overlay, /prefers-reduced-motion: reduce/);
-  assert.match(overlay, /filter: none/);
+  assert.match(overlay, /seePlans/);
   assert.match(overlay, /aria-label=\{PREMIUM_PREVIEW_LOCK_LABEL\}/);
   assert.match(overlay, /premiumPreviewFinePrint/);
   assert.match(overlay, /\{finePrint\}/);
