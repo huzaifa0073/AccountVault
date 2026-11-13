@@ -12,7 +12,8 @@
   const ACTIONS = {
     get_login: 'Read the password for',
     add_login: 'Added',
-    update_login: 'Changed'
+    update_login: 'Changed',
+    read_inbox: 'Checked the inbox'
   };
   const linkButton =
     'inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-[var(--color-line)] bg-[var(--color-paper)] px-3.5 text-[13px] font-medium text-ink transition-colors duration-150 hover:bg-[var(--color-paper-3)]';

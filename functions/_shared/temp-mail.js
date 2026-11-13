@@ -938,6 +938,14 @@ export function extractVerificationCode(subject = '', body = '') {
     if (isPlausibleVerificationCode(match[1])) return match[1];
   }
 
+  // Letters-and-digits codes (Steam Guard's 4KX7Q): only after a sign-in word and "code", in
+  // capitals and with at least one digit, so "code is VALID" or a promo code never count.
+  for (const match of haystack.matchAll(
+    /\b(?:verification|verify|security|login|sign[-\s]?in|guard|one[-\s]?time|otp|confirmation|access|auth(?:entication)?|2fa|two[-\s]?factor)\s+code\s*(?:is|:)?\s*([A-Za-z0-9]{4,8})\b/gi
+  )) {
+    if (/^[A-Z0-9]+$/.test(match[1]) && /[0-9]/.test(match[1]) && /[A-Z]/.test(match[1])) return match[1];
+  }
+
   return null;
 }
 

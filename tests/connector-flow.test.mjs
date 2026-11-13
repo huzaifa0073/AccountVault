@@ -13,6 +13,7 @@ import {
   sha256Hex
 } from '../functions/_shared/connector-store.js';
 import { accountName } from '../functions/_shared/connector-vault.js';
+import { ensureTempMailTables } from '../functions/_shared/temp-mail.js';
 import { handleMcpRequest } from '../functions/_shared/mcp-server.js';
 import { failFlow, safeNextPath } from '../functions/_shared/oauth.js';
 import {
@@ -140,7 +141,7 @@ test('Claude Code signs in with its published document and any loopback port', a
   assert.equal(new URL(allowed.body.redirect).origin, 'http://localhost:41481');
   assert.equal(tokens.status, 200);
   const list = await mcp(env, tokens.body.access_token, { jsonrpc: '2.0', id: 1, method: 'tools/list' });
-  assert.equal(list.body.result.tools.length, 4);
+  assert.equal(list.body.result.tools.length, 6);
   assert.equal(env.DB.raw.prepare('SELECT COUNT(*) AS n FROM oauth_clients').get().n, 1, 'one cached document per app');
 });
 
@@ -938,4 +939,98 @@ test('a connection lost while the document is read says try again', async (t) =>
   const { challenge } = pkcePair();
   const location = await authorize(env, { client_id: APP, redirect_uri: 'https://tools.example/callback', code_challenge: challenge });
   assert.equal(location.searchParams.get('error'), 'app_unreachable');
+});
+
+/** Gives `user` a temporary inbox and returns a function that delivers mail to it. */
+async function seedInbox(env, address, user = USER, { open = 1 } = {}) {
+  await ensureTempMailTables(env);
+  const now = new Date();
+  env.DB.raw
+    .prepare(
+      `INSERT INTO temp_mailboxes (address, user_id, local_part, created_at, expires_at, is_active, kept, label)
+       VALUES (?, ?, ?, ?, ?, ?, 0, '')`
+    )
+    .run(address, user, address.split('@')[0], now.toISOString(), new Date(now.getTime() + 86400000).toISOString(), open);
+  let n = 0;
+  return ({ subject, text = '', html = '', at = new Date().toISOString() }) => {
+    n += 1;
+    env.DB.raw
+      .prepare(
+        `INSERT INTO temp_mail_messages (id, address, user_id, from_addr, subject, body_text, body_html, code, received_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?)`
+      )
+      .run(`${address}-${n}`, address, user, 'Steam <noreply@steampowered.com>', subject, text, html, at);
+  };
+}
+
+const callTool = (env, access, name, args = {}) =>
+  mcp(env, access, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } });
+const toolData = (response) => response.body.result.structuredContent;
+
+test('an AI app can list the inboxes and read a verification code and link', async (t) => {
+  stubFetch(t, {});
+  const env = makeEnv();
+  await seedVault(env, []);
+  const deliver = await seedInbox(env, 'pat1@loginscout.com');
+  await seedInbox(env, 'other9@loginscout.com', 'someone@example.com');
+  deliver({
+    subject: 'Your Steam login code',
+    text: 'Your Steam Guard code is 4KX7Q. It expires in 15 minutes.',
+    html: '<p>Code <b>4KX7Q</b></p><a href="https://store.steampowered.com/verify?token=abc&amp;x=1">Verify</a>'
+  });
+  const { tokens, cookie } = await connectWithDocument(env, CLAUDE_WEB, 'https://claude.ai/api/mcp/auth_callback');
+
+  const inboxes = toolData(await callTool(env, tokens.body.access_token, 'list_inboxes'));
+  assert.deepEqual(inboxes.inboxes.map((box) => box.address), ['pat1@loginscout.com'], "only the user's own inboxes");
+
+  const read = toolData(await callTool(env, tokens.body.access_token, 'read_inbox'));
+  assert.equal(read.inbox, 'pat1@loginscout.com');
+  assert.equal(read.messages[0].code, '4KX7Q');
+  assert.deepEqual(read.messages[0].links, ['https://store.steampowered.com/verify?token=abc&x=1']);
+
+  const settings = await (await connectorsGetFor(env, cookie)).json();
+  assert.equal(settings.activity[0].action, 'read_inbox');
+  assert.equal(settings.activity[0].account_name, 'pat1@loginscout.com');
+});
+
+test("another account's inbox can't be read, and since filters older mail", async (t) => {
+  stubFetch(t, {});
+  const env = makeEnv();
+  await seedVault(env, []);
+  const deliver = await seedInbox(env, 'pat1@loginscout.com');
+  await seedInbox(env, 'other9@loginscout.com', 'someone@example.com');
+  deliver({ subject: 'Old code 111111', text: 'Your code is 111111', at: '2026-11-01T00:00:00.000Z' });
+  const { tokens } = await connectWithDocument(env, CLAUDE_WEB, 'https://claude.ai/api/mcp/auth_callback');
+
+  const other = await callTool(env, tokens.body.access_token, 'read_inbox', { address: 'other9@loginscout.com' });
+  assert.equal(other.body.result.isError, true);
+  assert.equal(env.DB.raw.prepare("SELECT COUNT(*) AS n FROM connector_activity WHERE action = 'read_inbox'").get().n, 0);
+
+  const recent = toolData(await callTool(env, tokens.body.access_token, 'read_inbox', { since: '2026-11-02T00:00:00Z' }));
+  assert.deepEqual(recent.messages, []);
+  assert.equal((await callTool(env, tokens.body.access_token, 'read_inbox', { since: 'yesterday-ish' })).body.result.isError, true);
+});
+
+test('read_inbox waits for a code that arrives while it waits', async (t) => {
+  stubFetch(t, {});
+  const env = makeEnv();
+  await seedVault(env, []);
+  const deliver = await seedInbox(env, 'pat1@loginscout.com');
+  const { tokens } = await connectWithDocument(env, CLAUDE_WEB, 'https://claude.ai/api/mcp/auth_callback');
+  setTimeout(() => deliver({ subject: 'Verify your email', text: 'Your verification code is 482913' }), 300);
+  const started = Date.now();
+  const read = toolData(await callTool(env, tokens.body.access_token, 'read_inbox', { wait_seconds: 10 }));
+  assert.equal(read.messages[0].code, '482913');
+  assert.ok(Date.now() - started < 9000, 'it returns as soon as the email arrives');
+});
+
+test('an account with no inbox gets a clear answer', async (t) => {
+  stubFetch(t, {});
+  const env = makeEnv();
+  await seedVault(env, []);
+  const { tokens } = await connectWithDocument(env, CLAUDE_WEB, 'https://claude.ai/api/mcp/auth_callback');
+  assert.match(toolData(await callTool(env, tokens.body.access_token, 'list_inboxes')).note, /No temporary inbox/);
+  const read = await callTool(env, tokens.body.access_token, 'read_inbox');
+  assert.equal(read.body.result.isError, true);
+  assert.match(read.body.result.content[0].text, /no temporary inbox/);
 });
