@@ -824,6 +824,14 @@ async function activeGrant(env, grantId) {
     .first();
 }
 
+/** Whether the app is still connected. Checked per tool call: one request can run many calls. */
+export async function grantIsActive(env, grantId) {
+  const row = await env.DB.prepare('SELECT 1 AS live FROM connector_grants WHERE id = ? AND revoked_at IS NULL')
+    .bind(grantId)
+    .first();
+  return Boolean(row);
+}
+
 /** A new sign-in (code exchange) starts a token family; refreshes pass their family on. */
 export async function issueTokens(env, { grantId, userId, familyId = crypto.randomUUID() }) {
   const now = Date.now();

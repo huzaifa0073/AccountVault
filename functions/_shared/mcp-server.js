@@ -12,6 +12,7 @@ import {
   WRITES_PER_HOUR,
   authenticateAccessToken,
   cancelActivity,
+  grantIsActive,
   completeActivity,
   reserveActivity
 } from './connector-store.js';
@@ -139,8 +140,10 @@ export const TOOLS = Object.freeze([
           type: 'integer',
           minimum: 0,
           maximum: INBOX_WAIT_MAX_SECONDS,
-          description: 'Wait up to this many seconds for a new email when none has arrived yet.'
+          description:
+            'Wait up to this many seconds for a new email when none has arrived yet. Without since, it also returns emails from the last two minutes.'
         },
+        include_body: { type: 'boolean', description: "Also return each email's text. Default: only when no code or link was found." },
         limit: { type: 'integer', minimum: 1, maximum: 20, description: 'Most emails to return. Default 5.' }
       },
       additionalProperties: false
@@ -173,6 +176,9 @@ const LIMIT_MESSAGES = {
 };
 
 async function runLogged(env, grant, action, run) {
+  // The grant was checked when the request came in, but one request can run 20 calls: a
+  // disconnect in between must stop the rest.
+  if (!(await grantIsActive(env, grant.id))) return toolError('This app was disconnected from LoginScout.');
   const reservation = await reserveActivity(env, grant, action);
   if (!reservation) return toolError(LIMIT_MESSAGES[action]);
   let outcome;
@@ -198,7 +204,12 @@ async function runLogged(env, grant, action, run) {
 }
 
 /** Runs one tool for one grant. Vault problems come back as tool errors the AI can read and explain. */
-export async function callTool(env, grant, name, args = {}) {
+/** One HTTP request's tool calls share this: waiting for mail is limited per request, not per call. */
+export function newRequestBudget() {
+  return { waitMs: INBOX_WAIT_MAX_SECONDS * 1000 };
+}
+
+export async function callTool(env, grant, name, args = {}, budget = newRequestBudget()) {
   const input = args && typeof args === 'object' ? args : {};
   try {
     if (name === 'search_logins') {
@@ -230,7 +241,11 @@ export async function callTool(env, grant, name, args = {}) {
     }
     if (name === 'read_inbox') {
       return await runLogged(env, grant, 'read_inbox', async () => {
-        const result = await readInbox(env, grant.user_id, input);
+        const result = await readInbox(env, grant.user_id, input, {
+          maxWaitMs: budget.waitMs,
+          stillAllowed: () => grantIsActive(env, grant.id)
+        });
+        budget.waitMs -= result.waitedMs;
         // Logged under the inbox address, so Settings shows "Checked the inbox …".
         return { login: { id: result.inbox, name: result.inbox }, result };
       });
@@ -248,7 +263,7 @@ function negotiateVersion(requested) {
 }
 
 /** One JSON-RPC message → a response object, or null for notifications. */
-export async function handleRpcMessage(env, grant, message) {
+export async function handleRpcMessage(env, grant, message, budget = newRequestBudget()) {
   if (!message || typeof message !== 'object' || Array.isArray(message) || message.jsonrpc !== '2.0') {
     return rpcError(message?.id, -32600, 'Invalid request.');
   }
@@ -278,7 +293,7 @@ export async function handleRpcMessage(env, grant, message) {
   } else if (method === 'tools/list') {
     response = rpcResult(id, { tools: TOOLS });
   } else if (method === 'tools/call') {
-    const result = await callTool(env, grant, params?.name, params?.arguments);
+    const result = await callTool(env, grant, params?.name, params?.arguments, budget);
     response = result ? rpcResult(id, result) : rpcError(id, -32602, `Unknown tool: ${params?.name}`);
   } else if (method === 'resources/list') {
     response = rpcResult(id, { resources: [] });
@@ -362,8 +377,9 @@ export async function handleMcpRequest({ request, env }) {
   if (Array.isArray(body)) {
     if (!body.length || body.length > 20) return jsonResponse(rpcError(null, -32600, 'Invalid batch.'), 400);
     const responses = [];
+    const budget = newRequestBudget();
     for (const message of body) {
-      const response = await handleRpcMessage(env, grant, message);
+      const response = await handleRpcMessage(env, grant, message, budget);
       if (response) responses.push(response);
     }
     return responses.length ? jsonResponse(responses) : new Response(null, { status: 202, headers: CORS_HEADERS });
