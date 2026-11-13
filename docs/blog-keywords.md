@@ -40,8 +40,8 @@ published, skipped (say why).
 | skipped (2026-11-07: psn-account-locked and /guides/enable-psn-2fa already cover backup codes, passkeys on another device and contacting support) | psn 2 step verification lost phone | backup codes, passkeys on another device, and when to contact PlayStation Support | /how-to-recover-a-hacked-playstation-account |
 | published 2026-11-07 (microsoft-account-locked-unusual-activity) | microsoft account locked unusual activity | why Microsoft locks an account and the security code unlock, for Xbox and Minecraft players | /how-to-recover-a-hacked-xbox-account |
 | published 2026-11-08 (steam-account-hacked-with-mobile-authenticator) | steam account hacked even with mobile authenticator | how accounts get taken despite Steam Guard (phishing, session theft) and what to lock down | /how-to-recover-a-hacked-steam-account |
-| todo | psn account recovery email not sending | spam filters, the sign-in ID email, and when to contact PlayStation Support | /how-to-recover-a-hacked-playstation-account |
-| todo | activision 2fa code not working | authenticator time codes, backup codes, and Activision support | /how-to-recover-a-hacked-activision-account |
+| skipped (2026-11-13: psn-account-locked already covers the recovery email flow, spam folders, the sign-in ID check and contacting support) | psn account recovery email not sending | spam filters, the sign-in ID email, and when to contact PlayStation Support | /how-to-recover-a-hacked-playstation-account |
+| published 2026-11-13 (activision-2fa-code-not-working) | activision 2fa code not working | authenticator time codes, backup codes, and Activision support | /how-to-recover-a-hacked-activision-account |
 | todo | rockstar 2fa lost | losing the authenticator for a Rockstar Games account and what Rockstar Support needs | /games/gta-5 |
 | todo | battle.net authenticator not working | wrong codes, time sync, and the Blizzard fallback when approvals stop arriving | /guides/set-up-battle-net-authenticator |
 | todo | discord account recovery without email | what Discord can verify when the email on the account is gone | /how-to-recover-a-hacked-discord-account |
