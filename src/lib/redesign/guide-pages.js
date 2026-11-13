@@ -522,6 +522,10 @@ export const guidePages = {
       {
         title: 'Update a login',
         body: 'update_login changes only the fields it names, for example a new password after a reset. AI apps cannot delete logins.'
+      },
+      {
+        title: 'Pick up verification codes',
+        body: 'list_inboxes and read_inbox read your LoginScout temporary inboxes, so an AI app that signs you in can grab the code or link a site emails you. read_inbox can wait for the email to arrive. Each check shows under Connected AI apps.'
       }
     ],
     sections: [

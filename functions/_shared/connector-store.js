@@ -25,6 +25,8 @@ const CODE_TTL_MS = 5 * 60 * 1000;
 export const PASSWORD_READS_PER_HOUR = 30;
 /** Adds and changes allowed per connected app per hour. */
 export const WRITES_PER_HOUR = 120;
+/** Temporary-inbox checks allowed per connected app per hour (each can wait up to 25 s for a code). */
+export const INBOX_READS_PER_HOUR = 120;
 /** /oauth/authorize calls allowed per IP address per hour. They come from the person's own browser. */
 export const AUTHORIZE_STARTS_PER_HOUR = 120;
 /**
@@ -822,6 +824,14 @@ async function activeGrant(env, grantId) {
     .first();
 }
 
+/** Whether the app is still connected. Checked per tool call: one request can run many calls. */
+export async function grantIsActive(env, grantId) {
+  const row = await env.DB.prepare('SELECT 1 AS live FROM connector_grants WHERE id = ? AND revoked_at IS NULL')
+    .bind(grantId)
+    .first();
+  return Boolean(row);
+}
+
 /** A new sign-in (code exchange) starts a token family; refreshes pass their family on. */
 export async function issueTokens(env, { grantId, userId, familyId = crypto.randomUUID() }) {
   const now = Date.now();
@@ -866,9 +876,10 @@ async function revokeFamily(env, userId, grantId, familyId) {
 
 /** A revoked grant's limit rows are never used again. */
 function forgetLimits(env, userId, grantId) {
-  return env.DB.prepare('DELETE FROM connector_app_limits WHERE bucket IN (?, ?) AND user_id = ?').bind(
+  return env.DB.prepare('DELETE FROM connector_app_limits WHERE bucket IN (?, ?, ?) AND user_id = ?').bind(
     `reads:${grantId}`,
     `writes:${grantId}`,
+    `mail:${grantId}`,
     userId
   );
 }
@@ -992,7 +1003,8 @@ export async function revokeGrant(env, userId, grantId) {
 const ACTION_LIMITS = {
   get_login: { counter: 'reads', perHour: PASSWORD_READS_PER_HOUR },
   add_login: { counter: 'writes', perHour: WRITES_PER_HOUR },
-  update_login: { counter: 'writes', perHour: WRITES_PER_HOUR }
+  update_login: { counter: 'writes', perHour: WRITES_PER_HOUR },
+  read_inbox: { counter: 'mail', perHour: INBOX_READS_PER_HOUR }
 };
 
 /**

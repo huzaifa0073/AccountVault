@@ -16,7 +16,7 @@ It is not Scouts Canada, MyScouts, Scoutbook, Skout, or Help Scout. Searches for
 
 ## AI connector (MCP)
 
-- Remote MCP server: https://loginscout.com/mcp (Streamable HTTP, OAuth 2.1 sign-in with client metadata documents or dynamic client registration). Tools: search_logins, get_login, add_login, update_login.
+- Remote MCP server: https://loginscout.com/mcp (Streamable HTTP, OAuth 2.1 sign-in with client metadata documents or dynamic client registration). Tools: search_logins, get_login, add_login, update_login, list_inboxes, read_inbox (reads the user's LoginScout temporary inboxes, so an AI app can pick up a verification code or link while it signs the user in).
 - Setup guide for Claude, ChatGPT, Claude Code, Cursor, VS Code and Gemini CLI: https://loginscout.com/guides/connect-ai-apps
 - People connect it from their own AI app and approve it on loginscout.com; they can disconnect it in Settings, Connected AI apps.
 

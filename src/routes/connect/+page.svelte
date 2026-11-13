@@ -5,7 +5,7 @@
   import Button from '$redesign/components/Button.svelte';
   import EmailSignInForm from '$redesign/components/EmailSignInForm.svelte';
   import LogoMark from '$redesign/components/LogoMark.svelte';
-  import { IconAlertTriangle, IconCheck, IconKey, IconPencil, IconSearch } from '$redesign/icons.js';
+  import { IconAlertTriangle, IconCheck, IconKey, IconMail, IconPencil, IconSearch } from '$redesign/icons.js';
   import { readFirstTouch } from '$lib/attribution.js';
   import { readReferral } from '$lib/referral.js';
   import { CONNECT_RETURN_KEY, STORAGE_KEY, USERNAME_KEY } from '../../app/constants.js';
@@ -477,6 +477,10 @@
           <li class="flex gap-3">
             <span class="mt-0.5 text-mute"><IconPencil size={17} stroke={1.8} /></span>
             <span>Add new logins and change saved ones</span>
+          </li>
+          <li class="flex gap-3">
+            <span class="mt-0.5 text-mute"><IconMail size={17} stroke={1.8} /></span>
+            <span>Read your temporary inboxes, to pick up verification codes</span>
           </li>
         </ul>
 

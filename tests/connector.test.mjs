@@ -210,7 +210,7 @@ test('an AI app can search, read, add and update logins in the encrypted vault',
   assert.equal(init.body.result.protocolVersion, '2025-06-18');
   assert.deepEqual(
     (await mcp(env, token, 'tools/list')).body.result.tools.map((t) => t.name),
-    ['search_logins', 'get_login', 'add_login', 'update_login']
+    ['search_logins', 'get_login', 'add_login', 'update_login', 'list_inboxes', 'read_inbox']
   );
 
   const search = await tool(env, token, 'search_logins', { query: 'steam' });
