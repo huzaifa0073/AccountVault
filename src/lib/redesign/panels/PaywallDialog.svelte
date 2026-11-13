@@ -6,6 +6,7 @@
   import { IconCheck, IconLock } from '../icons.js';
   import { PREMIUM_MONTHLY_PRICE, PREMIUM_YEARLY_PRICE, PREMIUM_YEARLY_TRIAL_DAYS, formatMoney } from '../pricing.js';
   import { ANDROID_APP_PREMIUM_NOTE, androidApp } from '../../../app/android-app-mode.js';
+  import { billingNoticeTone } from '../premium-preview.js';
 
   export let open = false;
   export let selected = 'yearly';
@@ -91,7 +92,12 @@
 
   <svelte:fragment slot="footer">
     {#if message}
-      <p class="mb-2.5 text-center text-[12.5px] text-danger" role="alert">{message}</p>
+      <!-- A closed checkout is news, not an error: only real problems are shown in red. -->
+      {#if billingNoticeTone(message) === 'error'}
+        <p class="mb-2.5 text-center text-[12.5px] text-danger" role="alert">{message}</p>
+      {:else}
+        <p class="mb-2.5 text-center text-[12.5px] text-mute" role="status">{message}</p>
+      {/if}
     {/if}
     <Button block size="lg" disabled={busy} on:click={checkout}>
       {#if busy}

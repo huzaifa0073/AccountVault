@@ -199,7 +199,7 @@
 {#if open}
   <div class="fixed inset-0 z-50 flex items-end justify-center sm:items-center p-0 sm:p-4" role="presentation">
     <div
-      class="absolute inset-0 bg-[color-mix(in_oklab,var(--color-ink)_45%,transparent)] transition-opacity"
+      class="absolute inset-0 bg-black/55 transition-opacity"
       transition:fade={{ duration: 150 }}
       on:click={handleCloseRequest}
       role="presentation"

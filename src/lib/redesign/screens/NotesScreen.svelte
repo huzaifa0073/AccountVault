@@ -247,7 +247,7 @@
 {#if active}
   <div class="fixed inset-0 z-50 flex items-center justify-center p-4" role="presentation">
     <div
-      class="absolute inset-0 bg-[color-mix(in_oklab,var(--color-ink)_40%,transparent)]"
+      class="absolute inset-0 bg-black/55"
       transition:fade={{ duration: 140 }}
       on:click={closeEditor}
       on:keydown={(e) => e.key === 'Enter' && closeEditor()}

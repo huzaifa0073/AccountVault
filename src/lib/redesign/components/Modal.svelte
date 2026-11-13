@@ -46,7 +46,7 @@
 {#if open}
   <div class="fixed inset-0 z-50 flex items-center justify-center p-4 max-sm:items-end max-sm:p-0" role="presentation">
     <div
-      class="absolute inset-0 bg-[color-mix(in_oklab,var(--color-ink)_45%,transparent)]"
+      class="absolute inset-0 bg-black/55"
       transition:fade={{ duration: 150 }}
       on:click={close}
       on:keydown={(e) => e.key === 'Enter' && close()}

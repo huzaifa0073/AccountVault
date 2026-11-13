@@ -1,187 +1,306 @@
 <script>
   import Button from './Button.svelte';
-  import { IconLock } from '../icons.js';
   import {
-    PREMIUM_PREVIEW_BENEFITS,
-    PREMIUM_PREVIEW_CTA,
-    PREMIUM_PREVIEW_LOCK_LABEL,
-    premiumPreviewFinePrint
-  } from '../premium-preview.js';
+    IconAlertTriangle,
+    IconDeviceMobile,
+    IconInfoCircle,
+    IconKey,
+    IconLock,
+    IconMail,
+    IconMessage,
+    IconPlugConnected,
+    IconShieldLock,
+    IconSparkles
+  } from '../icons.js';
+  import { PREMIUM_PREVIEW_CTA, PREMIUM_PREVIEW_LOCK_LABEL, billingNoticeTone, premiumPreviewFinePrint } from '../premium-preview.js';
   import { ANDROID_APP_PREMIUM_NOTE, androidApp } from '../../../app/android-app-mode.js';
 
   export let headline = '';
   export let body = '';
-  /** @type {string[]} */
-  export let benefits = PREMIUM_PREVIEW_BENEFITS;
+  /** @type {{ icon: string, title: string, text: string }[]} */
+  export let features = [];
+  export let alsoIncluded = '';
+  export let exampleCaption = '';
   export let ctaLabel = PREMIUM_PREVIEW_CTA;
   export let finePrint = premiumPreviewFinePrint();
   export let busy = false;
   export let message = '';
   export let startTrial = () => {};
+  export let seePlans = () => {};
+
+  const ICONS = {
+    mail: IconMail,
+    key: IconKey,
+    plug: IconPlugConnected,
+    phone: IconDeviceMobile,
+    message: IconMessage,
+    shield: IconShieldLock
+  };
+
+  $: tone = billingNoticeTone(message);
 </script>
 
-<div class="pp-frame" data-premium-preview>
-  <div class="pp-sample" aria-hidden="true" inert>
-    <p class="pp-example-banner">Example preview: not a real inbox or number</p>
-    <slot />
+<div class="pp-page" data-premium-preview>
+  <div class="pp-layout">
+    <section class="pp-pitch" aria-labelledby="pp-headline" data-premium-preview-card>
+      <span class="pp-eyebrow">
+        <span class="pp-eyebrow-icon" role="img" aria-label={PREMIUM_PREVIEW_LOCK_LABEL}>
+          <IconLock size={13} stroke={2} />
+        </span>
+        Premium
+      </span>
+      <h2 id="pp-headline">{headline}</h2>
+      <p class="pp-body">{body}</p>
+
+      <ul class="pp-features">
+        {#each features as feature (feature.title)}
+          <li>
+            <span class="pp-feature-icon" aria-hidden="true">
+              <svelte:component this={ICONS[feature.icon] || IconSparkles} size={17} stroke={1.8} />
+            </span>
+            <span>
+              <strong>{feature.title}</strong>
+              <span class="pp-feature-text">{feature.text}</span>
+            </span>
+          </li>
+        {/each}
+      </ul>
+
+      {#if $androidApp}
+        <!-- Android app (Google Play): no trial, price, or checkout button. -->
+        <p class="pp-note">{ANDROID_APP_PREMIUM_NOTE}</p>
+      {:else}
+        {#if message}
+          <p class="pp-notice" class:pp-notice-error={tone === 'error'} role={tone === 'error' ? 'alert' : 'status'}>
+            <svelte:component this={tone === 'error' ? IconAlertTriangle : IconInfoCircle} size={15} stroke={1.9} />
+            <span>{message}</span>
+          </p>
+        {/if}
+        <div class="pp-actions">
+          <Button size="lg" disabled={busy} on:click={startTrial}>
+            {busy ? 'Opening secure checkout…' : ctaLabel}
+          </Button>
+          <Button size="lg" variant="secondary" disabled={busy} on:click={seePlans}>See all plans</Button>
+        </div>
+        <p class="pp-fine">{finePrint}</p>
+      {/if}
+
+      {#if alsoIncluded}
+        <p class="pp-also">{alsoIncluded}</p>
+      {/if}
+    </section>
+
+    <figure class="pp-example">
+      <!-- A sample of the screen, not real data: hidden from screen readers, captioned as an example. -->
+      <div class="pp-example-frame" aria-hidden="true" inert>
+        <slot />
+      </div>
+      {#if exampleCaption}
+        <figcaption>{exampleCaption}</figcaption>
+      {/if}
+    </figure>
   </div>
-  <div class="pp-veil" aria-hidden="true"></div>
-  <section class="pp-card" aria-labelledby="pp-headline" data-premium-preview-card>
-    <span class="pp-lock" role="img" aria-label={PREMIUM_PREVIEW_LOCK_LABEL}>
-      <IconLock size={18} stroke={1.8} />
-    </span>
-    <h2 id="pp-headline">{headline}</h2>
-    <p class="pp-body">{body}</p>
-    {#if $androidApp}
-      <!-- Android app (Google Play): no trial, price, or checkout button. -->
-      <p class="pp-body">{ANDROID_APP_PREMIUM_NOTE}</p>
-    {:else}
-    <ul>
-      {#each benefits as benefit}
-        <li>{benefit}</li>
-      {/each}
-    </ul>
-    {#if message}
-      <p class="pp-error" role="alert">{message}</p>
-    {/if}
-    <Button class="pp-cta" size="lg" disabled={busy} on:click={startTrial}>
-      {busy ? 'Opening secure checkout…' : ctaLabel}
-    </Button>
-    <p class="pp-fine">{finePrint}</p>
-    {/if}
-  </section>
 </div>
 
 <style>
-  .pp-frame {
-    position: relative;
-    min-height: 0;
+  .pp-page {
     flex: 1;
-    overflow: hidden;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 48px 24px 56px;
   }
 
-  .pp-sample {
-    height: 100%;
-    min-height: 28rem;
-    overflow: hidden;
-    filter: blur(5px);
-    transform: scale(1.02);
-    user-select: none;
-    pointer-events: none;
+  .pp-layout {
+    display: grid;
+    gap: 48px;
+    align-items: center;
+    max-width: 1040px;
+    margin: 0 auto;
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .pp-example-banner {
-    margin: 0;
-    padding: 8px 16px;
-    background: color-mix(in oklab, var(--color-warn) 16%, var(--color-paper));
-    color: var(--color-ink-2);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    text-align: center;
+  @media (min-width: 1024px) {
+    .pp-layout {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+      gap: 56px;
+    }
   }
 
-  .pp-veil {
-    position: absolute;
-    inset: 0;
-    background: color-mix(in oklab, var(--color-paper) 42%, transparent);
-    pointer-events: none;
-  }
-
-  .pp-card {
-    position: absolute;
-    z-index: 2;
-    left: 50%;
-    top: 50%;
-    width: min(440px, calc(100% - 32px));
-    transform: translate(-50%, -50%);
+  .pp-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
     border: 1px solid var(--color-line);
-    border-radius: var(--radius-lg);
-    background: var(--color-paper);
-    box-shadow:
-      0 12px 32px color-mix(in oklab, var(--color-ink) 10%, transparent),
-      0 28px 64px color-mix(in oklab, var(--color-ink) 12%, transparent);
-    padding: 22px 22px 18px;
-    text-align: center;
+    border-radius: 999px;
+    padding: 4px 11px 4px 5px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: var(--color-ink);
+    background: var(--color-paper-2);
   }
 
-  .pp-lock {
+  .pp-eyebrow-icon {
+    display: inline-flex;
+    height: 20px;
+    width: 20px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--color-accent) 18%, transparent);
+    color: var(--color-accent);
+  }
+
+  h2 {
+    margin: 18px 0 0;
+    max-width: 18ch;
+    font-size: clamp(26px, 3vw, 34px);
+    line-height: 1.12;
+    font-weight: 650;
+    letter-spacing: -0.035em;
+    color: var(--color-ink);
+    text-wrap: balance;
+  }
+
+  .pp-body {
+    margin: 14px 0 0;
+    max-width: 46ch;
+    font-size: 15px;
+    line-height: 1.6;
+    color: var(--color-ink-2);
+  }
+
+  .pp-features {
+    margin: 28px 0 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 16px;
+  }
+
+  .pp-features li {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr);
+    gap: 14px;
+    align-items: start;
+  }
+
+  .pp-feature-icon {
     display: inline-flex;
     height: 36px;
     width: 36px;
     align-items: center;
     justify-content: center;
-    border-radius: 999px;
-    background: var(--color-paper-3);
-    color: var(--color-ink);
-    margin-bottom: 10px;
-  }
-
-  h2 {
-    margin: 0;
-    font-size: 18px;
-    font-weight: 650;
-    letter-spacing: -0.03em;
+    border: 1px solid var(--color-line);
+    border-radius: 10px;
+    background: var(--color-paper-2);
     color: var(--color-ink);
   }
 
-  .pp-body {
-    margin: 8px 0 0;
+  .pp-features strong {
+    display: block;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+
+  .pp-feature-text {
+    display: block;
+    margin-top: 2px;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--color-mute);
+  }
+
+  .pp-notice {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    margin: 28px 0 0;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+    background: var(--color-paper-2);
+    padding: 10px 12px;
     font-size: 13px;
+    line-height: 1.45;
+    color: var(--color-ink-2);
+  }
+
+  .pp-notice :global(svg) {
+    flex-shrink: 0;
+    margin-top: 1px;
+    color: var(--color-mute);
+  }
+
+  .pp-notice-error {
+    border-color: color-mix(in oklab, var(--color-danger) 45%, var(--color-line));
+    color: var(--color-ink);
+  }
+
+  .pp-notice-error :global(svg) {
+    color: var(--color-danger);
+  }
+
+  .pp-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 28px;
+  }
+
+  .pp-notice + .pp-actions {
+    margin-top: 14px;
+  }
+
+  .pp-fine {
+    margin: 12px 0 0;
+    max-width: 52ch;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: var(--color-mute);
+  }
+
+  .pp-note {
+    margin: 28px 0 0;
+    font-size: 14px;
     line-height: 1.5;
     color: var(--color-ink-2);
   }
 
-  ul {
-    margin: 12px 0 0;
-    padding: 0;
-    list-style: none;
-    display: grid;
-    gap: 6px;
-    text-align: left;
-  }
-
-  li {
-    position: relative;
-    padding-left: 16px;
+  .pp-also {
+    margin: 24px 0 0;
+    padding-top: 18px;
+    border-top: 1px solid var(--color-line);
+    max-width: 52ch;
     font-size: 13px;
-    color: var(--color-ink);
-  }
-
-  li::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 0.55em;
-    width: 6px;
-    height: 6px;
-    border-radius: 99px;
-    background: var(--color-ok);
-  }
-
-  .pp-error {
-    margin: 12px 0 0;
-    font-size: 12.5px;
-    color: var(--color-danger);
-  }
-
-  :global(.pp-cta) {
-    margin-top: 16px;
-    width: 100%;
-  }
-
-  .pp-fine {
-    margin: 10px 0 0;
-    font-size: 12px;
-    line-height: 1.45;
+    line-height: 1.5;
     color: var(--color-mute);
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .pp-sample {
-      filter: none;
-      transform: none;
+  .pp-example {
+    margin: 0;
+    min-width: 0;
+  }
+
+  .pp-example-frame {
+    user-select: none;
+    pointer-events: none;
+  }
+
+  figcaption {
+    margin-top: 12px;
+    text-align: center;
+    font-size: 12.5px;
+    color: var(--color-mute);
+  }
+
+  @media (max-width: 640px) {
+    .pp-page {
+      padding: 28px 16px 40px;
+    }
+
+    .pp-actions :global(button) {
+      flex: 1 1 100%;
     }
   }
 </style>
