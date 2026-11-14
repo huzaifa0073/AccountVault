@@ -5,6 +5,7 @@
  * `npm test` (the quality gate) and `npm run build`.
  */
 import { toBlogPost } from './format.js';
+import discordAccountRecoveryWithoutEmail from './discord-account-recovery-without-email.js';
 import activision2faCodeNotWorking from './activision-2fa-code-not-working.js';
 import twitchAccountHacked from './twitch-account-hacked.js';
 import steamAccountHackedWithMobileAuthenticator from './steam-account-hacked-with-mobile-authenticator.js';
@@ -33,6 +34,6 @@ import fortniteAccountHackedSkinsGone from './fortnite-account-hacked-skins-gone
 import battleNetAuthenticatorLostPhone from './battle-net-authenticator-lost-phone.js';
 import eaAccountHackedEmailChanged from './ea-account-hacked-email-changed.js';
 
-export const contentPostSources = [activision2faCodeNotWorking, twitchAccountHacked, steamAccountHackedWithMobileAuthenticator, microsoftAccountLockedUnusualActivity, epicGamesTooManyRequestsError, discordLost2faAndBackupCodes, riotVerificationCodeNotReceived, eaVerificationCodeNotSending, roblox2StepVerificationCodeNotSending, steamAccountLockedOut, howToUnlinkEpicAccountFromConsole, psnAccountLocked, nintendoAccount2StepVerificationLostPhone, eaAccountHackedEmailChanged, battleNetAuthenticatorLostPhone, fortniteAccountHackedSkinsGone, discordAltAccountSameEmail, epicGames2faEmailNotSending, minecraftAccountRecovery, valorantAccountRecovery, recoverSteamAccountWithoutEmail, robloxAccountHackedRobuxSpent, discordAccountHackedWith2faEnabled, fortniteEmailChangedToRamblerRu, epicGames2faLoop, steamGuardNotSendingCode, keepTrackOfGamingUsernamesAndPasswords];
+export const contentPostSources = [discordAccountRecoveryWithoutEmail, activision2faCodeNotWorking, twitchAccountHacked, steamAccountHackedWithMobileAuthenticator, microsoftAccountLockedUnusualActivity, epicGamesTooManyRequestsError, discordLost2faAndBackupCodes, riotVerificationCodeNotReceived, eaVerificationCodeNotSending, roblox2StepVerificationCodeNotSending, steamAccountLockedOut, howToUnlinkEpicAccountFromConsole, psnAccountLocked, nintendoAccount2StepVerificationLostPhone, eaAccountHackedEmailChanged, battleNetAuthenticatorLostPhone, fortniteAccountHackedSkinsGone, discordAltAccountSameEmail, epicGames2faEmailNotSending, minecraftAccountRecovery, valorantAccountRecovery, recoverSteamAccountWithoutEmail, robloxAccountHackedRobuxSpent, discordAccountHackedWith2faEnabled, fortniteEmailChangedToRamblerRu, epicGames2faLoop, steamGuardNotSendingCode, keepTrackOfGamingUsernamesAndPasswords];
 
 export const contentPosts = contentPostSources.map(toBlogPost);
