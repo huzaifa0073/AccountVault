@@ -1,6 +1,6 @@
 # Blog keyword backlog
 
-Real searches from Google autocomplete (2026-10-15; rows added 2026-11-01 and 2026-11-06 come from the autocomplete research in seo/keywords.csv). Rows added 2026-10-21, 2026-10-25, 2026-10-27, 2026-10-29, 2026-11-07 and 2026-11-09 came from
+Real searches from Google autocomplete (2026-10-15; rows added 2026-11-01 and 2026-11-06 come from the autocomplete research in seo/keywords.csv). Rows added 2026-10-21, 2026-10-25, 2026-10-27, 2026-10-29, 2026-11-07, 2026-11-09 and 2026-11-15 came from
 WebSearch result titles and questions, because the sandbox blocked the autocomplete endpoint. The blog routine takes the
 top `todo` row each run (see docs/blog-autopilot.md). Statuses: todo, writing,
 published, skipped (say why).
@@ -45,10 +45,15 @@ published, skipped (say why).
 | skipped (2026-11-14: /games/gta-5 already covers Rockstar's lost phone or authenticator route, cloud backup and unlinking, and support.rockstargames.com could not be fetched to go deeper) | rockstar 2fa lost | losing the authenticator for a Rockstar Games account and what Rockstar Support needs | /games/gta-5 |
 | skipped (2026-11-14: the troubleshooting section of /guides/set-up-battle-net-authenticator already covers expired codes, serial mismatch, Resync and SMS limits) | battle.net authenticator not working | wrong codes, time sync, and the Blizzard fallback when approvals stop arriving | /guides/set-up-battle-net-authenticator |
 | published 2026-11-14 (discord-account-recovery-without-email) | discord account recovery without email | what Discord can verify when the email on the account is gone | /how-to-recover-a-hacked-discord-account |
-| todo | steam guard code not working | authenticator codes rejected: phone clock and time zone, VPNs, and the recovery code fallback | /lost-steam-guard-authenticator |
-| todo | ubisoft account hacked email changed | what Ubisoft Support asks for when the email was swapped, and locking down linked accounts | /gaming-password-manager |
+| skipped (2026-11-15: steam-guard-not-sending-code already covers the phone clock and authenticator checks, and help.steampowered.com could not be fetched to go deeper) | steam guard code not working | authenticator codes rejected: phone clock and time zone, VPNs, and the recovery code fallback | /lost-steam-guard-authenticator |
+| published 2026-11-15 (ubisoft-account-hacked-email-changed) | ubisoft account hacked email changed | what Ubisoft Support asks for when the email was swapped, and locking down linked accounts | /gaming-password-manager |
 | todo | xbox error 80a40014 | console side of the temporary suspension (skip if it adds nothing beyond microsoft-account-locked-unusual-activity) | /how-to-recover-a-hacked-xbox-account |
 | todo | twitch 2fa code not received | authenticator vs SMS codes, the Authy phone change route Twitch points to, and backup codes | /guides/back-up-2fa-codes |
 | todo | twitch can't log in | wrong password vs email verification vs 2FA, and the Twitch account recovery page | /gaming-password-manager |
 | todo | twitch stream key stolen | what a leaked stream key lets someone do, resetting it, and why a password change resets it too | /gaming-password-manager |
 | todo | steam phone number deactivated no recovery code | the Steam Support path when the authenticator phone number is gone and the R-code was never saved | /lost-steam-guard-authenticator |
+| todo | ubisoft 2 step verification not working | authenticator vs email codes, single use recovery codes, and the deactivate and reactivate route | /guides/back-up-2fa-codes |
+| todo | ubisoft account locked | temporary locks after suspicious activity, why support cannot lift them, and what to do once unlocked | /gaming-password-manager |
+| todo | ubisoft suspicious activity email | whether the email is real, signing in directly instead of clicking, and the steps Ubisoft recommends | /gaming-password-manager |
+| todo | how to unlink ubisoft account | what unlinking does to purchases and cross progression, and the same account relink rule | /guides/organize-gaming-alt-accounts |
+| todo | epic games lost access to email on account | changing the Epic email when you can still sign in but the old inbox is gone | /how-to-recover-a-hacked-epic-games-account |
