@@ -47,8 +47,8 @@ published, skipped (say why).
 | published 2026-11-14 (discord-account-recovery-without-email) | discord account recovery without email | what Discord can verify when the email on the account is gone | /how-to-recover-a-hacked-discord-account |
 | skipped (2026-11-15: steam-guard-not-sending-code already covers the phone clock and authenticator checks, and help.steampowered.com could not be fetched to go deeper) | steam guard code not working | authenticator codes rejected: phone clock and time zone, VPNs, and the recovery code fallback | /lost-steam-guard-authenticator |
 | published 2026-11-15 (ubisoft-account-hacked-email-changed) | ubisoft account hacked email changed | what Ubisoft Support asks for when the email was swapped, and locking down linked accounts | /gaming-password-manager |
-| todo | xbox error 80a40014 | console side of the temporary suspension (skip if it adds nothing beyond microsoft-account-locked-unusual-activity) | /how-to-recover-a-hacked-xbox-account |
-| todo | twitch 2fa code not received | authenticator vs SMS codes, the Authy phone change route Twitch points to, and backup codes | /guides/back-up-2fa-codes |
+| skipped (2026-11-16: microsoft-account-locked-unusual-activity already explains 80A40014 and its fix) | xbox error 80a40014 | console side of the temporary suspension (skip if it adds nothing beyond microsoft-account-locked-unusual-activity) | /how-to-recover-a-hacked-xbox-account |
+| published 2026-11-16 (twitch-2fa-code-not-received) | twitch 2fa code not received | authenticator vs SMS codes, the Authy phone change route Twitch points to, and backup codes | /guides/back-up-2fa-codes |
 | todo | twitch can't log in | wrong password vs email verification vs 2FA, and the Twitch account recovery page | /gaming-password-manager |
 | todo | twitch stream key stolen | what a leaked stream key lets someone do, resetting it, and why a password change resets it too | /gaming-password-manager |
 | todo | steam phone number deactivated no recovery code | the Steam Support path when the authenticator phone number is gone and the R-code was never saved | /lost-steam-guard-authenticator |
