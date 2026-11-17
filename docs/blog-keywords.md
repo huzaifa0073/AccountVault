@@ -1,6 +1,6 @@
 # Blog keyword backlog
 
-Real searches from Google autocomplete (2026-10-15; rows added 2026-11-01 and 2026-11-06 come from the autocomplete research in seo/keywords.csv). Rows added 2026-10-21, 2026-10-25, 2026-10-27, 2026-10-29, 2026-11-07, 2026-11-09 and 2026-11-15 came from
+Real searches from Google autocomplete (2026-10-15; rows added 2026-11-01 and 2026-11-06 come from the autocomplete research in seo/keywords.csv). Rows added 2026-10-21, 2026-10-25, 2026-10-27, 2026-10-29, 2026-11-07, 2026-11-09, 2026-11-15 and 2026-11-17 came from
 WebSearch result titles and questions, because the sandbox blocked the autocomplete endpoint. The blog routine takes the
 top `todo` row each run (see docs/blog-autopilot.md). Statuses: todo, writing,
 published, skipped (say why).
@@ -49,11 +49,17 @@ published, skipped (say why).
 | published 2026-11-15 (ubisoft-account-hacked-email-changed) | ubisoft account hacked email changed | what Ubisoft Support asks for when the email was swapped, and locking down linked accounts | /gaming-password-manager |
 | skipped (2026-11-16: microsoft-account-locked-unusual-activity already explains 80A40014 and its fix) | xbox error 80a40014 | console side of the temporary suspension (skip if it adds nothing beyond microsoft-account-locked-unusual-activity) | /how-to-recover-a-hacked-xbox-account |
 | published 2026-11-16 (twitch-2fa-code-not-received) | twitch 2fa code not received | authenticator vs SMS codes, the Authy phone change route Twitch points to, and backup codes | /guides/back-up-2fa-codes |
-| todo | twitch can't log in | wrong password vs email verification vs 2FA, and the Twitch account recovery page | /gaming-password-manager |
-| todo | twitch stream key stolen | what a leaked stream key lets someone do, resetting it, and why a password change resets it too | /gaming-password-manager |
-| todo | steam phone number deactivated no recovery code | the Steam Support path when the authenticator phone number is gone and the R-code was never saved | /lost-steam-guard-authenticator |
-| todo | ubisoft 2 step verification not working | authenticator vs email codes, single use recovery codes, and the deactivate and reactivate route | /guides/back-up-2fa-codes |
+| skipped (2026-11-17: twitch-account-hacked already covers the password reset, Forgot Username and support route, and twitch-2fa-code-not-received covers 2FA lockouts) | twitch can't log in | wrong password vs email verification vs 2FA, and the Twitch account recovery page | /gaming-password-manager |
+| skipped (2026-11-17: twitch-account-hacked already has a section on stream keys, resets and the password change behaviour) | twitch stream key stolen | what a leaked stream key lets someone do, resetting it, and why a password change resets it too | /gaming-password-manager |
+| skipped (2026-11-17: /lost-steam-guard-authenticator and recover-steam-account-without-email already cover the Steam Support path, and help.steampowered.com could not be fetched to go deeper) | steam phone number deactivated no recovery code | the Steam Support path when the authenticator phone number is gone and the R-code was never saved | /lost-steam-guard-authenticator |
+| published 2026-11-17 (ubisoft-2-step-verification-not-working) | ubisoft 2 step verification not working | authenticator vs email codes, single use recovery codes, and the deactivate and reactivate route | /guides/back-up-2fa-codes |
 | todo | ubisoft account locked | temporary locks after suspicious activity, why support cannot lift them, and what to do once unlocked | /gaming-password-manager |
 | todo | ubisoft suspicious activity email | whether the email is real, signing in directly instead of clicking, and the steps Ubisoft recommends | /gaming-password-manager |
 | todo | how to unlink ubisoft account | what unlinking does to purchases and cross progression, and the same account relink rule | /guides/organize-gaming-alt-accounts |
 | todo | epic games lost access to email on account | changing the Epic email when you can still sign in but the old inbox is gone | /how-to-recover-a-hacked-epic-games-account |
+| todo | ubisoft connect can't log in | test the account website first to split app problems from account problems, then reset or recover | /gaming-password-manager |
+| todo | epic games account temporarily locked | what the "temporarily locked, please try again later" error means and the official Epic route | /how-to-recover-a-hacked-epic-games-account |
+| todo | epic games authenticator app locked me out | the official Epic help path when the authenticator or SMS 2FA blocks sign in (skip if it adds nothing beyond epic-games-2fa-loop) | /guides/back-up-2fa-codes |
+| todo | ubisoft account recovery form | when to use it, what to gather first, and what Ubisoft can and cannot restore | /gaming-password-manager |
+| todo | steam family view pin forgot | what the Family View PIN protects and the official recovery email route | /how-to-recover-a-hacked-steam-account |
+| todo | nintendo account sign in id forgot | finding your Nintendo Account sign in ID or email, and keeping it written down | /how-to-recover-a-hacked-nintendo-account |
