@@ -1,6 +1,6 @@
 # Blog keyword backlog
 
-Real searches from Google autocomplete (2026-10-15; rows added 2026-11-01 and 2026-11-06 come from the autocomplete research in seo/keywords.csv). Rows added 2026-10-21, 2026-10-25, 2026-10-27, 2026-10-29, 2026-11-07, 2026-11-09, 2026-11-15 and 2026-11-17 came from
+Real searches from Google autocomplete (2026-10-15; rows added 2026-11-01 and 2026-11-06 come from the autocomplete research in seo/keywords.csv). Rows added 2026-10-21, 2026-10-25, 2026-10-27, 2026-10-29, 2026-11-07, 2026-11-09, 2026-11-15, 2026-11-17 and 2026-11-21 came from
 WebSearch result titles and questions, because the sandbox blocked the autocomplete endpoint. The blog routine takes the
 top `todo` row each run (see docs/blog-autopilot.md). Statuses: todo, writing,
 published, skipped (say why).
@@ -54,8 +54,8 @@ published, skipped (say why).
 | skipped (2026-11-17: /lost-steam-guard-authenticator and recover-steam-account-without-email already cover the Steam Support path, and help.steampowered.com could not be fetched to go deeper) | steam phone number deactivated no recovery code | the Steam Support path when the authenticator phone number is gone and the R-code was never saved | /lost-steam-guard-authenticator |
 | published 2026-11-17 (ubisoft-2-step-verification-not-working) | ubisoft 2 step verification not working | authenticator vs email codes, single use recovery codes, and the deactivate and reactivate route | /guides/back-up-2fa-codes |
 | published 2026-11-18 (ubisoft-account-locked) | ubisoft account locked | temporary locks after suspicious activity, why support cannot lift them, and what to do once unlocked | /gaming-password-manager |
-| todo | ubisoft suspicious activity email | whether the email is real, signing in directly instead of clicking, and the steps Ubisoft recommends | /gaming-password-manager |
-| todo | how to unlink ubisoft account | what unlinking does to purchases and cross progression, and the same account relink rule | /guides/organize-gaming-alt-accounts |
+| skipped (2026-11-21: ubisoft-account-locked and ubisoft-account-hacked-email-changed already cover phishing tells, signing in directly and the recommended steps) | ubisoft suspicious activity email | whether the email is real, signing in directly instead of clicking, and the steps Ubisoft recommends | /gaming-password-manager |
+| published 2026-11-21 (how-to-unlink-ubisoft-account) | how to unlink ubisoft account | what unlinking does to purchases and cross progression, and the same account relink rule | /guides/organize-gaming-alt-accounts |
 | todo | epic games lost access to email on account | changing the Epic email when you can still sign in but the old inbox is gone | /how-to-recover-a-hacked-epic-games-account |
 | todo | ubisoft connect can't log in | test the account website first to split app problems from account problems, then reset or recover | /gaming-password-manager |
 | todo | epic games account temporarily locked | what the "temporarily locked, please try again later" error means and the official Epic route | /how-to-recover-a-hacked-epic-games-account |
@@ -63,3 +63,7 @@ published, skipped (say why).
 | todo | ubisoft account recovery form | when to use it, what to gather first, and what Ubisoft can and cannot restore | /gaming-password-manager |
 | todo | steam family view pin forgot | what the Family View PIN protects and the official recovery email route | /how-to-recover-a-hacked-steam-account |
 | todo | nintendo account sign in id forgot | finding your Nintendo Account sign in ID or email, and keeping it written down | /how-to-recover-a-hacked-nintendo-account |
+| todo | battle.net account locked | why Blizzard locks an account after a security check, the SMS unlock code, and when to contact support | /how-to-recover-a-hacked-battle-net-account |
+| todo | steam suspicious content alert | what the alert means, why it references something you posted or upvoted, and securing the account if you did not post it | /how-to-recover-a-hacked-steam-account |
+| todo | discord account disabled after being hacked | why a hijacked account can get disabled, and the official Discord appeal and recovery path | /how-to-recover-a-hacked-discord-account |
+| todo | fake steam support message on discord | why Valve never contacts you over chat, the common "verify your items" scam, and what to do if you clicked | /how-to-recover-a-hacked-steam-account |
