@@ -57,7 +57,7 @@ published, skipped (say why).
 | skipped (2026-11-21: ubisoft-account-locked and ubisoft-account-hacked-email-changed already cover phishing tells, signing in directly and the recommended steps) | ubisoft suspicious activity email | whether the email is real, signing in directly instead of clicking, and the steps Ubisoft recommends | /gaming-password-manager |
 | published 2026-11-21 (how-to-unlink-ubisoft-account) | how to unlink ubisoft account | what unlinking does to purchases and cross progression, and the same account relink rule | /guides/organize-gaming-alt-accounts |
 | published 2026-11-22 (epic-games-lost-access-to-email) | epic games lost access to email on account | changing the Epic email when you can still sign in but the old inbox is gone | /how-to-recover-a-hacked-epic-games-account |
-| todo | ubisoft connect can't log in | test the account website first to split app problems from account problems, then reset or recover | /gaming-password-manager |
+| published 2026-11-23 (ubisoft-connect-cant-log-in) | ubisoft connect can't log in | test the account website first to split app problems from account problems, then reset or recover | /gaming-password-manager |
 | todo | epic games account temporarily locked | what the "temporarily locked, please try again later" error means and the official Epic route | /how-to-recover-a-hacked-epic-games-account |
 | todo | epic games authenticator app locked me out | the official Epic help path when the authenticator or SMS 2FA blocks sign in (skip if it adds nothing beyond epic-games-2fa-loop) | /guides/back-up-2fa-codes |
 | todo | ubisoft account recovery form | when to use it, what to gather first, and what Ubisoft can and cannot restore | /gaming-password-manager |
