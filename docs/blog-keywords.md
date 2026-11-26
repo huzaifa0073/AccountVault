@@ -1,6 +1,6 @@
 # Blog keyword backlog
 
-Real searches from Google autocomplete (2026-10-15; rows added 2026-11-01 and 2026-11-06 come from the autocomplete research in seo/keywords.csv). Rows added 2026-10-21, 2026-10-25, 2026-10-27, 2026-10-29, 2026-11-07, 2026-11-09, 2026-11-15, 2026-11-17, 2026-11-21 and 2026-11-24 came from
+Real searches from Google autocomplete (2026-10-15; rows added 2026-11-01 and 2026-11-06 come from the autocomplete research in seo/keywords.csv). Rows added 2026-10-21, 2026-10-25, 2026-10-27, 2026-10-29, 2026-11-07, 2026-11-09, 2026-11-15, 2026-11-17, 2026-11-21, 2026-11-24 and 2026-11-26 came from
 WebSearch result titles and questions, because the sandbox blocked the autocomplete endpoint. The blog routine takes the
 top `todo` row each run (see docs/blog-autopilot.md). Statuses: todo, writing,
 published, skipped (say why).
@@ -63,7 +63,7 @@ published, skipped (say why).
 | skipped (2026-11-25: ubisoft-account-hacked-email-changed already has sections on when to use the recovery form and how to give it its best shot) | ubisoft account recovery form | when to use it, what to gather first, and what Ubisoft can and cannot restore | /gaming-password-manager |
 | skipped (2026-11-25: Steam says Family View has been replaced by Steam Families parental controls, and help.steampowered.com could not be fetched to confirm the current PIN recovery flow) | steam family view pin forgot | what the Family View PIN protects and the official recovery email route | /how-to-recover-a-hacked-steam-account |
 | published 2026-11-25 (nintendo-account-sign-in-id-forgot) | nintendo account sign in id forgot | finding your Nintendo Account sign in ID or email, and keeping it written down | /how-to-recover-a-hacked-nintendo-account |
-| todo | battle.net account locked | why Blizzard locks an account after a security check, the SMS unlock code, and when to contact support | /how-to-recover-a-hacked-battle-net-account |
+| published 2026-11-26 (battle-net-account-locked) | battle.net account locked | why Blizzard locks an account after a security check, the SMS unlock code, and when to contact support | /how-to-recover-a-hacked-battle-net-account |
 | todo | steam suspicious content alert | what the alert means, why it references something you posted or upvoted, and securing the account if you did not post it | /how-to-recover-a-hacked-steam-account |
 | todo | discord account disabled after being hacked | why a hijacked account can get disabled, and the official Discord appeal and recovery path | /how-to-recover-a-hacked-discord-account |
 | todo | fake steam support message on discord | why Valve never contacts you over chat, the common "verify your items" scam, and what to do if you clicked | /how-to-recover-a-hacked-steam-account |
@@ -71,3 +71,6 @@ published, skipped (say why).
 | todo | blocked from making purchases on epic games | what Epic says causes a purchase block, why waiting 24 hours is the official fix, and what not to do meanwhile | /gaming-password-manager |
 | todo | steam family recover child account | how an adult in a Steam Family uses Recover Account, the 30 day membership rule, and keeping the child's login details safe | /how-to-recover-a-hacked-steam-account |
 | todo | roblox account recovery scam | why people offering to recover a hacked Roblox account are scammers, and the only official Roblox support route | /how-to-recover-a-hacked-roblox-account |
+| todo | riot secured your account email | what Riot's automated remediation does (password reset, reversed changes and purchases), and why you usually do not need a ticket | /how-to-recover-a-hacked-riot-account |
+| todo | riot unusual login activity email | when to ignore it, the 24 hour reset link, and when to switch to account recovery (skip if it adds nothing beyond valorant-account-recovery) | /how-to-recover-a-hacked-riot-account |
+| todo | league of legends account suspended for suspicious activity | a security suspension vs a penalty, and the Player Support ticket route | /games/league-of-legends |
