@@ -1,6 +1,6 @@
 # Blog keyword backlog
 
-Real searches from Google autocomplete (2026-10-15; rows added 2026-11-01 and 2026-11-06 come from the autocomplete research in seo/keywords.csv). Rows added 2026-10-21, 2026-10-25, 2026-10-27, 2026-10-29, 2026-11-07, 2026-11-09, 2026-11-15, 2026-11-17, 2026-11-21, 2026-11-24, 2026-11-26 and 2026-11-28 came from
+Real searches from Google autocomplete (2026-10-15; rows added 2026-11-01 and 2026-11-06 come from the autocomplete research in seo/keywords.csv). Rows added 2026-10-21, 2026-10-25, 2026-10-27, 2026-10-29, 2026-11-07, 2026-11-09, 2026-11-15, 2026-11-17, 2026-11-21, 2026-11-24, 2026-11-26, 2026-11-28 and 2026-11-30 came from
 WebSearch result titles and questions, because the sandbox blocked the autocomplete endpoint. The blog routine takes the
 top `todo` row each run (see docs/blog-autopilot.md). Statuses: todo, writing,
 published, skipped (say why).
@@ -67,7 +67,7 @@ published, skipped (say why).
 | published 2026-11-27 (steam-suspicious-content-alert) | steam suspicious content alert | what the alert means, why it references something you posted or upvoted, and securing the account if you did not post it | /how-to-recover-a-hacked-steam-account |
 | published 2026-11-28 (discord-account-disabled-after-hacked) | discord account disabled after being hacked | why a hijacked account can get disabled, and the official Discord appeal and recovery path | /how-to-recover-a-hacked-discord-account |
 | published 2026-11-29 (fake-steam-support-discord-scam) | fake steam support message on discord | why Valve never contacts you over chat, the common "verify your items" scam, and what to do if you clicked | /how-to-recover-a-hacked-steam-account |
-| todo | epic games invalid credentials error | autofill, keyboard language, linked Google, Facebook or Apple sign ins without a password, and the reset route | /how-to-recover-a-hacked-epic-games-account |
+| published 2026-11-30 (epic-games-invalid-credentials-error) | epic games invalid credentials error | autofill, keyboard language, linked Google, Facebook or Apple sign ins without a password, and the reset route | /how-to-recover-a-hacked-epic-games-account |
 | todo | blocked from making purchases on epic games | what Epic says causes a purchase block, why waiting 24 hours is the official fix, and what not to do meanwhile | /gaming-password-manager |
 | todo | steam family recover child account | how an adult in a Steam Family uses Recover Account, the 30 day membership rule, and keeping the child's login details safe | /how-to-recover-a-hacked-steam-account |
 | todo | roblox account recovery scam | why people offering to recover a hacked Roblox account are scammers, and the only official Roblox support route | /how-to-recover-a-hacked-roblox-account |
@@ -76,3 +76,6 @@ published, skipped (say why).
 | todo | league of legends account suspended for suspicious activity | a security suspension vs a penalty, and the Player Support ticket route | /games/league-of-legends |
 | todo | roblox account banned after being hacked | moderation actions caused by a hijacker, proving ownership with the first email or billing email, and the official appeal route (skip if it adds nothing beyond roblox-account-hacked-robux-spent) | /how-to-recover-a-hacked-roblox-account |
 | todo | steam items stolen after account hacked | what Steam Support says about restoring items that left the account, and locking down trades and API keys (skip if it adds nothing beyond steam-account-hacked-with-mobile-authenticator) | /how-to-recover-a-hacked-steam-account |
+| todo | steam guard move authenticator to new phone | the official Move Authenticator option on the new device, the SMS route when the old phone is gone, and saving the recovery code first (skip if it adds nothing beyond /lost-steam-guard-authenticator) | /lost-steam-guard-authenticator |
+| todo | discord login from new location verify email | why Discord asks you to verify a new login location, what to do if the email never arrives, and how 2FA changes it | /how-to-recover-a-hacked-discord-account |
+| todo | roblox account email changed without permission | checking the old inbox for the Roblox change notice, securing the email first, and the official support route | /how-to-recover-a-hacked-roblox-account |
