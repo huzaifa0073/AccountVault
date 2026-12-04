@@ -1,6 +1,6 @@
 # Blog keyword backlog
 
-Real searches from Google autocomplete (2026-10-15; rows added 2026-11-01 and 2026-11-06 come from the autocomplete research in seo/keywords.csv). Rows added 2026-10-21, 2026-10-25, 2026-10-27, 2026-10-29, 2026-11-07, 2026-11-09, 2026-11-15, 2026-11-17, 2026-11-21, 2026-11-24, 2026-11-26, 2026-11-28 and 2026-11-30 came from
+Real searches from Google autocomplete (2026-10-15; rows added 2026-11-01 and 2026-11-06 come from the autocomplete research in seo/keywords.csv). Rows added 2026-10-21, 2026-10-25, 2026-10-27, 2026-10-29, 2026-11-07, 2026-11-09, 2026-11-15, 2026-11-17, 2026-11-21, 2026-11-24, 2026-11-26, 2026-11-28, 2026-11-30 and 2026-12-04 came from
 WebSearch result titles and questions, because the sandbox blocked the autocomplete endpoint. The blog routine takes the
 top `todo` row each run (see docs/blog-autopilot.md). Statuses: todo, writing,
 published, skipped (say why).
@@ -70,7 +70,7 @@ published, skipped (say why).
 | published 2026-11-30 (epic-games-invalid-credentials-error) | epic games invalid credentials error | autofill, keyboard language, linked Google, Facebook or Apple sign ins without a password, and the reset route | /how-to-recover-a-hacked-epic-games-account |
 | published 2026-12-01 (blocked-from-making-purchases-epic-games) | blocked from making purchases on epic games | what Epic says causes a purchase block, why waiting 24 hours is the official fix, and what not to do meanwhile | /gaming-password-manager |
 | published 2026-12-02 (steam-family-recover-child-account) | steam family recover child account | how an adult in a Steam Family uses Recover Account, the 30 day membership rule, and keeping the child's login details safe | /how-to-recover-a-hacked-steam-account |
-| todo | roblox account recovery scam | why people offering to recover a hacked Roblox account are scammers, and the only official Roblox support route | /how-to-recover-a-hacked-roblox-account |
+| published 2026-12-04 (roblox-account-recovery-scam) | roblox account recovery scam | why people offering to recover a hacked Roblox account are scammers, and the only official Roblox support route | /how-to-recover-a-hacked-roblox-account |
 | todo | riot secured your account email | what Riot's automated remediation does (password reset, reversed changes and purchases), and why you usually do not need a ticket | /how-to-recover-a-hacked-riot-account |
 | todo | riot unusual login activity email | when to ignore it, the 24 hour reset link, and when to switch to account recovery (skip if it adds nothing beyond valorant-account-recovery) | /how-to-recover-a-hacked-riot-account |
 | todo | league of legends account suspended for suspicious activity | a security suspension vs a penalty, and the Player Support ticket route | /games/league-of-legends |
@@ -79,3 +79,7 @@ published, skipped (say why).
 | todo | steam guard move authenticator to new phone | the official Move Authenticator option on the new device, the SMS route when the old phone is gone, and saving the recovery code first (skip if it adds nothing beyond /lost-steam-guard-authenticator) | /lost-steam-guard-authenticator |
 | todo | discord login from new location verify email | why Discord asks you to verify a new login location, what to do if the email never arrives, and how 2FA changes it | /how-to-recover-a-hacked-discord-account |
 | todo | roblox account email changed without permission | checking the old inbox for the Roblox change notice, securing the email first, and the official support route | /how-to-recover-a-hacked-roblox-account |
+| todo | roblox account pin forgot | what the Account PIN protects, why there is no self-service reset, and the official Roblox Support route (only if the official help page confirms the flow) | /how-to-recover-a-hacked-roblox-account |
+| todo | discord qr code login scam | how scanning someone else's QR code signs them into your account, the "verify" and free Nitro lures, and checking devices afterwards (skip if it adds nothing beyond discord-account-hacked-with-2fa-enabled) | /how-to-recover-a-hacked-discord-account |
+| todo | nintendo account forgot password no access to email | what Nintendo says happens without the email, backup codes or a phone, and when to contact Nintendo Support (skip if it adds nothing beyond nintendo-account-sign-in-id-forgot) | /how-to-recover-a-hacked-nintendo-account |
+| todo | psn forgot sign in id email | searching inboxes for "PlayStation purchase", the Recover Your Account route, and contacting PlayStation Support when the email is gone (skip if it adds nothing beyond psn-account-locked) | /how-to-recover-a-hacked-playstation-account |
