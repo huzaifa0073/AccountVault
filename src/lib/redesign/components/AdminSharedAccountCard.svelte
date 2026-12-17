@@ -31,6 +31,8 @@
   $: brand = brandForPlatform(account.platform);
   $: mark = brandMarkStyle(brand);
   $: title = account.title || account.platform || 'Untitled login';
+  /** Agents can fill in the link, so anything that isn't a web address is not clickable. */
+  $: link = /^https?:\/\//i.test(account.url || '') ? account.url : '';
   $: credentials = [
     { key: 'username', label: 'Username', value: account.username },
     { key: 'email', label: 'Email', value: account.email },
@@ -91,8 +93,8 @@
     <div class="shared-heading">
       <div class="shared-title-row">
         <h3 class="shared-title" title={title}>{title}</h3>
-        {#if account.url}
-          <a class="shared-link" href={account.url} target="_blank" rel="noreferrer" aria-label="Open login page">
+        {#if link}
+          <a class="shared-link" href={link} target="_blank" rel="noreferrer" aria-label="Open login page">
             <IconExternalLink size={14} stroke={1.8} />
           </a>
         {/if}

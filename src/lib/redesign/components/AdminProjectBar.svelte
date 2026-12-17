@@ -4,7 +4,7 @@
   import Field from './Field.svelte';
   import LogoMark from './LogoMark.svelte';
   import Modal from './Modal.svelte';
-  import { IconPlus } from '../icons.js';
+  import { IconBell, IconPlus } from '../icons.js';
 
   /** @type {{ id: string, name: string, url?: string }[]} */
   export let projects = [];
@@ -13,8 +13,16 @@
   export let mainId = '';
   /** @type {Record<string, number>} Logins per project id. */
   export let counts = {};
+  /** @type {Record<string, number>} Unread notifications per project id. */
+  export let unread = {};
+  /** @type {string[]} Projects with an emergency nobody has acknowledged. */
+  export let emergencies = [];
   /** False until the saved projects have loaded. */
   export let ready = false;
+  /** Locks the tabs while a login is being saved, so it can't end up in another project. */
+  export let locked = false;
+  /** @type {() => void} Opens the notifications. */
+  export let onfeed = () => {};
   /** @type {(id: string) => void} */
   export let onselect = () => {};
   /** @type {(project: { id?: string, name: string, url: string }) => Promise<void>} Throws with a message to show. */
@@ -30,6 +38,7 @@
   let error = '';
   let confirming = false;
 
+  $: unreadTotal = Object.values(unread).reduce((sum, count) => sum + count, 0);
   $: loginCount = editing ? counts[editing.id] || 0 : 0;
 
   function show(project) {
@@ -83,7 +92,7 @@
     {#each projects as project (project.id)}
       {@const selected = project.id === selectedId}
       <li use:keepInView={selected}>
-        <button type="button" class="project-tab" class:is-selected={selected} aria-current={selected ? 'true' : undefined} on:click={() => onselect(project.id)}>
+        <button type="button" class="project-tab" class:is-selected={selected} aria-current={selected ? 'true' : undefined} disabled={locked} on:click={() => onselect(project.id)}>
           {#if project.id === mainId}
             <LogoMark size={22} />
           {:else}
@@ -93,13 +102,25 @@
           {#if ready}
             <span class="project-count" aria-label={`${counts[project.id] || 0} logins`}>{counts[project.id] || 0}</span>
           {/if}
+          {#if unread[project.id]}
+            <span class="project-dot" class:is-emergency={emergencies.includes(project.id)}>
+              <span class="sr-only">{emergencies.includes(project.id) ? 'Has an emergency' : `${unread[project.id]} unread`}</span>
+            </span>
+          {/if}
         </button>
       </li>
     {/each}
   </ul>
-  <button type="button" class="project-add" disabled={!ready} on:click={() => show(null)}>
+  <button type="button" class="project-add" disabled={!ready || locked} on:click={() => show(null)}>
     <IconPlus size={15} stroke={1.8} />
     <span class="max-sm:sr-only">New project</span>
+  </button>
+  <button type="button" class="project-add project-bell" disabled={!ready} on:click={onfeed}>
+    <IconBell size={17} stroke={1.7} />
+    <span class="max-sm:sr-only">Notifications</span>
+    {#if unreadTotal}
+      <span class="bell-count" class:is-emergency={emergencies.length > 0}>{unreadTotal > 99 ? '99+' : unreadTotal}<span class="sr-only"> unread</span></span>
+    {/if}
   </button>
 </nav>
 
@@ -129,7 +150,7 @@
           </p>
         {:else if confirming}
           <div class="flex flex-wrap items-center gap-2">
-            <p class="mr-auto text-[13px] text-ink">Delete {editing.name}? This can't be undone.</p>
+            <p class="mr-auto text-[13px] text-ink">Delete {editing.name}, its agent keys and its notifications? This can't be undone.</p>
             <Button size="sm" variant="secondary" disabled={busy} on:click={() => (confirming = false)}>Keep it</Button>
             <Button size="sm" variant="danger" disabled={busy} on:click={remove}>Delete project</Button>
           </div>
@@ -249,7 +270,61 @@
     font-variant-numeric: tabular-nums;
   }
 
+  .project-tab:disabled {
+    cursor: default;
+  }
+
+  .project-bell {
+    margin-left: auto;
+  }
+
+  .project-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--color-accent);
+  }
+
+  .bell-count {
+    min-width: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--color-ink);
+    color: var(--color-paper);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 20px;
+    text-align: center;
+  }
+
+  .project-dot.is-emergency,
+  .bell-count.is-emergency {
+    background: #e11d48;
+    color: #fff;
+  }
+
   @media (max-width: 639px) {
+    /* More projects than fit: fade the edge so it is clear the row scrolls. */
+    .project-list {
+      padding-right: 22px;
+      scrollbar-width: none;
+      mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent);
+    }
+
+    .project-bell {
+      position: relative;
+    }
+
+    .bell-count {
+      position: absolute;
+      top: 2px;
+      right: 0;
+      min-width: 16px;
+      padding: 0 4px;
+      font-size: 10px;
+      line-height: 16px;
+    }
+
     .project-add {
       width: 44px;
       padding: 0;

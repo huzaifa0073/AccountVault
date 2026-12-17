@@ -18,6 +18,43 @@ export const PROJECTS_TABLE_SQL = `CREATE TABLE IF NOT EXISTS admin_projects (
   updated_at TEXT NOT NULL
 )`;
 
+/** Agents' keys (admin-project-keys.js) and the hub's feed (admin-hub-events.js). */
+export const HUB_TABLES_SQL = Object.freeze([
+  `CREATE TABLE IF NOT EXISTS admin_project_keys (
+    id TEXT PRIMARY KEY,
+    key_hash TEXT NOT NULL UNIQUE,
+    key_hint TEXT NOT NULL DEFAULT '',
+    project_id TEXT NOT NULL,
+    name TEXT NOT NULL DEFAULT '',
+    created_by TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    last_used_at TEXT,
+    revoked_at TEXT,
+    window_start INTEGER NOT NULL DEFAULT 0,
+    window_count INTEGER NOT NULL DEFAULT 0
+  )`,
+  `CREATE TABLE IF NOT EXISTS admin_hub_events (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL,
+    key_id TEXT NOT NULL DEFAULT '',
+    agent TEXT NOT NULL DEFAULT '',
+    kind TEXT NOT NULL,
+    level TEXT NOT NULL DEFAULT 'info',
+    title TEXT NOT NULL,
+    body TEXT NOT NULL DEFAULT '',
+    url TEXT NOT NULL DEFAULT '',
+    account_id TEXT NOT NULL DEFAULT '',
+    snapshot TEXT NOT NULL DEFAULT '',
+    version TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    read_at TEXT,
+    undone_at TEXT,
+    emailed_at TEXT
+  )`,
+  'CREATE INDEX IF NOT EXISTS idx_admin_hub_events_created ON admin_hub_events(created_at DESC)',
+  'CREATE INDEX IF NOT EXISTS idx_admin_hub_events_unread ON admin_hub_events(project_id) WHERE read_at IS NULL'
+]);
+
 /** Added once, when the table is created. Deleting one later sticks. */
 export const FIRST_PROJECTS = Object.freeze([
   MAIN_PROJECT,
@@ -36,7 +73,7 @@ function cleanName(value) {
 }
 
 /** "readsurah.com" → "https://readsurah.com". Only web links, so a saved link is always safe to click. */
-function cleanUrl(value) {
+export function cleanWebUrl(value) {
   const text = String(value || '').trim();
   if (!text) return '';
   const hasScheme = /^[a-z][a-z0-9+.-]*:(?!\d)/i.test(text);
@@ -60,9 +97,11 @@ export async function listProjects(env) {
   return [{ ...MAIN_PROJECT }, ...(results || []).map((row) => ({ id: row.id, name: row.name, url: row.url || '' }))];
 }
 
-export async function projectExists(env, id) {
-  if (id === MAIN_PROJECT_ID) return true;
-  return Boolean(await env.DB.prepare('SELECT 1 AS ok FROM admin_projects WHERE id = ?').bind(id).first());
+/** @returns {Promise<null | { id: string, name: string, url: string }>} */
+export async function getProject(env, id) {
+  if (id === MAIN_PROJECT_ID) return { ...MAIN_PROJECT };
+  const row = await env.DB.prepare('SELECT id, name, url FROM admin_projects WHERE id = ?').bind(id).first();
+  return row ? { id: row.id, name: row.name, url: row.url || '' } : null;
 }
 
 /** A readable id for the address bar ("readsurah"), made unique if it is taken. */
@@ -82,7 +121,7 @@ function newProjectId(name, taken) {
 export async function saveProject(env, raw) {
   const input = raw && typeof raw === 'object' ? raw : {};
   const name = cleanName(input.name);
-  const url = cleanUrl(input.url);
+  const url = cleanWebUrl(input.url);
   const id = String(input.id || '').trim();
   if (id === MAIN_PROJECT_ID) fail("The LoginScout project can't be changed.");
 
@@ -106,18 +145,22 @@ export async function saveProject(env, raw) {
   return created;
 }
 
-/** Deletes an empty project. One that still holds logins is refused, so no password is lost with it. */
+/**
+ * Deletes an empty project with its agent keys and feed. One that still holds logins is refused,
+ * so no password is lost with it. The keys must go too: a later project may reuse the same id.
+ */
 export async function deleteProject(env, rawId) {
   const id = String(rawId || '').trim();
   if (!id) fail('Project id is required.');
   if (id === MAIN_PROJECT_ID) fail("The LoginScout project can't be deleted.");
-  const result = await env.DB.prepare(
-    'DELETE FROM admin_projects WHERE id = ? AND NOT EXISTS (SELECT 1 FROM admin_shared_accounts WHERE project_id = ?)'
-  )
-    .bind(id, id)
-    .run();
+  const gone = 'NOT EXISTS (SELECT 1 FROM admin_projects WHERE id = ?)';
+  const [result] = await env.DB.batch([
+    env.DB.prepare('DELETE FROM admin_projects WHERE id = ? AND NOT EXISTS (SELECT 1 FROM admin_shared_accounts WHERE project_id = ?)').bind(id, id),
+    env.DB.prepare(`DELETE FROM admin_project_keys WHERE project_id = ? AND ${gone}`).bind(id, id),
+    env.DB.prepare(`DELETE FROM admin_hub_events WHERE project_id = ? AND ${gone}`).bind(id, id)
+  ]);
   if (!result?.meta?.changes) {
-    if (await projectExists(env, id)) fail('This project still has logins. Move or delete them first.', 409);
+    if (await getProject(env, id)) fail('This project still has logins. Move or delete them first.', 409);
     fail('That project no longer exists.', 404);
   }
   return { id };

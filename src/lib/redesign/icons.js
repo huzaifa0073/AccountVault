@@ -7,6 +7,7 @@ export {
   IconArrowUp,
   IconArrowsSort,
   IconAt,
+  IconBell,
   IconBookmark,
   IconBrandAppleFilled,
   IconBrandDiscordFilled,

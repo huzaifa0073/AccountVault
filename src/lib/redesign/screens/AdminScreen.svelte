@@ -20,7 +20,9 @@
   import AdminPasswordSignIn from '../components/AdminPasswordSignIn.svelte';
   import AdminEmergencyLogins from '../components/AdminEmergencyLogins.svelte';
   import AdminMailboxApiKeys from '../components/AdminMailboxApiKeys.svelte';
+  import AdminHubFeed from '../components/AdminHubFeed.svelte';
   import AdminProjectBar from '../components/AdminProjectBar.svelte';
+  import AdminProjectKeys from '../components/AdminProjectKeys.svelte';
   import AdminGrowth from '../components/AdminGrowth.svelte';
   import ThemeToggle from '../components/ThemeToggle.svelte';
   import { getRedesignTheme } from '../theme.js';
@@ -153,6 +155,14 @@
   let accountsRequest = 0;
   let accountsError = '';
   let accountsNotice = '';
+  /** Alerts and changes from agents, in every project.
+   * @type {any[]} */
+  let hubEvents = [];
+  /** @type {Record<string, number>} Unread per project. */
+  let hubUnread = {};
+  let feedOpen = false;
+  $: hubUnreadTotal = Object.values(hubUnread).reduce((sum, count) => sum + count, 0);
+  $: emergencyProjects = hubEvents.filter((event) => event.level === 'emergency' && !event.read).map((event) => event.projectId);
   $: projectAccounts = sharedAccounts.filter((account) => account.projectId === projectId);
   $: loginCounts = sharedAccounts.reduce((counts, account) => {
     counts[account.projectId] = (counts[account.projectId] || 0) + 1;
@@ -168,6 +178,9 @@
   let editorDetailsOpen = false;
   let editorBusy = false;
   let editingId = '';
+  /** The login as it was when Edit was pressed, so a save never replaces a newer version unseen.
+   * @type {null | { updatedAt: string, projectId: string }} */
+  let editingFrom = null;
   let formProjectId = MAIN_PROJECT.id;
   let formTitle = '';
   let formPlatform = 'Instagram';
@@ -467,11 +480,17 @@
     if (numbers === 'success') {
       notice = 'Credit purchase complete. Balance updates after Stripe webhook.';
       await loadCredits().catch(() => {});
-      window.history.replaceState({}, '', '/admin');
+      clearNumbersParam();
     } else if (numbers === 'cancelled') {
       notice = 'Credit checkout cancelled.';
-      window.history.replaceState({}, '', '/admin');
+      clearNumbersParam();
     }
+  }
+
+  function clearNumbersParam() {
+    const url = new URL(window.location.href);
+    url.searchParams.delete('numbers');
+    window.history.replaceState(window.history.state, '', url.pathname + url.search);
   }
 
   async function loadPermanent(seed = false) {
@@ -921,7 +940,12 @@
     }
   }
 
-  /** Loads the projects and their logins. Only the newest request is applied. */
+  /** While a deploy rolls out, an older server may answer without a project: those logins are LoginScout's. */
+  function withProject(account) {
+    return { ...account, projectId: account.projectId || MAIN_PROJECT.id };
+  }
+
+  /** Loads the projects, their logins and the notifications. Only the newest request is applied. */
   async function loadSharedAccounts() {
     const request = ++accountsRequest;
     let data;
@@ -933,7 +957,9 @@
     }
     if (request !== accountsRequest) return data;
     projects = data.projects?.length ? data.projects : [MAIN_PROJECT];
-    sharedAccounts = data.accounts || [];
+    sharedAccounts = (data.accounts || []).map(withProject);
+    hubEvents = data.events || [];
+    hubUnread = data.unread || {};
     accountsPhase = 'ready';
     if (!projects.some((item) => item.id === projectId)) selectProject(MAIN_PROJECT.id);
     return data;
@@ -956,11 +982,27 @@
     }
     // A new login being typed goes to the project you are now looking at.
     formProjectId = id;
-    const url = new URL(window.location.href);
-    if (id === MAIN_PROJECT.id) url.searchParams.delete('project');
-    else url.searchParams.set('project', id);
-    window.history.replaceState(window.history.state, '', url.pathname + url.search);
+    syncAddress();
     window.scrollTo({ top: 0 });
+  }
+
+  /** Keeps ?project= right. Also runs after Back, which on phones is how a dialog closes. */
+  function syncAddress() {
+    const url = new URL(window.location.href);
+    if (phase !== 'ready' || !/^\/admin\/?$/.test(url.pathname)) return;
+    if (projectId === MAIN_PROJECT.id) url.searchParams.delete('project');
+    else url.searchParams.set('project', projectId);
+    if (url.href !== window.location.href) window.history.replaceState(window.history.state, '', url.pathname + url.search);
+  }
+
+  async function markHubRead(target) {
+    await adminApi('markHubEventsRead', target);
+    await loadSharedAccounts();
+  }
+
+  async function undoHubEvent(id) {
+    await adminApi('undoHubEvent', { id });
+    await loadSharedAccounts();
   }
 
   async function saveProject(input) {
@@ -980,6 +1022,7 @@
 
   function resetEditor() {
     editingId = '';
+    editingFrom = null;
     formProjectId = projectId;
     formTitle = '';
     formPlatform = 'Instagram';
@@ -1012,6 +1055,7 @@
   function openEditAccount(account) {
     accountsError = '';
     editingId = account.id;
+    editingFrom = { updatedAt: account.updatedAt, projectId: account.projectId };
     formProjectId = account.projectId;
     formTitle = account.title || '';
     const known = platformOptions.some((option) => option.value === account.platform);
@@ -1042,11 +1086,14 @@
     editorBusy = true;
     accountsError = '';
     accountsNotice = '';
+    const wasEditing = Boolean(editingId);
+    const target = formProjectId;
     try {
       const data = await adminApi('saveSharedAccount', {
         account: {
           id: editingId || undefined,
-          projectId: formProjectId,
+          baseUpdatedAt: editingFrom?.updatedAt,
+          projectId: target,
           title: formTitle || platform,
           platform,
           category: formCategory,
@@ -1057,21 +1104,41 @@
           notes: formNotes
         }
       });
-      const saved = data.account?.title || 'login';
-      const savedTo = data.account?.projectId;
-      accountsNotice =
-        savedTo && savedTo !== projectId
-          ? `Saved ${saved} in ${projects.find((item) => item.id === savedTo)?.name || 'another project'}.`
-          : `${editingId ? 'Updated' : 'Saved'} ${saved}.`;
+      const saved = withProject(data.account);
+      // Show it now, so an old password is never on screen even if the reload below fails.
+      sharedAccounts = [saved, ...sharedAccounts.filter((account) => account.id !== saved.id)];
+      const savedIn = projects.find((item) => item.id === saved.projectId)?.name || 'another project';
+      if (saved.projectId !== target) accountsError = `Saved ${saved.title}, but in ${savedIn}. Reload the page, then move it.`;
+      else accountsNotice = saved.projectId === projectId ? `${wasEditing ? 'Updated' : 'Saved'} ${saved.title}.` : `Saved ${saved.title} in ${savedIn}.`;
       resetEditor();
       editorOpen = false;
       accountSearch = '';
       await loadSharedAccounts().catch(() => {});
     } catch (err) {
-      accountsError = err?.message || 'Could not save account.';
+      if (err?.code === 'stale' || err?.code === 'deleted') await explainConflict();
+      else accountsError = err?.message || 'Could not save account.';
     } finally {
       editorBusy = false;
     }
+  }
+
+  /** Someone else changed or deleted the login being edited. Keep what was typed; a second save replaces theirs. */
+  async function explainConflict() {
+    const loaded = await loadSharedAccounts().catch(() => null);
+    if (!loaded) {
+      accountsError = 'This login changed while you were editing. Check your connection and save again.';
+      return;
+    }
+    const latest = sharedAccounts.find((account) => account.id === editingId);
+    if (!latest) {
+      editingId = '';
+      editingFrom = null;
+      accountsError = 'This login was deleted while you were editing. Save again to add it back.';
+      return;
+    }
+    if (formProjectId === editingFrom?.projectId) formProjectId = latest.projectId;
+    editingFrom = { updatedAt: latest.updatedAt, projectId: latest.projectId };
+    accountsError = 'An agent or another admin changed this login while you were editing. Its card now shows their version. Save again to replace it with yours.';
   }
 
   async function removeAccount(id) {
@@ -1333,6 +1400,9 @@
     accountsRequest += 1;
     accountsPhase = 'loading';
     sharedAccounts = [];
+    hubEvents = [];
+    hubUnread = {};
+    feedOpen = false;
     projects = [MAIN_PROJECT];
     resetEditor();
     editorOpen = false;
@@ -1357,9 +1427,17 @@
     formProjectId = projectId;
     const stopMail = startVisiblePoll(() => refreshMailboxesSilent(), { intervalMs: ADMIN_POLL_MS });
     const stopNumbers = startVisiblePoll(() => refreshOpenNumbers(), { intervalMs: NUMBER_POLL_MS });
+    // Agents work in the background: their logins and alerts appear here without a refresh.
+    const stopHub = startVisiblePoll(
+      async () => {
+        if (phase === 'ready' && !editorBusy) await loadSharedAccounts();
+      },
+      { intervalMs: ADMIN_POLL_MS }
+    );
     stopAdminPolls = () => {
       stopMail();
       stopNumbers();
+      stopHub();
     };
     void bootstrap();
     return () => stopAdminPolls();
@@ -1374,8 +1452,10 @@
   $: if (numbersReady && selectedOperator) scheduleCatalog();
 </script>
 
+<svelte:window on:popstate={syncAddress} />
+
 <svelte:head>
-  <title>{phase === 'ready' && !onMainProject ? `${project.name} · Admin` : 'Admin · LoginScout'}</title>
+  <title>{phase === 'ready' && hubUnreadTotal ? `(${hubUnreadTotal}) ` : ''}{phase === 'ready' && !onMainProject ? `${project.name} · Admin` : 'Admin · LoginScout'}</title>
 </svelte:head>
 
 <main class="admin-canvas rd-root min-h-[100dvh] text-ink">
@@ -1433,7 +1513,7 @@
           <p class="text-[13px] text-mute">
             Admin access uses your Google session and the <code class="text-ink">ADMIN_EMAILS</code> allowlist.
           </p>
-          <Button href="/api/auth/google/start?next=/admin">
+          <Button href={`/api/auth/google/start?next=${encodeURIComponent(onMainProject ? '/admin' : `/admin?project=${encodeURIComponent(projectId)}`)}`}>
             <IconBrandGoogle size={16} stroke={1.7} />
             Continue with Google
           </Button>
@@ -1471,10 +1551,23 @@
         selectedId={projectId}
         mainId={MAIN_PROJECT.id}
         counts={loginCounts}
+        unread={hubUnread}
+        emergencies={emergencyProjects}
         ready={accountsPhase === 'ready'}
+        locked={editorBusy}
         onselect={selectProject}
         onsave={saveProject}
         ondelete={deleteProject}
+        onfeed={() => (feedOpen = true)}
+      />
+
+      <AdminHubFeed
+        bind:open={feedOpen}
+        events={hubEvents}
+        {projects}
+        onread={markHubRead}
+        onundo={undoHubEvent}
+        onproject={selectProject}
       />
 
       <section class="shared-accounts-section rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)] p-4 sm:p-5" aria-labelledby="shared-accounts-heading">
@@ -1642,6 +1735,10 @@
         {/if}
         </div>
       </section>
+
+      {#if !adminDelegated && accountsPhase === 'ready'}
+        <AdminProjectKeys {project} />
+      {/if}
 
       <!-- LoginScout's own dashboard. Hidden, not removed, on other projects so drafts and one-time keys survive a switch. -->
       <div class="main-project" style:display={onMainProject ? 'contents' : 'none'}>
@@ -1920,6 +2017,8 @@
 
   .shared-editor {
     min-width: 0;
+    /* Clears the project bar that stays at the top. */
+    scroll-margin-top: 80px;
     margin: 0;
   }
 

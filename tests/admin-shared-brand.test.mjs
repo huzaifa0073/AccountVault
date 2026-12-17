@@ -51,13 +51,15 @@ test('admin Add login platform list includes Google', async () => {
   assert.match(source, /label: 'Google'/);
 });
 
-test('shared account saves include created_at so D1 NOT NULL is satisfied', async () => {
-  const source = await import('node:fs/promises').then((fs) =>
-    fs.readFile(new URL('../functions/_shared/admin-ops.js', import.meta.url), 'utf8')
-  );
-  assert.match(
-    source,
-    /INSERT INTO admin_shared_accounts[\s\S]*created_at[\s\S]*VALUES \(\?, \?, \?, \?, \?, \?, \?, \?, \?, \?, \?, \?\)/
-  );
-  assert.match(source, /ALTER TABLE admin_shared_accounts ADD COLUMN created_at/);
+test('a new shared login gets a created_at and keeps it when edited', async () => {
+  const { makeEnv } = await import('./helpers/connector-env.mjs');
+  const { ensureAdminOpsTables, saveSharedAccount } = await import('../functions/_shared/admin-ops.js');
+  const env = makeEnv();
+  await ensureAdminOpsTables(env);
+  const { id } = await saveSharedAccount(env, { title: 'A', platform: 'X' });
+  const createdAt = () => env.DB.raw.prepare('SELECT created_at FROM admin_shared_accounts WHERE id = ?').get(id).created_at;
+  const first = createdAt();
+  assert.ok(first);
+  await saveSharedAccount(env, { id, title: 'B', platform: 'X' });
+  assert.equal(createdAt(), first);
 });
