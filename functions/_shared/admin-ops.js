@@ -292,6 +292,22 @@ export async function markPermanentRead(env, { address = '', messageId = '' } = 
   return { marked: Number(result?.meta?.changes || 0) };
 }
 
+/** Marks one permanent-mailbox message unread again. */
+export async function markPermanentUnread(env, { address = '', messageId = '' } = {}) {
+  const id = String(messageId || '').trim();
+  const normalized = normalizeRecipientAddress(address);
+  if (!id) fail('Message id is required.');
+  if (!normalized) fail('Inbox address is required.');
+  const result = await env.DB.prepare(
+    `UPDATE temp_mail_messages SET read_at = NULL
+      WHERE id = ? AND address = ? AND address IN (SELECT address FROM temp_mailboxes WHERE COALESCE(permanent, 0) = 1)`
+  )
+    .bind(id, normalized)
+    .run();
+  if (!Number(result?.meta?.changes || 0)) fail('Message not found.', 404);
+  return { marked: 1 };
+}
+
 export async function deletePermanentMessage(env, { messageId, address }) {
   const id = String(messageId || '').trim();
   const normalized = normalizeRecipientAddress(address);

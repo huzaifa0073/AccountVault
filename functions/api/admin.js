@@ -549,7 +549,7 @@ export async function onRequestPost({ request, env }) {
     const noStore = { 'cache-control': 'no-store' };
     try {
       if (action === 'createMailboxKey') {
-        const created = await createMailboxKey(env, admin, { address: body.address, name: body.name });
+        const created = await createMailboxKey(env, admin, { address: body.address, name: body.name, access: body.access || 'read' });
         return json({ ok: true, ...created, keys: await listMailboxKeys(env) }, 200, noStore);
       }
       if (action === 'revokeMailboxKey') await revokeMailboxKey(env, body.id);

@@ -1,8 +1,10 @@
 /**
- * Read-only API keys for admin (permanent) mailboxes. An admin creates a key for one mailbox in the
- * admin panel and hands it to another AI app or script, which reads that mailbox's mail over plain
- * HTTPS at /api/agent/mail. A key reads one mailbox and nothing else: no sending, deleting, marking
- * read or admin actions. Only a SHA-256 of the key is stored; the key itself is shown once.
+ * API keys for admin (permanent) mailboxes. An admin creates a key in the admin panel and hands it
+ * to another AI app or script, which uses the mail over plain HTTPS at /api/agent/mail.
+ *   access 'read': read mail only.
+ *   access 'full': also send, reply, delete, mark read/unread and manage the Sent folder.
+ * A key covers one mailbox, or every permanent mailbox when made with address '*'. It never reaches
+ * other admin actions (users, plans, numbers). Only a SHA-256 of the key is stored; it is shown once.
  */
 import { ensureOnce } from './ensure-once.js';
 import { ensureTempMailTables, normalizeRecipientAddress } from './temp-mail.js';
@@ -11,6 +13,8 @@ export const MAILBOX_KEY_PREFIX = 'lsmk_';
 /** Requests per key per rolling hour window. A waiting read holds a request for up to 25 s. */
 export const MAILBOX_KEY_HOURLY_LIMIT = 600;
 export const MAILBOX_KEYS_PER_MAILBOX = 10;
+export const ALL_MAILBOXES = '*';
+export const MAILBOX_KEY_ACCESS = Object.freeze(['read', 'full']);
 const HOUR_MS = 60 * 60 * 1000;
 const NAME_MAX = 60;
 
@@ -40,6 +44,7 @@ export async function ensureMailboxKeyTables(env) {
         key_hash TEXT NOT NULL UNIQUE,
         key_hint TEXT NOT NULL DEFAULT '',
         address TEXT NOT NULL,
+        access TEXT NOT NULL DEFAULT 'read',
         name TEXT NOT NULL DEFAULT '',
         created_by TEXT NOT NULL DEFAULT '',
         created_at TEXT NOT NULL,
@@ -57,6 +62,8 @@ function publicKey(row) {
   return {
     id: row.id,
     address: row.address,
+    allMailboxes: row.address === ALL_MAILBOXES,
+    access: row.access === 'full' ? 'full' : 'read',
     name: row.name || '',
     hint: row.key_hint || '',
     createdBy: row.created_by || '',
@@ -82,7 +89,7 @@ export async function listMailboxKeys(env, { address = '' } = {}) {
   const normalized = address ? normalizeRecipientAddress(address) : '';
   const filter = normalized ? ' AND address = ?' : '';
   const { results } = await env.DB.prepare(
-    `SELECT id, address, name, key_hint, created_by, created_at, last_used_at
+    `SELECT id, address, access, name, key_hint, created_by, created_at, last_used_at
        FROM mailbox_api_keys
       WHERE revoked_at IS NULL${filter}
       ORDER BY created_at DESC
@@ -94,9 +101,10 @@ export async function listMailboxKeys(env, { address = '' } = {}) {
 }
 
 /** Creates a key for one permanent mailbox. The returned `key` is never stored or shown again. */
-export async function createMailboxKey(env, admin, { address, name = '' } = {}) {
+export async function createMailboxKey(env, admin, { address, name = '', access = 'read' } = {}) {
   await ensureMailboxKeyTables(env);
-  const mailbox = await requirePermanentMailbox(env, address);
+  if (!MAILBOX_KEY_ACCESS.includes(access)) fail('Choose read-only or full access.');
+  const mailbox = address === ALL_MAILBOXES ? ALL_MAILBOXES : await requirePermanentMailbox(env, address);
   const label = String(name || '').trim().replace(/\s+/g, ' ').slice(0, NAME_MAX);
   const active = await env.DB.prepare('SELECT COUNT(*) AS count FROM mailbox_api_keys WHERE address = ? AND revoked_at IS NULL')
     .bind(mailbox)
@@ -110,16 +118,17 @@ export async function createMailboxKey(env, admin, { address, name = '' } = {}) 
     id: crypto.randomUUID(),
     key_hint: `${key.slice(0, MAILBOX_KEY_PREFIX.length + 4)}…${key.slice(-4)}`,
     address: mailbox,
+    access,
     name: label,
     created_by: String(admin?.email || ''),
     created_at: new Date().toISOString(),
     last_used_at: null
   };
   await env.DB.prepare(
-    `INSERT INTO mailbox_api_keys (id, key_hash, key_hint, address, name, created_by, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO mailbox_api_keys (id, key_hash, key_hint, address, access, name, created_by, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
   )
-    .bind(row.id, await sha256Hex(key), row.key_hint, row.address, row.name, row.created_by, row.created_at)
+    .bind(row.id, await sha256Hex(key), row.key_hint, row.address, row.access, row.name, row.created_by, row.created_at)
     .run();
   return { key, apiKey: publicKey(row) };
 }
@@ -145,10 +154,11 @@ export function mailboxKeyFromRequest(request, url = new URL(request.url)) {
 }
 
 /**
- * Checks a key and counts the request against its hourly limit.
- * @returns {Promise<{ id: string, address: string, name: string }>}
+ * Checks a key, counts the request against its hourly limit, and resolves which mailbox it acts on:
+ * the key's own, or for an all-mailboxes key the `mailbox` the caller named.
+ * @returns {Promise<{ id: string, address: string, access: 'read' | 'full', allMailboxes: boolean, name: string }>}
  */
-export async function useMailboxKey(env, key, { now = Date.now() } = {}) {
+export async function useMailboxKey(env, key, { now = Date.now(), mailbox = '' } = {}) {
   if (!key) fail('Send the mailbox API key as "Authorization: Bearer lsmk_…".', 401, 'unauthorized');
   await ensureMailboxKeyTables(env);
   const hash = await sha256Hex(key);
@@ -158,7 +168,7 @@ export async function useMailboxKey(env, key, { now = Date.now() } = {}) {
             window_count = CASE WHEN window_start <= ? THEN 1 ELSE window_count + 1 END,
             window_start = CASE WHEN window_start <= ? THEN ? ELSE window_start END
       WHERE key_hash = ? AND revoked_at IS NULL
-      RETURNING id, address, name, window_count, window_start`
+      RETURNING id, address, access, name, window_count, window_start`
   )
     .bind(new Date(now).toISOString(), now - HOUR_MS, now - HOUR_MS, now, hash)
     .first();
@@ -171,12 +181,19 @@ export async function useMailboxKey(env, key, { now = Date.now() } = {}) {
     error.retryAfter = retryAfter;
     throw error;
   }
+  const allMailboxes = row.address === ALL_MAILBOXES;
+  const asked = mailbox ? normalizeRecipientAddress(mailbox) : '';
+  if (mailbox && !asked) fail('mailbox must be an email address.');
+  if (!allMailboxes && asked && asked !== row.address) fail(`This key only works for ${row.address}.`, 403, 'forbidden');
+  const address = allMailboxes ? asked : row.address;
+  const base = { id: row.id, access: row.access === 'full' ? 'full' : 'read', allMailboxes, name: row.name || '' };
+  if (!address) return { ...base, address: '' };
   // The mailbox may have been deleted since the key was made.
-  const mailbox = await env.DB.prepare('SELECT address FROM temp_mailboxes WHERE address = ? AND COALESCE(permanent, 0) = 1')
-    .bind(row.address)
+  const exists = await env.DB.prepare('SELECT address FROM temp_mailboxes WHERE address = ? AND COALESCE(permanent, 0) = 1')
+    .bind(address)
     .first();
-  if (!mailbox) fail('The mailbox for this key no longer exists.', 404, 'not_found');
-  return { id: row.id, address: row.address, name: row.name || '' };
+  if (!exists) fail(allMailboxes ? 'Mailbox not found.' : 'The mailbox for this key no longer exists.', 404, 'not_found');
+  return { ...base, address };
 }
 
 /** True while the key is still active; checked between polls of a waiting read. */

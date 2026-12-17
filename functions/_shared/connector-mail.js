@@ -77,12 +77,12 @@ function linksIn(html, text) {
  * One email as the AI sees it. The body is written by whoever sent the email, so it is only
  * included when asked for, or when neither a code nor a link was found to work with.
  */
-function messageView(row, { includeBody = false } = {}) {
+export function messageView(row, { includeBody = false, bodyLimit = BODY_LIMIT } = {}) {
   const html = repairMojibake(row.body_html || '');
   const fullText = row.body_text
     ? repairMojibake(String(row.body_text))
-    : extractReadableEmailBody(stripHtml(html), { maxLength: 20000 });
-  const body = fullText.slice(0, BODY_LIMIT);
+    : extractReadableEmailBody(stripHtml(html), { maxLength: Math.max(20000, bodyLimit) });
+  const body = fullText.slice(0, bodyLimit);
   const subject = repairMojibake(decodeMimeEncodedWords(row.subject || ''));
   const code = extractVerificationCode(subject, body);
   const links = linksIn(html, fullText);
@@ -91,6 +91,7 @@ function messageView(row, { includeBody = false } = {}) {
     from: String(row.from_addr || '').slice(0, 200),
     subject: subject.slice(0, 300),
     receivedAt: row.received_at,
+    ...('read_at' in row ? { read: Boolean(row.read_at) } : {}),
     code: code == null ? null : String(code),
     links,
     ...(includeBody || (code == null && !links.length) ? { body } : {})
@@ -105,12 +106,13 @@ function parseSince(value) {
 }
 
 /** Newest messages in one inbox after `since`. A null userId skips the owner check (admin mailbox keys). */
-async function recentMessages(env, address, userId, since, limit) {
+async function recentMessages(env, address, userId, since, limit, unreadOnly = false) {
   const owner = userId == null ? '' : ' AND user_id = ?';
+  const unread = unreadOnly ? " AND (read_at IS NULL OR read_at = '')" : '';
   const { results } = await env.DB.prepare(
-    `SELECT id, from_addr, subject, body_text, body_html, received_at
+    `SELECT id, from_addr, subject, body_text, body_html, received_at, read_at
        FROM temp_mail_messages
-      WHERE address = ?${owner} AND received_at > ?
+      WHERE address = ?${owner}${unread} AND received_at > ?
       ORDER BY received_at DESC
       LIMIT ?`
   )
@@ -156,12 +158,12 @@ export async function readMessages(env, address, userId, input = {}, { maxWaitMs
   const since = parseSince(input.since) || (input.wait_seconds ? new Date(Date.now() - WAIT_LOOK_BACK_MS).toISOString() : '');
   const startedAt = Date.now();
 
-  let messages = await recentMessages(env, address, userId, since, limit);
+  let messages = await recentMessages(env, address, userId, since, limit, Boolean(input.unread_only));
   const deadline = startedAt + waitMs;
   while (!messages.length && Date.now() < deadline) {
     await sleep(Math.min(POLL_MS, Math.max(deadline - Date.now(), 0)));
     if (!(await stillAllowed())) throw new VaultAccessError('This app was disconnected from LoginScout.', 'revoked');
-    messages = await recentMessages(env, address, userId, since, limit);
+    messages = await recentMessages(env, address, userId, since, limit, Boolean(input.unread_only));
   }
   return {
     inbox: address,
