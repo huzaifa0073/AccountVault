@@ -1,4 +1,5 @@
 import { identityMatchesAllowlist, normalizeUsername, parseAllowlist } from './auth.js';
+import { FIRST_PROJECTS, MAIN_PROJECT_ID, PROJECTS_TABLE_SQL, projectExists } from './admin-projects.js';
 import { stripeRequest } from './billing.js';
 import { memoryGet, memorySet } from './short-cache.js';
 import { SCHEMA_KEYS, ensureSchema } from './schema-meta.js';
@@ -70,7 +71,7 @@ export function numberCreditPacks(env) {
   ].filter((pack) => pack.priceId);
 }
 
-export const ADMIN_OPS_SCHEMA_VERSION = 2;
+export const ADMIN_OPS_SCHEMA_VERSION = 3;
 
 export async function ensureAdminOpsTables(env) {
   if (!env.DB) throw new Error('D1 database binding DB is not configured.');
@@ -78,6 +79,7 @@ export async function ensureAdminOpsTables(env) {
 }
 
 async function createAdminOpsTables(env) {
+  const now = nowIso();
   await env.DB.batch([
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS number_credits (
       user_id TEXT PRIMARY KEY,
@@ -110,14 +112,22 @@ async function createAdminOpsTables(env) {
       url TEXT NOT NULL DEFAULT '',
       notes TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL DEFAULT '',
-      updated_at TEXT NOT NULL
-    )`)
+      updated_at TEXT NOT NULL,
+      project_id TEXT NOT NULL DEFAULT '${MAIN_PROJECT_ID}'
+    )`),
+    env.DB.prepare(PROJECTS_TABLE_SQL),
+    ...FIRST_PROJECTS.map((project) =>
+      env.DB.prepare('INSERT OR IGNORE INTO admin_projects (id, name, url, created_at, updated_at) VALUES (?, ?, ?, ?, ?)')
+        .bind(project.id, project.name, project.url, now, now)
+    )
   ]);
 
   for (const statement of [
     `ALTER TABLE admin_number_orders ADD COLUMN payload TEXT NOT NULL DEFAULT '{}'`,
     `ALTER TABLE admin_number_orders ADD COLUMN credit_refunded INTEGER NOT NULL DEFAULT 0`,
-    `ALTER TABLE admin_shared_accounts ADD COLUMN created_at TEXT NOT NULL DEFAULT ''`
+    `ALTER TABLE admin_shared_accounts ADD COLUMN created_at TEXT NOT NULL DEFAULT ''`,
+    // Logins saved before projects existed all belong to LoginScout.
+    `ALTER TABLE admin_shared_accounts ADD COLUMN project_id TEXT NOT NULL DEFAULT '${MAIN_PROJECT_ID}'`
   ]) {
     try {
       await env.DB.prepare(statement).run();
@@ -137,6 +147,10 @@ async function createAdminOpsTables(env) {
   } catch {
     // Older local tables may not have created_at until the ALTER above lands.
   }
+
+  // The ALTERs above ignore errors. Reading logins needs this column, so if it is missing
+  // throw: the schema version is not written and the next request tries again.
+  await env.DB.prepare('SELECT project_id FROM admin_shared_accounts LIMIT 1').first();
 }
 
 function fail(message, status = 400) {
@@ -499,15 +513,19 @@ function publicSharedAccount(row) {
     password: row.password || '',
     url: row.url || '',
     notes: row.notes || '',
+    projectId: row.project_id || MAIN_PROJECT_ID,
     updatedAt: row.updated_at || ''
   };
 }
 
 export async function listSharedAccounts(env) {
+  // A login whose project is gone shows under LoginScout rather than nowhere.
   const { results } = await env.DB.prepare(
-    `SELECT id, title, platform, category, username, email, password, url, notes, updated_at
-     FROM admin_shared_accounts
-     ORDER BY updated_at DESC`
+    `SELECT a.id, a.title, a.platform, a.category, a.username, a.email, a.password, a.url, a.notes, a.updated_at,
+            p.id AS project_id
+     FROM admin_shared_accounts a
+     LEFT JOIN admin_projects p ON p.id = a.project_id
+     ORDER BY a.updated_at DESC`
   ).all();
   return (results || []).map(publicSharedAccount);
 }
@@ -524,16 +542,20 @@ export async function saveSharedAccount(env, raw) {
   const url = String(account.url || '').trim();
   const notes = String(account.notes || '').trim();
   const updated = nowIso();
-  const existing = await env.DB.prepare('SELECT created_at FROM admin_shared_accounts WHERE id = ?')
+  const existing = await env.DB.prepare('SELECT created_at, project_id FROM admin_shared_accounts WHERE id = ?')
     .bind(id)
-    .first()
-    .catch(() => null);
+    .first();
   const created = String(existing?.created_at || '').trim() || updated;
+  // No project sent (a tab opened before projects existed): keep the one it is in.
+  const projectId = String(account.projectId || '').trim() || existing?.project_id || MAIN_PROJECT_ID;
+  if (account.projectId && !(await projectExists(env, projectId))) {
+    fail('That project no longer exists. Pick another one.', 404);
+  }
 
   await env.DB.prepare(
     `INSERT INTO admin_shared_accounts
-      (id, title, platform, category, username, email, password, url, notes, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      (id, title, platform, category, username, email, password, url, notes, created_at, updated_at, project_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET
       title = excluded.title,
       platform = excluded.platform,
@@ -543,13 +565,14 @@ export async function saveSharedAccount(env, raw) {
       password = excluded.password,
       url = excluded.url,
       notes = excluded.notes,
-      updated_at = excluded.updated_at`
+      updated_at = excluded.updated_at,
+      project_id = excluded.project_id`
   )
-    .bind(id, title, platform, category, username, email, password, url, notes, created, updated)
+    .bind(id, title, platform, category, username, email, password, url, notes, created, updated, projectId)
     .run();
 
   const row = await env.DB.prepare(
-    `SELECT id, title, platform, category, username, email, password, url, notes, updated_at
+    `SELECT id, title, platform, category, username, email, password, url, notes, updated_at, project_id
      FROM admin_shared_accounts WHERE id = ?`
   )
     .bind(id)

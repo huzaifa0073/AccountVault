@@ -57,7 +57,7 @@ test('shared account saves include created_at so D1 NOT NULL is satisfied', asyn
   );
   assert.match(
     source,
-    /INSERT INTO admin_shared_accounts[\s\S]*created_at[\s\S]*VALUES \(\?, \?, \?, \?, \?, \?, \?, \?, \?, \?, \?\)/
+    /INSERT INTO admin_shared_accounts[\s\S]*created_at[\s\S]*VALUES \(\?, \?, \?, \?, \?, \?, \?, \?, \?, \?, \?, \?\)/
   );
   assert.match(source, /ALTER TABLE admin_shared_accounts ADD COLUMN created_at/);
 });

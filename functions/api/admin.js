@@ -11,6 +11,7 @@ import { isSameSiteOrigin } from './account/delete.js';
 import { createMailboxKey, listMailboxKeys, revokeMailboxKey } from '../_shared/mailbox-keys.js';
 import { changeAdminLoginPassword, createAdminLogin, listAdminLogins, revokeAdminLogin } from '../_shared/admin-password.js';
 
+import { deleteProject, listProjects, saveProject } from '../_shared/admin-projects.js';
 import { growthReport, summarizeSignupSources } from '../_shared/signup-sources.js';
 import { ensureUserArchive, setUserArchive } from '../_shared/admin-user-list.js';
 import {
@@ -146,7 +147,9 @@ function adminReadCacheKey(action, body, email) {
 }
 
 function adminReadTtl(action) {
-  if (action === 'stats' || action === 'growth' || action === 'signupSources' || action === 'listSharedAccounts') return ADMIN_STATS_TTL_MS;
+  // Always fresh: a new project or login must show up right away, whichever isolate answers.
+  if (action === 'listSharedAccounts') return 0;
+  if (action === 'stats' || action === 'growth' || action === 'signupSources') return ADMIN_STATS_TTL_MS;
   if (action === 'supportUnread' || action === 'supportTickets' || action === 'supportTicket') return ADMIN_STATS_TTL_MS;
   return ADMIN_LIST_TTL_MS;
 }
@@ -193,7 +196,8 @@ async function computeAdminRead(env, admin, action, body) {
     return { ok: true, sent: await listPermanentSent(env, body.address, body.limit, body.offset) };
   }
   if (action === 'listSharedAccounts') {
-    return { ok: true, accounts: await listSharedAccounts(env) };
+    const [projects, accounts] = await Promise.all([listProjects(env), listSharedAccounts(env)]);
+    return { ok: true, projects, accounts };
   }
   if (action === 'numberCredits') {
     return {
@@ -602,7 +606,7 @@ export async function onRequestPost({ request, env }) {
           family: 'admin',
           action,
           ttlMs: adminReadTtl(action),
-          minIntervalMs: ADMIN_READ_MIN_INTERVAL_MS,
+          minIntervalMs: action === 'listSharedAccounts' ? 0 : ADMIN_READ_MIN_INTERVAL_MS,
           maxPerMinute: ADMIN_D1_READS_PER_MINUTE
         },
         async () => {
@@ -739,6 +743,18 @@ export async function onRequestPost({ request, env }) {
 
     if (action === 'deleteSharedAccount') {
       const deleted = await deleteSharedAccount(env, body.id);
+      bust('admin:shared');
+      return json({ ok: true, ...deleted });
+    }
+
+    if (action === 'saveProject') {
+      const project = await saveProject(env, body.project);
+      bust('admin:shared');
+      return json({ ok: true, project });
+    }
+
+    if (action === 'deleteProject') {
+      const deleted = await deleteProject(env, body.id);
       bust('admin:shared');
       return json({ ok: true, ...deleted });
     }
