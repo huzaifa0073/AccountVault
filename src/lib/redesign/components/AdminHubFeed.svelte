@@ -35,12 +35,17 @@
   $: emergencies = events.filter((event) => event.level === 'emergency' && !event.read);
   /** Emergencies are only ever cleared one by one. */
   $: unreadIds = events.filter((event) => !event.read && event.level !== 'emergency').map((event) => event.id);
-  $: if (open) error = '';
+  $: clearError(open);
 
   const projectName = (id, list) => list.find((item) => item.id === id)?.name || 'Deleted project';
 
   function when(value) {
     return new Date(value).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  }
+
+  /** An error belongs to what is on screen: opening or closing the feed clears it. */
+  function clearError(_open) {
+    error = '';
   }
 
   async function run(task, id = '') {
@@ -87,7 +92,7 @@
     {#if emergencies.length > BANNERS}
       <button type="button" class="action more" on:click={() => (open = true)}>See {emergencies.length - BANNERS} more</button>
     {/if}
-    {#if error && !open}<p class="meta">{error}</p>{/if}
+    {#if error && !open && emergencies.some((event) => event.id === errorAt)}<p class="meta">{error}</p>{/if}
   </section>
 {/if}
 

@@ -16,18 +16,20 @@
   let failed = { projectId: '', text: '' };
   let name = '';
   /** A new key, kept only until it is dismissed. Shown only under its own project.
-   * @type {null | { key: string, name: string, projectId: string, projectName: string }} */
+   * @type {null | { id: string, key: string, name: string, projectId: string, projectName: string }} */
   let created = null;
   let copied = '';
   let hideTimer = 0;
   let confirming = '';
 
   $: keys = allKeys.filter((key) => key.projectId === project.id);
-  $: shown = created?.projectId === project.id ? created : null;
+  /** Gone once the key is revoked or its project deleted. */
+  $: shown = created && keys.some((key) => key.id === created.id) ? created : null;
   $: error = failed.projectId === project.id ? failed.text : '';
 
   function hideCreated() {
     created = null;
+    fail('', '');
     copied = '';
     clearTimeout(hideTimer);
   }
@@ -58,7 +60,7 @@
     hideCreated();
     const data = await call(target.id, 'createProjectKey', { projectId: target.id, name });
     if (!data) return;
-    created = { key: data.key, name: data.apiKey.name, projectId: target.id, projectName: target.name };
+    created = { id: data.apiKey.id, key: data.key, name: data.apiKey.name, projectId: target.id, projectName: target.name };
     hideTimer = window.setTimeout(hideCreated, 10 * 60 * 1000);
     name = '';
   }
@@ -105,6 +107,7 @@ Rules:
     try {
       await navigator.clipboard.writeText(text);
       copied = which;
+      fail('', '');
       setTimeout(() => {
         if (copied === which) copied = '';
       }, 1600);

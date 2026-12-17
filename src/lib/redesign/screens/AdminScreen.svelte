@@ -165,7 +165,7 @@
   /** How many of the newest events to ask for. "Show older" raises it until the feed is closed. */
   let feedLimit = FEED_PAGE;
   let hubOlder = false;
-  $: if (!feedOpen) feedLimit = FEED_PAGE;
+  $: onFeedToggle(feedOpen);
   /** Agent keys of every project, without the secret. Empty for emergency logins.
    * @type {any[]} */
   let projectKeys = [];
@@ -524,8 +524,7 @@
       await accounts;
     } catch (err) {
       error = err?.message || 'Could not load users.';
-      if (err?.status === 401) phase = 'need_auth';
-      if (err?.status === 403) phase = 'forbidden';
+      await onAccessEnded(err);
     } finally {
       busy = false;
     }
@@ -1005,14 +1004,31 @@
     if (url.href !== window.location.href) window.history.replaceState(window.history.state, '', url.pathname + url.search);
   }
 
+  /** Shows what an action did at once; the reload after it only confirms it. */
+  function updateEvents(ids, change) {
+    for (const event of hubEvents) {
+      if (ids.includes(event.id) && !event.read) hubUnread[event.projectId] = Math.max(0, (hubUnread[event.projectId] || 0) - 1);
+    }
+    hubUnread = hubUnread;
+    hubEvents = hubEvents.map((event) => (ids.includes(event.id) ? { ...event, ...change, read: true } : event));
+  }
+
   async function markHubRead(ids) {
     await adminApi('markHubEventsRead', { ids });
-    await loadSharedAccounts();
+    updateEvents(ids, {});
+    await loadSharedAccounts().catch(() => {});
+  }
+
+  function onFeedToggle(isOpen) {
+    if (isOpen || feedLimit === FEED_PAGE) return;
+    feedLimit = FEED_PAGE;
+    loadSharedAccounts().catch(() => {});
   }
 
   async function showOlderEvents() {
     const before = feedLimit;
-    feedLimit += FEED_PAGE;
+    // More than is listed now, so there is always something new to show.
+    feedLimit = hubEvents.length + FEED_PAGE;
     try {
       await loadSharedAccounts();
     } catch (err) {
@@ -1029,7 +1045,10 @@
 
   async function undoHubEvent(id) {
     await adminApi('undoHubEvent', { id });
-    await loadSharedAccounts();
+    updateEvents([id], { undone: true, canUndo: false });
+    await loadSharedAccounts().catch(() => {
+      throw new Error('Undone. The login on the page is still the old one: reload the page to see the change.');
+    });
   }
 
   async function saveProject(input) {
@@ -1068,6 +1087,12 @@
     resetEditor();
     accountsError = '';
     editorOpen = true;
+  }
+
+  /** What was typed stays for the next "Add login", but its error makes no sense without the form. */
+  function cancelEditor() {
+    editorOpen = false;
+    accountsError = '';
   }
 
   function focusSharedEditor(node) {
@@ -1168,10 +1193,19 @@
     accountsError = 'An agent or another admin changed this login while you were editing. Its card now shows their version. Save again to replace it with yours.';
   }
 
+  /** The editor's own Delete button. */
   async function removeAccount(id) {
-    if (!id) return;
-    editorBusy = true;
     accountsError = '';
+    try {
+      await deleteLogin(id);
+    } catch (err) {
+      accountsError = err?.message || 'Could not delete account.';
+    }
+  }
+
+  /** Throws with a message to show. */
+  async function deleteLogin(id) {
+    editorBusy = true;
     accountsNotice = '';
     try {
       await adminApi('deleteSharedAccount', { id });
@@ -1183,8 +1217,6 @@
       accountsNotice = 'Login deleted.';
       sharedAccounts = sharedAccounts.filter((account) => account.id !== id);
       await loadSharedAccounts().catch(() => {});
-    } catch (err) {
-      accountsError = err?.message || 'Could not delete account.';
     } finally {
       editorBusy = false;
     }
@@ -1422,6 +1454,16 @@
     phase = 'need_auth';
   }
 
+  /**
+   * Signed out or switched account elsewhere: show that instead of an old page with "nothing new".
+   * A login or email being written keeps the page; saving or sending it explains the problem.
+   */
+  async function onAccessEnded(err) {
+    if ((err?.status !== 401 && err?.status !== 403) || phase !== 'ready' || editorOpen || composeOpen) return;
+    clearAdmin();
+    await bootstrap();
+  }
+
   /** Nothing from the hub, passwords least of all, stays in memory once access has ended. */
   function clearAdmin() {
     adminEmail = '';
@@ -1440,6 +1482,11 @@
     projects = [MAIN_PROJECT];
     resetEditor();
     editorOpen = false;
+    composeOpen = false;
+    composeInitial = null;
+    createMailboxOpen = false;
+    deleteMailboxAddress = '';
+    appearanceAddress = '';
     permanentMailboxes = [];
     inboxRequest += 1;
     inboxLoading = false;
@@ -1468,14 +1515,7 @@
         try {
           await loadSharedAccounts();
         } catch (err) {
-          // Signed out elsewhere: say so instead of showing an old page with "nothing new".
-          // An open editor is left alone; saving it explains the problem.
-          if ((err?.status === 401 || err?.status === 403) && phase === 'ready' && !editorOpen) {
-            const email = adminEmail;
-            clearAdmin();
-            if (err.status === 403) adminEmail = email;
-            phase = err.status === 403 ? 'forbidden' : 'need_auth';
-          }
+          await onAccessEnded(err);
           throw err;
         }
       },
@@ -1737,7 +1777,7 @@
               <Button type="submit" disabled={editorBusy}>
                 {editorBusy ? 'Saving…' : editingId ? 'Update login' : 'Save login'}
               </Button>
-              <Button variant="secondary" disabled={editorBusy} on:click={() => (editorOpen = false)}>Cancel</Button>
+              <Button variant="secondary" disabled={editorBusy} on:click={cancelEditor}>Cancel</Button>
               {#if editingId}
                 {#if confirmDeleteId === editingId}
                   <Button variant="danger" disabled={editorBusy} on:click={() => removeAccount(editingId)}>
@@ -1762,7 +1802,7 @@
                 editDisabled={editorBusy}
                 deleteDisabled={editorBusy}
                 on:edit={() => openEditAccount(account)}
-                on:delete={() => removeAccount(account.id)}
+                onDelete={() => deleteLogin(account.id)}
               />
             {/each}
           </div>

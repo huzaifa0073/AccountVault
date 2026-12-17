@@ -47,7 +47,12 @@ function publicEvent(row) {
  */
 export async function listHubEvents(env, { limit } = {}) {
   const take = Math.min(Math.max(Math.trunc(Number(limit)) || FEED_PAGE, FEED_PAGE), FEED_MAX);
-  const [feed, unread, older] = await Promise.all([
+  // Agents' requests tidy up too, but a quiet hub must not keep old passwords either.
+  const expired = await env.DB.prepare("SELECT 1 AS found FROM admin_hub_events WHERE created_at < ? AND (read_at IS NOT NULL OR snapshot <> '') LIMIT 1")
+    .bind(keepSince())
+    .first();
+  if (expired) await env.DB.batch(pruneStatements(env));
+  const [feed, unread, total] = await Promise.all([
     env.DB.prepare(
       `SELECT id, project_id, agent, kind, level, title, body, url, created_at, read_at, undone_at,
               (snapshot <> '' AND undone_at IS NULL) AS can_undo
@@ -60,18 +65,21 @@ export async function listHubEvents(env, { limit } = {}) {
       .bind(take, UNREAD_MAX)
       .all(),
     env.DB.prepare('SELECT project_id, COUNT(*) AS count FROM admin_hub_events WHERE read_at IS NULL GROUP BY project_id').all(),
-    env.DB.prepare('SELECT 1 AS found FROM admin_hub_events ORDER BY created_at DESC LIMIT 1 OFFSET ?').bind(take).first()
+    env.DB.prepare('SELECT COUNT(*) AS count FROM admin_hub_events').first()
   ]);
+  const events = (feed.results || []).map(publicEvent);
   return {
-    events: (feed.results || []).map(publicEvent),
-    older: Boolean(older) && take < FEED_MAX,
+    events,
+    older: Number(total?.count || 0) > events.length && take < FEED_MAX,
     unread: Object.fromEntries((unread.results || []).map((row) => [row.project_id, Number(row.count)]))
   };
 }
 
+const keepSince = (now = Date.now()) => new Date(now - EVENT_KEEP_DAYS * 24 * HOUR_MS).toISOString();
+
 /** After 90 days a read event goes. One nobody has read stays listed, without its copy of the login. */
 function pruneStatements(env, now = Date.now()) {
-  const cutoff = new Date(now - EVENT_KEEP_DAYS * 24 * HOUR_MS).toISOString();
+  const cutoff = keepSince(now);
   return [
     env.DB.prepare('DELETE FROM admin_hub_events WHERE created_at < ? AND read_at IS NOT NULL').bind(cutoff),
     env.DB.prepare("UPDATE admin_hub_events SET snapshot = '' WHERE created_at < ? AND snapshot <> ''").bind(cutoff)

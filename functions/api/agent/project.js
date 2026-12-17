@@ -81,8 +81,8 @@ function readFields(body) {
 
 const handle = (account) => account.username || account.email || account.title;
 const plain = (value) => String(value || '').toLowerCase().replace(/^@+/, '');
-/** `plain` in SQL. */
-const plainSql = (column) => `lower(ltrim(${column}, '@'))`;
+/** `same` in SQL, given the plain and the exact value. SQLite only lowercases A to Z, hence the exact one. */
+const sameSql = (column) => `(lower(ltrim(${column}, '@')) = ? OR ${column} = ?)`;
 const same = (a, b) => Boolean(plain(a)) && plain(a) === plain(b);
 
 async function ownAccount(env, key, id) {
@@ -117,9 +117,9 @@ async function addAccount(env, key, body) {
         // The same checks inside the write, for two requests at once.
         only: {
           sql: `NOT EXISTS (SELECT 1 FROM admin_shared_accounts
-                             WHERE project_id = ? AND ${plainSql('platform')} = ? AND ${plainSql(by)} = ?)
+                             WHERE project_id = ? AND ${sameSql('platform')} AND ${sameSql(by)})
                 AND (SELECT COUNT(*) FROM admin_shared_accounts WHERE project_id = ?) < ?`,
-          args: [key.project.id, plain(fields.platform), plain(fields[by]), key.project.id, LOGINS_PER_PROJECT]
+          args: [key.project.id, plain(fields.platform), fields.platform, plain(fields[by]), fields[by], key.project.id, LOGINS_PER_PROJECT]
         },
         after: (saved) =>
           accountEventStatements(env, key, {

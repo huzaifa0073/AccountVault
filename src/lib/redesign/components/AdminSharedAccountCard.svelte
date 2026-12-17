@@ -17,6 +17,8 @@
   export let account = {};
   /** @type {(value: string, label: string) => Promise<boolean | void> | boolean | void} */
   export let onCopy = () => {};
+  /** @type {() => Promise<void>} Throws with a message to show. */
+  export let onDelete = async () => {};
   export let editDisabled = false;
   export let deleteDisabled = false;
 
@@ -27,6 +29,7 @@
   let copyTimer;
   let copyError = '';
   let confirming = false;
+  let deleteError = '';
   let copyRequest = 0;
 
   $: brand = brandForPlatform(account.platform);
@@ -49,6 +52,20 @@
     const text = String(value || '');
     if (!text) return '';
     return '•'.repeat(Math.min(12, Math.max(8, text.length)));
+  }
+
+  function askDelete() {
+    confirming = !confirming;
+    deleteError = '';
+  }
+
+  async function remove() {
+    deleteError = '';
+    try {
+      await onDelete();
+    } catch (err) {
+      deleteError = err?.message || 'Could not delete this login. Try again.';
+    }
   }
 
   async function copyValue(key, value, label) {
@@ -113,7 +130,7 @@
       <IconButton label={`Edit ${title}`} size="sm" disabled={editDisabled} on:click={() => dispatch('edit')}>
         <IconPencil size={15} stroke={1.7} />
       </IconButton>
-      <IconButton label={`Remove ${title}`} size="sm" disabled={deleteDisabled} on:click={() => (confirming = !confirming)}>
+      <IconButton label={`Remove ${title}`} size="sm" disabled={deleteDisabled} on:click={askDelete}>
         <IconTrash size={15} stroke={1.7} />
       </IconButton>
     </div>
@@ -124,8 +141,9 @@
       <p>Delete {title} for every admin? This can't be undone.</p>
       <div>
         <button type="button" on:click={() => (confirming = false)}>Keep it</button>
-        <button type="button" class="is-danger" disabled={deleteDisabled} on:click={() => dispatch('delete')}>Delete login</button>
+        <button type="button" class="is-danger" disabled={deleteDisabled} on:click={remove}>Delete login</button>
       </div>
+      {#if deleteError}<p class="text-danger">{deleteError}</p>{/if}
     </div>
   {/if}
 

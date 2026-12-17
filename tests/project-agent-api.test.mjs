@@ -275,6 +275,8 @@ test('two requests at the same moment never save a login twice or record a chang
   assert.equal(state.accounts.length, 1);
   assert.equal(state.events.length, 1);
 
+  assert.deepEqual(await together(add('Élan'), add('Élan')), [200, 409], 'any alphabet');
+
   // The same millisecond too: only the change that was saved is listed.
   const { id } = state.accounts[0];
   const toISOString = Date.prototype.toISOString;
@@ -313,6 +315,23 @@ test('a busy agent cannot push another project out of the feed', async () => {
   assert.equal(all.older, false);
 });
 
+test('"Show older" is only offered when there is something older to show', async () => {
+  const { env, admin, newKey, hub } = await setup();
+  await newKey('readsurah');
+  const insert = env.DB.raw.prepare("INSERT INTO admin_hub_events (id, project_id, kind, title, created_at, read_at) VALUES (?, 'readsurah', 'alert', 't', ?, ?)");
+  const at = (i) => new Date(Date.now() - i * 1000).toISOString();
+  for (let i = 0; i < FEED_PAGE + 8; i += 1) insert.run(`e${i}`, at(i), null);
+  let state = await hub();
+  assert.equal(state.events.length, FEED_PAGE + 8);
+  assert.equal(state.older, false, 'all are listed already');
+  insert.run('read-one', at(500), at(0));
+  state = await hub();
+  assert.equal(state.older, true);
+  const more = (await admin('listSharedAccounts', { events: state.events.length + FEED_PAGE })).body;
+  assert.equal(more.events.length, FEED_PAGE + 9);
+  assert.equal(more.older, false);
+});
+
 test('every login of a mass deletion can be restored', async () => {
   const { admin, newKey, agent, hub } = await setup();
   const bot = agent(await newKey('readsurah'));
@@ -326,7 +345,7 @@ test('every login of a mass deletion can be restored', async () => {
 });
 
 test('old copies of passwords are removed even if nobody sends an alert', async () => {
-  const { env, newKey, agent } = await setup();
+  const { env, admin, newKey, agent, hub } = await setup();
   const bot = agent(await newKey('readsurah'));
   const { id } = (await bot.post('addAccount', { platform: 'X', username: 'u', password: 'ancient' })).body.account;
   await bot.post('updateAccount', { id, password: 'newer' });
@@ -336,6 +355,13 @@ test('old copies of passwords are removed even if nobody sends an alert', async 
   const left = env.DB.raw.prepare('SELECT title, snapshot FROM admin_hub_events ORDER BY rowid').all();
   assert.deepEqual(left.map((row) => row.title), ['Changed password on X login u', 'Changed notes on X login u'], 'read ones go, an unread one stays listed');
   assert.ok(!JSON.stringify(left).includes('ancient'));
+
+  // Also when no agent does anything any more and an admin only looks.
+  await bot.post('updateAccount', { id, password: 'newest' });
+  await admin('revokeProjectKey', { id: (await hub()).keys[0].id });
+  env.DB.raw.prepare('UPDATE admin_hub_events SET created_at = ?').run(old);
+  assert.ok((await hub()).events.every((event) => !event.canUndo));
+  assert.ok(!JSON.stringify(env.DB.raw.prepare('SELECT snapshot FROM admin_hub_events').all()).includes('newer'));
 });
 
 test('deleting a project asks first when deleted logins could still be restored', async () => {
