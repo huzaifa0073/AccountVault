@@ -8,6 +8,7 @@ import {
 } from '../_shared/admin.js';
 import { deleteAccount } from '../_shared/account-deletion.js';
 import { isSameSiteOrigin } from './account/delete.js';
+import { createMailboxKey, listMailboxKeys, revokeMailboxKey } from '../_shared/mailbox-keys.js';
 import { changeAdminLoginPassword, createAdminLogin, listAdminLogins, revokeAdminLogin } from '../_shared/admin-password.js';
 
 import { growthReport, summarizeSignupSources } from '../_shared/signup-sources.js';
@@ -75,6 +76,7 @@ import {
 } from '../_shared/support.js';
 
 const ADMIN_LOGIN_ACTIONS = new Set(['listAdminLogins', 'createAdminLogin', 'changeAdminPassword', 'revokeAdminLogin']);
+const MAILBOX_KEY_ACTIONS = new Set(['listMailboxKeys', 'createMailboxKey', 'revokeMailboxKey']);
 
 /** Support desk actions. Returns null for non-support actions. */
 async function handleSupportAction(env, admin, action, body) {
@@ -536,6 +538,26 @@ export async function onRequestPost({ request, env }) {
 
   function bust(...prefixes) {
     for (const prefix of prefixes) memoryDelete(prefix, env);
+  }
+
+  // Read-only mailbox API keys for other AI apps. Never cached; Google admins only, so a
+  // handed-off emergency login can't mint long-lived access.
+  if (MAILBOX_KEY_ACTIONS.has(action)) {
+    if (!canManageAdminLogins(admin)) {
+      return json({ error: 'Only an admin signed in with Google can manage mailbox API keys.', code: 'admin_forbidden' }, 403);
+    }
+    const noStore = { 'cache-control': 'no-store' };
+    try {
+      if (action === 'createMailboxKey') {
+        const created = await createMailboxKey(env, admin, { address: body.address, name: body.name, access: body.access || 'read' });
+        return json({ ok: true, ...created, keys: await listMailboxKeys(env) }, 200, noStore);
+      }
+      if (action === 'revokeMailboxKey') await revokeMailboxKey(env, body.id);
+      return json({ ok: true, keys: await listMailboxKeys(env) }, 200, noStore);
+    } catch (error) {
+      if (!error?.status) console.error('mailbox key action failed', error);
+      return json({ error: error?.status ? error.message : 'Could not update mailbox API keys.', code: error?.code }, error?.status || 500, noStore);
+    }
   }
 
   // Emergency email + password logins. Never cached; Google admins only.

@@ -19,6 +19,7 @@
   import AdminSupportSummary from '../components/support/AdminSupportSummary.svelte';
   import AdminPasswordSignIn from '../components/AdminPasswordSignIn.svelte';
   import AdminEmergencyLogins from '../components/AdminEmergencyLogins.svelte';
+  import AdminMailboxApiKeys from '../components/AdminMailboxApiKeys.svelte';
   import AdminGrowth from '../components/AdminGrowth.svelte';
   import ThemeToggle from '../components/ThemeToggle.svelte';
   import { getRedesignTheme } from '../theme.js';
@@ -1461,6 +1462,10 @@
         on:markRead={(event) => markRead(event.detail)}
         on:copy={(event) => copyText(event.detail?.value, event.detail?.label)}
       />
+
+      {#if !adminDelegated}
+        <AdminMailboxApiKeys mailboxes={permanentMailboxes} />
+      {/if}
 
       <TempMailComposeModal
         bind:open={composeOpen}
