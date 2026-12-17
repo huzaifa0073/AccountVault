@@ -27,7 +27,8 @@
   export let onselect = () => {};
   /** @type {(project: { id?: string, name: string, url: string }) => Promise<void>} Throws with a message to show. */
   export let onsave = async () => {};
-  /** @type {(id: string) => Promise<void>} Throws with a message to show. */
+  /** @type {(id: string, discardDeleted: boolean) => Promise<void>} Throws with a message to show.
+   * Code 'restorable': an agent deleted logins here that could still be restored. */
   export let ondelete = async () => {};
 
   let open = false;
@@ -37,6 +38,8 @@
   let busy = false;
   let error = '';
   let confirming = false;
+  /** The admin was told deleted logins go too, and can now confirm that. */
+  let discard = false;
 
   $: unreadTotal = Object.values(unread).reduce((sum, count) => sum + count, 0);
   $: loginCount = editing ? counts[editing.id] || 0 : 0;
@@ -47,6 +50,7 @@
     url = project?.url || '';
     error = '';
     confirming = false;
+    discard = false;
     open = true;
   }
 
@@ -67,13 +71,14 @@
       open = false;
     } catch (err) {
       error = err?.message || fallback;
+      if (err?.code === 'restorable') discard = true;
     } finally {
       busy = false;
     }
   }
 
   const save = () => run(() => onsave({ id: editing?.id, name, url }), 'Could not save the project.');
-  const remove = () => run(() => ondelete(editing.id), 'Could not delete the project.');
+  const remove = () => run(() => ondelete(editing.id, discard), 'Could not delete the project.');
 
   function focusFirst(node) {
     void tick().then(() => node.querySelector('input')?.focus());
@@ -152,7 +157,7 @@
           <div class="flex flex-wrap items-center gap-2">
             <p class="mr-auto text-[13px] text-ink">Delete {editing.name}, its agent keys and its notifications? This can't be undone.</p>
             <Button size="sm" variant="secondary" disabled={busy} on:click={() => (confirming = false)}>Keep it</Button>
-            <Button size="sm" variant="danger" disabled={busy} on:click={remove}>Delete project</Button>
+            <Button size="sm" variant="danger" disabled={busy} on:click={remove}>{discard ? 'Delete it all' : 'Delete project'}</Button>
           </div>
         {:else}
           <Button size="sm" variant="ghost" disabled={busy} on:click={() => (confirming = true)}>Delete project</Button>

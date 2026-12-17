@@ -26,6 +26,7 @@
   let copiedKey = '';
   let copyTimer;
   let copyError = '';
+  let confirming = false;
   let copyRequest = 0;
 
   $: brand = brandForPlatform(account.platform);
@@ -112,11 +113,21 @@
       <IconButton label={`Edit ${title}`} size="sm" disabled={editDisabled} on:click={() => dispatch('edit')}>
         <IconPencil size={15} stroke={1.7} />
       </IconButton>
-      <IconButton label={`Remove ${title}`} size="sm" disabled={deleteDisabled} on:click={() => dispatch('delete')}>
+      <IconButton label={`Remove ${title}`} size="sm" disabled={deleteDisabled} on:click={() => (confirming = !confirming)}>
         <IconTrash size={15} stroke={1.7} />
       </IconButton>
     </div>
   </div>
+
+  {#if confirming}
+    <div class="shared-confirm" role="alert">
+      <p>Delete {title} for every admin? This can't be undone.</p>
+      <div>
+        <button type="button" on:click={() => (confirming = false)}>Keep it</button>
+        <button type="button" class="is-danger" disabled={deleteDisabled} on:click={() => dispatch('delete')}>Delete login</button>
+      </div>
+    </div>
+  {/if}
 
   <div class="shared-fields">
     {#each credentials as field (field.key)}
@@ -193,6 +204,49 @@
   .shared-card:hover {
     border-color: color-mix(in oklab, var(--color-line) 70%, var(--color-ink));
     background: color-mix(in oklab, var(--color-paper) 88%, var(--color-paper-2));
+  }
+
+  .shared-confirm {
+    display: grid;
+    gap: 8px;
+    padding: 10px 12px;
+    border: 1px solid color-mix(in oklab, var(--color-danger) 45%, var(--color-line));
+    border-radius: 12px;
+    font-size: 12px;
+    color: var(--color-ink);
+    overflow-wrap: anywhere;
+  }
+
+  .shared-confirm div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .shared-confirm button {
+    height: 36px;
+    padding: 0 12px;
+    border: 1px solid var(--color-line);
+    border-radius: 10px;
+    font-weight: 600;
+  }
+
+  .shared-confirm button:hover {
+    background: var(--color-paper-3);
+  }
+
+  .shared-confirm button:disabled {
+    opacity: 0.5;
+    pointer-events: none;
+  }
+
+  .shared-confirm button:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  .shared-confirm .is-danger {
+    color: var(--color-danger);
   }
 
   .shared-card-top {

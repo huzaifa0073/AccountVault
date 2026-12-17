@@ -5,14 +5,20 @@
 
   /**
    * What agents sent or changed, across every project.
-   * @type {{ id: string, projectId: string, agent: string, kind: 'alert' | 'account', level: 'info' | 'warning' | 'emergency',
+   * @type {{ id: string, projectId: string, agent: string, kind: 'alert' | 'added' | 'changed' | 'deleted', level: 'info' | 'warning' | 'emergency',
    *   title: string, message: string, url: string, createdAt: string, read: boolean, undone: boolean, canUndo: boolean }[]}
    */
   export let events = [];
   /** @type {{ id: string, name: string }[]} */
   export let projects = [];
   export let open = false;
-  /** @type {(target: { ids?: string[], before?: string }) => Promise<void>} */
+  /** There are older events than the ones listed. */
+  export let older = false;
+  /** Switching projects is off while a login is being saved. */
+  export let locked = false;
+  /** @type {() => Promise<void>} */
+  export let onolder = async () => {};
+  /** @type {(ids: string[]) => Promise<void>} */
   export let onread = async () => {};
   /** @type {(id: string) => Promise<void>} */
   export let onundo = async () => {};
@@ -20,11 +26,15 @@
   export let onproject = () => {};
 
   const BANNERS = 3;
+  const LEVEL_LABEL = { emergency: 'Emergency: ', warning: 'Warning: ' };
   let busy = false;
   let error = '';
+  /** The event the error is about, so it shows next to the button that was pressed. */
+  let errorAt = '';
 
   $: emergencies = events.filter((event) => event.level === 'emergency' && !event.read);
-  $: hasUnread = events.some((event) => !event.read && event.level !== 'emergency');
+  /** Emergencies are only ever cleared one by one. */
+  $: unreadIds = events.filter((event) => !event.read && event.level !== 'emergency').map((event) => event.id);
   $: if (open) error = '';
 
   const projectName = (id, list) => list.find((item) => item.id === id)?.name || 'Deleted project';
@@ -33,10 +43,11 @@
     return new Date(value).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   }
 
-  async function run(task) {
+  async function run(task, id = '') {
     if (busy) return;
     busy = true;
     error = '';
+    errorAt = id;
     try {
       await task();
     } catch (err) {
@@ -46,9 +57,10 @@
     }
   }
 
-  const markRead = (id) => run(() => onread({ ids: [id] }));
-  const markAll = () => run(() => onread({ before: events.reduce((latest, event) => (event.createdAt > latest ? event.createdAt : latest), '') }));
-  const undo = (id) => run(() => onundo(id));
+  const markRead = (id) => run(() => onread([id]), id);
+  const markAll = () => run(() => onread(unreadIds));
+  const undo = (id) => run(() => onundo(id), id);
+  const showOlder = () => run(onolder, 'older');
 
   function goTo(projectId) {
     open = false;
@@ -80,9 +92,9 @@
 {/if}
 
 <Modal {open} title="Notifications" subtitle="Alerts and account changes from your agents, in every project." width="max-w-2xl" on:close={() => (open = false)}>
-  {#if error}<p class="mb-3 text-[13px] text-danger" role="alert">{error}</p>{/if}
+  {#if error && !errorAt}<p class="mb-3 text-[13px] text-danger" role="alert">{error}</p>{/if}
   {#if events.length}
-    {#if hasUnread}
+    {#if unreadIds.length}
       <div class="mb-2 flex justify-end">
         <Button size="sm" variant="secondary" disabled={busy} on:click={markAll}>Mark all read</Button>
       </div>
@@ -91,7 +103,7 @@
       {#each events as event (event.id)}
         <li class:unread={!event.read} class:is-emergency={event.level === 'emergency'} class:is-warning={event.level === 'warning'}>
           <span class="icon" aria-hidden="true">
-            {#if event.kind === 'account'}
+            {#if event.kind !== 'alert'}
               <IconKey size={16} stroke={1.7} />
             {:else if event.level === 'info'}
               <IconInfoCircle size={16} stroke={1.7} />
@@ -102,11 +114,11 @@
           <div class="text">
             <p class="title">
               {#if !event.read}<span class="sr-only">Unread.</span>{/if}
-              {#if event.level === 'emergency'}Emergency: {:else if event.level === 'warning'}Warning: {/if}{event.title}
+              {LEVEL_LABEL[event.level] || ''}{event.title}
             </p>
             {#if event.message}<p class="message">{event.message}</p>{/if}
             <p class="meta">
-              <button type="button" class="project" on:click={() => goTo(event.projectId)}>{projectName(event.projectId, projects)}</button>
+              <button type="button" class="project" disabled={locked} on:click={() => goTo(event.projectId)}>{projectName(event.projectId, projects)}</button>
               · {event.agent} · {when(event.createdAt)}{event.undone ? ' · Undone' : ''}
             </p>
           </div>
@@ -115,8 +127,15 @@
             {#if event.canUndo}<button type="button" class="action" disabled={busy} aria-label={`Undo: ${event.title}`} on:click={() => undo(event.id)}>Undo</button>{/if}
             {#if !event.read}<button type="button" class="action" disabled={busy} aria-label={`Mark read: ${event.title}`} on:click={() => markRead(event.id)}>Mark read</button>{/if}
           </div>
+          {#if error && errorAt === event.id}<p class="row-error" role="alert">{error}</p>{/if}
         </li>
       {/each}
+      {#if older}
+        <li class="older">
+          <button type="button" class="action" disabled={busy} on:click={showOlder}>Show older</button>
+          {#if error && errorAt === 'older'}<p class="row-error" role="alert">{error}</p>{/if}
+        </li>
+      {/if}
     </ul>
   {:else}
     <div class="empty">
@@ -157,6 +176,9 @@
   .is-warning .icon { color: var(--color-warn, #d97706); }
   .project { color: var(--color-ink); font-weight: 600; }
   .project:hover { text-decoration: underline; }
+  .project:disabled { pointer-events: none; }
+  .row-error { flex: 1 0 100%; font-size: 13px; color: var(--color-danger); }
+  .feed .older { justify-content: center; }
   .empty { display: grid; justify-items: center; gap: 8px; padding: 28px 12px; text-align: center; font-size: 13px; color: var(--color-mute); }
 
   @media (max-width: 639px) {

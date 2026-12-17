@@ -1,17 +1,19 @@
 <script>
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy } from 'svelte';
   import Button from './Button.svelte';
   import { adminSupportApi } from '$lib/support-client.js';
   import { IconCheck, IconCopy, IconKey, IconTrash } from '../icons.js';
 
   /** @type {{ id: string, name: string }} The project on screen: its keys are the ones listed. */
   export let project;
+  /** @type {any[]} Every project's keys. */
+  export let allKeys = [];
+  /** @type {(keys: any[]) => void} The list after creating or revoking a key. */
+  export let onkeys = () => {};
 
-  /** @type {any[]} */
-  let allKeys = [];
-  let loaded = false;
   let busy = false;
-  let error = '';
+  /** Shown only under the project it is about. */
+  let failed = { projectId: '', text: '' };
   let name = '';
   /** A new key, kept only until it is dismissed. Shown only under its own project.
    * @type {null | { key: string, name: string, projectId: string, projectName: string }} */
@@ -22,12 +24,7 @@
 
   $: keys = allKeys.filter((key) => key.projectId === project.id);
   $: shown = created?.projectId === project.id ? created : null;
-  $: onProjectChange(project.id);
-
-  function onProjectChange(_id) {
-    error = '';
-    confirming = '';
-  }
+  $: error = failed.projectId === project.id ? failed.text : '';
 
   function hideCreated() {
     created = null;
@@ -36,18 +33,20 @@
   }
 
   onDestroy(() => clearTimeout(hideTimer));
-  onMount(() => void call('listProjectKeys'));
 
-  async function call(action, payload = {}) {
+  function fail(projectId, text) {
+    failed = { projectId, text };
+  }
+
+  async function call(projectId, action, payload) {
     busy = true;
-    error = '';
+    fail('', '');
     try {
       const data = await adminSupportApi(action, payload);
-      allKeys = data.keys || [];
-      loaded = true;
+      onkeys(data.keys || []);
       return data;
     } catch (err) {
-      error = err?.message || 'Something went wrong. Try again.';
+      fail(projectId, err?.message || 'Something went wrong. Try again.');
       return null;
     } finally {
       busy = false;
@@ -57,7 +56,7 @@
   async function create() {
     const target = project;
     hideCreated();
-    const data = await call('createProjectKey', { projectId: target.id, name });
+    const data = await call(target.id, 'createProjectKey', { projectId: target.id, name });
     if (!data) return;
     created = { key: data.key, name: data.apiKey.name, projectId: target.id, projectName: target.name };
     hideTimer = window.setTimeout(hideCreated, 10 * 60 * 1000);
@@ -66,7 +65,7 @@
 
   async function revoke(key) {
     confirming = '';
-    await call('revokeProjectKey', { id: key.id });
+    await call(key.projectId, 'revokeProjectKey', { id: key.id });
   }
 
   function when(value) {
@@ -110,7 +109,7 @@ Rules:
         if (copied === which) copied = '';
       }, 1600);
     } catch {
-      error = 'Could not copy. Select the text and copy it by hand.';
+      fail(project.id, 'Could not copy. Select the text and copy it by hand.');
     }
   }
 </script>
@@ -152,20 +151,20 @@ Rules:
   {/if}
 
   {#if error}
-    <p class="error" role="alert">
-      {error}
-      {#if !loaded}<button type="button" class="copy" on:click={() => call('listProjectKeys')}>Try again</button>{/if}
-    </p>
+    <p class="error" role="alert">{error}</p>
   {/if}
 
-  {#if loaded && !keys.length}
+  {#if !keys.length}
     <p class="empty">No agent keys for {project.name} yet.</p>
-  {:else if keys.length}
+  {:else}
     <ul class="list">
       {#each keys as key (key.id)}
         <li>
           <div class="who"><strong>{key.name}</strong><code>{key.hint}</code></div>
-          <p class="meta">Created {when(key.createdAt)} · Last used {when(key.lastUsedAt)}</p>
+          <p class="meta">
+            Created {when(key.createdAt)} · Last used {when(key.lastUsedAt)}
+            {#if !key.works}<span class="stopped">Not working: {key.createdBy || 'the person who made it'} is no longer an admin.</span>{/if}
+          </p>
           {#if confirming === key.id}
             <div class="row">
               <button type="button" class="copy" on:click={() => (confirming = '')}>Keep it</button>
@@ -211,5 +210,6 @@ Rules:
   @media (min-width: 760px) { .list li { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto; align-items: center; } }
   .who { display: grid; min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
   .who code { font-size: 12px; color: var(--color-mute); }
-  .error { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; color: var(--color-danger); }
+  .stopped { display: block; color: var(--color-danger); }
+  .error { font-size: 12px; color: var(--color-danger); }
 </style>

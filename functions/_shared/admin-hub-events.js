@@ -1,9 +1,8 @@
 /**
  * The admin hub's feed: alerts agents send, and every change they make to a login.
- * A change keeps the login as it was before, so an admin can undo an agent's mistake.
+ * A change keeps what was there before, so an admin can undo an agent's mistake.
  */
-import { isAdminIdentity } from './admin.js';
-import { adminEmailsList, saveSharedAccount } from './admin-ops.js';
+import { getSharedAccount, saveSharedAccount } from './admin-ops.js';
 import { cleanWebUrl } from './admin-projects.js';
 import { sendSystemEmail } from './outbound-mail.js';
 import { SYSTEM_FROM } from './password-auth.js';
@@ -13,7 +12,10 @@ export const ALERT_LEVELS = Object.freeze(['info', 'warning', 'emergency']);
 export const ALERTS_PER_HOUR = 30;
 export const EMERGENCY_EMAILS_PER_HOUR = 5;
 export const EVENT_KEEP_DAYS = 90;
-const FEED_LIMIT = 60;
+/** Events on the first page. "Show older" asks for more. */
+export const FEED_PAGE = 60;
+const FEED_MAX = 5000;
+const UNREAD_MAX = 300;
 const HOUR_MS = 60 * 60 * 1000;
 
 function fail(message, status = 400, code = 'invalid_input') {
@@ -38,53 +40,76 @@ function publicEvent(row) {
   };
 }
 
-/** Open emergencies first, then newest; plus how many are unread in each project. */
-export async function listHubEvents(env) {
-  const [feed, unread] = await Promise.all([
+/**
+ * The newest `limit` events plus the unread ones from before that, so a busy agent can't push an
+ * alert or a deletion out of sight. Open emergencies come first, then newest.
+ * Also: whether there are `older` events, and how many are unread in each project.
+ */
+export async function listHubEvents(env, { limit } = {}) {
+  const take = Math.min(Math.max(Math.trunc(Number(limit)) || FEED_PAGE, FEED_PAGE), FEED_MAX);
+  const [feed, unread, older] = await Promise.all([
     env.DB.prepare(
       `SELECT id, project_id, agent, kind, level, title, body, url, created_at, read_at, undone_at,
               (snapshot <> '' AND undone_at IS NULL) AS can_undo
          FROM admin_hub_events
-        ORDER BY (level = 'emergency' AND read_at IS NULL) DESC, created_at DESC, rowid DESC
-        LIMIT ?`
+        WHERE id IN (SELECT id FROM (SELECT id FROM admin_hub_events ORDER BY created_at DESC, rowid DESC LIMIT ?))
+           OR id IN (SELECT id FROM (SELECT id FROM admin_hub_events WHERE read_at IS NULL
+                      ORDER BY (level = 'emergency') DESC, (kind = 'deleted') DESC, created_at DESC, rowid DESC LIMIT ?))
+        ORDER BY (level = 'emergency' AND read_at IS NULL) DESC, created_at DESC, rowid DESC`
     )
-      .bind(FEED_LIMIT)
+      .bind(take, UNREAD_MAX)
       .all(),
-    env.DB.prepare('SELECT project_id, COUNT(*) AS count FROM admin_hub_events WHERE read_at IS NULL GROUP BY project_id').all()
+    env.DB.prepare('SELECT project_id, COUNT(*) AS count FROM admin_hub_events WHERE read_at IS NULL GROUP BY project_id').all(),
+    env.DB.prepare('SELECT 1 AS found FROM admin_hub_events ORDER BY created_at DESC LIMIT 1 OFFSET ?').bind(take).first()
   ]);
   return {
     events: (feed.results || []).map(publicEvent),
+    older: Boolean(older) && take < FEED_MAX,
     unread: Object.fromEntries((unread.results || []).map((row) => [row.project_id, Number(row.count)]))
   };
 }
 
+/** After 90 days a read event goes. One nobody has read stays listed, without its copy of the login. */
+function pruneStatements(env, now = Date.now()) {
+  const cutoff = new Date(now - EVENT_KEEP_DAYS * 24 * HOUR_MS).toISOString();
+  return [
+    env.DB.prepare('DELETE FROM admin_hub_events WHERE created_at < ? AND read_at IS NOT NULL').bind(cutoff),
+    env.DB.prepare("UPDATE admin_hub_events SET snapshot = '' WHERE created_at < ? AND snapshot <> ''").bind(cutoff)
+  ];
+}
+
 /**
- * A statement that records an agent's change to a login. Run it in the same batch as the change:
- * it only writes if the login is in the key's project at version `guard`.
- * `snapshot` is the login before the change; `version` is the version the change left behind ('' if deleted).
+ * Statements that record what an agent did to a login. Run them in the same batch as the change:
+ * the event is only written if the login is in the key's project at version `guard`.
+ * `snapshot` is what undo needs: { before } for a deletion (the whole login), or { before, after }
+ * with only the changed fields.
+ * @param {{ kind: 'added' | 'changed' | 'deleted', title: string, accountId: string, guard: string, snapshot?: any, quiet?: boolean }} event
  */
-export function accountEventStatement(env, key, { title, accountId, guard, snapshot = null, version = '', quiet = false }) {
+export function accountEventStatements(env, key, { kind, title, accountId, guard, snapshot = null, quiet = false }) {
   const now = new Date().toISOString();
-  return env.DB.prepare(
-    `INSERT INTO admin_hub_events
-      (id, project_id, key_id, agent, kind, level, title, account_id, snapshot, version, created_at, read_at)
-     SELECT ?, ?, ?, ?, 'account', 'info', ?, ?, ?, ?, ?, ?
-      WHERE EXISTS (SELECT 1 FROM admin_shared_accounts WHERE id = ? AND project_id = ? AND updated_at = ?)`
-  ).bind(
-    crypto.randomUUID(),
-    key.project.id,
-    key.id,
-    key.name,
-    title,
-    accountId,
-    snapshot ? JSON.stringify(snapshot) : '',
-    version,
-    now,
-    quiet ? now : null,
-    accountId,
-    key.project.id,
-    guard
-  );
+  return [
+    env.DB.prepare(
+      `INSERT INTO admin_hub_events
+        (id, project_id, key_id, agent, kind, level, title, account_id, snapshot, created_at, read_at)
+       SELECT ?, ?, ?, ?, ?, 'info', ?, ?, ?, ?, ?
+        WHERE EXISTS (SELECT 1 FROM admin_shared_accounts WHERE id = ? AND project_id = ? AND updated_at = ?)`
+    ).bind(
+      crypto.randomUUID(),
+      key.project.id,
+      key.id,
+      key.name,
+      kind,
+      title,
+      accountId,
+      snapshot ? JSON.stringify(snapshot) : '',
+      now,
+      quiet ? now : null,
+      accountId,
+      key.project.id,
+      guard
+    ),
+    ...pruneStatements(env)
+  ];
 }
 
 function alertText(value, label, max) {
@@ -115,9 +140,7 @@ export async function postAlert(env, key, input, { now = Date.now(), deliver = s
         WHERE (SELECT COUNT(*) FROM admin_hub_events
                 WHERE key_id = ? AND kind = 'alert' AND created_at > ? AND (level = 'emergency') = ?) < ?`
     ).bind(id, key.project.id, key.id, key.name, level, title, message, url, createdAt, key.id, hourAgo, emergency ? 1 : 0, ALERTS_PER_HOUR),
-    env.DB.prepare('DELETE FROM admin_hub_events WHERE read_at IS NOT NULL AND created_at < ?').bind(
-      new Date(now - EVENT_KEEP_DAYS * 24 * HOUR_MS).toISOString()
-    )
+    ...pruneStatements(env, now)
   ]);
   if (!posted?.meta?.changes) fail(`Too many alerts. This key allows ${ALERTS_PER_HOUR} an hour.`, 429, 'rate_limited');
   const emailed = emergency && (await emailEmergency(env, key, { id, title, message, url, createdAt, hourAgo }, deliver));
@@ -126,8 +149,6 @@ export async function postAlert(env, key, input, { now = Date.now(), deliver = s
 
 /** True only once the provider accepted the email. The alert is in the hub either way. */
 async function emailEmergency(env, key, { id, title, message, url, createdAt, hourAgo }, deliver) {
-  const to = isAdminIdentity(env, key.createdBy) ? key.createdBy : adminEmailsList(env).find((email) => email.includes('@'));
-  if (!to) return false;
   try {
     const claimed = await env.DB.prepare(
       `UPDATE admin_hub_events SET emailed_at = ?
@@ -138,7 +159,7 @@ async function emailEmergency(env, key, { id, title, message, url, createdAt, ho
     if (!claimed?.meta?.changes) return false;
     await deliver(env, {
       from: SYSTEM_FROM,
-      to,
+      to: [key.createdBy],
       subject: `Emergency in ${key.project.name}: ${title}`,
       text: [
         `${key.name} reported an emergency in ${key.project.name}.`,
@@ -157,45 +178,57 @@ async function emailEmergency(env, key, { id, title, message, url, createdAt, ho
   }
 }
 
-/** Marks events read: the given ids, or everything up to `before` (the newest one the admin had on screen). */
-export async function markHubEventsRead(env, { ids = [], before = '' } = {}) {
-  const now = new Date().toISOString();
-  const list = (Array.isArray(ids) ? ids : []).map(String).slice(0, FEED_LIMIT);
-  if (list.length) {
-    await env.DB.prepare(`UPDATE admin_hub_events SET read_at = ? WHERE read_at IS NULL AND id IN (${list.map(() => '?').join(',')})`)
-      .bind(now, ...list)
-      .run();
-    return;
-  }
-  if (!before) fail('Choose what to mark as read.');
-  // Emergencies are only ever cleared one by one.
-  await env.DB.prepare("UPDATE admin_hub_events SET read_at = ? WHERE read_at IS NULL AND level <> 'emergency' AND created_at <= ?")
-    .bind(now, String(before))
-    .run();
+/** Marks exactly these events read, so nothing the admin hasn't been shown is ever cleared. */
+export async function markHubEventsRead(env, ids) {
+  const list = Array.isArray(ids) ? ids.map(String).slice(0, FEED_MAX + UNREAD_MAX) : [];
+  if (!list.length) fail('Choose what to mark as read.');
+  await env.DB.batch([
+    env.DB.prepare('UPDATE admin_hub_events SET read_at = ? WHERE read_at IS NULL AND id IN (SELECT value FROM json_each(?))').bind(
+      new Date().toISOString(),
+      JSON.stringify(list)
+    ),
+    ...pruneStatements(env)
+  ]);
 }
 
-/** Puts a login back to how it was before an agent changed or deleted it. */
+/**
+ * Takes back one thing an agent did. A deleted login comes back whole. For a change, only the fields
+ * that change touched go back, and only if they still hold what the agent wrote: newer edits are kept.
+ */
 export async function undoHubEvent(env, rawId) {
-  const row = await env.DB.prepare('SELECT id, snapshot, version, undone_at FROM admin_hub_events WHERE id = ?')
+  const row = await env.DB.prepare('SELECT id, kind, account_id, snapshot, undone_at FROM admin_hub_events WHERE id = ?')
     .bind(String(rawId || ''))
     .first();
   if (!row) fail('That change is no longer listed.', 404, 'not_found');
   if (row.undone_at) fail('That change was already undone.', 409, 'conflict');
   if (!row.snapshot) fail("That change can't be undone.", 409, 'conflict');
-  const before = JSON.parse(row.snapshot);
+  const { before, after } = JSON.parse(row.snapshot);
   const now = new Date().toISOString();
+  // Commits with the save and checks the same thing as the save, so both happen or neither does.
+  const markUndone = (check, ...args) =>
+    env.DB.prepare(`UPDATE admin_hub_events SET undone_at = ?, read_at = COALESCE(read_at, ?) WHERE id = ? AND undone_at IS NULL AND ${check}`).bind(
+      now,
+      now,
+      row.id,
+      ...args
+    );
+  const changedAgain = 'This login changed again after that. Undo the newer change first, or edit the login yourself.';
   try {
-    // After an edit the login must still be at the version the agent left. After a deletion it must still be gone.
-    return await saveSharedAccount(env, row.version ? { ...before, baseUpdatedAt: row.version } : { ...before, mustBeNew: true }, (saved) => [
-      env.DB.prepare(
-        `UPDATE admin_hub_events SET undone_at = ?, read_at = COALESCE(read_at, ?)
-          WHERE id = ? AND EXISTS (SELECT 1 FROM admin_shared_accounts WHERE id = ? AND updated_at = ?)`
-      ).bind(now, now, row.id, saved.id, saved.updatedAt)
-    ]);
-  } catch (error) {
-    if (error?.code === 'stale' || error?.code === 'deleted') {
-      fail('This login changed again after that. Undo the newer change first, or edit the login yourself.', 409, 'conflict');
+    if (row.kind === 'deleted') {
+      const absent = 'NOT EXISTS (SELECT 1 FROM admin_shared_accounts WHERE id = ?)';
+      return await saveSharedAccount(env, { ...before, mustBeNew: true }, { before: () => [markUndone(absent, row.account_id)] });
     }
+    const current = await getSharedAccount(env, row.account_id);
+    if (!current) fail('This login was deleted after that. Undo the deletion first.', 409, 'conflict');
+    if (Object.keys(after).some((name) => current[name] !== after[name])) fail(changedAgain, 409, 'conflict');
+    const unchanged = 'EXISTS (SELECT 1 FROM admin_shared_accounts WHERE id = ? AND updated_at = ?)';
+    return await saveSharedAccount(
+      env,
+      { ...current, ...before, baseUpdatedAt: current.updatedAt },
+      { before: () => [markUndone(unchanged, current.id, current.updatedAt)] }
+    );
+  } catch (error) {
+    if (error?.code === 'stale' || error?.code === 'deleted') fail(changedAgain, 409, 'conflict');
     throw error;
   }
 }

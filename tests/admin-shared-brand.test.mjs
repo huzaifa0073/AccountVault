@@ -19,7 +19,7 @@ test('unknown platforms fall back to no brand icon', () => {
   assert.equal(brandForPlatform(''), null);
 });
 
-test('dark platform marks get a light glyph and lifted tile on dark admin', async () => {
+test('dark platform marks use the text color, so they show in the dark and light theme', async () => {
   const { brandForPlatform, brandMarkStyle, fallbackBrandMarkStyle, isDarkBrandColor } = await import(
     '../src/lib/redesign/admin-shared-brand.js'
   );
@@ -32,11 +32,11 @@ test('dark platform marks get a light glyph and lifted tile on dark admin', asyn
   const unknown = brandMarkStyle(null);
 
   assert.equal(isDarkBrandColor('#000000'), true);
-  assert.equal(x.iconColor, '#F4F4F5');
-  assert.match(x.background, /#ffffff/i);
-  assert.equal(tiktok.iconColor, '#F8FAFC');
+  assert.equal(x.iconColor, 'var(--color-ink)');
+  assert.match(x.background, /--color-ink/);
+  assert.equal(tiktok.iconColor, 'var(--color-ink)');
   assert.match(tiktok.background, /#25F4EE|#FE2C55/i);
-  assert.equal(github.iconColor, '#F4F4F5');
+  assert.equal(github.iconColor, 'var(--color-ink)');
   assert.equal(instagram.iconColor, '#FF0069');
   assert.equal(snapchat.iconColor, '#18181B');
   assert.deepEqual(unknown, fallbackBrandMarkStyle());

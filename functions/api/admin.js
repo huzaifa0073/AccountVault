@@ -80,7 +80,7 @@ import {
 
 const ADMIN_LOGIN_ACTIONS = new Set(['listAdminLogins', 'createAdminLogin', 'changeAdminPassword', 'revokeAdminLogin']);
 const MAILBOX_KEY_ACTIONS = new Set(['listMailboxKeys', 'createMailboxKey', 'revokeMailboxKey']);
-const PROJECT_KEY_ACTIONS = new Set(['listProjectKeys', 'createProjectKey', 'revokeProjectKey']);
+const PROJECT_KEY_ACTIONS = new Set(['createProjectKey', 'revokeProjectKey']);
 
 /** Support desk actions. Returns null for non-support actions. */
 async function handleSupportAction(env, admin, action, body) {
@@ -129,7 +129,7 @@ function adminReadCacheKey(action, body, email) {
     case 'permanentSent':
       return `admin:sent:${String(body.address || '').trim().toLowerCase()}:${body.limit || ''}:${body.offset || 0}`;
     case 'listSharedAccounts':
-      return 'admin:shared';
+      return `admin:shared:${email}:${body.events || ''}`;
     case 'listNumbers':
       return `admin:numbers:${body.limit || ''}:${email}`;
     case 'numberCredits':
@@ -199,8 +199,14 @@ async function computeAdminRead(env, admin, action, body) {
     return { ok: true, sent: await listPermanentSent(env, body.address, body.limit, body.offset) };
   }
   if (action === 'listSharedAccounts') {
-    const [projects, accounts, feed] = await Promise.all([listProjects(env), listSharedAccounts(env), listHubEvents(env)]);
-    return { ok: true, projects, accounts, ...feed };
+    const [projects, accounts, feed, keys] = await Promise.all([
+      listProjects(env),
+      listSharedAccounts(env),
+      listHubEvents(env, { limit: body.events }),
+      // Only the admins who can manage agent keys get to see them.
+      canManageAdminLogins(admin) ? listProjectKeys(env) : []
+    ]);
+    return { ok: true, projects, accounts, ...feed, keys };
   }
   if (action === 'numberCredits') {
     return {
@@ -773,13 +779,13 @@ export async function onRequestPost({ request, env }) {
     }
 
     if (action === 'deleteProject') {
-      const deleted = await deleteProject(env, body.id);
+      const deleted = await deleteProject(env, body.id, { discardDeleted: body.discardDeleted === true });
       bust('admin:shared');
       return json({ ok: true, ...deleted });
     }
 
     if (action === 'markHubEventsRead') {
-      await markHubEventsRead(env, { ids: body.ids, before: body.before });
+      await markHubEventsRead(env, body.ids);
       return json({ ok: true });
     }
 

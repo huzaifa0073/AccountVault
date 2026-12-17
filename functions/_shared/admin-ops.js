@@ -71,7 +71,7 @@ export function numberCreditPacks(env) {
   ].filter((pack) => pack.priceId);
 }
 
-export const ADMIN_OPS_SCHEMA_VERSION = 3;
+export const ADMIN_OPS_SCHEMA_VERSION = 4;
 
 export async function ensureAdminOpsTables(env) {
   if (!env.DB) throw new Error('D1 database binding DB is not configured.');
@@ -547,9 +547,11 @@ export async function getSharedAccount(env, id) {
  *   baseUpdatedAt  the version being edited. If an agent or another admin changed or deleted the
  *                  login since, nothing is written and the error code is 'stale' or 'deleted'.
  *   mustBeNew      never write over a login that already exists.
- * @param {(saved: any) => any[]} [also] statements to commit together with the save
+ * @param {{ only?: { sql: string, args: any[] }, before?: (saved: any) => any[], after?: (saved: any) => any[] }} [extra]
+ *   only           one more condition for the write
+ *   before, after  statements committed together with the save. `before` ones see the login as it was.
  */
-export async function saveSharedAccount(env, raw, also = () => []) {
+export async function saveSharedAccount(env, raw, { only = { sql: '1 = 1', args: [] }, before = () => [], after = () => [] } = {}) {
   const account = raw && typeof raw === 'object' ? raw : {};
   const id = String(account.id || crypto.randomUUID()).trim() || crypto.randomUUID();
   const title = String(account.title || '').trim() || String(account.platform || '').trim() || 'Shared login';
@@ -575,7 +577,10 @@ export async function saveSharedAccount(env, raw, also = () => []) {
   const projectId = String(account.projectId || '').trim() || existing?.project_id || MAIN_PROJECT_ID;
 
   // Checked inside the write itself, so a project or login that went away a moment ago can't slip through.
-  const [result] = await env.DB.batch([
+  const saved = { id, title, platform, category, username, email, password, url, notes, projectId, updatedAt: updated };
+  const first = before(saved);
+  const results = await env.DB.batch([
+    ...first,
     env.DB.prepare(
       `INSERT INTO admin_shared_accounts
         (id, title, platform, category, username, email, password, url, notes, created_at, updated_at, project_id)
@@ -583,6 +588,7 @@ export async function saveSharedAccount(env, raw, also = () => []) {
         WHERE (? = '${MAIN_PROJECT_ID}' OR EXISTS (SELECT 1 FROM admin_projects WHERE id = ?))
           AND (? = '' OR EXISTS (SELECT 1 FROM admin_shared_accounts WHERE id = ? AND updated_at = ?))
           AND (? = 0 OR NOT EXISTS (SELECT 1 FROM admin_shared_accounts WHERE id = ?))
+          AND (${only.sql})
        ON CONFLICT(id) DO UPDATE SET
         title = excluded.title,
         platform = excluded.platform,
@@ -596,11 +602,11 @@ export async function saveSharedAccount(env, raw, also = () => []) {
         project_id = excluded.project_id`
     ).bind(
       id, title, platform, category, username, email, password, url, notes, created, updated, projectId,
-      projectId, projectId, base, id, base, account.mustBeNew ? 1 : 0, id
+      projectId, projectId, base, id, base, account.mustBeNew ? 1 : 0, id, ...only.args
     ),
-    ...also({ id, title, platform, username, email, projectId, updatedAt: updated })
+    ...after(saved)
   ]);
-  if (!result?.meta?.changes) {
+  if (!results[first.length]?.meta?.changes) {
     if (!(await getProject(env, projectId))) fail('That project no longer exists. Pick another one.', 404, 'not_found');
     if (base && !(await getSharedAccount(env, id))) fail('This login was deleted while you were editing it.', 409, 'deleted');
     fail('This login changed while you were editing it.', 409, 'stale');

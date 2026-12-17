@@ -13,7 +13,7 @@
  * Every change to a login is listed in the hub, where an admin can undo it.
  */
 import { json } from '../../_shared/auth.js';
-import { accountEventStatement, postAlert } from '../../_shared/admin-hub-events.js';
+import { accountEventStatements, postAlert } from '../../_shared/admin-hub-events.js';
 import { getSharedAccount, listSharedAccounts, saveSharedAccount } from '../../_shared/admin-ops.js';
 import { useProjectKey } from '../../_shared/admin-project-keys.js';
 import { cleanWebUrl } from '../../_shared/admin-projects.js';
@@ -80,7 +80,9 @@ function readFields(body) {
 }
 
 const handle = (account) => account.username || account.email || account.title;
-const plain = (value) => String(value || '').toLowerCase().replace(/^@/, '');
+const plain = (value) => String(value || '').toLowerCase().replace(/^@+/, '');
+/** `plain` in SQL. */
+const plainSql = (column) => `lower(ltrim(${column}, '@'))`;
 const same = (a, b) => Boolean(plain(a)) && plain(a) === plain(b);
 
 async function ownAccount(env, key, id) {
@@ -97,54 +99,81 @@ async function addAccount(env, key, body) {
   if (body.id) fail('addAccount makes a new login, so leave out id. To change one, use updateAccount.');
   const fields = readFields(body);
   if (!fields.platform) fail('platform is required, like "Instagram".');
-  if (!fields.username && !fields.email) fail('Send a username or an email.');
-  const accounts = await projectAccounts(env, key);
+  const by = plain(fields.username) ? 'username' : 'email';
+  if (!plain(fields[by])) fail('Send a username or an email.');
   // Agents retry. The same account again is an update, not a second card.
-  const twin = accounts.find(
-    (account) =>
-      same(account.platform, fields.platform) &&
-      (fields.username ? same(account.username, fields.username) : same(account.email, fields.email))
-  );
-  if (twin) fail('This login is already saved. Change it with updateAccount.', 409, 'exists', { existingId: twin.id });
-  if (accounts.length >= LOGINS_PER_PROJECT) fail(`A project can hold ${LOGINS_PER_PROJECT} logins.`, 409, 'limit');
-  const account = await saveSharedAccount(env, { ...fields, projectId: key.project.id, mustBeNew: true }, (saved) => [
-    accountEventStatement(env, key, {
-      title: `Added ${saved.platform} login ${handle(saved)}`,
-      accountId: saved.id,
-      guard: saved.updatedAt,
-      quiet: true
-    })
-  ]);
-  return { action: 'addAccount', account: view(account) };
+  const refuseTwin = async () => {
+    const accounts = await projectAccounts(env, key);
+    const twin = accounts.find((account) => same(account.platform, fields.platform) && same(account[by], fields[by]));
+    if (twin) fail('This login is already saved. Change it with updateAccount.', 409, 'exists', { existingId: twin.id });
+    if (accounts.length >= LOGINS_PER_PROJECT) fail(`A project can hold ${LOGINS_PER_PROJECT} logins.`, 409, 'limit');
+  };
+  await refuseTwin();
+  try {
+    const account = await saveSharedAccount(
+      env,
+      { ...fields, projectId: key.project.id, mustBeNew: true },
+      {
+        // The same checks inside the write, for two requests at once.
+        only: {
+          sql: `NOT EXISTS (SELECT 1 FROM admin_shared_accounts
+                             WHERE project_id = ? AND ${plainSql('platform')} = ? AND ${plainSql(by)} = ?)
+                AND (SELECT COUNT(*) FROM admin_shared_accounts WHERE project_id = ?) < ?`,
+          args: [key.project.id, plain(fields.platform), plain(fields[by]), key.project.id, LOGINS_PER_PROJECT]
+        },
+        after: (saved) =>
+          accountEventStatements(env, key, {
+            kind: 'added',
+            title: `Added ${saved.platform} login ${handle(saved)}`,
+            accountId: saved.id,
+            guard: saved.updatedAt,
+            quiet: true
+          })
+      }
+    );
+    return { action: 'addAccount', account: view(account) };
+  } catch (error) {
+    if (error?.code === 'stale') await refuseTwin();
+    throw error;
+  }
 }
 
 async function updateAccount(env, key, body) {
   const before = await ownAccount(env, key, body.id);
   const fields = readFields(body);
+  // An empty title means "use the platform's name", as when adding.
+  if (fields.title === '') fields.title = fields.platform || before.platform;
   const changed = Object.keys(fields).filter((name) => fields[name] !== before[name]);
   if (!changed.length) return { action: 'updateAccount', changed, account: view(before) };
-  const account = await saveSharedAccount(env, { ...before, ...fields, baseUpdatedAt: before.updatedAt }, (saved) => [
-    accountEventStatement(env, key, {
-      title: `Changed ${changed.join(', ')} on ${before.platform} login ${handle(before)}`,
-      accountId: before.id,
-      guard: saved.updatedAt,
-      snapshot: before,
-      version: saved.updatedAt,
-      quiet: !changed.some((name) => ['username', 'email', 'password'].includes(name))
-    })
-  ]);
+  const only = (account) => Object.fromEntries(changed.map((name) => [name, account[name]]));
+  const account = await saveSharedAccount(
+    env,
+    { ...before, ...fields, baseUpdatedAt: before.updatedAt },
+    {
+      before: (saved) =>
+        accountEventStatements(env, key, {
+          kind: 'changed',
+          title: `Changed ${changed.join(', ')} on ${before.platform} login ${handle(before)}`,
+          accountId: before.id,
+          guard: before.updatedAt,
+          snapshot: { before: only(before), after: only(saved) },
+          quiet: !changed.some((name) => ['username', 'email', 'password'].includes(name))
+        })
+    }
+  );
   return { action: 'updateAccount', changed, account: view(account) };
 }
 
 async function deleteAccount(env, key, body) {
   const before = await ownAccount(env, key, body.id);
   // One transaction: the login is only removed together with the copy that can bring it back.
-  const [, removed] = await env.DB.batch([
-    accountEventStatement(env, key, {
+  const results = await env.DB.batch([
+    ...accountEventStatements(env, key, {
+      kind: 'deleted',
       title: `Deleted ${before.platform} login ${handle(before)}`,
       accountId: before.id,
       guard: before.updatedAt,
-      snapshot: before
+      snapshot: { before }
     }),
     env.DB.prepare('DELETE FROM admin_shared_accounts WHERE id = ? AND project_id = ? AND updated_at = ?').bind(
       before.id,
@@ -152,7 +181,7 @@ async function deleteAccount(env, key, body) {
       before.updatedAt
     )
   ]);
-  if (!removed?.meta?.changes) fail('This login changed just now. Read it again and retry.', 409, 'stale');
+  if (!results.at(-1)?.meta?.changes) fail('This login changed just now. Read it again and retry.', 409, 'stale');
   return { action: 'deleteAccount', deleted: before.id };
 }
 

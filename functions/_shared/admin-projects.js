@@ -18,7 +18,10 @@ export const PROJECTS_TABLE_SQL = `CREATE TABLE IF NOT EXISTS admin_projects (
   updated_at TEXT NOT NULL
 )`;
 
-/** Agents' keys (admin-project-keys.js) and the hub's feed (admin-hub-events.js). */
+/**
+ * Agents' keys (admin-project-keys.js) and the hub's feed (admin-hub-events.js).
+ * An event's kind is 'alert', or what an agent did to a login: 'added', 'changed' or 'deleted'.
+ */
 export const HUB_TABLES_SQL = Object.freeze([
   `CREATE TABLE IF NOT EXISTS admin_project_keys (
     id TEXT PRIMARY KEY,
@@ -45,7 +48,6 @@ export const HUB_TABLES_SQL = Object.freeze([
     url TEXT NOT NULL DEFAULT '',
     account_id TEXT NOT NULL DEFAULT '',
     snapshot TEXT NOT NULL DEFAULT '',
-    version TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL,
     read_at TEXT,
     undone_at TEXT,
@@ -61,8 +63,8 @@ export const FIRST_PROJECTS = Object.freeze([
   Object.freeze({ id: 'readsurah', name: 'ReadSurah', url: 'https://readsurah.com' })
 ]);
 
-function fail(message, status = 400) {
-  throw Object.assign(new Error(message), { status });
+function fail(message, status = 400, code = '') {
+  throw Object.assign(new Error(message), { status, ...(code ? { code } : {}) });
 }
 
 function cleanName(value) {
@@ -145,23 +147,39 @@ export async function saveProject(env, raw) {
   return created;
 }
 
+/** Logins an agent deleted that an admin can still bring back. */
+const RESTORABLE = "FROM admin_hub_events WHERE project_id = ? AND kind = 'deleted' AND snapshot <> '' AND undone_at IS NULL";
+
 /**
- * Deletes an empty project with its agent keys and feed. One that still holds logins is refused,
- * so no password is lost with it. The keys must go too: a later project may reuse the same id.
+ * Deletes an empty project with its agent keys and feed. One that still holds logins is refused, so
+ * no password is lost with it. If an agent deleted logins that can still be restored, the error code
+ * is 'restorable' until `discardDeleted` says to lose those too.
+ * The keys must go: a later project may reuse the same id.
  */
-export async function deleteProject(env, rawId) {
+export async function deleteProject(env, rawId, { discardDeleted = false } = {}) {
   const id = String(rawId || '').trim();
   if (!id) fail('Project id is required.');
   if (id === MAIN_PROJECT_ID) fail("The LoginScout project can't be deleted.");
   const gone = 'NOT EXISTS (SELECT 1 FROM admin_projects WHERE id = ?)';
   const [result] = await env.DB.batch([
-    env.DB.prepare('DELETE FROM admin_projects WHERE id = ? AND NOT EXISTS (SELECT 1 FROM admin_shared_accounts WHERE project_id = ?)').bind(id, id),
+    env.DB.prepare(
+      `DELETE FROM admin_projects
+        WHERE id = ? AND NOT EXISTS (SELECT 1 FROM admin_shared_accounts WHERE project_id = ?)
+          AND (? = 1 OR NOT EXISTS (SELECT 1 ${RESTORABLE}))`
+    ).bind(id, id, discardDeleted ? 1 : 0, id),
     env.DB.prepare(`DELETE FROM admin_project_keys WHERE project_id = ? AND ${gone}`).bind(id, id),
     env.DB.prepare(`DELETE FROM admin_hub_events WHERE project_id = ? AND ${gone}`).bind(id, id)
   ]);
   if (!result?.meta?.changes) {
-    if (await getProject(env, id)) fail('This project still has logins. Move or delete them first.', 409);
-    fail('That project no longer exists.', 404);
+    if (!(await getProject(env, id))) fail('That project no longer exists.', 404);
+    const restorable = Number((await env.DB.prepare(`SELECT COUNT(*) AS count ${RESTORABLE}`).bind(id).first())?.count || 0);
+    const holdsLogins = await env.DB.prepare('SELECT 1 AS found FROM admin_shared_accounts WHERE project_id = ? LIMIT 1').bind(id).first();
+    if (holdsLogins || !restorable) fail('This project still has logins. Move or delete them first.', 409);
+    fail(
+      `You can still restore ${restorable === 1 ? 'a login' : `${restorable} logins`} an agent deleted here, from Notifications. Deleting the project removes ${restorable === 1 ? 'it' : 'them'} for good.`,
+      409,
+      'restorable'
+    );
   }
   return { id };
 }

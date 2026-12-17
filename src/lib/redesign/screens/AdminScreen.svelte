@@ -161,6 +161,14 @@
   /** @type {Record<string, number>} Unread per project. */
   let hubUnread = {};
   let feedOpen = false;
+  const FEED_PAGE = 60;
+  /** How many of the newest events to ask for. "Show older" raises it until the feed is closed. */
+  let feedLimit = FEED_PAGE;
+  let hubOlder = false;
+  $: if (!feedOpen) feedLimit = FEED_PAGE;
+  /** Agent keys of every project, without the secret. Empty for emergency logins.
+   * @type {any[]} */
+  let projectKeys = [];
   $: hubUnreadTotal = Object.values(hubUnread).reduce((sum, count) => sum + count, 0);
   $: emergencyProjects = hubEvents.filter((event) => event.level === 'emergency' && !event.read).map((event) => event.projectId);
   $: projectAccounts = sharedAccounts.filter((account) => account.projectId === projectId);
@@ -950,7 +958,7 @@
     const request = ++accountsRequest;
     let data;
     try {
-      data = await adminApi('listSharedAccounts');
+      data = await adminApi('listSharedAccounts', { events: feedLimit });
     } catch (err) {
       if (request === accountsRequest && accountsPhase !== 'ready') accountsPhase = 'error';
       throw err;
@@ -960,6 +968,8 @@
     sharedAccounts = (data.accounts || []).map(withProject);
     hubEvents = data.events || [];
     hubUnread = data.unread || {};
+    hubOlder = Boolean(data.older);
+    projectKeys = data.keys || [];
     accountsPhase = 'ready';
     if (!projects.some((item) => item.id === projectId)) selectProject(MAIN_PROJECT.id);
     return data;
@@ -995,9 +1005,26 @@
     if (url.href !== window.location.href) window.history.replaceState(window.history.state, '', url.pathname + url.search);
   }
 
-  async function markHubRead(target) {
-    await adminApi('markHubEventsRead', target);
+  async function markHubRead(ids) {
+    await adminApi('markHubEventsRead', { ids });
     await loadSharedAccounts();
+  }
+
+  async function showOlderEvents() {
+    const before = feedLimit;
+    feedLimit += FEED_PAGE;
+    try {
+      await loadSharedAccounts();
+    } catch (err) {
+      feedLimit = before;
+      throw err;
+    }
+  }
+
+  function showKeys(keys) {
+    projectKeys = keys;
+    // Also replaces a refresh that started before the change.
+    loadSharedAccounts().catch(() => {});
   }
 
   async function undoHubEvent(id) {
@@ -1013,8 +1040,8 @@
     await loadSharedAccounts().catch(() => {});
   }
 
-  async function deleteProject(id) {
-    await adminApi('deleteProject', { id });
+  async function deleteProject(id, discardDeleted) {
+    await adminApi('deleteProject', { id, discardDeleted });
     projects = projects.filter((item) => item.id !== id);
     if (projectId === id) selectProject(MAIN_PROJECT.id);
     await loadSharedAccounts().catch(() => {});
@@ -1129,7 +1156,7 @@
       accountsError = 'This login changed while you were editing. Check your connection and save again.';
       return;
     }
-    const latest = sharedAccounts.find((account) => account.id === editingId);
+    const latest = (loaded.accounts || []).map(withProject).find((account) => account.id === editingId);
     if (!latest) {
       editingId = '';
       editingFrom = null;
@@ -1391,7 +1418,12 @@
     } catch {
       /* ignore */
     }
+    clearAdmin();
     phase = 'need_auth';
+  }
+
+  /** Nothing from the hub, passwords least of all, stays in memory once access has ended. */
+  function clearAdmin() {
     adminEmail = '';
     adminName = '';
     adminDelegated = false;
@@ -1402,6 +1434,8 @@
     sharedAccounts = [];
     hubEvents = [];
     hubUnread = {};
+    hubOlder = false;
+    projectKeys = [];
     feedOpen = false;
     projects = [MAIN_PROJECT];
     resetEditor();
@@ -1430,7 +1464,20 @@
     // Agents work in the background: their logins and alerts appear here without a refresh.
     const stopHub = startVisiblePoll(
       async () => {
-        if (phase === 'ready' && !editorBusy) await loadSharedAccounts();
+        if (phase !== 'ready' || editorBusy) return;
+        try {
+          await loadSharedAccounts();
+        } catch (err) {
+          // Signed out elsewhere: say so instead of showing an old page with "nothing new".
+          // An open editor is left alone; saving it explains the problem.
+          if ((err?.status === 401 || err?.status === 403) && phase === 'ready' && !editorOpen) {
+            const email = adminEmail;
+            clearAdmin();
+            if (err.status === 403) adminEmail = email;
+            phase = err.status === 403 ? 'forbidden' : 'need_auth';
+          }
+          throw err;
+        }
       },
       { intervalMs: ADMIN_POLL_MS }
     );
@@ -1564,7 +1611,10 @@
       <AdminHubFeed
         bind:open={feedOpen}
         events={hubEvents}
+        older={hubOlder}
         {projects}
+        locked={editorBusy}
+        onolder={showOlderEvents}
         onread={markHubRead}
         onundo={undoHubEvent}
         onproject={selectProject}
@@ -1737,7 +1787,7 @@
       </section>
 
       {#if !adminDelegated && accountsPhase === 'ready'}
-        <AdminProjectKeys {project} />
+        <AdminProjectKeys {project} allKeys={projectKeys} onkeys={showKeys} />
       {/if}
 
       <!-- LoginScout's own dashboard. Hidden, not removed, on other projects so drafts and one-time keys survive a switch. -->

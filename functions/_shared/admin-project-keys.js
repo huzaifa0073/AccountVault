@@ -2,7 +2,9 @@
  * API keys for one project in the admin hub. An admin hands a key to an AI agent, which manages
  * that project's logins and sends alerts at /api/agent/project. A key never reaches another
  * project, other admin actions, or mailboxes. Only its SHA-256 is stored; it is shown once.
+ * Like an emergency login, it only works while the admin who made it is still an admin.
  */
+import { isAdminIdentity } from './admin.js';
 import { ensureAdminOpsTables } from './admin-ops.js';
 import { getProject } from './admin-projects.js';
 import { base64Url, sha256Hex } from './mailbox-keys.js';
@@ -16,13 +18,14 @@ function fail(message, status = 400, code = 'invalid_input', extra = {}) {
   throw Object.assign(new Error(message), { status, code, ...extra });
 }
 
-function publicKey(row) {
+function publicKey(env, row) {
   return {
     id: row.id,
     projectId: row.project_id,
     name: row.name || '',
     hint: row.key_hint || '',
     createdBy: row.created_by || '',
+    works: isAdminIdentity(env, row.created_by),
     createdAt: row.created_at,
     lastUsedAt: row.last_used_at || null
   };
@@ -35,7 +38,7 @@ export async function listProjectKeys(env) {
     `SELECT id, project_id, name, key_hint, created_by, created_at, last_used_at
        FROM admin_project_keys WHERE revoked_at IS NULL ORDER BY created_at DESC LIMIT 500`
   ).all();
-  return (results || []).map(publicKey);
+  return (results || []).map((row) => publicKey(env, row));
 }
 
 /** The returned `key` is never stored or shown again. */
@@ -65,7 +68,7 @@ export async function createProjectKey(env, admin, { projectId, name = '' } = {}
   )
     .bind(row.id, await sha256Hex(key), row.key_hint, row.project_id, row.name, row.created_by, row.created_at)
     .run();
-  return { key, apiKey: publicKey(row) };
+  return { key, apiKey: publicKey(env, row) };
 }
 
 export async function revokeProjectKey(env, id) {
@@ -103,6 +106,7 @@ export async function useProjectKey(env, request, { now = Date.now() } = {}) {
     .first();
   const project = row ? await getProject(env, row.project_id) : null;
   if (!project) fail('This API key is not valid or was revoked.', 401, 'unauthorized');
+  if (!isAdminIdentity(env, row.created_by)) fail('The person who made this API key is no longer an admin. Ask for a new key.', 401, 'unauthorized');
   if (Number(row.window_count) > PROJECT_KEY_HOURLY_LIMIT) {
     fail(`Too many requests. This key allows ${PROJECT_KEY_HOURLY_LIMIT} an hour.`, 429, 'rate_limited', {
       retryAfter: Math.max(1, Math.ceil((Number(row.window_start) + HOUR_MS - now) / 1000))

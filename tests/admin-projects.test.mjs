@@ -41,7 +41,7 @@ test('logins saved before projects existed stay with LoginScout', async () => {
   assert.deepEqual(body.projects.map((project) => project.name), ['LoginScout', 'ReadSurah']);
   assert.deepEqual(byProject(body.accounts), ['loginscout:LS Tiktok']);
   assert.equal(body.accounts[0].password, 'pw-1');
-  assert.equal(env.DB.raw.prepare("SELECT value FROM schema_meta WHERE key = 'admin-ops'").get().value, '3');
+  assert.equal(env.DB.raw.prepare("SELECT value FROM schema_meta WHERE key = 'admin-ops'").get().value, '4');
 });
 
 test('a failed migration is retried instead of being marked done', async () => {
