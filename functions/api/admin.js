@@ -11,6 +11,9 @@ import { isSameSiteOrigin } from './account/delete.js';
 import { createMailboxKey, listMailboxKeys, revokeMailboxKey } from '../_shared/mailbox-keys.js';
 import { changeAdminLoginPassword, createAdminLogin, listAdminLogins, revokeAdminLogin } from '../_shared/admin-password.js';
 
+import { listHubEvents, markHubEventsRead, undoHubEvent } from '../_shared/admin-hub-events.js';
+import { createProjectKey, listProjectKeys, revokeProjectKey } from '../_shared/admin-project-keys.js';
+import { deleteProject, listProjects, saveProject } from '../_shared/admin-projects.js';
 import { growthReport, summarizeSignupSources } from '../_shared/signup-sources.js';
 import { ensureUserArchive, setUserArchive } from '../_shared/admin-user-list.js';
 import {
@@ -77,6 +80,7 @@ import {
 
 const ADMIN_LOGIN_ACTIONS = new Set(['listAdminLogins', 'createAdminLogin', 'changeAdminPassword', 'revokeAdminLogin']);
 const MAILBOX_KEY_ACTIONS = new Set(['listMailboxKeys', 'createMailboxKey', 'revokeMailboxKey']);
+const PROJECT_KEY_ACTIONS = new Set(['createProjectKey', 'revokeProjectKey']);
 
 /** Support desk actions. Returns null for non-support actions. */
 async function handleSupportAction(env, admin, action, body) {
@@ -125,7 +129,7 @@ function adminReadCacheKey(action, body, email) {
     case 'permanentSent':
       return `admin:sent:${String(body.address || '').trim().toLowerCase()}:${body.limit || ''}:${body.offset || 0}`;
     case 'listSharedAccounts':
-      return 'admin:shared';
+      return `admin:shared:${email}:${body.events || ''}`;
     case 'listNumbers':
       return `admin:numbers:${body.limit || ''}:${email}`;
     case 'numberCredits':
@@ -146,7 +150,9 @@ function adminReadCacheKey(action, body, email) {
 }
 
 function adminReadTtl(action) {
-  if (action === 'stats' || action === 'growth' || action === 'signupSources' || action === 'listSharedAccounts') return ADMIN_STATS_TTL_MS;
+  // Always fresh: a new project or login must show up right away, whichever isolate answers.
+  if (action === 'listSharedAccounts') return 0;
+  if (action === 'stats' || action === 'growth' || action === 'signupSources') return ADMIN_STATS_TTL_MS;
   if (action === 'supportUnread' || action === 'supportTickets' || action === 'supportTicket') return ADMIN_STATS_TTL_MS;
   return ADMIN_LIST_TTL_MS;
 }
@@ -193,7 +199,14 @@ async function computeAdminRead(env, admin, action, body) {
     return { ok: true, sent: await listPermanentSent(env, body.address, body.limit, body.offset) };
   }
   if (action === 'listSharedAccounts') {
-    return { ok: true, accounts: await listSharedAccounts(env) };
+    const [projects, accounts, feed, keys] = await Promise.all([
+      listProjects(env),
+      listSharedAccounts(env),
+      listHubEvents(env, { limit: body.events }),
+      // Only the admins who can manage agent keys get to see them.
+      canManageAdminLogins(admin) ? listProjectKeys(env) : []
+    ]);
+    return { ok: true, projects, accounts, ...feed, keys };
   }
   if (action === 'numberCredits') {
     return {
@@ -560,6 +573,22 @@ export async function onRequestPost({ request, env }) {
     }
   }
 
+  // Project API keys for AI agents. Same rules as mailbox keys.
+  if (PROJECT_KEY_ACTIONS.has(action)) {
+    if (!canManageAdminLogins(admin)) {
+      return json({ error: 'Only an admin signed in with Google can manage project API keys.', code: 'admin_forbidden' }, 403);
+    }
+    const noStore = { 'cache-control': 'no-store' };
+    try {
+      const created = action === 'createProjectKey' ? await createProjectKey(env, admin, { projectId: body.projectId, name: body.name }) : {};
+      if (action === 'revokeProjectKey') await revokeProjectKey(env, body.id);
+      return json({ ok: true, ...created, keys: await listProjectKeys(env) }, 200, noStore);
+    } catch (error) {
+      if (!error?.status) console.error('project key action failed', error);
+      return json({ error: error?.status ? error.message : 'Could not update project API keys.', code: error?.code }, error?.status || 500, noStore);
+    }
+  }
+
   // Emergency email + password logins. Never cached; Google admins only.
   if (ADMIN_LOGIN_ACTIONS.has(action)) {
     if (!canManageAdminLogins(admin)) {
@@ -602,7 +631,7 @@ export async function onRequestPost({ request, env }) {
           family: 'admin',
           action,
           ttlMs: adminReadTtl(action),
-          minIntervalMs: ADMIN_READ_MIN_INTERVAL_MS,
+          minIntervalMs: action === 'listSharedAccounts' ? 0 : ADMIN_READ_MIN_INTERVAL_MS,
           maxPerMinute: ADMIN_D1_READS_PER_MINUTE
         },
         async () => {
@@ -741,6 +770,28 @@ export async function onRequestPost({ request, env }) {
       const deleted = await deleteSharedAccount(env, body.id);
       bust('admin:shared');
       return json({ ok: true, ...deleted });
+    }
+
+    if (action === 'saveProject') {
+      const project = await saveProject(env, body.project);
+      bust('admin:shared');
+      return json({ ok: true, project });
+    }
+
+    if (action === 'deleteProject') {
+      const deleted = await deleteProject(env, body.id, { discardDeleted: body.discardDeleted === true });
+      bust('admin:shared');
+      return json({ ok: true, ...deleted });
+    }
+
+    if (action === 'markHubEventsRead') {
+      await markHubEventsRead(env, body.ids);
+      return json({ ok: true });
+    }
+
+    if (action === 'undoHubEvent') {
+      const account = await undoHubEvent(env, body.id);
+      return json({ ok: true, title: account.title, projectId: account.projectId });
     }
 
     if (action === 'grantNumberCredits') {

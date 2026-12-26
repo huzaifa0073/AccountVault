@@ -1,4 +1,5 @@
 import { identityMatchesAllowlist, normalizeUsername, parseAllowlist } from './auth.js';
+import { FIRST_PROJECTS, HUB_TABLES_SQL, MAIN_PROJECT_ID, PROJECTS_TABLE_SQL, getProject } from './admin-projects.js';
 import { stripeRequest } from './billing.js';
 import { memoryGet, memorySet } from './short-cache.js';
 import { SCHEMA_KEYS, ensureSchema } from './schema-meta.js';
@@ -70,7 +71,7 @@ export function numberCreditPacks(env) {
   ].filter((pack) => pack.priceId);
 }
 
-export const ADMIN_OPS_SCHEMA_VERSION = 2;
+export const ADMIN_OPS_SCHEMA_VERSION = 4;
 
 export async function ensureAdminOpsTables(env) {
   if (!env.DB) throw new Error('D1 database binding DB is not configured.');
@@ -78,6 +79,7 @@ export async function ensureAdminOpsTables(env) {
 }
 
 async function createAdminOpsTables(env) {
+  const now = nowIso();
   await env.DB.batch([
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS number_credits (
       user_id TEXT PRIMARY KEY,
@@ -110,14 +112,23 @@ async function createAdminOpsTables(env) {
       url TEXT NOT NULL DEFAULT '',
       notes TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL DEFAULT '',
-      updated_at TEXT NOT NULL
-    )`)
+      updated_at TEXT NOT NULL,
+      project_id TEXT NOT NULL DEFAULT '${MAIN_PROJECT_ID}'
+    )`),
+    env.DB.prepare(PROJECTS_TABLE_SQL),
+    ...HUB_TABLES_SQL.map((sql) => env.DB.prepare(sql)),
+    ...FIRST_PROJECTS.map((project) =>
+      env.DB.prepare('INSERT OR IGNORE INTO admin_projects (id, name, url, created_at, updated_at) VALUES (?, ?, ?, ?, ?)')
+        .bind(project.id, project.name, project.url, now, now)
+    )
   ]);
 
   for (const statement of [
     `ALTER TABLE admin_number_orders ADD COLUMN payload TEXT NOT NULL DEFAULT '{}'`,
     `ALTER TABLE admin_number_orders ADD COLUMN credit_refunded INTEGER NOT NULL DEFAULT 0`,
-    `ALTER TABLE admin_shared_accounts ADD COLUMN created_at TEXT NOT NULL DEFAULT ''`
+    `ALTER TABLE admin_shared_accounts ADD COLUMN created_at TEXT NOT NULL DEFAULT ''`,
+    // Logins saved before projects existed all belong to LoginScout.
+    `ALTER TABLE admin_shared_accounts ADD COLUMN project_id TEXT NOT NULL DEFAULT '${MAIN_PROJECT_ID}'`
   ]) {
     try {
       await env.DB.prepare(statement).run();
@@ -137,11 +148,16 @@ async function createAdminOpsTables(env) {
   } catch {
     // Older local tables may not have created_at until the ALTER above lands.
   }
+
+  // The ALTERs above ignore errors. Reading logins needs this column, so if it is missing
+  // throw: the schema version is not written and the next request tries again.
+  await env.DB.prepare('SELECT project_id FROM admin_shared_accounts LIMIT 1').first();
 }
 
-function fail(message, status = 400) {
+function fail(message, status = 400, code = '') {
   const error = new Error(message);
   error.status = status;
+  if (code) error.code = code;
   throw error;
 }
 
@@ -499,20 +515,43 @@ function publicSharedAccount(row) {
     password: row.password || '',
     url: row.url || '',
     notes: row.notes || '',
+    projectId: row.project_id || MAIN_PROJECT_ID,
     updatedAt: row.updated_at || ''
   };
 }
 
 export async function listSharedAccounts(env) {
+  // A login whose project is gone shows under LoginScout rather than nowhere.
   const { results } = await env.DB.prepare(
-    `SELECT id, title, platform, category, username, email, password, url, notes, updated_at
-     FROM admin_shared_accounts
-     ORDER BY updated_at DESC`
+    `SELECT a.id, a.title, a.platform, a.category, a.username, a.email, a.password, a.url, a.notes, a.updated_at,
+            p.id AS project_id
+     FROM admin_shared_accounts a
+     LEFT JOIN admin_projects p ON p.id = a.project_id
+     ORDER BY a.updated_at DESC`
   ).all();
   return (results || []).map(publicSharedAccount);
 }
 
-export async function saveSharedAccount(env, raw) {
+export async function getSharedAccount(env, id) {
+  const row = await env.DB.prepare(
+    `SELECT id, title, platform, category, username, email, password, url, notes, updated_at, project_id
+     FROM admin_shared_accounts WHERE id = ?`
+  )
+    .bind(id)
+    .first();
+  return publicSharedAccount(row);
+}
+
+/**
+ * Saves a shared login.
+ *   baseUpdatedAt  the version being edited. If an agent or another admin changed or deleted the
+ *                  login since, nothing is written and the error code is 'stale' or 'deleted'.
+ *   mustBeNew      never write over a login that already exists.
+ * @param {{ only?: { sql: string, args: any[] }, before?: (saved: any) => any[], after?: (saved: any) => any[] }} [extra]
+ *   only           one more condition for the write
+ *   before, after  statements committed together with the save. `before` ones see the login as it was.
+ */
+export async function saveSharedAccount(env, raw, { only = { sql: '1 = 1', args: [] }, before = () => [], after = () => [] } = {}) {
   const account = raw && typeof raw === 'object' ? raw : {};
   const id = String(account.id || crypto.randomUUID()).trim() || crypto.randomUUID();
   const title = String(account.title || '').trim() || String(account.platform || '').trim() || 'Shared login';
@@ -523,44 +562,66 @@ export async function saveSharedAccount(env, raw) {
   const password = String(account.password || '');
   const url = String(account.url || '').trim();
   const notes = String(account.notes || '').trim();
-  const updated = nowIso();
-  const existing = await env.DB.prepare('SELECT created_at FROM admin_shared_accounts WHERE id = ?')
-    .bind(id)
-    .first()
-    .catch(() => null);
-  const created = String(existing?.created_at || '').trim() || updated;
-
-  await env.DB.prepare(
-    `INSERT INTO admin_shared_accounts
-      (id, title, platform, category, username, email, password, url, notes, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT(id) DO UPDATE SET
-      title = excluded.title,
-      platform = excluded.platform,
-      category = excluded.category,
-      username = excluded.username,
-      email = excluded.email,
-      password = excluded.password,
-      url = excluded.url,
-      notes = excluded.notes,
-      updated_at = excluded.updated_at`
-  )
-    .bind(id, title, platform, category, username, email, password, url, notes, created, updated)
-    .run();
-
-  const row = await env.DB.prepare(
-    `SELECT id, title, platform, category, username, email, password, url, notes, updated_at
-     FROM admin_shared_accounts WHERE id = ?`
+  const base = String(account.baseUpdatedAt || '');
+  const existing = await env.DB.prepare(
+    `SELECT a.created_at, a.updated_at, p.id AS project_id
+     FROM admin_shared_accounts a LEFT JOIN admin_projects p ON p.id = a.project_id WHERE a.id = ?`
   )
     .bind(id)
     .first();
-  return publicSharedAccount(row);
+  // The save time is also the version, so it must differ from the last one.
+  let updated = nowIso();
+  if (existing?.updated_at === updated) updated = new Date(Date.parse(updated) + 1).toISOString();
+  const created = String(existing?.created_at || '').trim() || updated;
+  // No project sent (a tab opened before projects existed): keep the one it is in.
+  const projectId = String(account.projectId || '').trim() || existing?.project_id || MAIN_PROJECT_ID;
+
+  // Checked inside the write itself, so a project or login that went away a moment ago can't slip through.
+  const saved = { id, title, platform, category, username, email, password, url, notes, projectId, updatedAt: updated };
+  const first = before(saved);
+  const results = await env.DB.batch([
+    ...first,
+    env.DB.prepare(
+      `INSERT INTO admin_shared_accounts
+        (id, title, platform, category, username, email, password, url, notes, created_at, updated_at, project_id)
+       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+        WHERE (? = '${MAIN_PROJECT_ID}' OR EXISTS (SELECT 1 FROM admin_projects WHERE id = ?))
+          AND (? = '' OR EXISTS (SELECT 1 FROM admin_shared_accounts WHERE id = ? AND updated_at = ?))
+          AND (? = 0 OR NOT EXISTS (SELECT 1 FROM admin_shared_accounts WHERE id = ?))
+          AND (${only.sql})
+       ON CONFLICT(id) DO UPDATE SET
+        title = excluded.title,
+        platform = excluded.platform,
+        category = excluded.category,
+        username = excluded.username,
+        email = excluded.email,
+        password = excluded.password,
+        url = excluded.url,
+        notes = excluded.notes,
+        updated_at = excluded.updated_at,
+        project_id = excluded.project_id`
+    ).bind(
+      id, title, platform, category, username, email, password, url, notes, created, updated, projectId,
+      projectId, projectId, base, id, base, account.mustBeNew ? 1 : 0, id, ...only.args
+    ),
+    ...after(saved)
+  ]);
+  if (!results[first.length]?.meta?.changes) {
+    if (!(await getProject(env, projectId))) fail('That project no longer exists. Pick another one.', 404, 'not_found');
+    if (base && !(await getSharedAccount(env, id))) fail('This login was deleted while you were editing it.', 409, 'deleted');
+    fail('This login changed while you were editing it.', 409, 'stale');
+  }
+  return getSharedAccount(env, id);
 }
 
 export async function deleteSharedAccount(env, id) {
   const key = String(id || '').trim();
   if (!key) fail('Account id is required.');
-  await env.DB.prepare('DELETE FROM admin_shared_accounts WHERE id = ?').bind(key).run();
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM admin_shared_accounts WHERE id = ?').bind(key),
+    // When an admin deletes a login it is gone: the copies kept for undo go with it.
+    env.DB.prepare("UPDATE admin_hub_events SET snapshot = '' WHERE account_id = ?").bind(key)
+  ]);
   return { ok: true, id: key };
 }
 
