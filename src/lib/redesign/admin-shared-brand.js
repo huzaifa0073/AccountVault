@@ -100,8 +100,8 @@ export function fallbackBrandMarkStyle() {
 }
 
 /**
- * Contrast-safe tile for a platform mark on the dark admin surface.
- * Dark/monochrome glyphs get a lifted pad and light icon; bright brands
+ * Contrast-safe tile for a platform mark, in the dark and the light theme.
+ * Dark/monochrome glyphs get a lifted pad and the text color; bright brands
  * get a tinted pad with a dark glyph; colorful brands keep a soft tint.
  */
 export function brandMarkStyle(brand) {
@@ -109,7 +109,7 @@ export function brandMarkStyle(brand) {
 
   if (brand.label === 'TikTok') {
     return {
-      iconColor: '#F8FAFC',
+      iconColor: 'var(--color-ink)',
       background:
         'linear-gradient(145deg, color-mix(in oklab, #25F4EE 24%, var(--color-paper-2)), color-mix(in oklab, #FE2C55 20%, var(--color-paper-2)))',
       border: 'color-mix(in oklab, #25F4EE 36%, var(--color-line))',
@@ -120,10 +120,10 @@ export function brandMarkStyle(brand) {
   const hex = brandColor(brand);
   if (!hex || isDarkBrandColor(hex)) {
     return {
-      iconColor: '#F4F4F5',
-      background: 'color-mix(in oklab, #ffffff 13%, var(--color-paper-2))',
-      border: 'color-mix(in oklab, #ffffff 24%, var(--color-line))',
-      glow: '0 0 12px -6px color-mix(in oklab, #ffffff 38%, transparent)'
+      iconColor: 'var(--color-ink)',
+      background: 'color-mix(in oklab, var(--color-ink) 13%, var(--color-paper-2))',
+      border: 'color-mix(in oklab, var(--color-ink) 24%, var(--color-line))',
+      glow: '0 0 12px -6px color-mix(in oklab, var(--color-ink) 38%, transparent)'
     };
   }
 

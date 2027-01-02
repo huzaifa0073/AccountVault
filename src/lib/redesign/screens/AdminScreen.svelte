@@ -20,6 +20,9 @@
   import AdminPasswordSignIn from '../components/AdminPasswordSignIn.svelte';
   import AdminEmergencyLogins from '../components/AdminEmergencyLogins.svelte';
   import AdminMailboxApiKeys from '../components/AdminMailboxApiKeys.svelte';
+  import AdminHubFeed from '../components/AdminHubFeed.svelte';
+  import AdminProjectBar from '../components/AdminProjectBar.svelte';
+  import AdminProjectKeys from '../components/AdminProjectKeys.svelte';
   import AdminGrowth from '../components/AdminGrowth.svelte';
   import ThemeToggle from '../components/ThemeToggle.svelte';
   import { getRedesignTheme } from '../theme.js';
@@ -28,6 +31,7 @@
   import {
     IconBrandGoogle,
     IconCreditCard,
+    IconExternalLink,
     IconKey,
     IconLogout,
     IconPhone,
@@ -131,11 +135,50 @@
   /** @type {null | { to?: string, subject?: string, body?: string, isReplyOrForward?: boolean }} */
   let composeInitial = null;
 
-  /** @type {any[]} */
+  /** Built-in project: the rest of this dashboard (users, mailboxes, numbers) belongs to it. */
+  const MAIN_PROJECT = { id: 'loginscout', name: 'LoginScout', url: 'https://loginscout.com' };
+  /** @type {{ id: string, name: string, url?: string }[]} */
+  let projects = [MAIN_PROJECT];
+  /** Kept in the address bar as ?project=, so a refresh or bookmark opens the same project. */
+  let projectId = MAIN_PROJECT.id;
+  /** @type {AdminProjectBar} */
+  let projectBar;
+  $: onMainProject = projectId === MAIN_PROJECT.id;
+  $: project = projects.find((item) => item.id === projectId) || { id: projectId, name: 'Project', url: '' };
+  $: projectOptions = projects.map((item) => ({ value: item.id, label: item.name }));
+
+  /** Every project's logins; `projectAccounts` is the selected project's.
+   * @type {any[]} */
   let sharedAccounts = [];
+  /** @type {'loading' | 'ready' | 'error'} */
+  let accountsPhase = 'loading';
+  let accountsRequest = 0;
+  let accountsError = '';
+  let accountsNotice = '';
+  /** Alerts and changes from agents, in every project.
+   * @type {any[]} */
+  let hubEvents = [];
+  /** @type {Record<string, number>} Unread per project. */
+  let hubUnread = {};
+  let feedOpen = false;
+  const FEED_PAGE = 60;
+  /** How many of the newest events to ask for. "Show older" raises it until the feed is closed. */
+  let feedLimit = FEED_PAGE;
+  let hubOlder = false;
+  $: onFeedToggle(feedOpen);
+  /** Agent keys of every project, without the secret. Empty for emergency logins.
+   * @type {any[]} */
+  let projectKeys = [];
+  $: hubUnreadTotal = Object.values(hubUnread).reduce((sum, count) => sum + count, 0);
+  $: emergencyProjects = hubEvents.filter((event) => event.level === 'emergency' && !event.read).map((event) => event.projectId);
+  $: projectAccounts = sharedAccounts.filter((account) => account.projectId === projectId);
+  $: loginCounts = sharedAccounts.reduce((counts, account) => {
+    counts[account.projectId] = (counts[account.projectId] || 0) + 1;
+    return counts;
+  }, {});
   let accountSearch = '';
   $: accountSearchTerm = accountSearch.trim().toLowerCase();
-  $: visibleSharedAccounts = sharedAccounts.filter((account) =>
+  $: visibleSharedAccounts = projectAccounts.filter((account) =>
     !accountSearchTerm || [account.title, account.platform, account.category, account.username, account.email]
       .some((value) => String(value || '').toLowerCase().includes(accountSearchTerm))
   );
@@ -143,6 +186,10 @@
   let editorDetailsOpen = false;
   let editorBusy = false;
   let editingId = '';
+  /** The login as it was when Edit was pressed, so a save never replaces a newer version unseen.
+   * @type {null | { updatedAt: string, projectId: string }} */
+  let editingFrom = null;
+  let formProjectId = MAIN_PROJECT.id;
   let formTitle = '';
   let formPlatform = 'Instagram';
   let formCustomPlatform = '';
@@ -377,6 +424,16 @@
     }
   }
 
+  /** Copy on a shared login: the card itself says "Copied" or shows what went wrong. */
+  async function copyCredential(value) {
+    try {
+      await navigator.clipboard.writeText(String(value || ''));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   /** GET with a time limit, so the access check itself can never hang the page. */
   async function getJson(url, timeoutMs = ADMIN_TIMEOUT_MS) {
     const controller = new AbortController();
@@ -431,11 +488,17 @@
     if (numbers === 'success') {
       notice = 'Credit purchase complete. Balance updates after Stripe webhook.';
       await loadCredits().catch(() => {});
-      window.history.replaceState({}, '', '/admin');
+      clearNumbersParam();
     } else if (numbers === 'cancelled') {
       notice = 'Credit checkout cancelled.';
-      window.history.replaceState({}, '', '/admin');
+      clearNumbersParam();
     }
+  }
+
+  function clearNumbersParam() {
+    const url = new URL(window.location.href);
+    url.searchParams.delete('numbers');
+    window.history.replaceState(window.history.state, '', url.pathname + url.search);
   }
 
   async function loadPermanent(seed = false) {
@@ -448,6 +511,8 @@
   async function reload({ seedMailboxes = false } = {}) {
     busy = true;
     error = '';
+    // On its own, so a slow or failed user list never holds back the logins.
+    const accounts = loadSharedAccounts().catch(() => {});
     try {
       const data = await adminApi('listUsers', { query, limit: 50, offset: userOffset, view: userView, planFilter: userPlanFilter });
       if (!data.unchanged) {
@@ -456,11 +521,10 @@
         stats = data.stats || null;
       }
       await loadPermanent(seedMailboxes);
-      await loadSharedAccounts().catch(() => {});
+      await accounts;
     } catch (err) {
       error = err?.message || 'Could not load users.';
-      if (err?.status === 401) phase = 'need_auth';
-      if (err?.status === 403) phase = 'forbidden';
+      await onAccessEnded(err);
     } finally {
       busy = false;
     }
@@ -883,15 +947,129 @@
     }
   }
 
+  /** While a deploy rolls out, an older server may answer without a project: those logins are LoginScout's. */
+  function withProject(account) {
+    return { ...account, projectId: account.projectId || MAIN_PROJECT.id };
+  }
+
+  /** Loads the projects, their logins and the notifications. Only the newest request is applied. */
   async function loadSharedAccounts() {
-    const data = await adminApi('listSharedAccounts');
-    if (data.unchanged) return data;
-    sharedAccounts = data.accounts || [];
+    const request = ++accountsRequest;
+    let data;
+    try {
+      data = await adminApi('listSharedAccounts', { events: feedLimit });
+    } catch (err) {
+      if (request === accountsRequest && accountsPhase !== 'ready') accountsPhase = 'error';
+      throw err;
+    }
+    if (request !== accountsRequest) return data;
+    projects = data.projects?.length ? data.projects : [MAIN_PROJECT];
+    sharedAccounts = (data.accounts || []).map(withProject);
+    hubEvents = data.events || [];
+    hubUnread = data.unread || {};
+    hubOlder = Boolean(data.older);
+    projectKeys = data.keys || [];
+    accountsPhase = 'ready';
+    if (!projects.some((item) => item.id === projectId)) selectProject(MAIN_PROJECT.id);
     return data;
+  }
+
+  function retryAccounts() {
+    accountsPhase = 'loading';
+    loadSharedAccounts().catch(() => {});
+  }
+
+  function selectProject(id) {
+    if (id === projectId) return;
+    projectId = id;
+    accountSearch = '';
+    accountsError = '';
+    accountsNotice = '';
+    if (editingId) {
+      resetEditor();
+      editorOpen = false;
+    }
+    // A new login being typed goes to the project you are now looking at.
+    formProjectId = id;
+    syncAddress();
+    window.scrollTo({ top: 0 });
+  }
+
+  /** Keeps ?project= right. Also runs after Back, which on phones is how a dialog closes. */
+  function syncAddress() {
+    const url = new URL(window.location.href);
+    if (phase !== 'ready' || !/^\/admin\/?$/.test(url.pathname)) return;
+    if (projectId === MAIN_PROJECT.id) url.searchParams.delete('project');
+    else url.searchParams.set('project', projectId);
+    if (url.href !== window.location.href) window.history.replaceState(window.history.state, '', url.pathname + url.search);
+  }
+
+  /** Shows what an action did at once; the reload after it only confirms it. */
+  function updateEvents(ids, change) {
+    for (const event of hubEvents) {
+      if (ids.includes(event.id) && !event.read) hubUnread[event.projectId] = Math.max(0, (hubUnread[event.projectId] || 0) - 1);
+    }
+    hubUnread = hubUnread;
+    hubEvents = hubEvents.map((event) => (ids.includes(event.id) ? { ...event, ...change, read: true } : event));
+  }
+
+  async function markHubRead(ids) {
+    await adminApi('markHubEventsRead', { ids });
+    updateEvents(ids, {});
+    await loadSharedAccounts().catch(() => {});
+  }
+
+  function onFeedToggle(isOpen) {
+    if (isOpen || feedLimit === FEED_PAGE) return;
+    feedLimit = FEED_PAGE;
+    loadSharedAccounts().catch(() => {});
+  }
+
+  async function showOlderEvents() {
+    const before = feedLimit;
+    // More than is listed now, so there is always something new to show.
+    feedLimit = hubEvents.length + FEED_PAGE;
+    try {
+      await loadSharedAccounts();
+    } catch (err) {
+      feedLimit = before;
+      throw err;
+    }
+  }
+
+  function showKeys(keys) {
+    projectKeys = keys;
+    // Also replaces a refresh that started before the change.
+    loadSharedAccounts().catch(() => {});
+  }
+
+  async function undoHubEvent(id) {
+    await adminApi('undoHubEvent', { id });
+    updateEvents([id], { undone: true, canUndo: false });
+    await loadSharedAccounts().catch(() => {
+      throw new Error('Undone. The login on the page is still the old one: reload the page to see the change.');
+    });
+  }
+
+  async function saveProject(input) {
+    const { project: saved } = await adminApi('saveProject', { project: input });
+    // Show it now; the reload below only confirms it.
+    projects = input.id ? projects.map((item) => (item.id === saved.id ? saved : item)) : [...projects, saved];
+    if (!input.id) selectProject(saved.id);
+    await loadSharedAccounts().catch(() => {});
+  }
+
+  async function deleteProject(id, discardDeleted) {
+    await adminApi('deleteProject', { id, discardDeleted });
+    projects = projects.filter((item) => item.id !== id);
+    if (projectId === id) selectProject(MAIN_PROJECT.id);
+    await loadSharedAccounts().catch(() => {});
   }
 
   function resetEditor() {
     editingId = '';
+    editingFrom = null;
+    formProjectId = projectId;
     formTitle = '';
     formPlatform = 'Instagram';
     formCustomPlatform = '';
@@ -907,8 +1085,14 @@
 
   function openNewAccount() {
     resetEditor();
-    error = '';
+    accountsError = '';
     editorOpen = true;
+  }
+
+  /** What was typed stays for the next "Add login", but its error makes no sense without the form. */
+  function cancelEditor() {
+    editorOpen = false;
+    accountsError = '';
   }
 
   function focusSharedEditor(node) {
@@ -921,8 +1105,10 @@
   }
 
   function openEditAccount(account) {
-    error = '';
+    accountsError = '';
     editingId = account.id;
+    editingFrom = { updatedAt: account.updatedAt, projectId: account.projectId };
+    formProjectId = account.projectId;
     formTitle = account.title || '';
     const known = platformOptions.some((option) => option.value === account.platform);
     formPlatform = known ? account.platform : 'Other';
@@ -946,16 +1132,20 @@
     if (editorBusy) return;
     const platform = platformValue();
     if (formPlatform === 'Other' && (!formCustomPlatform || !String(formCustomPlatform).trim())) {
-      error = 'Enter a custom platform name, or pick Google / Gmail from the list.';
+      accountsError = 'Enter a custom platform name, or pick Google / Gmail from the list.';
       return;
     }
     editorBusy = true;
-    error = '';
-    notice = '';
+    accountsError = '';
+    accountsNotice = '';
+    const wasEditing = Boolean(editingId);
+    const target = formProjectId;
     try {
       const data = await adminApi('saveSharedAccount', {
         account: {
           id: editingId || undefined,
+          baseUpdatedAt: editingFrom?.updatedAt,
+          projectId: target,
           title: formTitle || platform,
           platform,
           category: formCategory,
@@ -966,25 +1156,57 @@
           notes: formNotes
         }
       });
-      notice = editingId
-        ? `Updated ${data.account?.title || 'account'}.`
-        : `Saved ${data.account?.title || 'account'}.`;
+      const saved = withProject(data.account);
+      // Show it now, so an old password is never on screen even if the reload below fails.
+      sharedAccounts = [saved, ...sharedAccounts.filter((account) => account.id !== saved.id)];
+      const savedIn = projects.find((item) => item.id === saved.projectId)?.name || 'another project';
+      if (saved.projectId !== target) accountsError = `Saved ${saved.title}, but in ${savedIn}. Reload the page, then move it.`;
+      else accountsNotice = saved.projectId === projectId ? `${wasEditing ? 'Updated' : 'Saved'} ${saved.title}.` : `Saved ${saved.title} in ${savedIn}.`;
       resetEditor();
       editorOpen = false;
       accountSearch = '';
-      await loadSharedAccounts();
+      await loadSharedAccounts().catch(() => {});
     } catch (err) {
-      error = err?.message || 'Could not save account.';
+      if (err?.code === 'stale' || err?.code === 'deleted') await explainConflict();
+      else accountsError = err?.message || 'Could not save account.';
     } finally {
       editorBusy = false;
     }
   }
 
+  /** Someone else changed or deleted the login being edited. Keep what was typed; a second save replaces theirs. */
+  async function explainConflict() {
+    const loaded = await loadSharedAccounts().catch(() => null);
+    if (!loaded) {
+      accountsError = 'This login changed while you were editing. Check your connection and save again.';
+      return;
+    }
+    const latest = (loaded.accounts || []).map(withProject).find((account) => account.id === editingId);
+    if (!latest) {
+      editingId = '';
+      editingFrom = null;
+      accountsError = 'This login was deleted while you were editing. Save again to add it back.';
+      return;
+    }
+    if (formProjectId === editingFrom?.projectId) formProjectId = latest.projectId;
+    editingFrom = { updatedAt: latest.updatedAt, projectId: latest.projectId };
+    accountsError = 'An agent or another admin changed this login while you were editing. Its card now shows their version. Save again to replace it with yours.';
+  }
+
+  /** The editor's own Delete button. */
   async function removeAccount(id) {
-    if (!id) return;
+    accountsError = '';
+    try {
+      await deleteLogin(id);
+    } catch (err) {
+      accountsError = err?.message || 'Could not delete account.';
+    }
+  }
+
+  /** Throws with a message to show. */
+  async function deleteLogin(id) {
     editorBusy = true;
-    error = '';
-    notice = '';
+    accountsNotice = '';
     try {
       await adminApi('deleteSharedAccount', { id });
       if (editingId === id) {
@@ -992,10 +1214,9 @@
         editorOpen = false;
       }
       confirmDeleteId = '';
-      notice = 'Account removed.';
-      await loadSharedAccounts();
-    } catch (err) {
-      error = err?.message || 'Could not delete account.';
+      accountsNotice = 'Login deleted.';
+      sharedAccounts = sharedAccounts.filter((account) => account.id !== id);
+      await loadSharedAccounts().catch(() => {});
     } finally {
       editorBusy = false;
     }
@@ -1229,12 +1450,43 @@
     } catch {
       /* ignore */
     }
+    clearAdmin();
     phase = 'need_auth';
+  }
+
+  /**
+   * Signed out or switched account elsewhere: show that instead of an old page with "nothing new".
+   * A login or email being written keeps the page; saving or sending it explains the problem.
+   */
+  async function onAccessEnded(err) {
+    if ((err?.status !== 401 && err?.status !== 403) || phase !== 'ready' || editorOpen || composeOpen) return;
+    clearAdmin();
+    await bootstrap();
+  }
+
+  /** Nothing from the hub, passwords least of all, stays in memory once access has ended. */
+  function clearAdmin() {
     adminEmail = '';
     adminName = '';
     adminDelegated = false;
     users = [];
     stats = null;
+    accountsRequest += 1;
+    accountsPhase = 'loading';
+    sharedAccounts = [];
+    hubEvents = [];
+    hubUnread = {};
+    hubOlder = false;
+    projectKeys = [];
+    feedOpen = false;
+    projects = [MAIN_PROJECT];
+    resetEditor();
+    editorOpen = false;
+    composeOpen = false;
+    composeInitial = null;
+    createMailboxOpen = false;
+    deleteMailboxAddress = '';
+    appearanceAddress = '';
     permanentMailboxes = [];
     inboxRequest += 1;
     inboxLoading = false;
@@ -1252,11 +1504,27 @@
   }
 
   onMount(() => {
+    projectId = new URLSearchParams(window.location.search).get('project') || MAIN_PROJECT.id;
+    formProjectId = projectId;
     const stopMail = startVisiblePoll(() => refreshMailboxesSilent(), { intervalMs: ADMIN_POLL_MS });
     const stopNumbers = startVisiblePoll(() => refreshOpenNumbers(), { intervalMs: NUMBER_POLL_MS });
+    // Agents work in the background: their logins and alerts appear here without a refresh.
+    const stopHub = startVisiblePoll(
+      async () => {
+        if (phase !== 'ready' || editorBusy) return;
+        try {
+          await loadSharedAccounts();
+        } catch (err) {
+          await onAccessEnded(err);
+          throw err;
+        }
+      },
+      { intervalMs: ADMIN_POLL_MS }
+    );
     stopAdminPolls = () => {
       stopMail();
       stopNumbers();
+      stopHub();
     };
     void bootstrap();
     return () => stopAdminPolls();
@@ -1271,8 +1539,10 @@
   $: if (numbersReady && selectedOperator) scheduleCatalog();
 </script>
 
+<svelte:window on:popstate={syncAddress} />
+
 <svelte:head>
-  <title>Admin · LoginScout</title>
+  <title>{phase === 'ready' && hubUnreadTotal ? `(${hubUnreadTotal}) ` : ''}{phase === 'ready' && !onMainProject ? `${project.name} · Admin` : 'Admin · LoginScout'}</title>
 </svelte:head>
 
 <main class="admin-canvas rd-root min-h-[100dvh] text-ink">
@@ -1283,8 +1553,8 @@
       <div class="flex min-w-0 items-center gap-3">
         <LogoMark size={34} />
         <div class="min-w-0">
-          <p class="text-[11px] uppercase tracking-[0.08em] text-mute">LoginScout</p>
-          <h1 class="truncate text-[18px] font-semibold tracking-[-0.02em]">Admin dashboard</h1>
+          <p class="text-[11px] uppercase tracking-[0.08em] text-mute">{phase === 'ready' ? 'Admin hub' : 'LoginScout'}</p>
+          <h1 class="truncate text-[18px] font-semibold tracking-[-0.02em]">{phase === 'ready' ? project.name : 'Admin dashboard'}</h1>
         </div>
       </div>
       <div class="flex flex-wrap items-center gap-2">
@@ -1294,7 +1564,7 @@
         {#if phase === 'ready' && adminDelegated}
           <span class="rounded-full border border-[var(--color-line)] px-2 py-0.5 text-[11px] font-semibold text-mute" title="Signed in with an emergency email + password login">Emergency login</span>
         {/if}
-        {#if phase === 'ready'}
+        {#if phase === 'ready' && onMainProject}
           <a
             href="/admin/support"
             class="inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--color-line)] px-3.5 text-sm font-medium text-ink hover:bg-[var(--color-paper-3)]"
@@ -1306,7 +1576,9 @@
           </a>
         {/if}
         <ThemeToggle theme={$adminTheme} size="sm" on:click={toggleAdminTheme} />
-        <Button size="sm" variant="secondary" href="/app">Open app</Button>
+        {#if onMainProject}
+          <Button size="sm" variant="secondary" href="/app">Open app</Button>
+        {/if}
         <Button size="sm" variant="ghost" on:click={signOut}>
           <IconLogout size={15} stroke={1.7} />
           Sign out
@@ -1328,7 +1600,7 @@
           <p class="text-[13px] text-mute">
             Admin access uses your Google session and the <code class="text-ink">ADMIN_EMAILS</code> allowlist.
           </p>
-          <Button href="/api/auth/google/start?next=/admin">
+          <Button href={`/api/auth/google/start?next=${encodeURIComponent(onMainProject ? '/admin' : `/admin?project=${encodeURIComponent(projectId)}`)}`}>
             <IconBrandGoogle size={16} stroke={1.7} />
             Continue with Google
           </Button>
@@ -1360,6 +1632,206 @@
         </div>
       </section>
     {:else}
+      <AdminProjectBar
+        bind:this={projectBar}
+        {projects}
+        selectedId={projectId}
+        mainId={MAIN_PROJECT.id}
+        counts={loginCounts}
+        unread={hubUnread}
+        emergencies={emergencyProjects}
+        ready={accountsPhase === 'ready'}
+        locked={editorBusy}
+        onselect={selectProject}
+        onsave={saveProject}
+        ondelete={deleteProject}
+        onfeed={() => (feedOpen = true)}
+      />
+
+      <AdminHubFeed
+        bind:open={feedOpen}
+        events={hubEvents}
+        older={hubOlder}
+        {projects}
+        locked={editorBusy}
+        onolder={showOlderEvents}
+        onread={markHubRead}
+        onundo={undoHubEvent}
+        onproject={selectProject}
+      />
+
+      <section class="shared-accounts-section rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)] p-4 sm:p-5" aria-labelledby="shared-accounts-heading">
+        <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
+          <div class="flex min-w-0 items-start gap-2.5">
+            <span class="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-2)] text-ink">
+              <IconKey size={15} stroke={1.7} />
+            </span>
+            <div class="min-w-0">
+              <h2 id="shared-accounts-heading" class="text-[15px] font-semibold tracking-[-0.01em]">{project.name} accounts
+                {#if project.url && !onMainProject}
+                  <a class="ml-1 inline-flex align-[-2px] text-mute hover:text-ink" href={project.url} target="_blank" rel="noreferrer" aria-label={`Open the ${project.name} website`} title={project.url}>
+                    <IconExternalLink size={14} stroke={1.8} />
+                  </a>
+                {/if}
+              </h2>
+              <p class="mt-0.5 text-[12px] leading-snug text-mute">
+                Shared logins for this project only. Click any credential to copy it.
+              </p>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+          {#if !onMainProject && accountsPhase === 'ready'}
+            <button
+              type="button"
+              class="inline-flex h-11 shrink-0 items-center rounded-xl border border-[var(--color-line)] px-4 text-[13px] font-semibold text-ink transition-colors hover:bg-[var(--color-paper-2)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)]"
+              on:click={() => projectBar.edit(project)}
+            >
+              Edit project
+            </button>
+          {/if}
+          <button
+            type="button"
+            class="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl bg-[var(--color-ink)] px-4 text-[13px] font-semibold text-[var(--color-paper)] transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)]"
+            disabled={editorBusy || accountsPhase !== 'ready'}
+            aria-expanded={editorOpen}
+            aria-controls="shared-account-editor"
+            on:click={openNewAccount}
+          >
+            <IconPlus size={15} stroke={1.8} />
+            Add login
+          </button>
+          </div>
+        </div>
+
+        {#if accountsNotice}
+          <p class="mb-3 text-[13px] text-ok" role="status">{accountsNotice}</p>
+        {/if}
+        {#if accountsError && !editorOpen}
+          <p class="mb-3 text-[13px] text-danger" role="alert">{accountsError}</p>
+        {/if}
+
+        {#if projectAccounts.length}
+        <div class="shared-account-toolbar">
+          <div class="relative w-full sm:max-w-sm">
+            <IconSearch size={16} stroke={1.7} class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-mute" />
+            <input
+              type="search"
+              aria-label="Search shared accounts"
+              placeholder="Find a login, platform, or email"
+              bind:value={accountSearch}
+              class="h-10 w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-2)] pl-9 pr-3 text-[13px] text-ink placeholder:text-mute focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)]"
+            />
+          </div>
+          <p class="text-[12px] text-mute" role="status">{accountSearchTerm ? `${visibleSharedAccounts.length} of ` : ''}{projectAccounts.length} login{projectAccounts.length === 1 ? '' : 's'}</p>
+        </div>
+        {/if}
+
+        <div class="shared-workspace" class:with-editor={editorOpen}>
+        {#if editorOpen}
+          <form id="shared-account-editor" use:focusSharedEditor={editingId} class="shared-editor rounded-2xl border border-[var(--color-line)] bg-[var(--color-paper-2)] p-4" on:submit|preventDefault={saveAccount}>
+            <div class="mb-3 flex items-center justify-between gap-2">
+              <h3 class="text-[14px] font-semibold text-ink">{editingId ? 'Edit login' : `New ${project.name} login`}</h3>
+            </div>
+            <div class="grid gap-3">
+              {#if projects.length > 1}
+                <div>
+                  <p class="mb-1.5 text-[12px] font-medium text-mute">Project</p>
+                  <Select options={projectOptions} bind:value={formProjectId} ariaLabel="Project this login belongs to" />
+                </div>
+              {/if}
+              <Field id="shared-title" label="Title (optional)" bind:value={formTitle} placeholder={`${project.name} Instagram`} />
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <p class="mb-1.5 text-[12px] font-medium text-mute">Platform</p>
+                  <Select options={platformOptions} bind:value={formPlatform} searchable searchPlaceholder="Search platform" ariaLabel="Shared login platform" />
+                </div>
+                <div>
+                  <p class="mb-1.5 text-[12px] font-medium text-mute">Category</p>
+                  <Select options={categoryOptions} bind:value={formCategory} ariaLabel="Shared login category" />
+                </div>
+              </div>
+              {#if formPlatform === 'Other'}
+                <Field id="shared-custom-platform" label="Custom platform" bind:value={formCustomPlatform} placeholder="LinkedIn" />
+              {/if}
+              <Field id="shared-username" label="Username" bind:value={formUsername} placeholder="@username" />
+              <Field id="shared-email" label="Email" bind:value={formEmail} placeholder="name@example.com" />
+              <div>
+                <Label forId="shared-password">Password</Label>
+                <PasswordField id="shared-password" autocomplete="new-password" bind:value={formPassword} placeholder="Password" />
+              </div>
+              <details class="shared-editor-details" bind:open={editorDetailsOpen}>
+                <summary class="text-[12px] font-medium text-mute">Link and notes (optional)</summary>
+                <div class="mt-3 grid gap-3">
+                  <Field id="shared-url" label="Profile / login URL" bind:value={formUrl} placeholder="https://instagram.com/username" />
+                  <div>
+                    <Label forId="shared-notes">Notes</Label>
+                    <Textarea id="shared-notes" rows={2} placeholder="2FA, recovery, who owns this…" bind:value={formNotes} />
+                  </div>
+                </div>
+              </details>
+            </div>
+            {#if accountsError}
+              <p class="mt-3 text-[13px] text-danger" role="alert">{accountsError}</p>
+            {/if}
+            <div class="mt-4 flex flex-wrap gap-2">
+              <Button type="submit" disabled={editorBusy}>
+                {editorBusy ? 'Saving…' : editingId ? 'Update login' : 'Save login'}
+              </Button>
+              <Button variant="secondary" disabled={editorBusy} on:click={cancelEditor}>Cancel</Button>
+              {#if editingId}
+                {#if confirmDeleteId === editingId}
+                  <Button variant="danger" disabled={editorBusy} on:click={() => removeAccount(editingId)}>
+                    This deletes the shared login for every admin.
+                  </Button>
+                {:else}
+                  <Button variant="ghost" disabled={editorBusy} on:click={() => (confirmDeleteId = editingId)}>
+                    Delete
+                  </Button>
+                {/if}
+              {/if}
+            </div>
+          </form>
+        {/if}
+
+        {#if visibleSharedAccounts.length}
+          <div class="shared-account-grid">
+            {#each visibleSharedAccounts as account (account.id)}
+              <AdminSharedAccountCard
+                {account}
+                onCopy={copyCredential}
+                editDisabled={editorBusy}
+                deleteDisabled={editorBusy}
+                on:edit={() => openEditAccount(account)}
+                onDelete={() => deleteLogin(account.id)}
+              />
+            {/each}
+          </div>
+        {:else}
+          <div class="shared-account-empty rounded-2xl border border-dashed border-[var(--color-line)] px-4 py-10 text-center">
+            {#if accountsPhase === 'loading'}
+              <p class="text-[13px] text-mute">Loading logins…</p>
+            {:else if accountsPhase === 'error'}
+              <p class="mb-3 text-[13px] font-medium text-ink" role="alert">Couldn't load your projects and logins.</p>
+              <Button size="sm" variant="secondary" on:click={retryAccounts}>Try again</Button>
+            {:else if projectAccounts.length}
+              <p class="text-[13px] font-medium text-ink">No matching logins</p>
+              <p class="mb-3 mt-1 text-[12px] text-mute">Try a different name, platform, or email.</p>
+              <Button size="sm" variant="secondary" on:click={() => (accountSearch = '')}>Clear search</Button>
+            {:else}
+              <p class="text-[13px] font-medium text-ink">No {project.name} logins yet</p>
+              <p class="mt-1 text-[12px] text-mute">Add its social media and other accounts here. They stay separate from your other projects.</p>
+            {/if}
+          </div>
+        {/if}
+        </div>
+      </section>
+
+      {#if !adminDelegated && accountsPhase === 'ready'}
+        <AdminProjectKeys {project} allKeys={projectKeys} onkeys={showKeys} />
+      {/if}
+
+      <!-- LoginScout's own dashboard. Hidden, not removed, on other projects so drafts and one-time keys survive a switch. -->
+      <div class="main-project" style:display={onMainProject ? 'contents' : 'none'}>
       {#if error}
         <p
           class="rounded-[var(--radius-md)] border border-[color-mix(in_oklab,var(--color-danger)_30%,transparent)] bg-[color-mix(in_oklab,var(--color-danger)_10%,transparent)] px-3 py-2 text-[13px] text-danger"
@@ -1513,132 +1985,6 @@
         </div>
       </Modal>
 
-      <section class="shared-accounts-section rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)] p-4 sm:p-5" aria-labelledby="shared-accounts-heading">
-        <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
-          <div class="flex min-w-0 items-start gap-2.5">
-            <span class="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-2)] text-ink">
-              <IconKey size={15} stroke={1.7} />
-            </span>
-            <div class="min-w-0">
-              <h2 id="shared-accounts-heading" class="text-[15px] font-semibold tracking-[-0.01em]">LoginScout accounts <span class="ml-1 text-[12px] font-normal text-mute">{sharedAccounts.length}</span></h2>
-              <p class="mt-0.5 text-[12px] leading-snug text-mute">
-                Shared team logins. Click any credential to copy it.
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            class="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl bg-[var(--color-ink)] px-4 text-[13px] font-semibold text-[var(--color-paper)] transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)]"
-            disabled={editorBusy}
-            aria-expanded={editorOpen}
-            aria-controls="shared-account-editor"
-            on:click={openNewAccount}
-          >
-            <IconPlus size={15} stroke={1.8} />
-            Add login
-          </button>
-        </div>
-
-        <div class="shared-account-toolbar">
-          <div class="relative w-full sm:max-w-sm">
-            <IconSearch size={16} stroke={1.7} class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-mute" />
-            <input
-              type="search"
-              aria-label="Search shared accounts"
-              placeholder="Find a login, platform, or email"
-              bind:value={accountSearch}
-              class="h-10 w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-paper-2)] pl-9 pr-3 text-[13px] text-ink placeholder:text-mute focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)]"
-            />
-          </div>
-          <p class="text-[12px] text-mute" role="status">{visibleSharedAccounts.length} of {sharedAccounts.length} logins</p>
-        </div>
-
-        <div class="shared-workspace" class:with-editor={editorOpen}>
-        {#if editorOpen}
-          <form id="shared-account-editor" use:focusSharedEditor={editingId} class="shared-editor rounded-2xl border border-[var(--color-line)] bg-[var(--color-paper-2)] p-4" on:submit|preventDefault={saveAccount}>
-            <div class="mb-3 flex items-center justify-between gap-2">
-              <h3 class="text-[14px] font-semibold text-ink">{editingId ? 'Edit login' : 'New shared login'}</h3>
-            </div>
-            <div class="grid gap-3">
-              <Field id="shared-title" label="Title (optional)" bind:value={formTitle} placeholder="LoginScout Instagram" />
-              <div class="grid grid-cols-2 gap-3">
-                <div>
-                  <p class="mb-1.5 text-[12px] font-medium text-mute">Platform</p>
-                  <Select options={platformOptions} bind:value={formPlatform} searchable searchPlaceholder="Search platform" ariaLabel="Shared login platform" />
-                </div>
-                <div>
-                  <p class="mb-1.5 text-[12px] font-medium text-mute">Category</p>
-                  <Select options={categoryOptions} bind:value={formCategory} ariaLabel="Shared login category" />
-                </div>
-              </div>
-              {#if formPlatform === 'Other'}
-                <Field id="shared-custom-platform" label="Custom platform" bind:value={formCustomPlatform} placeholder="LinkedIn" />
-              {/if}
-              <Field id="shared-username" label="Username" bind:value={formUsername} placeholder="@loginscout" />
-              <Field id="shared-email" label="Email" bind:value={formEmail} placeholder="main@loginscout.com" />
-              <div>
-                <Label forId="shared-password">Password</Label>
-                <PasswordField id="shared-password" autocomplete="new-password" bind:value={formPassword} placeholder="Password" />
-              </div>
-              <details class="shared-editor-details" bind:open={editorDetailsOpen}>
-                <summary class="text-[12px] font-medium text-mute">Link and notes (optional)</summary>
-                <div class="mt-3 grid gap-3">
-                  <Field id="shared-url" label="Profile / login URL" bind:value={formUrl} placeholder="https://instagram.com/loginscout" />
-                  <div>
-                    <Label forId="shared-notes">Notes</Label>
-                    <Textarea id="shared-notes" rows={2} placeholder="2FA, recovery, who owns this…" bind:value={formNotes} />
-                  </div>
-                </div>
-              </details>
-            </div>
-            {#if error}
-              <p class="mt-3 text-[13px] text-danger" role="alert">{error}</p>
-            {/if}
-            <div class="mt-4 flex flex-wrap gap-2">
-              <Button type="submit" disabled={editorBusy}>
-                {editorBusy ? 'Saving…' : editingId ? 'Update login' : 'Save login'}
-              </Button>
-              <Button variant="secondary" disabled={editorBusy} on:click={() => (editorOpen = false)}>Cancel</Button>
-              {#if editingId}
-                {#if confirmDeleteId === editingId}
-                  <Button variant="danger" disabled={editorBusy} on:click={() => removeAccount(editingId)}>
-                    This deletes the shared login for every admin.
-                  </Button>
-                {:else}
-                  <Button variant="ghost" disabled={editorBusy} on:click={() => (confirmDeleteId = editingId)}>
-                    Delete
-                  </Button>
-                {/if}
-              {/if}
-            </div>
-          </form>
-        {/if}
-
-        {#if visibleSharedAccounts.length}
-          <div class="shared-account-grid">
-            {#each visibleSharedAccounts as account (account.id)}
-              <AdminSharedAccountCard
-                {account}
-                onCopy={copyText}
-                editDisabled={editorBusy}
-                deleteDisabled={editorBusy}
-                on:edit={() => openEditAccount(account)}
-                on:delete={() => removeAccount(account.id)}
-              />
-            {/each}
-          </div>
-        {:else}
-          <div class="shared-account-empty rounded-2xl border border-dashed border-[var(--color-line)] px-4 py-10 text-center">
-            <p class="text-[13px] font-medium text-ink">{sharedAccounts.length ? 'No matching logins' : 'No shared accounts yet'}</p>
-            <p class="mt-1 text-[12px] text-mute">{sharedAccounts.length ? 'Try a different name, platform, or email.' : 'Add your first team login to get started.'}</p>
-            {#if accountSearch}
-              <Button size="sm" variant="secondary" class="mt-3" on:click={() => (accountSearch = '')}>Clear search</Button>
-            {/if}
-          </div>
-        {/if}
-        </div>
-      </section>
-
       <section class="rounded-[var(--radius-lg)] border border-[var(--color-line)] bg-[var(--color-paper)] p-4 sm:p-5">
         <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div class="flex min-w-0 items-center gap-2">
@@ -1730,6 +2076,7 @@
 
       <AdminUserList {users} {total} {busy} offset={userOffset} bind:query bind:view={userView} bind:planFilter={userPlanFilter}
         onreload={reload} onpage={loadUserPage} onarchive={archiveUsers} ongrant={grant} onrevoke={revoke} ondelete={adminDelegated ? null : deleteUser} />
+      </div>
     {/if}
   </div>
 </main>
@@ -1752,7 +2099,7 @@
 
   .shared-account-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
     align-items: start;
     gap: 10px;
     min-width: 0;
@@ -1760,6 +2107,8 @@
 
   .shared-editor {
     min-width: 0;
+    /* Clears the project bar that stays at the top. */
+    scroll-margin-top: 80px;
     margin: 0;
   }
 
@@ -1815,7 +2164,8 @@
   }
 
   .admin-surface,
-  .admin-content > :global(section) {
+  .admin-content > :global(section),
+  .main-project > :global(section) {
     box-shadow:
       0 18px 48px color-mix(in oklab, var(--color-ink) 6%, transparent),
       inset 0 1px 0 color-mix(in oklab, var(--color-paper) 72%, transparent);
@@ -1827,7 +2177,8 @@
     }
 
     .admin-surface,
-    .admin-content > :global(section) {
+    .admin-content > :global(section),
+  .main-project > :global(section) {
       box-shadow:
         0 12px 32px color-mix(in oklab, var(--color-ink) 5%, transparent),
         inset 0 1px 0 color-mix(in oklab, var(--color-paper) 68%, transparent);
@@ -1840,7 +2191,8 @@
     }
 
     .admin-surface,
-    .admin-content > :global(section) {
+    .admin-content > :global(section),
+  .main-project > :global(section) {
       box-shadow: none;
     }
   }
